@@ -110,9 +110,20 @@ fn calculate_category_sums(
     month: &str,
     archived: &[String]
 ) -> Vec<CategorySum> {
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
+
+    let mut all_categories: HashSet<String> = HashSet::new();
+    for t in transactions {
+        if archived.contains(&t.account_name) {
+            continue;
+        }
+        all_categories.insert(t.display_category().to_string());
+    }
 
     let mut category_map: HashMap<String, (f64, f64)> = HashMap::new();
+    for category in &all_categories {
+        category_map.insert(category.clone(), (0.0, 0.0));
+    }
 
     for t in transactions {
         if archived.contains(&t.account_name) {
@@ -318,5 +329,22 @@ mod tests {
         assert_eq!(budget.selected_month(), "");
         assert_eq!(budget.category_sums.len(), 0);
         assert_eq!(budget.table_state.selected(), None);
+    }
+
+    #[test]
+    fn test_calculate_category_sums_shows_all_categories() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
+            create_test_transaction("Checking", "2025-02-15", "Transport", -30.0),
+        ];
+
+        let sums = calculate_category_sums(&transactions, "2025-01", &[]);
+
+        assert_eq!(sums.len(), 2);
+        let food = sums.iter().find(|s| s.category == "Food").unwrap();
+        assert_eq!(food.spending, 50.0);
+        let transport = sums.iter().find(|s| s.category == "Transport").unwrap();
+        assert_eq!(transport.spending, 0.0);
+        assert_eq!(transport.income, 0.0);
     }
 }
