@@ -19,6 +19,7 @@ src/
   models.rs   # Transaction, JsonTransaction, Account structs
   db.rs       # SQLite operations (init, import, load, update)
   picker.rs   # CategoryPicker with fuzzy search
+  budget.rs   # BudgetView, category sums, month calculations
   app.rs      # TUI App, rendering, event handling, account panel
 ```
 
@@ -31,6 +32,7 @@ src/
 
 ## Key Bindings (TUI)
 
+### Transaction View
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down (filters immediately in account panel) |
@@ -40,10 +42,20 @@ src/
 | `g/G` | Home/End |
 | `e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
-| `Enter` | Select account (filters transactions) |
+| `Enter` | Select account/budget (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker) |
-| `q/Esc` | Quit (or close panel/picker) |
+| `q` | Quit |
+| `Esc` | Close panel/picker |
+
+### Budget View
+| Key | Action |
+|-----|--------|
+| `j/k` | Navigate up/down categories |
+| `h/l` | Navigate left/right between months |
+| `e` | Toggle account panel |
+| `Esc` | Exit budget view |
+| `q` | Quit |
 
 ## Import Format
 
@@ -64,11 +76,20 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Archived accounts stored in `archived_accounts` table, shown in separate section
 - Custom account order stored in `account_order` table
 
+## Budget View
+
+- Select "Budget" from the account panel to view spending by category and month
+- Shows all months with transaction data, sorted newest first
+- Categories display income and spending separately, plus net amount
+- Excludes archived accounts from calculations
+- Categories sorted by net spending (highest first)
+
 ## Testing
 
-Unit tests cover core business logic (24 tests):
+Unit tests cover core business logic (33 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
+- **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
 
 Tests do not cover TUI rendering or database operations.

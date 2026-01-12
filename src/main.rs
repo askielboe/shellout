@@ -1,4 +1,5 @@
 mod app;
+mod budget;
 mod db;
 mod models;
 mod picker;

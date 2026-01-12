@@ -11,6 +11,7 @@ use ratatui::{
 };
 use rusqlite::Connection;
 
+use crate::budget::BudgetView;
 use crate::db::{archive_account, load_categories, save_account_order, unarchive_account, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
@@ -18,6 +19,11 @@ use crate::picker::CategoryPicker;
 pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
+}
+
+pub enum ViewMode {
+    Transactions,
+    Budget,
 }
 
 #[derive(PartialEq, Clone)]
@@ -29,6 +35,7 @@ pub enum Focus {
 #[derive(Clone)]
 pub enum AccountRow {
     AllAccounts,
+    Budget,
     Separator,
     Active(usize),
     ArchivedHeader,
@@ -76,6 +83,7 @@ impl AccountPanel {
     fn rebuild_rows(&mut self) {
         self.rows.clear();
         self.rows.push(AccountRow::AllAccounts);
+        self.rows.push(AccountRow::Budget);
         self.rows.push(AccountRow::Separator);
         for i in 0..self.active_accounts.len() {
             self.rows.push(AccountRow::Active(i));
@@ -92,7 +100,7 @@ impl AccountPanel {
     fn is_selectable(&self, idx: usize) -> bool {
         matches!(
             self.rows.get(idx),
-            Some(AccountRow::AllAccounts | AccountRow::Active(_) | AccountRow::Archived(_))
+            Some(AccountRow::AllAccounts | AccountRow::Budget | AccountRow::Active(_) | AccountRow::Archived(_))
         )
     }
 
@@ -123,6 +131,13 @@ impl AccountPanel {
             Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
             _ => None,
         }
+    }
+
+    pub fn is_budget_selected(&self) -> bool {
+        matches!(
+            self.list_state.selected().and_then(|i| self.rows.get(i)),
+            Some(AccountRow::Budget)
+        )
     }
 
     pub fn toggle_archive(&mut self, db_path: &PathBuf) -> Result<()> {
@@ -208,6 +223,9 @@ pub struct App {
     state: TableState,
     scroll_state: ScrollbarState,
     mode: Mode,
+    view_mode: ViewMode,
+    budget_view: Option<BudgetView>,
+    archived_account_names: Vec<String>,
     db_path: PathBuf,
     panel_open: bool,
     account_panel: AccountPanel,
@@ -222,12 +240,16 @@ impl App {
         if !transactions.is_empty() {
             state.select(Some(0));
         }
+        let archived_names = archived.clone();
         Self {
             all_transactions: transactions,
             filtered_transactions: filtered,
             state,
             scroll_state: ScrollbarState::new(len),
             mode: Mode::Normal,
+            view_mode: ViewMode::Transactions,
+            budget_view: None,
+            archived_account_names: archived_names,
             db_path,
             panel_open: false,
             account_panel: AccountPanel::new(accounts, archived, order),
@@ -384,39 +406,66 @@ impl App {
                             KeyCode::Char('q') => break,
                             KeyCode::Char('e') => self.toggle_panel(),
                             KeyCode::Esc => {
-                                if self.panel_open {
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    self.view_mode = ViewMode::Transactions;
+                                    self.budget_view = None;
+                                } else if self.panel_open {
                                     self.panel_open = false;
                                     self.focus = Focus::Transactions;
                                 }
                             }
-                            KeyCode::Tab | KeyCode::BackTab if self.panel_open => {
+                            KeyCode::Tab | KeyCode::BackTab if self.panel_open && matches!(self.view_mode, ViewMode::Transactions) => {
                                 self.focus = match self.focus {
                                     Focus::Accounts => Focus::Transactions,
                                     Focus::Transactions => Focus::Accounts,
                                 };
                             }
-                            KeyCode::Char('h') | KeyCode::Left if self.panel_open => {
-                                self.focus = Focus::Accounts;
+                            KeyCode::Char('h') | KeyCode::Left => {
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                                    }
+                                } else if self.panel_open {
+                                    self.focus = Focus::Accounts;
+                                }
                             }
-                            KeyCode::Char('l') | KeyCode::Right if self.panel_open => {
-                                self.focus = Focus::Transactions;
+                            KeyCode::Char('l') | KeyCode::Right => {
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.next_month(&self.all_transactions, &self.archived_account_names);
+                                    }
+                                } else if self.panel_open {
+                                    self.focus = Focus::Transactions;
+                                }
                             }
                             KeyCode::Char('j') | KeyCode::Down => {
-                                match self.focus {
-                                    Focus::Accounts => {
-                                        self.account_panel.next();
-                                        self.update_filter();
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.next();
                                     }
-                                    Focus::Transactions => self.next(),
+                                } else {
+                                    match self.focus {
+                                        Focus::Accounts => {
+                                            self.account_panel.next();
+                                            self.update_filter();
+                                        }
+                                        Focus::Transactions => self.next(),
+                                    }
                                 }
                             }
                             KeyCode::Char('k') | KeyCode::Up => {
-                                match self.focus {
-                                    Focus::Accounts => {
-                                        self.account_panel.previous();
-                                        self.update_filter();
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.previous();
                                     }
-                                    Focus::Transactions => self.previous(),
+                                } else {
+                                    match self.focus {
+                                        Focus::Accounts => {
+                                            self.account_panel.previous();
+                                            self.update_filter();
+                                        }
+                                        Focus::Transactions => self.previous(),
+                                    }
                                 }
                             }
                             KeyCode::Char('J') if self.focus == Focus::Accounts => {
@@ -428,8 +477,16 @@ impl App {
                                 self.update_filter();
                             }
                             KeyCode::Enter if self.focus == Focus::Accounts => {
-                                self.update_filter();
-                                self.focus = Focus::Transactions;
+                                if self.account_panel.is_budget_selected() {
+                                    self.view_mode = ViewMode::Budget;
+                                    self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names));
+                                    self.focus = Focus::Transactions;
+                                } else {
+                                    self.update_filter();
+                                    self.view_mode = ViewMode::Transactions;
+                                    self.budget_view = None;
+                                    self.focus = Focus::Transactions;
+                                }
                             }
                             KeyCode::Char('a') if self.focus == Focus::Accounts => {
                                 self.account_panel.toggle_archive(&self.db_path)?;
@@ -479,13 +536,27 @@ impl App {
         let area = frame.area();
         let main_layout = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(area);
 
-        if self.panel_open {
-            let h_layout = Layout::horizontal([Constraint::Length(30), Constraint::Min(0)])
-                .split(main_layout[0]);
-            self.render_account_panel(frame, h_layout[0]);
-            self.render_table(frame, h_layout[1]);
-        } else {
-            self.render_table(frame, main_layout[0]);
+        match self.view_mode {
+            ViewMode::Transactions => {
+                if self.panel_open {
+                    let h_layout = Layout::horizontal([Constraint::Length(30), Constraint::Min(0)])
+                        .split(main_layout[0]);
+                    self.render_account_panel(frame, h_layout[0]);
+                    self.render_table(frame, h_layout[1]);
+                } else {
+                    self.render_table(frame, main_layout[0]);
+                }
+            }
+            ViewMode::Budget => {
+                if self.panel_open {
+                    let h_layout = Layout::horizontal([Constraint::Length(30), Constraint::Min(0)])
+                        .split(main_layout[0]);
+                    self.render_account_panel(frame, h_layout[0]);
+                    self.render_budget(frame, h_layout[1]);
+                } else {
+                    self.render_budget(frame, main_layout[0]);
+                }
+            }
         }
 
         self.render_footer(frame, main_layout[1]);
@@ -512,6 +583,9 @@ impl App {
             match row {
                 AccountRow::AllAccounts => {
                     ListItem::new(Line::from("  All Accounts"))
+                }
+                AccountRow::Budget => {
+                    ListItem::new(Line::from("  Budget"))
                 }
                 AccountRow::Separator => {
                     ListItem::new(Line::from("  ────────────────────────"))
@@ -627,6 +701,122 @@ impl App {
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
     }
 
+    fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
+        let Some(ref mut budget) = self.budget_view else { return };
+
+        let layout = Layout::vertical([
+            Constraint::Length(3),
+            Constraint::Min(0),
+        ]).split(area);
+
+        let available_width = layout[0].width.saturating_sub(2).saturating_sub(10) as usize;
+        let month_width = 10;
+        let max_visible_months = available_width / month_width;
+
+        let selected_idx = budget.selected_month_idx;
+        let total_months = budget.months.len();
+
+        let (start_idx, end_idx) = if total_months <= max_visible_months {
+            (0, total_months)
+        } else {
+            let half = max_visible_months / 2;
+            let start = selected_idx.saturating_sub(half);
+            let end = (start + max_visible_months).min(total_months);
+            let start = if end == total_months {
+                total_months.saturating_sub(max_visible_months)
+            } else {
+                start
+            };
+            (start, end)
+        };
+
+        let show_left_arrow = start_idx > 0;
+        let show_right_arrow = end_idx < total_months;
+
+        let selected_month = budget.selected_month();
+        let mut spans = Vec::new();
+        if show_left_arrow {
+            spans.push(ratatui::text::Span::styled(" ← ", Style::new().fg(Color::Yellow)));
+        } else {
+            spans.push(ratatui::text::Span::raw("   "));
+        }
+
+        for month in budget.months.iter().skip(start_idx).take(end_idx - start_idx) {
+            if month == selected_month {
+                spans.push(ratatui::text::Span::styled(
+                    format!(" {} ", month),
+                    Style::new().fg(Color::Cyan).add_modifier(Modifier::REVERSED)
+                ));
+            } else {
+                spans.push(ratatui::text::Span::styled(
+                    format!(" {} ", month),
+                    Style::new().fg(Color::DarkGray)
+                ));
+            }
+        }
+
+        if show_right_arrow {
+            spans.push(ratatui::text::Span::styled(" → ", Style::new().fg(Color::Yellow)));
+        }
+
+        let tabs_text = Text::from(Line::from(spans));
+        let tabs = Paragraph::new(tabs_text)
+            .block(Block::default().borders(Borders::ALL).title(" Budget ").title_style(Style::new().bold()));
+        frame.render_widget(tabs, layout[0]);
+
+        let header = Row::new(vec![
+            Cell::from("Category"),
+            Cell::from("Income"),
+            Cell::from("Spending"),
+            Cell::from("Net"),
+        ])
+        .style(Style::new().bold().fg(Color::Yellow))
+        .height(1);
+
+        let rows = budget.category_sums.iter().map(|cs| {
+            let net = cs.income - cs.spending;
+            let net_style = if net < 0.0 {
+                Style::new().fg(Color::Red)
+            } else {
+                Style::new().fg(Color::Green)
+            };
+
+            Row::new(vec![
+                Cell::from(truncate(&cs.category, 30)),
+                Cell::from(format!("{:>10.2}", cs.income)).style(Style::new().fg(Color::Green)),
+                Cell::from(format!("{:>10.2}", cs.spending)).style(Style::new().fg(Color::Red)),
+                Cell::from(format!("{:>10.2}", net)).style(net_style),
+            ])
+        });
+
+        let widths = [
+            Constraint::Min(20),
+            Constraint::Length(12),
+            Constraint::Length(12),
+            Constraint::Length(12),
+        ];
+
+        let table = Table::new(rows, widths)
+            .header(header)
+            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .block(Block::default().borders(Borders::ALL));
+
+        frame.render_stateful_widget(table, layout[1], &mut budget.table_state);
+
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .begin_symbol(Some("↑"))
+            .end_symbol(Some("↓"));
+
+        let scrollbar_area = Rect {
+            x: layout[1].right().saturating_sub(1),
+            y: layout[1].y + 1,
+            width: 1,
+            height: layout[1].height.saturating_sub(2),
+        };
+
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut budget.scroll_state);
+    }
+
     fn render_category_popup(&mut self, frame: &mut Frame, area: Rect) {
         let Mode::CategoryEdit(picker) = &mut self.mode else { return };
 
@@ -681,12 +871,19 @@ impl App {
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
         let footer_text = match &self.mode {
             Mode::Normal => {
-                let selected = self.state.selected().map(|i| i + 1).unwrap_or(0);
-                let total = self.filtered_transactions.len();
-                format!(
-                    " {}/{} | e: accounts | h/l: panels | j/k: navigate | c: category | q: quit",
-                    selected, total
-                )
+                match self.view_mode {
+                    ViewMode::Transactions => {
+                        let selected = self.state.selected().map(|i| i + 1).unwrap_or(0);
+                        let total = self.filtered_transactions.len();
+                        format!(
+                            " {}/{} | e: accounts | h/l: panels | j/k: navigate | c: category | q: quit",
+                            selected, total
+                        )
+                    }
+                    ViewMode::Budget => {
+                        " e: accounts | h/l: change month | j/k: navigate | Esc: exit budget | q: quit".to_string()
+                    }
+                }
             }
             Mode::CategoryEdit(_) => {
                 " Type to search | ↑/↓: select | Enter: apply | Esc: cancel".to_string()
