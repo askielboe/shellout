@@ -274,25 +274,33 @@ impl App {
     }
 
     fn update_filter(&mut self) {
-        let account_filter = self.account_panel.selected_account();
-        self.filtered_transactions = self.all_transactions
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| {
-                match account_filter {
-                    None => true,
-                    Some(name) => t.account_name == name,
-                }
-            })
-            .map(|(i, _)| i)
-            .collect();
-
-        self.scroll_state = ScrollbarState::new(self.filtered_transactions.len());
-        if self.filtered_transactions.is_empty() {
-            self.state.select(None);
+        if self.account_panel.is_budget_selected() {
+            self.view_mode = ViewMode::Budget;
+            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names));
         } else {
-            self.state.select(Some(0));
-            self.scroll_state = self.scroll_state.position(0);
+            self.view_mode = ViewMode::Transactions;
+            self.budget_view = None;
+
+            let account_filter = self.account_panel.selected_account();
+            self.filtered_transactions = self.all_transactions
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| {
+                    match account_filter {
+                        None => true,
+                        Some(name) => t.account_name == name,
+                    }
+                })
+                .map(|(i, _)| i)
+                .collect();
+
+            self.scroll_state = ScrollbarState::new(self.filtered_transactions.len());
+            if self.filtered_transactions.is_empty() {
+                self.state.select(None);
+            } else {
+                self.state.select(Some(0));
+                self.scroll_state = self.scroll_state.position(0);
+            }
         }
     }
 
@@ -474,16 +482,7 @@ impl App {
                                 self.update_filter();
                             }
                             KeyCode::Enter if self.focus == Focus::Accounts => {
-                                if self.account_panel.is_budget_selected() {
-                                    self.view_mode = ViewMode::Budget;
-                                    self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names));
-                                    self.focus = Focus::Transactions;
-                                } else {
-                                    self.update_filter();
-                                    self.view_mode = ViewMode::Transactions;
-                                    self.budget_view = None;
-                                    self.focus = Focus::Transactions;
-                                }
+                                self.focus = Focus::Transactions;
                             }
                             KeyCode::Char('a') if self.focus == Focus::Accounts => {
                                 self.account_panel.toggle_archive(&self.db_path)?;
