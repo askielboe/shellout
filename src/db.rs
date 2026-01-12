@@ -43,6 +43,13 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS account_order (
+            account_name TEXT PRIMARY KEY,
+            position INTEGER NOT NULL
+        )",
+        [],
+    )?;
     Ok(())
 }
 
@@ -156,5 +163,21 @@ pub fn unarchive_account(conn: &Connection, account_name: &str) -> Result<()> {
         "DELETE FROM archived_accounts WHERE account_name = ?1",
         params![account_name],
     )?;
+    Ok(())
+}
+
+pub fn load_account_order(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT account_name FROM account_order ORDER BY position")?;
+    let order = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(order)
+}
+
+pub fn save_account_order(conn: &Connection, accounts: &[String]) -> Result<()> {
+    conn.execute("DELETE FROM account_order", [])?;
+    let mut stmt = conn.prepare("INSERT INTO account_order (account_name, position) VALUES (?1, ?2)")?;
+    for (i, name) in accounts.iter().enumerate() {
+        stmt.execute(params![name, i as i64])?;
+    }
     Ok(())
 }

@@ -11,7 +11,7 @@ use ratatui::{
 };
 use rusqlite::Connection;
 
-use crate::db::{archive_account, load_categories, unarchive_account, update_user_category};
+use crate::db::{archive_account, load_categories, save_account_order, unarchive_account, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
@@ -43,7 +43,7 @@ pub struct AccountPanel {
 }
 
 impl AccountPanel {
-    pub fn new(accounts: Vec<Account>, archived_names: Vec<String>) -> Self {
+    pub fn new(accounts: Vec<Account>, archived_names: Vec<String>, order: Vec<String>) -> Self {
         let archived_set: std::collections::HashSet<_> = archived_names.iter().collect();
         let mut active_accounts = Vec::new();
         let mut archived_accounts = Vec::new();
@@ -54,6 +54,12 @@ impl AccountPanel {
             } else {
                 active_accounts.push(account);
             }
+        }
+
+        if !order.is_empty() {
+            let order_map: std::collections::HashMap<_, _> = order.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+            active_accounts.sort_by_key(|a| order_map.get(a.name.as_str()).copied().unwrap_or(usize::MAX));
+            archived_accounts.sort_by_key(|a| order_map.get(a.name.as_str()).copied().unwrap_or(usize::MAX));
         }
 
         let mut panel = Self {
@@ -145,38 +151,54 @@ impl AccountPanel {
         Ok(())
     }
 
-    pub fn move_down(&mut self) {
+    pub fn move_down(&mut self, db_path: &PathBuf) -> Result<()> {
         let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
         match selected {
             Some(AccountRow::Active(i)) if i + 1 < self.active_accounts.len() => {
                 self.active_accounts.swap(i, i + 1);
                 self.rebuild_rows();
                 self.next();
+                self.save_order(db_path)?;
             }
             Some(AccountRow::Archived(i)) if i + 1 < self.archived_accounts.len() => {
                 self.archived_accounts.swap(i, i + 1);
                 self.rebuild_rows();
                 self.next();
+                self.save_order(db_path)?;
             }
             _ => {}
         }
+        Ok(())
     }
 
-    pub fn move_up(&mut self) {
+    pub fn move_up(&mut self, db_path: &PathBuf) -> Result<()> {
         let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
         match selected {
             Some(AccountRow::Active(i)) if i > 0 => {
                 self.active_accounts.swap(i, i - 1);
                 self.rebuild_rows();
                 self.previous();
+                self.save_order(db_path)?;
             }
             Some(AccountRow::Archived(i)) if i > 0 => {
                 self.archived_accounts.swap(i, i - 1);
                 self.rebuild_rows();
                 self.previous();
+                self.save_order(db_path)?;
             }
             _ => {}
         }
+        Ok(())
+    }
+
+    fn save_order(&self, db_path: &PathBuf) -> Result<()> {
+        let order: Vec<String> = self.active_accounts.iter()
+            .chain(self.archived_accounts.iter())
+            .map(|a| a.name.clone())
+            .collect();
+        let conn = Connection::open(db_path)?;
+        save_account_order(&conn, &order)?;
+        Ok(())
     }
 }
 
@@ -193,7 +215,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, db_path: PathBuf) -> Self {
+    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, order: Vec<String>, db_path: PathBuf) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
         let mut state = TableState::default();
@@ -208,7 +230,7 @@ impl App {
             mode: Mode::Normal,
             db_path,
             panel_open: false,
-            account_panel: AccountPanel::new(accounts, archived),
+            account_panel: AccountPanel::new(accounts, archived, order),
             focus: Focus::Transactions,
         }
     }
@@ -400,11 +422,11 @@ impl App {
                                 }
                             }
                             KeyCode::Char('J') if self.focus == Focus::Accounts => {
-                                self.account_panel.move_down();
+                                self.account_panel.move_down(&self.db_path)?;
                                 self.update_filter();
                             }
                             KeyCode::Char('K') if self.focus == Focus::Accounts => {
-                                self.account_panel.move_up();
+                                self.account_panel.move_up(&self.db_path)?;
                                 self.update_filter();
                             }
                             KeyCode::Enter if self.focus == Focus::Accounts => {

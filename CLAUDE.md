@@ -33,7 +33,7 @@ src/
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down (filters immediately in account panel) |
-| `J/K` | Move account up/down in list (reorder) |
+| `J/K` | Move account up/down in list (persisted) |
 | `h/l` | Navigate left/right between panels |
 | `d/u` | Half-page down/up |
 | `g/G` | Home/End |
@@ -61,3 +61,4 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Fuzzy search scores: prefix match > substring > character sequence
 - Account panel shows accounts with most recent balance, supports filtering
 - Archived accounts stored in `archived_accounts` table, shown in separate section
+- Custom account order stored in `account_order` table
