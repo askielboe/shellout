@@ -24,7 +24,7 @@ src/
 ## Data Storage
 
 - Database: `~/Library/Application Support/shellout/transactions.db` (macOS)
-- Schema: `transactions` table with `id`, `account_name`, `date`, `description`, `category_name`, `user_category`, `amount`, `balance`, `currency`
+- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
 

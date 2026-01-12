@@ -199,7 +199,7 @@ impl App {
     fn render_table(&mut self, frame: &mut Frame, area: Rect) {
         let header = Row::new(vec![
             Cell::from("Date"),
-            Cell::from("Description"),
+            Cell::from("Payee"),
             Cell::from("Category"),
             Cell::from("Amount"),
             Cell::from("Balance"),
