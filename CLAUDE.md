@@ -39,6 +39,7 @@ src/
 | `e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
 | `Enter` | Select account (filters transactions) |
+| `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker) |
 | `q/Esc` | Quit (or close panel/picker) |
 
@@ -58,3 +59,4 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Imports are idempotent (INSERT OR IGNORE on ID)
 - Fuzzy search scores: prefix match > substring > character sequence
 - Account panel shows accounts with most recent balance, supports filtering
+- Archived accounts stored in `archived_accounts` table, shown in separate section

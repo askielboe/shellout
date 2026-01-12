@@ -37,6 +37,12 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "ALTER TABLE transactions ADD COLUMN user_category TEXT",
         [],
     ).ok();
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS archived_accounts (
+            account_name TEXT PRIMARY KEY
+        )",
+        [],
+    )?;
     Ok(())
 }
 
@@ -128,4 +134,27 @@ pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
     .collect::<Result<Vec<_>, _>>()?;
 
     Ok(accounts)
+}
+
+pub fn load_archived_accounts(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT account_name FROM archived_accounts ORDER BY account_name")?;
+    let archived = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(archived)
+}
+
+pub fn archive_account(conn: &Connection, account_name: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO archived_accounts (account_name) VALUES (?1)",
+        params![account_name],
+    )?;
+    Ok(())
+}
+
+pub fn unarchive_account(conn: &Connection, account_name: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM archived_accounts WHERE account_name = ?1",
+        params![account_name],
+    )?;
+    Ok(())
 }

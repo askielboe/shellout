@@ -11,7 +11,7 @@ use ratatui::{
 };
 use rusqlite::Connection;
 
-use crate::db::{load_categories, update_user_category};
+use crate::db::{archive_account, load_categories, unarchive_account, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
@@ -26,41 +26,123 @@ pub enum Focus {
     Transactions,
 }
 
+#[derive(Clone)]
+pub enum AccountRow {
+    AllAccounts,
+    Separator,
+    Active(usize),
+    ArchivedHeader,
+    Archived(usize),
+}
+
 pub struct AccountPanel {
-    pub accounts: Vec<Account>,
+    pub active_accounts: Vec<Account>,
+    pub archived_accounts: Vec<Account>,
+    pub rows: Vec<AccountRow>,
     pub list_state: ListState,
 }
 
 impl AccountPanel {
-    pub fn new(accounts: Vec<Account>) -> Self {
-        let mut list_state = ListState::default();
-        list_state.select(Some(0));
-        Self { accounts, list_state }
+    pub fn new(accounts: Vec<Account>, archived_names: Vec<String>) -> Self {
+        let archived_set: std::collections::HashSet<_> = archived_names.iter().collect();
+        let mut active_accounts = Vec::new();
+        let mut archived_accounts = Vec::new();
+
+        for account in accounts {
+            if archived_set.contains(&account.name) {
+                archived_accounts.push(account);
+            } else {
+                active_accounts.push(account);
+            }
+        }
+
+        let mut panel = Self {
+            active_accounts,
+            archived_accounts,
+            rows: Vec::new(),
+            list_state: ListState::default(),
+        };
+        panel.rebuild_rows();
+        panel.list_state.select(Some(0));
+        panel
+    }
+
+    fn rebuild_rows(&mut self) {
+        self.rows.clear();
+        self.rows.push(AccountRow::AllAccounts);
+        self.rows.push(AccountRow::Separator);
+        for i in 0..self.active_accounts.len() {
+            self.rows.push(AccountRow::Active(i));
+        }
+        if !self.archived_accounts.is_empty() {
+            self.rows.push(AccountRow::Separator);
+            self.rows.push(AccountRow::ArchivedHeader);
+            for i in 0..self.archived_accounts.len() {
+                self.rows.push(AccountRow::Archived(i));
+            }
+        }
+    }
+
+    fn is_selectable(&self, idx: usize) -> bool {
+        matches!(
+            self.rows.get(idx),
+            Some(AccountRow::AllAccounts | AccountRow::Active(_) | AccountRow::Archived(_))
+        )
     }
 
     pub fn next(&mut self) {
-        let len = self.accounts.len() + 1;
-        let i = match self.list_state.selected() {
-            Some(i) => (i + 1).min(len - 1),
-            None => 0,
-        };
-        self.list_state.select(Some(i));
+        let current = self.list_state.selected().unwrap_or(0);
+        for i in (current + 1)..self.rows.len() {
+            if self.is_selectable(i) {
+                self.list_state.select(Some(i));
+                return;
+            }
+        }
     }
 
     pub fn previous(&mut self) {
-        let i = match self.list_state.selected() {
-            Some(i) => i.saturating_sub(1),
-            None => 0,
-        };
-        self.list_state.select(Some(i));
+        let current = self.list_state.selected().unwrap_or(0);
+        for i in (0..current).rev() {
+            if self.is_selectable(i) {
+                self.list_state.select(Some(i));
+                return;
+            }
+        }
     }
 
     pub fn selected_account(&self) -> Option<&str> {
-        match self.list_state.selected() {
-            Some(0) => None,
-            Some(i) => self.accounts.get(i - 1).map(|a| a.name.as_str()),
-            None => None,
+        match self.list_state.selected().and_then(|i| self.rows.get(i)) {
+            Some(AccountRow::AllAccounts) => None,
+            Some(AccountRow::Active(i)) => Some(&self.active_accounts[*i].name),
+            Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
+            _ => None,
         }
+    }
+
+    pub fn toggle_archive(&mut self, db_path: &PathBuf) -> Result<()> {
+        let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
+        match selected {
+            Some(AccountRow::Active(i)) => {
+                let account = self.active_accounts.remove(i);
+                let conn = Connection::open(db_path)?;
+                archive_account(&conn, &account.name)?;
+                self.archived_accounts.push(account);
+                self.archived_accounts.sort_by(|a, b| a.name.cmp(&b.name));
+                self.rebuild_rows();
+                self.list_state.select(Some(0));
+            }
+            Some(AccountRow::Archived(i)) => {
+                let account = self.archived_accounts.remove(i);
+                let conn = Connection::open(db_path)?;
+                unarchive_account(&conn, &account.name)?;
+                self.active_accounts.push(account);
+                self.active_accounts.sort_by(|a, b| a.name.cmp(&b.name));
+                self.rebuild_rows();
+                self.list_state.select(Some(0));
+            }
+            _ => {}
+        }
+        Ok(())
     }
 }
 
@@ -77,7 +159,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, db_path: PathBuf) -> Self {
+    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, db_path: PathBuf) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
         let mut state = TableState::default();
@@ -92,7 +174,7 @@ impl App {
             mode: Mode::Normal,
             db_path,
             panel_open: false,
-            account_panel: AccountPanel::new(accounts),
+            account_panel: AccountPanel::new(accounts, archived),
             focus: Focus::Transactions,
         }
     }
@@ -281,6 +363,9 @@ impl App {
                                 self.update_filter();
                                 self.focus = Focus::Transactions;
                             }
+                            KeyCode::Char('a') if self.focus == Focus::Accounts => {
+                                self.account_panel.toggle_archive(&self.db_path)?;
+                            }
                             KeyCode::Char('d') | KeyCode::PageDown if self.focus == Focus::Transactions => {
                                 self.page_down(page_size / 2);
                             }
@@ -355,18 +440,39 @@ impl App {
             .title(" Accounts ")
             .title_style(Style::new().bold());
 
-        let mut items: Vec<ListItem> = vec![
-            ListItem::new(Line::from("  All Accounts"))
-        ];
-
-        for account in &self.account_panel.accounts {
-            let line = format!("  {} {:>10.2} {}",
-                truncate(&account.name, 12),
-                account.balance,
-                account.currency
-            );
-            items.push(ListItem::new(Line::from(line)));
-        }
+        let items: Vec<ListItem> = self.account_panel.rows.iter().map(|row| {
+            match row {
+                AccountRow::AllAccounts => {
+                    ListItem::new(Line::from("  All Accounts"))
+                }
+                AccountRow::Separator => {
+                    ListItem::new(Line::from("  ────────────────────────"))
+                        .style(Style::new().fg(Color::DarkGray))
+                }
+                AccountRow::Active(i) => {
+                    let account = &self.account_panel.active_accounts[*i];
+                    let line = format!("  {} {:>10.2} {}",
+                        truncate(&account.name, 12),
+                        account.balance,
+                        account.currency
+                    );
+                    ListItem::new(Line::from(line))
+                }
+                AccountRow::ArchivedHeader => {
+                    ListItem::new(Line::from("  Archived"))
+                        .style(Style::new().fg(Color::DarkGray).add_modifier(Modifier::ITALIC))
+                }
+                AccountRow::Archived(i) => {
+                    let account = &self.account_panel.archived_accounts[*i];
+                    let line = format!("  {} {:>10.2} {}",
+                        truncate(&account.name, 12),
+                        account.balance,
+                        account.currency
+                    );
+                    ListItem::new(Line::from(line)).style(Style::new().fg(Color::DarkGray))
+                }
+            }
+        }).collect();
 
         let list = List::new(items)
             .block(block)
