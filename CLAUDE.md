@@ -33,6 +33,7 @@ src/
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down |
+| `h/l` | Navigate left/right between panels |
 | `d/u` | Half-page down/up |
 | `g/G` | Home/End |
 | `e` | Toggle account panel |

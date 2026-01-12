@@ -259,6 +259,12 @@ impl App {
                                     Focus::Transactions => Focus::Accounts,
                                 };
                             }
+                            KeyCode::Char('h') | KeyCode::Left if self.panel_open => {
+                                self.focus = Focus::Accounts;
+                            }
+                            KeyCode::Char('l') | KeyCode::Right if self.panel_open => {
+                                self.focus = Focus::Transactions;
+                            }
                             KeyCode::Char('j') | KeyCode::Down => {
                                 match self.focus {
                                     Focus::Accounts => self.account_panel.next(),
@@ -504,7 +510,7 @@ impl App {
                 let selected = self.state.selected().map(|i| i + 1).unwrap_or(0);
                 let total = self.filtered_transactions.len();
                 format!(
-                    " {}/{} | e: accounts | j/k: navigate | c: category | q: quit",
+                    " {}/{} | e: accounts | h/l: panels | j/k: navigate | c: category | q: quit",
                     selected, total
                 )
             }
