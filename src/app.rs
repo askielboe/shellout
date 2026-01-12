@@ -144,6 +144,40 @@ impl AccountPanel {
         }
         Ok(())
     }
+
+    pub fn move_down(&mut self) {
+        let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
+        match selected {
+            Some(AccountRow::Active(i)) if i + 1 < self.active_accounts.len() => {
+                self.active_accounts.swap(i, i + 1);
+                self.rebuild_rows();
+                self.next();
+            }
+            Some(AccountRow::Archived(i)) if i + 1 < self.archived_accounts.len() => {
+                self.archived_accounts.swap(i, i + 1);
+                self.rebuild_rows();
+                self.next();
+            }
+            _ => {}
+        }
+    }
+
+    pub fn move_up(&mut self) {
+        let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
+        match selected {
+            Some(AccountRow::Active(i)) if i > 0 => {
+                self.active_accounts.swap(i, i - 1);
+                self.rebuild_rows();
+                self.previous();
+            }
+            Some(AccountRow::Archived(i)) if i > 0 => {
+                self.archived_accounts.swap(i, i - 1);
+                self.rebuild_rows();
+                self.previous();
+            }
+            _ => {}
+        }
+    }
 }
 
 pub struct App {
@@ -349,15 +383,29 @@ impl App {
                             }
                             KeyCode::Char('j') | KeyCode::Down => {
                                 match self.focus {
-                                    Focus::Accounts => self.account_panel.next(),
+                                    Focus::Accounts => {
+                                        self.account_panel.next();
+                                        self.update_filter();
+                                    }
                                     Focus::Transactions => self.next(),
                                 }
                             }
                             KeyCode::Char('k') | KeyCode::Up => {
                                 match self.focus {
-                                    Focus::Accounts => self.account_panel.previous(),
+                                    Focus::Accounts => {
+                                        self.account_panel.previous();
+                                        self.update_filter();
+                                    }
                                     Focus::Transactions => self.previous(),
                                 }
+                            }
+                            KeyCode::Char('J') if self.focus == Focus::Accounts => {
+                                self.account_panel.move_down();
+                                self.update_filter();
+                            }
+                            KeyCode::Char('K') if self.focus == Focus::Accounts => {
+                                self.account_panel.move_up();
+                                self.update_filter();
                             }
                             KeyCode::Enter if self.focus == Focus::Accounts => {
                                 self.update_filter();

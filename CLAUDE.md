@@ -32,7 +32,8 @@ src/
 
 | Key | Action |
 |-----|--------|
-| `j/k` | Navigate up/down |
+| `j/k` | Navigate up/down (filters immediately in account panel) |
+| `J/K` | Move account up/down in list (reorder) |
 | `h/l` | Navigate left/right between panels |
 | `d/u` | Half-page down/up |
 | `g/G` | Home/End |
