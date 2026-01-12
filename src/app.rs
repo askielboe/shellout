@@ -709,22 +709,11 @@ impl App {
         let month_width = 10;
         let max_visible_months = available_width / month_width;
 
-        let selected_idx = budget.selected_month_idx;
         let total_months = budget.months.len();
+        budget.ensure_month_visible(max_visible_months);
 
-        let (start_idx, end_idx) = if total_months <= max_visible_months {
-            (0, total_months)
-        } else {
-            let half = max_visible_months / 2;
-            let start = selected_idx.saturating_sub(half);
-            let end = (start + max_visible_months).min(total_months);
-            let start = if end == total_months {
-                total_months.saturating_sub(max_visible_months)
-            } else {
-                start
-            };
-            (start, end)
-        };
+        let start_idx = budget.month_scroll_offset;
+        let end_idx = (start_idx + max_visible_months).min(total_months);
 
         let show_left_arrow = start_idx > 0;
         let show_right_arrow = end_idx < total_months;

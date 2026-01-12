@@ -11,6 +11,7 @@ pub struct CategorySum {
 pub struct BudgetView {
     pub months: Vec<String>,
     pub selected_month_idx: usize,
+    pub month_scroll_offset: usize,
     pub category_sums: Vec<CategorySum>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
@@ -41,6 +42,7 @@ impl BudgetView {
         Self {
             months,
             selected_month_idx,
+            month_scroll_offset: 0,
             category_sums,
             table_state,
             scroll_state: ScrollbarState::new(len),
@@ -63,6 +65,17 @@ impl BudgetView {
 
     pub fn selected_month(&self) -> &str {
         self.months.get(self.selected_month_idx).map(|s| s.as_str()).unwrap_or("")
+    }
+
+    pub fn ensure_month_visible(&mut self, visible_count: usize) {
+        if visible_count == 0 {
+            return;
+        }
+        if self.selected_month_idx < self.month_scroll_offset {
+            self.month_scroll_offset = self.selected_month_idx;
+        } else if self.selected_month_idx >= self.month_scroll_offset + visible_count {
+            self.month_scroll_offset = self.selected_month_idx - visible_count + 1;
+        }
     }
 
     fn update_data(&mut self, transactions: &[Transaction], archived: &[String]) {
