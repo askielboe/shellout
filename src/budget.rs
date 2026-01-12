@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use ratatui::widgets::{ScrollbarState, TableState};
 
 use crate::models::Transaction;
@@ -6,6 +8,7 @@ pub struct CategorySum {
     pub category: String,
     pub income: f64,
     pub spending: f64,
+    pub allowance: Option<f64>,
 }
 
 pub enum BudgetItem {
@@ -36,10 +39,11 @@ pub struct BudgetView {
     pub items: Vec<BudgetItem>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
+    pub allowances: HashMap<String, f64>,
 }
 
 impl BudgetView {
-    pub fn new(transactions: &[Transaction], archived: &[String], category_order: Vec<String>) -> Self {
+    pub fn new(transactions: &[Transaction], archived: &[String], category_order: Vec<String>, allowances: HashMap<String, f64>) -> Self {
         let mut months: Vec<String> = transactions
             .iter()
             .filter(|t| !archived.contains(&t.account_name))
@@ -51,7 +55,7 @@ impl BudgetView {
 
         let selected_month_idx = 0;
         let selected_month = months.get(0).map(|s| s.as_str()).unwrap_or("");
-        let items = build_budget_items(transactions, selected_month, archived, &category_order);
+        let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances);
 
         let mut table_state = TableState::default();
         if !items.is_empty() {
@@ -68,6 +72,7 @@ impl BudgetView {
             items,
             table_state,
             scroll_state: ScrollbarState::new(len),
+            allowances,
         }
     }
 
@@ -102,7 +107,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month();
-        self.items = build_budget_items(transactions, month, archived, &self.category_order);
+        self.items = build_budget_items(transactions, month, archived, &self.category_order, &self.allowances);
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
         if !self.items.is_empty() {
@@ -235,6 +240,32 @@ impl BudgetView {
         false
     }
 
+    pub fn selected_category(&self) -> Option<&str> {
+        self.table_state.selected()
+            .and_then(|i| self.items.get(i))
+            .and_then(|item| match item {
+                BudgetItem::Category(cs) => Some(cs.category.as_str()),
+                BudgetItem::Header(_) => None,
+            })
+    }
+
+    pub fn set_allowance(&mut self, category: &str, amount: f64) {
+        self.allowances.insert(category.to_string(), amount);
+        for item in &mut self.items {
+            if let BudgetItem::Category(cs) = item {
+                if cs.category == category {
+                    cs.allowance = Some(amount);
+                    break;
+                }
+            }
+        }
+    }
+
+    pub fn update_allowances(&mut self, allowances: HashMap<String, f64>, transactions: &[Transaction], archived: &[String]) {
+        self.allowances = allowances;
+        self.update_items(transactions, archived);
+    }
+
 }
 
 fn extract_month(date: &str) -> String {
@@ -246,8 +277,9 @@ fn build_budget_items(
     month: &str,
     archived: &[String],
     category_order: &[String],
+    allowances: &HashMap<String, f64>,
 ) -> Vec<BudgetItem> {
-    use std::collections::{HashMap, HashSet};
+    use std::collections::HashSet;
 
     let mut all_categories: HashSet<String> = HashSet::new();
     for t in transactions {
@@ -283,6 +315,7 @@ fn build_budget_items(
     let mut sums: Vec<CategorySum> = category_map
         .into_iter()
         .map(|(category, (income, spending))| CategorySum {
+            allowance: allowances.get(&category).copied(),
             category,
             income,
             spending,
@@ -315,6 +348,7 @@ fn build_budget_items(
                 category: sum.category.clone(),
                 income: sum.income,
                 spending: sum.spending,
+                allowance: sum.allowance,
             }));
             used_categories.insert(sum.category.clone());
         }
@@ -336,7 +370,7 @@ fn calculate_category_sums(
     archived: &[String],
     category_order: &[String],
 ) -> Vec<CategorySum> {
-    build_budget_items(transactions, month, archived, category_order)
+    build_budget_items(transactions, month, archived, category_order, &HashMap::new())
         .into_iter()
         .filter_map(|item| match item {
             BudgetItem::Category(sum) => Some(sum),
@@ -441,7 +475,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Food", -30.0),
         ];
 
-        let budget = BudgetView::new(&transactions, &[], vec![]);
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new());
 
         assert_eq!(budget.months, vec!["2025-02", "2025-01"]);
         assert_eq!(budget.selected_month_idx, 0);
@@ -457,7 +491,7 @@ mod tests {
             create_test_transaction("Checking", "2025-03-15", "Food", -20.0),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new());
 
         assert_eq!(budget.selected_month(), "2025-03");
 
@@ -482,7 +516,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-17", "Entertainment", -20.0),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new());
 
         assert_eq!(budget.table_state.selected(), Some(0));
 
@@ -507,7 +541,7 @@ mod tests {
 
     #[test]
     fn test_budget_view_empty_transactions() {
-        let budget = BudgetView::new(&[], &[], vec![]);
+        let budget = BudgetView::new(&[], &[], vec![], HashMap::new());
 
         assert_eq!(budget.months.len(), 0);
         assert_eq!(budget.selected_month(), "");

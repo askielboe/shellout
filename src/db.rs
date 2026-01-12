@@ -1,4 +1,4 @@
-use std::{fs::File, io::BufReader, path::PathBuf};
+use std::{collections::HashMap, fs::File, io::BufReader, path::PathBuf};
 
 use color_eyre::Result;
 use directories::ProjectDirs;
@@ -54,6 +54,15 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS category_order (
             category_name TEXT PRIMARY KEY,
             position INTEGER NOT NULL
+        )",
+        [],
+    )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS budget_allowances (
+            category_name TEXT NOT NULL,
+            month TEXT NOT NULL,
+            amount REAL NOT NULL,
+            PRIMARY KEY (category_name, month)
         )",
         [],
     )?;
@@ -205,4 +214,23 @@ pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
 
 pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
     save_order(conn, "category_order", "category_name", categories)
+}
+
+pub fn load_budget_allowances(conn: &Connection, month: &str) -> Result<HashMap<String, f64>> {
+    let mut stmt = conn.prepare(
+        "SELECT category_name, amount FROM budget_allowances WHERE month = ?1"
+    )?;
+    let allowances = stmt.query_map(params![month], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
+    })?
+    .collect::<Result<HashMap<String, f64>, _>>()?;
+    Ok(allowances)
+}
+
+pub fn save_budget_allowance(conn: &Connection, category: &str, month: &str, amount: f64) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
+        params![category, month, amount],
+    )?;
+    Ok(())
 }

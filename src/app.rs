@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use color_eyre::Result;
@@ -12,7 +13,7 @@ use ratatui::{
 use rusqlite::Connection;
 
 use crate::budget::BudgetView;
-use crate::db::{archive_account, load_categories, save_account_order, save_category_order, unarchive_account, update_user_category};
+use crate::db::{archive_account, load_budget_allowances, load_categories, save_account_order, save_budget_allowance, save_category_order, unarchive_account, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
@@ -24,6 +25,7 @@ pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
     HeaderEdit(String),
+    AllowanceEdit(String),
 }
 
 pub enum ViewMode {
@@ -281,7 +283,18 @@ impl App {
     fn update_filter(&mut self) {
         if self.account_panel.is_budget_selected() {
             self.view_mode = ViewMode::Budget;
-            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names, self.category_order.clone()));
+            let months: Vec<String> = self.all_transactions
+                .iter()
+                .filter(|t| !self.archived_account_names.contains(&t.account_name))
+                .map(|t| t.date.get(0..7).unwrap_or("").to_string())
+                .collect();
+            let mut sorted_months = months;
+            sorted_months.sort();
+            sorted_months.dedup();
+            sorted_months.reverse();
+            let selected_month = sorted_months.first().map(|s| s.as_str()).unwrap_or("");
+            let allowances = self.load_allowances_for_month(selected_month);
+            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names, self.category_order.clone(), allowances));
         } else {
             self.view_mode = ViewMode::Transactions;
             self.budget_view = None;
@@ -378,6 +391,24 @@ impl App {
         Ok(())
     }
 
+    fn load_allowances_for_month(&self, month: &str) -> HashMap<String, f64> {
+        Connection::open(&self.db_path)
+            .ok()
+            .and_then(|conn| load_budget_allowances(&conn, month).ok())
+            .unwrap_or_default()
+    }
+
+    fn reload_budget_allowances(&mut self) {
+        let month = self.budget_view.as_ref()
+            .map(|b| b.selected_month().to_string());
+        if let Some(month) = month {
+            let allowances = self.load_allowances_for_month(&month);
+            if let Some(ref mut budget) = self.budget_view {
+                budget.update_allowances(allowances, &self.all_transactions, &self.archived_account_names);
+            }
+        }
+    }
+
     fn open_category_picker(&mut self) -> Result<()> {
         let conn = Connection::open(&self.db_path)?;
         let categories = load_categories(&conn)?;
@@ -441,6 +472,7 @@ impl App {
                                     if let Some(ref mut budget) = self.budget_view {
                                         budget.previous_month(&self.all_transactions, &self.archived_account_names);
                                     }
+                                    self.reload_budget_allowances();
                                 } else if self.panel_open {
                                     self.focus = Focus::Accounts;
                                 }
@@ -450,6 +482,7 @@ impl App {
                                     if let Some(ref mut budget) = self.budget_view {
                                         budget.next_month(&self.all_transactions, &self.archived_account_names);
                                     }
+                                    self.reload_budget_allowances();
                                 } else if self.panel_open {
                                     self.focus = Focus::Transactions;
                                 }
@@ -540,6 +573,21 @@ impl App {
                                     }
                                 }
                             }
+                            KeyCode::Char('b') if matches!(self.view_mode, ViewMode::Budget) => {
+                                if let Some(ref budget) = self.budget_view {
+                                    if budget.selected_category().is_some() {
+                                        let initial = budget.table_state.selected()
+                                            .and_then(|i| budget.items.get(i))
+                                            .and_then(|item| match item {
+                                                crate::budget::BudgetItem::Category(cs) => cs.allowance,
+                                                _ => None,
+                                            })
+                                            .map(|a| format!("{:.2}", a))
+                                            .unwrap_or_default();
+                                        self.mode = Mode::AllowanceEdit(initial);
+                                    }
+                                }
+                            }
                             _ => {}
                         }
                     }
@@ -578,6 +626,32 @@ impl App {
                                 input.pop();
                             }
                             KeyCode::Char(c) => {
+                                input.push(c);
+                            }
+                            _ => {}
+                        }
+                    }
+                    Mode::AllowanceEdit(input) => {
+                        match key.code {
+                            KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Enter => {
+                                if let Ok(amount) = input.parse::<f64>() {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                                            let month = budget.selected_month().to_string();
+                                            budget.set_allowance(&category, amount);
+                                            if let Ok(conn) = Connection::open(&self.db_path) {
+                                                let _ = save_budget_allowance(&conn, &category, &month, amount);
+                                            }
+                                        }
+                                    }
+                                }
+                                self.mode = Mode::Normal;
+                            }
+                            KeyCode::Backspace => {
+                                input.pop();
+                            }
+                            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
                                 input.push(c);
                             }
                             _ => {}
@@ -625,6 +699,10 @@ impl App {
         if let Mode::HeaderEdit(ref input) = self.mode {
             self.render_header_popup(frame, area, input);
         }
+
+        if let Mode::AllowanceEdit(ref input) = self.mode {
+            self.render_allowance_popup(frame, area, input);
+        }
     }
 
     fn render_header_popup(&self, frame: &mut Frame, area: Rect, input: &str) {
@@ -650,6 +728,37 @@ impl App {
         frame.render_widget(block, popup_area);
 
         let input_text = Paragraph::new(format!("= {} =", input))
+            .style(Style::new().bold().fg(Color::Yellow));
+        frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
+    }
+
+    fn render_allowance_popup(&self, frame: &mut Frame, area: Rect, input: &str) {
+        let popup_width = 40.min(area.width.saturating_sub(4));
+        let popup_height = 5;
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let category_name = self.budget_view.as_ref()
+            .and_then(|b| b.selected_category())
+            .unwrap_or("Category");
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(format!(" Set Allowance: {} ", truncate(category_name, 20)))
+            .title_style(Style::new().bold());
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        let input_text = Paragraph::new(input)
             .style(Style::new().bold().fg(Color::Yellow));
         frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
     }
@@ -846,6 +955,8 @@ impl App {
             Cell::from("Income"),
             Cell::from("Spending"),
             Cell::from("Net"),
+            Cell::from("Allowance"),
+            Cell::from("Remaining"),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
@@ -855,6 +966,8 @@ impl App {
                 crate::budget::BudgetItem::Header(name) => {
                     Row::new(vec![
                         Cell::from(format!("= {} =", name)).style(Style::new().bold().fg(Color::Yellow)),
+                        Cell::from(""),
+                        Cell::from(""),
                         Cell::from(""),
                         Cell::from(""),
                         Cell::from(""),
@@ -868,11 +981,29 @@ impl App {
                         Style::new().fg(Color::Green)
                     };
 
+                    let allowance_text = cs.allowance
+                        .map(|a| format!("{:>10.2}", a))
+                        .unwrap_or_else(|| "         -".to_string());
+
+                    let remaining_cell = if let Some(allowance) = cs.allowance {
+                        let remaining = allowance - cs.spending;
+                        let style = if remaining < 0.0 {
+                            Style::new().fg(Color::Red)
+                        } else {
+                            Style::new().fg(Color::Green)
+                        };
+                        Cell::from(format!("{:>10.2}", remaining)).style(style)
+                    } else {
+                        Cell::from("         -")
+                    };
+
                     Row::new(vec![
                         Cell::from(format!("  {}", truncate(&cs.category, 28))),
                         Cell::from(format!("{:>10.2}", cs.income)).style(Style::new().fg(Color::Green)),
                         Cell::from(format!("{:>10.2}", cs.spending)).style(Style::new().fg(Color::Red)),
                         Cell::from(format!("{:>10.2}", net)).style(net_style),
+                        Cell::from(allowance_text),
+                        remaining_cell,
                     ])
                 }
             }
@@ -880,6 +1011,8 @@ impl App {
 
         let widths = [
             Constraint::Min(20),
+            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+            Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
@@ -970,7 +1103,7 @@ impl App {
                         )
                     }
                     ViewMode::Budget => {
-                        " e: accounts | h/l: month | j/k: navigate | J/K: reorder | n: header | x: delete | q: quit".to_string()
+                        " e: accounts | h/l: month | j/k: navigate | J/K: reorder | b: allowance | n: header | x: delete | q: quit".to_string()
                     }
                 }
             }
@@ -979,6 +1112,9 @@ impl App {
             }
             Mode::HeaderEdit(_) => {
                 " Type header name | Enter: add | Esc: cancel".to_string()
+            }
+            Mode::AllowanceEdit(_) => {
+                " Type amount | Enter: save | Esc: cancel".to_string()
             }
         };
 
@@ -994,3 +1130,4 @@ fn truncate(s: &str, max: usize) -> String {
         format!("{}…", s.chars().take(max - 1).collect::<String>())
     }
 }
+
