@@ -1,0 +1,111 @@
+use std::{fs::File, io::BufReader, path::PathBuf};
+
+use color_eyre::Result;
+use directories::ProjectDirs;
+use rusqlite::{Connection, params};
+
+use crate::models::{JsonTransaction, Transaction};
+
+pub fn get_db_path() -> Result<PathBuf> {
+    let proj_dirs = ProjectDirs::from("", "", "shellout")
+        .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
+    let data_dir = proj_dirs.data_dir();
+    std::fs::create_dir_all(data_dir)?;
+    Ok(data_dir.join("transactions.db"))
+}
+
+pub fn init_db(conn: &Connection) -> Result<()> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS transactions (
+            id TEXT PRIMARY KEY,
+            account_name TEXT NOT NULL,
+            date TEXT NOT NULL,
+            description TEXT NOT NULL,
+            category_name TEXT NOT NULL,
+            user_category TEXT,
+            amount REAL NOT NULL,
+            balance REAL NOT NULL,
+            currency TEXT NOT NULL
+        )",
+        [],
+    )?;
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC)",
+        [],
+    )?;
+    conn.execute(
+        "ALTER TABLE transactions ADD COLUMN user_category TEXT",
+        [],
+    ).ok();
+    Ok(())
+}
+
+pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usize)> {
+    let file = File::open(path)?;
+    let reader = BufReader::with_capacity(1024 * 1024, file);
+    let json_transactions: Vec<JsonTransaction> = serde_json::from_reader(reader)?;
+
+    let mut imported = 0;
+    let mut skipped = 0;
+
+    for jt in json_transactions {
+        let t = jt.into_transaction();
+        let result = conn.execute(
+            "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![t.id, t.account_name, t.date, t.description, t.category_name, t.amount, t.balance, t.currency],
+        )?;
+        if result > 0 {
+            imported += 1;
+        } else {
+            skipped += 1;
+        }
+    }
+
+    Ok((imported, skipped))
+}
+
+pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency
+         FROM transactions ORDER BY date DESC, id DESC"
+    )?;
+
+    let transactions = stmt.query_map([], |row| {
+        Ok(Transaction {
+            id: row.get(0)?,
+            account_name: row.get(1)?,
+            date: row.get(2)?,
+            description: row.get(3)?,
+            category_name: row.get(4)?,
+            user_category: row.get(5)?,
+            amount: row.get(6)?,
+            balance: row.get(7)?,
+            currency: row.get(8)?,
+        })
+    })?
+    .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(transactions)
+}
+
+pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT category FROM (
+            SELECT category_name AS category FROM transactions WHERE category_name != ''
+            UNION
+            SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''
+        ) ORDER BY category"
+    )?;
+    let categories = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(categories)
+}
+
+pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
+        params![category, transaction_id],
+    )?;
+    Ok(())
+}
