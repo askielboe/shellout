@@ -1,0 +1,55 @@
+# Shellout
+
+Personal finance transaction viewer and categorizer.
+
+## Quick Reference
+
+```bash
+cargo build --release          # Build
+./target/release/shellout      # Run TUI (view transactions)
+./target/release/shellout import <file.json>  # Import transactions
+```
+
+## Architecture
+
+```
+src/
+  main.rs     # CLI entry point, argument parsing
+  models.rs   # Transaction, JsonTransaction structs
+  db.rs       # SQLite operations (init, import, load, update)
+  picker.rs   # CategoryPicker with fuzzy search
+  app.rs      # TUI App, rendering, event handling
+```
+
+## Data Storage
+
+- Database: `~/Library/Application Support/shellout/transactions.db` (macOS)
+- Schema: `transactions` table with `id`, `account_name`, `date`, `description`, `category_name`, `user_category`, `amount`, `balance`, `currency`
+- Original imported data preserved in `category_name`
+- User edits stored separately in `user_category`
+
+## Key Bindings (TUI)
+
+| Key | Action |
+|-----|--------|
+| `j/k` | Navigate up/down |
+| `d/u` | Half-page down/up |
+| `g/G` | Home/End |
+| `c` | Change category (opens picker) |
+| `q/Esc` | Quit (or close picker) |
+
+## Import Format
+
+Expects JSON array with PascalCase fields:
+```json
+[{"Id": "...", "Date": "...", "Description": "...", "Amount": -50.0, ...}]
+```
+
+IDs from JSON are used as primary keys. If missing, a deterministic hash is generated from date+amount+description+account.
+
+## Development Notes
+
+- Rust 2024 edition
+- Uses ratatui for TUI, rusqlite for database
+- Imports are idempotent (INSERT OR IGNORE on ID)
+- Fuzzy search scores: prefix match > substring > character sequence
