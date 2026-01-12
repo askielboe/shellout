@@ -387,8 +387,6 @@ impl App {
                                 if self.panel_open {
                                     self.panel_open = false;
                                     self.focus = Focus::Transactions;
-                                } else {
-                                    break;
                                 }
                             }
                             KeyCode::Tab | KeyCode::BackTab if self.panel_open => {
