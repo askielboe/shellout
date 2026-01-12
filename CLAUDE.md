@@ -8,6 +8,7 @@ Personal finance transaction viewer and categorizer.
 cargo build --release          # Build
 ./target/release/shellout      # Run TUI (view transactions)
 ./target/release/shellout import <file.json>  # Import transactions
+cargo test                     # Run unit tests
 ```
 
 ## Architecture
@@ -62,3 +63,12 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Account panel shows accounts with most recent balance, supports filtering
 - Archived accounts stored in `archived_accounts` table, shown in separate section
 - Custom account order stored in `account_order` table
+
+## Testing
+
+Unit tests cover core business logic (24 tests):
+
+- **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
+- **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
+
+Tests do not cover TUI rendering or database operations.

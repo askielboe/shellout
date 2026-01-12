@@ -123,3 +123,188 @@ impl CategoryPicker {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_fuzzy_match_empty_query_matches_all() {
+        assert!(fuzzy_match("", "anything"));
+        assert!(fuzzy_match("", ""));
+    }
+
+    #[test]
+    fn test_fuzzy_match_exact_match() {
+        assert!(fuzzy_match("test", "test"));
+        assert!(fuzzy_match("food", "food"));
+    }
+
+    #[test]
+    fn test_fuzzy_match_substring() {
+        assert!(fuzzy_match("foo", "foobar"));
+        assert!(fuzzy_match("bar", "foobar"));
+    }
+
+    #[test]
+    fn test_fuzzy_match_character_sequence() {
+        assert!(fuzzy_match("fb", "foobar"));
+        assert!(fuzzy_match("fob", "foobar"));
+        assert!(fuzzy_match("fbr", "foobar"));
+    }
+
+    #[test]
+    fn test_fuzzy_match_case_insensitive() {
+        assert!(fuzzy_match("FOO", "foobar"));
+        assert!(fuzzy_match("foo", "FOOBAR"));
+        assert!(fuzzy_match("FoO", "FoObAr"));
+    }
+
+    #[test]
+    fn test_fuzzy_match_no_match() {
+        assert!(!fuzzy_match("xyz", "foobar"));
+        assert!(!fuzzy_match("fob", "food"));
+    }
+
+    #[test]
+    fn test_fuzzy_score_prefix_match_highest() {
+        let prefix_score = fuzzy_score("foo", "foobar");
+        let substring_score = fuzzy_score("bar", "foobar");
+        let char_sequence_score = fuzzy_score("fbr", "foobar");
+
+        assert!(prefix_score > substring_score);
+        assert!(substring_score > char_sequence_score);
+    }
+
+    #[test]
+    fn test_fuzzy_score_prefers_shorter_matches() {
+        let short = fuzzy_score("foo", "foo");
+        let long = fuzzy_score("foo", "foobar");
+
+        assert!(short > long);
+    }
+
+    #[test]
+    fn test_category_picker_initialization() {
+        let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
+        let picker = CategoryPicker::new(categories.clone());
+
+        assert_eq!(picker.filtered, categories);
+        assert_eq!(picker.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_category_picker_empty_initialization() {
+        let picker = CategoryPicker::new(vec![]);
+
+        assert!(picker.filtered.is_empty());
+        assert_eq!(picker.list_state.selected(), None);
+    }
+
+    #[test]
+    fn test_category_picker_filter_by_prefix() {
+        let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.input = "fo".into();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered, vec!["Food"]);
+        assert_eq!(picker.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_category_picker_filter_by_fuzzy() {
+        let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.input = "trp".into();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered, vec!["Transport"]);
+    }
+
+    #[test]
+    fn test_category_picker_no_matches() {
+        let categories = vec!["Food".into(), "Transport".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.input = "xyz".into();
+        picker.update_filter();
+
+        assert!(picker.filtered.is_empty());
+        assert_eq!(picker.list_state.selected(), None);
+    }
+
+    #[test]
+    fn test_category_picker_sorting() {
+        let categories = vec!["Foobar".into(), "Food".into(), "Frozen".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.input = "fo".into();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered[0], "Food");
+        assert!(picker.filtered.contains(&"Foobar".to_string()));
+        assert!(picker.filtered.contains(&"Frozen".to_string()));
+    }
+
+    #[test]
+    fn test_category_picker_navigation() {
+        let categories = vec!["A".into(), "B".into(), "C".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        assert_eq!(picker.list_state.selected(), Some(0));
+
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(1));
+
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(2));
+
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(2));
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(1));
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(0));
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_category_picker_selected() {
+        let categories = vec!["Food".into(), "Transport".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        assert_eq!(picker.selected(), Some("Food"));
+
+        picker.next();
+        assert_eq!(picker.selected(), Some("Transport"));
+    }
+
+    #[test]
+    fn test_category_picker_input_or_selected_prefers_selected() {
+        let categories = vec!["Food".into(), "Transport".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.input = "fo".into();
+        picker.update_filter();
+
+        assert_eq!(picker.input_or_selected(), "Food");
+    }
+
+    #[test]
+    fn test_category_picker_input_or_selected_uses_input_when_no_match() {
+        let categories = vec!["Food".into(), "Transport".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.input = "Custom Category".into();
+        picker.update_filter();
+
+        assert_eq!(picker.input_or_selected(), "Custom Category");
+    }
+}

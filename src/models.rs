@@ -73,3 +73,115 @@ impl JsonTransaction {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_display_category_prefers_user_category() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-01-01".into(),
+            description: "test".into(),
+            category_name: "original".into(),
+            user_category: Some("custom".into()),
+            amount: 100.0,
+            balance: 100.0,
+            currency: "DKK".into(),
+        };
+        assert_eq!(transaction.display_category(), "custom");
+    }
+
+    #[test]
+    fn test_display_category_falls_back_to_category_name() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-01-01".into(),
+            description: "test".into(),
+            category_name: "original".into(),
+            user_category: None,
+            amount: 100.0,
+            balance: 100.0,
+            currency: "DKK".into(),
+        };
+        assert_eq!(transaction.display_category(), "original");
+    }
+
+    #[test]
+    fn test_json_transaction_conversion_with_id() {
+        let json_tx = JsonTransaction {
+            id: Some("custom_id".into()),
+            account_name: Some("Checking".into()),
+            date: "2025-01-01T00:00:00".into(),
+            description: Some("Coffee".into()),
+            category_name: Some("Food".into()),
+            amount: -5.0,
+            balance: 100.0,
+            currency: Some("USD".into()),
+        };
+
+        let tx = json_tx.into_transaction();
+        assert_eq!(tx.id, "custom_id");
+        assert_eq!(tx.account_name, "Checking");
+        assert_eq!(tx.description, "Coffee");
+        assert_eq!(tx.currency, "USD");
+    }
+
+    #[test]
+    fn test_json_transaction_generates_id_when_missing() {
+        let json_tx = JsonTransaction {
+            id: None,
+            account_name: Some("Checking".into()),
+            date: "2025-01-01".into(),
+            description: Some("Coffee".into()),
+            category_name: Some("Food".into()),
+            amount: -5.0,
+            balance: 100.0,
+            currency: Some("USD".into()),
+        };
+
+        let tx = json_tx.into_transaction();
+        assert!(tx.id.starts_with("gen_"));
+        assert_eq!(tx.id.len(), 20);
+    }
+
+    #[test]
+    fn test_json_transaction_defaults_currency_to_dkk() {
+        let json_tx = JsonTransaction {
+            id: Some("1".into()),
+            account_name: Some("test".into()),
+            date: "2025-01-01".into(),
+            description: Some("test".into()),
+            category_name: Some("test".into()),
+            amount: 0.0,
+            balance: 0.0,
+            currency: None,
+        };
+
+        let tx = json_tx.into_transaction();
+        assert_eq!(tx.currency, "DKK");
+    }
+
+    #[test]
+    fn test_json_transaction_handles_missing_fields() {
+        let json_tx = JsonTransaction {
+            id: None,
+            account_name: None,
+            date: "2025-01-01".into(),
+            description: None,
+            category_name: None,
+            amount: 0.0,
+            balance: 0.0,
+            currency: None,
+        };
+
+        let tx = json_tx.into_transaction();
+        assert_eq!(tx.account_name, "");
+        assert_eq!(tx.description, "");
+        assert_eq!(tx.category_name, "");
+        assert_eq!(tx.currency, "DKK");
+    }
+}
