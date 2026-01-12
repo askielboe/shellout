@@ -34,6 +34,12 @@ pub struct Transaction {
     pub currency: String,
 }
 
+pub struct Account {
+    pub name: String,
+    pub balance: f64,
+    pub currency: String,
+}
+
 impl Transaction {
     pub fn display_category(&self) -> &str {
         self.user_category.as_deref().unwrap_or(&self.category_name)

@@ -15,10 +15,10 @@ cargo build --release          # Build
 ```
 src/
   main.rs     # CLI entry point, argument parsing
-  models.rs   # Transaction, JsonTransaction structs
+  models.rs   # Transaction, JsonTransaction, Account structs
   db.rs       # SQLite operations (init, import, load, update)
   picker.rs   # CategoryPicker with fuzzy search
-  app.rs      # TUI App, rendering, event handling
+  app.rs      # TUI App, rendering, event handling, account panel
 ```
 
 ## Data Storage
@@ -35,8 +35,11 @@ src/
 | `j/k` | Navigate up/down |
 | `d/u` | Half-page down/up |
 | `g/G` | Home/End |
+| `e` | Toggle account panel |
+| `Tab` | Switch focus between panels |
+| `Enter` | Select account (filters transactions) |
 | `c` | Change category (opens picker) |
-| `q/Esc` | Quit (or close picker) |
+| `q/Esc` | Quit (or close panel/picker) |
 
 ## Import Format
 
@@ -53,3 +56,4 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Uses ratatui for TUI, rusqlite for database
 - Imports are idempotent (INSERT OR IGNORE on ID)
 - Fuzzy search scores: prefix match > substring > character sequence
+- Account panel shows accounts with most recent balance, supports filtering

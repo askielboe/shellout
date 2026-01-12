@@ -4,7 +4,7 @@ use color_eyre::Result;
 use directories::ProjectDirs;
 use rusqlite::{Connection, params};
 
-use crate::models::{JsonTransaction, Transaction};
+use crate::models::{Account, JsonTransaction, Transaction};
 
 pub fn get_db_path() -> Result<PathBuf> {
     let proj_dirs = ProjectDirs::from("", "", "shellout")
@@ -108,4 +108,24 @@ pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &
         params![category, transaction_id],
     )?;
     Ok(())
+}
+
+pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
+    let mut stmt = conn.prepare(
+        "SELECT account_name, balance, currency FROM transactions t1
+         WHERE date = (SELECT MAX(date) FROM transactions t2 WHERE t2.account_name = t1.account_name)
+         GROUP BY account_name
+         ORDER BY account_name"
+    )?;
+
+    let accounts = stmt.query_map([], |row| {
+        Ok(Account {
+            name: row.get(0)?,
+            balance: row.get(1)?,
+            currency: row.get(2)?,
+        })
+    })?
+    .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(accounts)
 }
