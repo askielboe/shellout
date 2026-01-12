@@ -55,7 +55,8 @@ impl App {
     fn load(path: PathBuf) -> Result<Self> {
         let file = File::open(path)?;
         let reader = BufReader::with_capacity(1024 * 1024, file);
-        let transactions: Vec<Transaction> = serde_json::from_reader(reader)?;
+        let mut transactions: Vec<Transaction> = serde_json::from_reader(reader)?;
+        transactions.reverse();
         Ok(Self::new(transactions))
     }
 
