@@ -52,8 +52,10 @@ src/
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down categories |
-| `J/K` | Move category up/down in list (persisted) |
+| `J/K` | Move category/header up/down in list (persisted) |
 | `h/l` | Navigate left/right between months |
+| `n` | Add new header at current position |
+| `x` | Delete selected header |
 | `e` | Toggle account panel |
 | `Esc` | Close panel |
 | `q` | Quit |

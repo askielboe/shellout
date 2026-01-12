@@ -8,12 +8,32 @@ pub struct CategorySum {
     pub spending: f64,
 }
 
+pub enum BudgetItem {
+    Header(String),
+    Category(CategorySum),
+}
+
+
+const HEADER_PREFIX: &str = "=";
+
+pub fn is_header_entry(s: &str) -> bool {
+    s.starts_with(HEADER_PREFIX)
+}
+
+pub fn header_name(s: &str) -> &str {
+    s.strip_prefix(HEADER_PREFIX).unwrap_or(s)
+}
+
+pub fn make_header_entry(name: &str) -> String {
+    format!("{}{}", HEADER_PREFIX, name)
+}
+
 pub struct BudgetView {
     pub months: Vec<String>,
     pub selected_month_idx: usize,
     pub month_scroll_offset: usize,
     pub category_order: Vec<String>,
-    pub category_sums: Vec<CategorySum>,
+    pub items: Vec<BudgetItem>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
 }
@@ -31,21 +51,21 @@ impl BudgetView {
 
         let selected_month_idx = 0;
         let selected_month = months.get(0).map(|s| s.as_str()).unwrap_or("");
-        let category_sums = calculate_category_sums(transactions, selected_month, archived, &category_order);
+        let items = build_budget_items(transactions, selected_month, archived, &category_order);
 
         let mut table_state = TableState::default();
-        if !category_sums.is_empty() {
+        if !items.is_empty() {
             table_state.select(Some(0));
         }
 
-        let len = category_sums.len();
+        let len = items.len();
 
         Self {
             months,
             selected_month_idx,
             month_scroll_offset: 0,
             category_order,
-            category_sums,
+            items,
             table_state,
             scroll_state: ScrollbarState::new(len),
         }
@@ -54,14 +74,14 @@ impl BudgetView {
     pub fn next_month(&mut self, transactions: &[Transaction], archived: &[String]) {
         if self.selected_month_idx + 1 < self.months.len() {
             self.selected_month_idx += 1;
-            self.update_sums(transactions, archived);
+            self.update_items(transactions, archived);
         }
     }
 
     pub fn previous_month(&mut self, transactions: &[Transaction], archived: &[String]) {
         if self.selected_month_idx > 0 {
             self.selected_month_idx -= 1;
-            self.update_sums(transactions, archived);
+            self.update_items(transactions, archived);
         }
     }
 
@@ -80,24 +100,24 @@ impl BudgetView {
         }
     }
 
-    fn update_sums(&mut self, transactions: &[Transaction], archived: &[String]) {
+    fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month();
-        self.category_sums = calculate_category_sums(transactions, month, archived, &self.category_order);
-        self.scroll_state = ScrollbarState::new(self.category_sums.len());
+        self.items = build_budget_items(transactions, month, archived, &self.category_order);
+        self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
-        if !self.category_sums.is_empty() {
-            self.table_state.select(Some(selected.min(self.category_sums.len() - 1)));
+        if !self.items.is_empty() {
+            self.table_state.select(Some(selected.min(self.items.len() - 1)));
         } else {
             self.table_state.select(None);
         }
     }
 
     pub fn next(&mut self) {
-        if self.category_sums.is_empty() {
+        if self.items.is_empty() {
             return;
         }
         let i = match self.table_state.selected() {
-            Some(i) => (i + 1).min(self.category_sums.len() - 1),
+            Some(i) => (i + 1).min(self.items.len() - 1),
             None => 0,
         };
         self.table_state.select(Some(i));
@@ -105,7 +125,7 @@ impl BudgetView {
     }
 
     pub fn previous(&mut self) {
-        if self.category_sums.is_empty() {
+        if self.items.is_empty() {
             return;
         }
         let i = match self.table_state.selected() {
@@ -116,22 +136,29 @@ impl BudgetView {
         self.scroll_state = self.scroll_state.position(i);
     }
 
+    fn order_key_for_item(&self, item: &BudgetItem) -> String {
+        match item {
+            BudgetItem::Header(name) => make_header_entry(name),
+            BudgetItem::Category(sum) => sum.category.clone(),
+        }
+    }
+
     pub fn move_down(&mut self, transactions: &[Transaction], archived: &[String]) {
         let Some(selected) = self.table_state.selected() else { return };
-        if selected + 1 >= self.category_sums.len() {
+        if selected + 1 >= self.items.len() {
             return;
         }
 
         self.ensure_order_complete();
-        let cat = &self.category_sums[selected].category;
-        let next_cat = &self.category_sums[selected + 1].category;
+        let key = self.order_key_for_item(&self.items[selected]);
+        let next_key = self.order_key_for_item(&self.items[selected + 1]);
 
         if let (Some(pos), Some(next_pos)) = (
-            self.category_order.iter().position(|c| c == cat),
-            self.category_order.iter().position(|c| c == next_cat),
+            self.category_order.iter().position(|c| c == &key),
+            self.category_order.iter().position(|c| c == &next_key),
         ) {
             self.category_order.swap(pos, next_pos);
-            self.update_sums(transactions, archived);
+            self.update_items(transactions, archived);
             self.table_state.select(Some(selected + 1));
             self.scroll_state = self.scroll_state.position(selected + 1);
         }
@@ -144,39 +171,82 @@ impl BudgetView {
         }
 
         self.ensure_order_complete();
-        let cat = &self.category_sums[selected].category;
-        let prev_cat = &self.category_sums[selected - 1].category;
+        let key = self.order_key_for_item(&self.items[selected]);
+        let prev_key = self.order_key_for_item(&self.items[selected - 1]);
 
         if let (Some(pos), Some(prev_pos)) = (
-            self.category_order.iter().position(|c| c == cat),
-            self.category_order.iter().position(|c| c == prev_cat),
+            self.category_order.iter().position(|c| c == &key),
+            self.category_order.iter().position(|c| c == &prev_key),
         ) {
             self.category_order.swap(pos, prev_pos);
-            self.update_sums(transactions, archived);
+            self.update_items(transactions, archived);
             self.table_state.select(Some(selected - 1));
             self.scroll_state = self.scroll_state.position(selected - 1);
         }
     }
 
     fn ensure_order_complete(&mut self) {
-        for sum in &self.category_sums {
-            if !self.category_order.contains(&sum.category) {
-                self.category_order.push(sum.category.clone());
+        for item in &self.items {
+            let key = match item {
+                BudgetItem::Header(name) => make_header_entry(name),
+                BudgetItem::Category(sum) => sum.category.clone(),
+            };
+            if !self.category_order.contains(&key) {
+                self.category_order.push(key);
             }
         }
     }
+
+    pub fn add_header(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
+        let header_key = make_header_entry(&name);
+        if self.category_order.contains(&header_key) {
+            return;
+        }
+
+        let insert_pos = self.table_state.selected().unwrap_or(0);
+        self.ensure_order_complete();
+
+        if insert_pos < self.category_order.len() {
+            let item_key = self.order_key_for_item(&self.items[insert_pos]);
+            if let Some(order_pos) = self.category_order.iter().position(|c| c == &item_key) {
+                self.category_order.insert(order_pos, header_key);
+            } else {
+                self.category_order.push(header_key);
+            }
+        } else {
+            self.category_order.push(header_key);
+        }
+
+        self.update_items(transactions, archived);
+    }
+
+    pub fn delete_header(&mut self, transactions: &[Transaction], archived: &[String]) -> bool {
+        let Some(selected) = self.table_state.selected() else { return false };
+        let Some(item) = self.items.get(selected) else { return false };
+
+        if let BudgetItem::Header(name) = item {
+            let key = make_header_entry(name);
+            if let Some(pos) = self.category_order.iter().position(|c| c == &key) {
+                self.category_order.remove(pos);
+                self.update_items(transactions, archived);
+                return true;
+            }
+        }
+        false
+    }
+
 }
 
 fn extract_month(date: &str) -> String {
     date.get(0..7).unwrap_or("").to_string()
 }
 
-fn calculate_category_sums(
+fn build_budget_items(
     transactions: &[Transaction],
     month: &str,
     archived: &[String],
     category_order: &[String],
-) -> Vec<CategorySum> {
+) -> Vec<BudgetItem> {
     use std::collections::{HashMap, HashSet};
 
     let mut all_categories: HashSet<String> = HashSet::new();
@@ -234,7 +304,44 @@ fn calculate_category_sums(
         }
     });
 
-    sums
+    let mut items: Vec<BudgetItem> = Vec::new();
+    let mut used_categories: HashSet<String> = HashSet::new();
+
+    for entry in category_order {
+        if is_header_entry(entry) {
+            items.push(BudgetItem::Header(header_name(entry).to_string()));
+        } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
+            items.push(BudgetItem::Category(CategorySum {
+                category: sum.category.clone(),
+                income: sum.income,
+                spending: sum.spending,
+            }));
+            used_categories.insert(sum.category.clone());
+        }
+    }
+
+    for sum in sums {
+        if !used_categories.contains(&sum.category) {
+            items.push(BudgetItem::Category(sum));
+        }
+    }
+
+    items
+}
+
+fn calculate_category_sums(
+    transactions: &[Transaction],
+    month: &str,
+    archived: &[String],
+    category_order: &[String],
+) -> Vec<CategorySum> {
+    build_budget_items(transactions, month, archived, category_order)
+        .into_iter()
+        .filter_map(|item| match item {
+            BudgetItem::Category(sum) => Some(sum),
+            BudgetItem::Header(_) => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -338,7 +445,7 @@ mod tests {
         assert_eq!(budget.months, vec!["2025-02", "2025-01"]);
         assert_eq!(budget.selected_month_idx, 0);
         assert_eq!(budget.selected_month(), "2025-02");
-        assert_eq!(budget.category_sums.len(), 1);
+        assert_eq!(budget.items.len(), 1);
     }
 
     #[test]
@@ -403,7 +510,7 @@ mod tests {
 
         assert_eq!(budget.months.len(), 0);
         assert_eq!(budget.selected_month(), "");
-        assert_eq!(budget.category_sums.len(), 0);
+        assert_eq!(budget.items.len(), 0);
         assert_eq!(budget.table_state.selected(), None);
     }
 

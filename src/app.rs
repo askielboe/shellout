@@ -19,6 +19,7 @@ use crate::picker::CategoryPicker;
 pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
+    HeaderEdit(String),
 }
 
 pub enum ViewMode {
@@ -526,6 +527,17 @@ impl App {
                             KeyCode::Char('c') if self.focus == Focus::Transactions => {
                                 self.open_category_picker()?;
                             }
+                            KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => {
+                                self.mode = Mode::HeaderEdit(String::new());
+                            }
+                            KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Budget) => {
+                                if let Some(ref mut budget) = self.budget_view {
+                                    if budget.delete_header(&self.all_transactions, &self.archived_account_names) {
+                                        self.category_order = budget.category_order.clone();
+                                        self.save_category_order()?;
+                                    }
+                                }
+                            }
                             _ => {}
                         }
                     }
@@ -542,6 +554,29 @@ impl App {
                             KeyCode::Char(c) => {
                                 picker.input.push(c);
                                 picker.update_filter();
+                            }
+                            _ => {}
+                        }
+                    }
+                    Mode::HeaderEdit(input) => {
+                        match key.code {
+                            KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Enter => {
+                                if !input.is_empty() {
+                                    let name = input.clone();
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.add_header(name, &self.all_transactions, &self.archived_account_names);
+                                        self.category_order = budget.category_order.clone();
+                                        self.save_category_order()?;
+                                    }
+                                }
+                                self.mode = Mode::Normal;
+                            }
+                            KeyCode::Backspace => {
+                                input.pop();
+                            }
+                            KeyCode::Char(c) => {
+                                input.push(c);
                             }
                             _ => {}
                         }
@@ -584,6 +619,37 @@ impl App {
         if matches!(self.mode, Mode::CategoryEdit(_)) {
             self.render_category_popup(frame, area);
         }
+
+        if let Mode::HeaderEdit(ref input) = self.mode {
+            self.render_header_popup(frame, area, input);
+        }
+    }
+
+    fn render_header_popup(&self, frame: &mut Frame, area: Rect, input: &str) {
+        let popup_width = 40.min(area.width.saturating_sub(4));
+        let popup_height = 5;
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" New Header ")
+            .title_style(Style::new().bold());
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        let input_text = Paragraph::new(format!("= {} =", input))
+            .style(Style::new().bold().fg(Color::Yellow));
+        frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
     }
 
     fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
@@ -782,20 +848,32 @@ impl App {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let rows = budget.category_sums.iter().map(|cs| {
-            let net = cs.income - cs.spending;
-            let net_style = if net < 0.0 {
-                Style::new().fg(Color::Red)
-            } else {
-                Style::new().fg(Color::Green)
-            };
+        let rows = budget.items.iter().map(|item| {
+            match item {
+                crate::budget::BudgetItem::Header(name) => {
+                    Row::new(vec![
+                        Cell::from(format!("= {} =", name)).style(Style::new().bold().fg(Color::Yellow)),
+                        Cell::from(""),
+                        Cell::from(""),
+                        Cell::from(""),
+                    ])
+                }
+                crate::budget::BudgetItem::Category(cs) => {
+                    let net = cs.income - cs.spending;
+                    let net_style = if net < 0.0 {
+                        Style::new().fg(Color::Red)
+                    } else {
+                        Style::new().fg(Color::Green)
+                    };
 
-            Row::new(vec![
-                Cell::from(truncate(&cs.category, 30)),
-                Cell::from(format!("{:>10.2}", cs.income)).style(Style::new().fg(Color::Green)),
-                Cell::from(format!("{:>10.2}", cs.spending)).style(Style::new().fg(Color::Red)),
-                Cell::from(format!("{:>10.2}", net)).style(net_style),
-            ])
+                    Row::new(vec![
+                        Cell::from(format!("  {}", truncate(&cs.category, 28))),
+                        Cell::from(format!("{:>10.2}", cs.income)).style(Style::new().fg(Color::Green)),
+                        Cell::from(format!("{:>10.2}", cs.spending)).style(Style::new().fg(Color::Red)),
+                        Cell::from(format!("{:>10.2}", net)).style(net_style),
+                    ])
+                }
+            }
         });
 
         let widths = [
@@ -890,12 +968,15 @@ impl App {
                         )
                     }
                     ViewMode::Budget => {
-                        " e: accounts | h/l: change month | j/k: navigate | J/K: reorder | q: quit".to_string()
+                        " e: accounts | h/l: month | j/k: navigate | J/K: reorder | n: header | x: delete | q: quit".to_string()
                     }
                 }
             }
             Mode::CategoryEdit(_) => {
                 " Type to search | ↑/↓: select | Enter: apply | Esc: cancel".to_string()
+            }
+            Mode::HeaderEdit(_) => {
+                " Type header name | Enter: add | Esc: cancel".to_string()
             }
         };
 
