@@ -1047,8 +1047,14 @@ impl App {
                         Cell::from("         -")
                     };
 
+                    let (category_name, category_style) = if cs.category.is_empty() {
+                        ("Uncategorized", Style::new().fg(Color::Red))
+                    } else {
+                        (cs.category.as_str(), Style::new())
+                    };
+
                     Row::new(vec![
-                        Cell::from(format!("  {}", truncate(&cs.category, 28))),
+                        Cell::from(format!("  {}", truncate(category_name, 28))).style(category_style),
                         Cell::from(format!("{:>10.2}", cs.income)).style(Style::new().fg(Color::Green)),
                         Cell::from(format!("{:>10.2}", cs.spending)).style(Style::new().fg(Color::Red)),
                         Cell::from(format!("{:>10.2}", net)).style(net_style),
@@ -1094,6 +1100,11 @@ impl App {
         let Some(category) = budget.selected_category() else { return };
 
         let border_style = Style::new().fg(Color::Cyan);
+        let (display_name, title_style) = if category.is_empty() {
+            ("Uncategorized", Style::new().bold().fg(Color::Red))
+        } else {
+            (category, Style::new().bold())
+        };
 
         let stats = calculate_category_stats(&self.all_transactions, category, &self.archived_account_names);
 
@@ -1106,8 +1117,8 @@ impl App {
         let stats_block = Block::default()
             .borders(Borders::ALL)
             .border_style(border_style)
-            .title(format!(" {} ", truncate(category, 30)))
-            .title_style(Style::new().bold());
+            .title(format!(" {} ", truncate(display_name, 30)))
+            .title_style(title_style);
 
         let stats_text = vec![
             Line::from(format!(" Avg (all):   {:>10.2}", stats.avg_all_time)),
