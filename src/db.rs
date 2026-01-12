@@ -50,6 +50,13 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS category_order (
+            category_name TEXT PRIMARY KEY,
+            position INTEGER NOT NULL
+        )",
+        [],
+    )?;
     Ok(())
 }
 
@@ -177,6 +184,22 @@ pub fn save_account_order(conn: &Connection, accounts: &[String]) -> Result<()> 
     conn.execute("DELETE FROM account_order", [])?;
     let mut stmt = conn.prepare("INSERT INTO account_order (account_name, position) VALUES (?1, ?2)")?;
     for (i, name) in accounts.iter().enumerate() {
+        stmt.execute(params![name, i as i64])?;
+    }
+    Ok(())
+}
+
+pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT category_name FROM category_order ORDER BY position")?;
+    let order = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(order)
+}
+
+pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
+    conn.execute("DELETE FROM category_order", [])?;
+    let mut stmt = conn.prepare("INSERT INTO category_order (category_name, position) VALUES (?1, ?2)")?;
+    for (i, name) in categories.iter().enumerate() {
         stmt.execute(params![name, i as i64])?;
     }
     Ok(())

@@ -12,13 +12,14 @@ pub struct BudgetView {
     pub months: Vec<String>,
     pub selected_month_idx: usize,
     pub month_scroll_offset: usize,
+    pub category_order: Vec<String>,
     pub category_sums: Vec<CategorySum>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
 }
 
 impl BudgetView {
-    pub fn new(transactions: &[Transaction], archived: &[String]) -> Self {
+    pub fn new(transactions: &[Transaction], archived: &[String], category_order: Vec<String>) -> Self {
         let mut months: Vec<String> = transactions
             .iter()
             .filter(|t| !archived.contains(&t.account_name))
@@ -30,7 +31,7 @@ impl BudgetView {
 
         let selected_month_idx = 0;
         let selected_month = months.get(0).map(|s| s.as_str()).unwrap_or("");
-        let category_sums = calculate_category_sums(transactions, selected_month, archived);
+        let category_sums = calculate_category_sums(transactions, selected_month, archived, &category_order);
 
         let mut table_state = TableState::default();
         if !category_sums.is_empty() {
@@ -43,6 +44,7 @@ impl BudgetView {
             months,
             selected_month_idx,
             month_scroll_offset: 0,
+            category_order,
             category_sums,
             table_state,
             scroll_state: ScrollbarState::new(len),
@@ -52,14 +54,14 @@ impl BudgetView {
     pub fn next_month(&mut self, transactions: &[Transaction], archived: &[String]) {
         if self.selected_month_idx + 1 < self.months.len() {
             self.selected_month_idx += 1;
-            self.update_data(transactions, archived);
+            self.update_sums(transactions, archived);
         }
     }
 
     pub fn previous_month(&mut self, transactions: &[Transaction], archived: &[String]) {
         if self.selected_month_idx > 0 {
             self.selected_month_idx -= 1;
-            self.update_data(transactions, archived);
+            self.update_sums(transactions, archived);
         }
     }
 
@@ -78,12 +80,13 @@ impl BudgetView {
         }
     }
 
-    fn update_data(&mut self, transactions: &[Transaction], archived: &[String]) {
+    fn update_sums(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month();
-        self.category_sums = calculate_category_sums(transactions, month, archived);
+        self.category_sums = calculate_category_sums(transactions, month, archived, &self.category_order);
         self.scroll_state = ScrollbarState::new(self.category_sums.len());
+        let selected = self.table_state.selected().unwrap_or(0);
         if !self.category_sums.is_empty() {
-            self.table_state.select(Some(0));
+            self.table_state.select(Some(selected.min(self.category_sums.len() - 1)));
         } else {
             self.table_state.select(None);
         }
@@ -112,6 +115,56 @@ impl BudgetView {
         self.table_state.select(Some(i));
         self.scroll_state = self.scroll_state.position(i);
     }
+
+    pub fn move_down(&mut self, transactions: &[Transaction], archived: &[String]) {
+        let Some(selected) = self.table_state.selected() else { return };
+        if selected + 1 >= self.category_sums.len() {
+            return;
+        }
+
+        self.ensure_order_complete();
+        let cat = &self.category_sums[selected].category;
+        let next_cat = &self.category_sums[selected + 1].category;
+
+        if let (Some(pos), Some(next_pos)) = (
+            self.category_order.iter().position(|c| c == cat),
+            self.category_order.iter().position(|c| c == next_cat),
+        ) {
+            self.category_order.swap(pos, next_pos);
+            self.update_sums(transactions, archived);
+            self.table_state.select(Some(selected + 1));
+            self.scroll_state = self.scroll_state.position(selected + 1);
+        }
+    }
+
+    pub fn move_up(&mut self, transactions: &[Transaction], archived: &[String]) {
+        let Some(selected) = self.table_state.selected() else { return };
+        if selected == 0 {
+            return;
+        }
+
+        self.ensure_order_complete();
+        let cat = &self.category_sums[selected].category;
+        let prev_cat = &self.category_sums[selected - 1].category;
+
+        if let (Some(pos), Some(prev_pos)) = (
+            self.category_order.iter().position(|c| c == cat),
+            self.category_order.iter().position(|c| c == prev_cat),
+        ) {
+            self.category_order.swap(pos, prev_pos);
+            self.update_sums(transactions, archived);
+            self.table_state.select(Some(selected - 1));
+            self.scroll_state = self.scroll_state.position(selected - 1);
+        }
+    }
+
+    fn ensure_order_complete(&mut self) {
+        for sum in &self.category_sums {
+            if !self.category_order.contains(&sum.category) {
+                self.category_order.push(sum.category.clone());
+            }
+        }
+    }
 }
 
 fn extract_month(date: &str) -> String {
@@ -121,7 +174,8 @@ fn extract_month(date: &str) -> String {
 fn calculate_category_sums(
     transactions: &[Transaction],
     month: &str,
-    archived: &[String]
+    archived: &[String],
+    category_order: &[String],
 ) -> Vec<CategorySum> {
     use std::collections::{HashMap, HashSet};
 
@@ -166,9 +220,18 @@ fn calculate_category_sums(
         .collect();
 
     sums.sort_by(|a, b| {
-        let a_total = a.spending - a.income;
-        let b_total = b.spending - b.income;
-        b_total.partial_cmp(&a_total).unwrap_or(std::cmp::Ordering::Equal)
+        let a_pos = category_order.iter().position(|c| c == &a.category);
+        let b_pos = category_order.iter().position(|c| c == &b.category);
+        match (a_pos, b_pos) {
+            (Some(a_i), Some(b_i)) => a_i.cmp(&b_i),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => {
+                let a_total = a.spending - a.income;
+                let b_total = b.spending - b.income;
+                b_total.partial_cmp(&a_total).unwrap_or(std::cmp::Ordering::Equal)
+            }
+        }
     });
 
     sums
@@ -208,7 +271,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-17", "Salary", 1000.0),
         ];
 
-        let sums = calculate_category_sums(&transactions, "2025-01", &[]);
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
 
         assert_eq!(sums.len(), 2);
 
@@ -228,7 +291,7 @@ mod tests {
             create_test_transaction("Archived", "2025-01-16", "Food", -30.0),
         ];
 
-        let sums = calculate_category_sums(&transactions, "2025-01", &vec!["Archived".to_string()]);
+        let sums = calculate_category_sums(&transactions, "2025-01", &vec!["Archived".to_string()], &[]);
 
         assert_eq!(sums.len(), 1);
         let food = &sums[0];
@@ -242,7 +305,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Food", -30.0),
         ];
 
-        let sums = calculate_category_sums(&transactions, "2025-01", &[]);
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
 
         assert_eq!(sums.len(), 1);
         assert_eq!(sums[0].spending, 50.0);
@@ -256,7 +319,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-17", "Entertainment", -200.0),
         ];
 
-        let sums = calculate_category_sums(&transactions, "2025-01", &[]);
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
 
         assert_eq!(sums[0].category, "Entertainment");
         assert_eq!(sums[1].category, "Food");
@@ -270,7 +333,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Food", -30.0),
         ];
 
-        let budget = BudgetView::new(&transactions, &[]);
+        let budget = BudgetView::new(&transactions, &[], vec![]);
 
         assert_eq!(budget.months, vec!["2025-02", "2025-01"]);
         assert_eq!(budget.selected_month_idx, 0);
@@ -286,7 +349,7 @@ mod tests {
             create_test_transaction("Checking", "2025-03-15", "Food", -20.0),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![]);
 
         assert_eq!(budget.selected_month(), "2025-03");
 
@@ -311,7 +374,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-17", "Entertainment", -20.0),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![]);
 
         assert_eq!(budget.table_state.selected(), Some(0));
 
@@ -336,7 +399,7 @@ mod tests {
 
     #[test]
     fn test_budget_view_empty_transactions() {
-        let budget = BudgetView::new(&[], &[]);
+        let budget = BudgetView::new(&[], &[], vec![]);
 
         assert_eq!(budget.months.len(), 0);
         assert_eq!(budget.selected_month(), "");
@@ -351,7 +414,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Transport", -30.0),
         ];
 
-        let sums = calculate_category_sums(&transactions, "2025-01", &[]);
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
 
         assert_eq!(sums.len(), 2);
         let food = sums.iter().find(|s| s.category == "Food").unwrap();
@@ -359,5 +422,21 @@ mod tests {
         let transport = sums.iter().find(|s| s.category == "Transport").unwrap();
         assert_eq!(transport.spending, 0.0);
         assert_eq!(transport.income, 0.0);
+    }
+
+    #[test]
+    fn test_calculate_category_sums_respects_custom_order() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", -100.0),
+            create_test_transaction("Checking", "2025-01-16", "Transport", -50.0),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", -200.0),
+        ];
+
+        let order = vec!["Transport".to_string(), "Food".to_string()];
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &order);
+
+        assert_eq!(sums[0].category, "Transport");
+        assert_eq!(sums[1].category, "Food");
+        assert_eq!(sums[2].category, "Entertainment");
     }
 }

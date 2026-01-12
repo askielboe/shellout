@@ -12,7 +12,7 @@ use ratatui::{
 use rusqlite::Connection;
 
 use crate::budget::BudgetView;
-use crate::db::{archive_account, load_categories, save_account_order, unarchive_account, update_user_category};
+use crate::db::{archive_account, load_categories, save_account_order, save_category_order, unarchive_account, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
@@ -226,6 +226,7 @@ pub struct App {
     view_mode: ViewMode,
     budget_view: Option<BudgetView>,
     archived_account_names: Vec<String>,
+    category_order: Vec<String>,
     db_path: PathBuf,
     panel_open: bool,
     account_panel: AccountPanel,
@@ -233,7 +234,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, order: Vec<String>, db_path: PathBuf) -> Self {
+    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, account_order: Vec<String>, category_order: Vec<String>, db_path: PathBuf) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
         let mut state = TableState::default();
@@ -250,9 +251,10 @@ impl App {
             view_mode: ViewMode::Transactions,
             budget_view: None,
             archived_account_names: archived_names,
+            category_order,
             db_path,
             panel_open: false,
-            account_panel: AccountPanel::new(accounts, archived, order),
+            account_panel: AccountPanel::new(accounts, archived, account_order),
             focus: Focus::Transactions,
         }
     }
@@ -276,7 +278,7 @@ impl App {
     fn update_filter(&mut self) {
         if self.account_panel.is_budget_selected() {
             self.view_mode = ViewMode::Budget;
-            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names));
+            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names, self.category_order.clone()));
         } else {
             self.view_mode = ViewMode::Transactions;
             self.budget_view = None;
@@ -365,6 +367,12 @@ impl App {
             self.state.select(Some(last));
             self.scroll_state = self.scroll_state.position(last);
         }
+    }
+
+    fn save_category_order(&self) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        save_category_order(&conn, &self.category_order)?;
+        Ok(())
     }
 
     fn open_category_picker(&mut self) -> Result<()> {
@@ -473,13 +481,29 @@ impl App {
                                     }
                                 }
                             }
-                            KeyCode::Char('J') if self.focus == Focus::Accounts => {
-                                self.account_panel.move_down(&self.db_path)?;
-                                self.update_filter();
+                            KeyCode::Char('J') => {
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.move_down(&self.all_transactions, &self.archived_account_names);
+                                        self.category_order = budget.category_order.clone();
+                                        self.save_category_order()?;
+                                    }
+                                } else if self.focus == Focus::Accounts {
+                                    self.account_panel.move_down(&self.db_path)?;
+                                    self.update_filter();
+                                }
                             }
-                            KeyCode::Char('K') if self.focus == Focus::Accounts => {
-                                self.account_panel.move_up(&self.db_path)?;
-                                self.update_filter();
+                            KeyCode::Char('K') => {
+                                if matches!(self.view_mode, ViewMode::Budget) {
+                                    if let Some(ref mut budget) = self.budget_view {
+                                        budget.move_up(&self.all_transactions, &self.archived_account_names);
+                                        self.category_order = budget.category_order.clone();
+                                        self.save_category_order()?;
+                                    }
+                                } else if self.focus == Focus::Accounts {
+                                    self.account_panel.move_up(&self.db_path)?;
+                                    self.update_filter();
+                                }
                             }
                             KeyCode::Enter if self.focus == Focus::Accounts => {
                                 self.focus = Focus::Transactions;
@@ -866,7 +890,7 @@ impl App {
                         )
                     }
                     ViewMode::Budget => {
-                        " e: accounts | h/l: change month | j/k: navigate | q: quit".to_string()
+                        " e: accounts | h/l: change month | j/k: navigate | J/K: reorder | q: quit".to_string()
                     }
                 }
             }

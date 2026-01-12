@@ -52,6 +52,7 @@ src/
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down categories |
+| `J/K` | Move category up/down in list (persisted) |
 | `h/l` | Navigate left/right between months |
 | `e` | Toggle account panel |
 | `Esc` | Close panel |
