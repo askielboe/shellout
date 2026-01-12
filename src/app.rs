@@ -7,17 +7,18 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Text},
-    widgets::{Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Table, TableState},
+    widgets::{Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState},
     DefaultTerminal, Frame,
 };
 use rusqlite::Connection;
 
-use crate::budget::BudgetView;
+use crate::budget::{calculate_category_stats, BudgetView};
 use crate::db::{archive_account, load_budget_allowances, load_categories, save_account_order, save_budget_allowance, save_category_order, unarchive_account, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
 const PANEL_WIDTH: u16 = 30;
+const CATEGORY_PANEL_WIDTH: u16 = 45;
 const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
 
@@ -236,6 +237,8 @@ pub struct App {
     panel_open: bool,
     account_panel: AccountPanel,
     focus: Focus,
+    category_panel_open: bool,
+    category_panel_scroll: usize,
 }
 
 impl App {
@@ -261,6 +264,8 @@ impl App {
             panel_open: false,
             account_panel: AccountPanel::new(accounts, archived, account_order),
             focus: Focus::Transactions,
+            category_panel_open: false,
+            category_panel_scroll: 0,
         }
     }
 
@@ -456,12 +461,14 @@ impl App {
                             KeyCode::Char('q') => break,
                             KeyCode::Char('e') => self.toggle_panel(),
                             KeyCode::Esc => {
-                                if self.panel_open {
+                                if self.category_panel_open {
+                                    self.category_panel_open = false;
+                                } else if self.panel_open {
                                     self.panel_open = false;
                                     self.focus = Focus::Transactions;
                                 }
                             }
-                            KeyCode::Tab | KeyCode::BackTab if self.panel_open && matches!(self.view_mode, ViewMode::Transactions) => {
+                            KeyCode::Tab | KeyCode::BackTab if self.panel_open => {
                                 self.focus = match self.focus {
                                     Focus::Accounts => Focus::Transactions,
                                     Focus::Transactions => Focus::Accounts,
@@ -469,20 +476,30 @@ impl App {
                             }
                             KeyCode::Char('h') | KeyCode::Left => {
                                 if matches!(self.view_mode, ViewMode::Budget) {
-                                    if let Some(ref mut budget) = self.budget_view {
-                                        budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                                    if self.focus == Focus::Transactions && self.panel_open {
+                                        self.focus = Focus::Accounts;
+                                    } else {
+                                        if let Some(ref mut budget) = self.budget_view {
+                                            budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                                        }
+                                        self.reload_budget_allowances();
+                                        self.category_panel_scroll = 0;
                                     }
-                                    self.reload_budget_allowances();
                                 } else if self.panel_open {
                                     self.focus = Focus::Accounts;
                                 }
                             }
                             KeyCode::Char('l') | KeyCode::Right => {
                                 if matches!(self.view_mode, ViewMode::Budget) {
-                                    if let Some(ref mut budget) = self.budget_view {
-                                        budget.next_month(&self.all_transactions, &self.archived_account_names);
+                                    if self.focus == Focus::Accounts {
+                                        self.focus = Focus::Transactions;
+                                    } else {
+                                        if let Some(ref mut budget) = self.budget_view {
+                                            budget.next_month(&self.all_transactions, &self.archived_account_names);
+                                        }
+                                        self.reload_budget_allowances();
+                                        self.category_panel_scroll = 0;
                                     }
-                                    self.reload_budget_allowances();
                                 } else if self.panel_open {
                                     self.focus = Focus::Transactions;
                                 }
@@ -492,6 +509,7 @@ impl App {
                                     if let Some(ref mut budget) = self.budget_view {
                                         budget.next();
                                     }
+                                    self.category_panel_scroll = 0;
                                 } else {
                                     match self.focus {
                                         Focus::Accounts => {
@@ -507,6 +525,7 @@ impl App {
                                     if let Some(ref mut budget) = self.budget_view {
                                         budget.previous();
                                     }
+                                    self.category_panel_scroll = 0;
                                 } else {
                                     match self.focus {
                                         Focus::Accounts => {
@@ -585,6 +604,14 @@ impl App {
                                             .map(|a| format!("{:.2}", a))
                                             .unwrap_or_default();
                                         self.mode = Mode::AllowanceEdit(initial);
+                                    }
+                                }
+                            }
+                            KeyCode::Enter if matches!(self.view_mode, ViewMode::Budget) && self.focus != Focus::Accounts => {
+                                if let Some(ref budget) = self.budget_view {
+                                    if budget.selected_category().is_some() {
+                                        self.category_panel_open = !self.category_panel_open;
+                                        self.category_panel_scroll = 0;
                                     }
                                 }
                             }
@@ -679,13 +706,36 @@ impl App {
                 }
             }
             ViewMode::Budget => {
-                if self.panel_open {
-                    let h_layout = Layout::horizontal([Constraint::Length(PANEL_WIDTH), Constraint::Min(0)])
-                        .split(main_layout[0]);
-                    self.render_account_panel(frame, h_layout[0]);
-                    self.render_budget(frame, h_layout[1]);
-                } else {
-                    self.render_budget(frame, main_layout[0]);
+                match (self.panel_open, self.category_panel_open) {
+                    (true, true) => {
+                        let h_layout = Layout::horizontal([
+                            Constraint::Length(PANEL_WIDTH),
+                            Constraint::Min(0),
+                            Constraint::Length(CATEGORY_PANEL_WIDTH),
+                        ]).split(main_layout[0]);
+                        self.render_account_panel(frame, h_layout[0]);
+                        self.render_budget(frame, h_layout[1]);
+                        self.render_category_panel(frame, h_layout[2]);
+                    }
+                    (true, false) => {
+                        let h_layout = Layout::horizontal([
+                            Constraint::Length(PANEL_WIDTH),
+                            Constraint::Min(0),
+                        ]).split(main_layout[0]);
+                        self.render_account_panel(frame, h_layout[0]);
+                        self.render_budget(frame, h_layout[1]);
+                    }
+                    (false, true) => {
+                        let h_layout = Layout::horizontal([
+                            Constraint::Min(0),
+                            Constraint::Length(CATEGORY_PANEL_WIDTH),
+                        ]).split(main_layout[0]);
+                        self.render_budget(frame, h_layout[0]);
+                        self.render_category_panel(frame, h_layout[1]);
+                    }
+                    (false, false) => {
+                        self.render_budget(frame, main_layout[0]);
+                    }
                 }
             }
         }
@@ -1039,6 +1089,104 @@ impl App {
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut budget.scroll_state);
     }
 
+    fn render_category_panel(&self, frame: &mut Frame, area: Rect) {
+        let Some(ref budget) = self.budget_view else { return };
+        let Some(category) = budget.selected_category() else { return };
+
+        let border_style = Style::new().fg(Color::Cyan);
+
+        let stats = calculate_category_stats(&self.all_transactions, category, &self.archived_account_names);
+
+        let layout = Layout::vertical([
+            Constraint::Length(7),
+            Constraint::Length(5),
+            Constraint::Min(5),
+        ]).split(area);
+
+        let stats_block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" {} ", truncate(category, 30)))
+            .title_style(Style::new().bold());
+
+        let stats_text = vec![
+            Line::from(format!(" Avg (all):   {:>10.2}", stats.avg_all_time)),
+            Line::from(format!(" Avg (12mo):  {:>10.2}", stats.avg_12_months)),
+            Line::from(format!(" Avg (6mo):   {:>10.2}", stats.avg_6_months)),
+            Line::from(format!(" Avg (3mo):   {:>10.2}", stats.avg_3_months)),
+        ];
+        let stats_para = Paragraph::new(stats_text).block(stats_block);
+        frame.render_widget(stats_para, layout[0]);
+
+        let sparkline_block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(" Spending History ")
+            .title_style(Style::new().bold());
+
+        let spending_data: Vec<u64> = stats.monthly_data
+            .iter()
+            .rev()
+            .take(12)
+            .rev()
+            .map(|(_, _, s)| (*s * 100.0) as u64)
+            .collect();
+
+        let sparkline = Sparkline::default()
+            .block(sparkline_block)
+            .data(&spending_data)
+            .style(Style::default().fg(Color::Red));
+        frame.render_widget(sparkline, layout[1]);
+
+        let selected_month = budget.selected_month();
+        let transactions: Vec<&Transaction> = self.all_transactions
+            .iter()
+            .filter(|t| {
+                !self.archived_account_names.contains(&t.account_name)
+                    && t.display_category() == category
+                    && t.date.get(0..7).unwrap_or("") == selected_month
+            })
+            .collect();
+
+        let tx_block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" Transactions ({}) ", selected_month))
+            .title_style(Style::new().bold());
+
+        let tx_inner = tx_block.inner(layout[2]);
+        frame.render_widget(tx_block, layout[2]);
+
+        let visible_height = tx_inner.height as usize;
+        let scroll = self.category_panel_scroll.min(transactions.len().saturating_sub(visible_height));
+
+        let tx_items: Vec<ListItem> = transactions
+            .iter()
+            .skip(scroll)
+            .take(visible_height)
+            .map(|t| {
+                let date = t.date.get(0..10).unwrap_or(&t.date);
+                let amount_style = if t.amount < 0.0 {
+                    Style::new().fg(Color::Red)
+                } else {
+                    Style::new().fg(Color::Green)
+                };
+                let line = Line::from(vec![
+                    ratatui::text::Span::raw(format!("{} ", date)),
+                    ratatui::text::Span::styled(
+                        format!("{:>8.2} ", t.amount),
+                        amount_style
+                    ),
+                    ratatui::text::Span::raw(truncate(&t.description, 20)),
+                ]);
+                ListItem::new(line)
+            })
+            .collect();
+
+        let tx_list = List::new(tx_items);
+        frame.render_widget(tx_list, tx_inner);
+    }
+
     fn render_category_popup(&mut self, frame: &mut Frame, area: Rect) {
         let Mode::CategoryEdit(picker) = &mut self.mode else { return };
 
@@ -1103,7 +1251,7 @@ impl App {
                         )
                     }
                     ViewMode::Budget => {
-                        " e: accounts | h/l: month | j/k: navigate | J/K: reorder | b: allowance | n: header | x: delete | q: quit".to_string()
+                        " e: accounts | h/l: month/panel | j/k: navigate | Enter: details | b: allowance | n: header | q: quit".to_string()
                     }
                 }
             }

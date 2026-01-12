@@ -11,6 +11,87 @@ pub struct CategorySum {
     pub allowance: Option<f64>,
 }
 
+pub struct CategoryStats {
+    pub avg_all_time: f64,
+    pub avg_12_months: f64,
+    pub avg_6_months: f64,
+    pub avg_3_months: f64,
+    pub monthly_data: Vec<(String, f64, f64)>,
+}
+
+pub fn calculate_category_stats(
+    transactions: &[Transaction],
+    category: &str,
+    archived: &[String],
+) -> CategoryStats {
+    use std::collections::BTreeMap;
+
+    let mut monthly: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+
+    for t in transactions {
+        if archived.contains(&t.account_name) {
+            continue;
+        }
+        if t.display_category() != category {
+            continue;
+        }
+
+        let month = extract_month(&t.date);
+        if month.is_empty() {
+            continue;
+        }
+
+        let (income, spending) = monthly.entry(month).or_insert((0.0, 0.0));
+        if t.amount >= 0.0 {
+            *income += t.amount;
+        } else {
+            *spending += t.amount.abs();
+        }
+    }
+
+    let monthly_data: Vec<(String, f64, f64)> = monthly
+        .iter()
+        .map(|(m, (i, s))| (m.clone(), *i, *s))
+        .collect();
+
+    let total_months = monthly_data.len();
+
+    let avg_all_time = if total_months > 0 {
+        monthly_data.iter().map(|(_, _, s)| s).sum::<f64>() / total_months as f64
+    } else {
+        0.0
+    };
+
+    let recent_12: Vec<_> = monthly_data.iter().rev().take(12).collect();
+    let avg_12_months = if !recent_12.is_empty() {
+        recent_12.iter().map(|(_, _, s)| s).sum::<f64>() / recent_12.len() as f64
+    } else {
+        0.0
+    };
+
+    let recent_6: Vec<_> = monthly_data.iter().rev().take(6).collect();
+    let avg_6_months = if !recent_6.is_empty() {
+        recent_6.iter().map(|(_, _, s)| s).sum::<f64>() / recent_6.len() as f64
+    } else {
+        0.0
+    };
+
+    let recent_3: Vec<_> = monthly_data.iter().rev().take(3).collect();
+    let avg_3_months = if !recent_3.is_empty() {
+        recent_3.iter().map(|(_, _, s)| s).sum::<f64>() / recent_3.len() as f64
+    } else {
+        0.0
+    };
+
+    CategoryStats {
+        avg_all_time,
+        avg_12_months,
+        avg_6_months,
+        avg_3_months,
+        monthly_data,
+    }
+}
+
 pub enum BudgetItem {
     Header(String),
     Category(CategorySum),
