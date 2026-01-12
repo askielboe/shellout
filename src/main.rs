@@ -6,8 +6,8 @@ use directories::ProjectDirs;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
-    text::Text,
-    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Table, TableState},
+    text::{Line, Text},
+    widgets::{Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Table, TableState},
     DefaultTerminal, Frame,
 };
 use rusqlite::{Connection, params};
@@ -41,9 +41,16 @@ struct Transaction {
     date: String,
     description: String,
     category_name: String,
+    user_category: Option<String>,
     amount: f64,
     balance: f64,
     currency: String,
+}
+
+impl Transaction {
+    fn display_category(&self) -> &str {
+        self.user_category.as_deref().unwrap_or(&self.category_name)
+    }
 }
 
 impl JsonTransaction {
@@ -65,6 +72,7 @@ impl JsonTransaction {
             date: self.date,
             description: self.description.unwrap_or_default(),
             category_name: self.category_name.unwrap_or_default(),
+            user_category: None,
             amount: self.amount,
             balance: self.balance,
             currency: self.currency.unwrap_or_else(|| "DKK".into()),
@@ -88,6 +96,7 @@ fn init_db(conn: &Connection) -> Result<()> {
             date TEXT NOT NULL,
             description TEXT NOT NULL,
             category_name TEXT NOT NULL,
+            user_category TEXT,
             amount REAL NOT NULL,
             balance REAL NOT NULL,
             currency TEXT NOT NULL
@@ -98,6 +107,10 @@ fn init_db(conn: &Connection) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC)",
         [],
     )?;
+    conn.execute(
+        "ALTER TABLE transactions ADD COLUMN user_category TEXT",
+        [],
+    ).ok();
     Ok(())
 }
 
@@ -128,7 +141,7 @@ fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usiz
 
 fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     let mut stmt = conn.prepare(
-        "SELECT id, account_name, date, description, category_name, amount, balance, currency
+        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency
          FROM transactions ORDER BY date DESC, id DESC"
     )?;
 
@@ -139,9 +152,10 @@ fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
             date: row.get(2)?,
             description: row.get(3)?,
             category_name: row.get(4)?,
-            amount: row.get(5)?,
-            balance: row.get(6)?,
-            currency: row.get(7)?,
+            user_category: row.get(5)?,
+            amount: row.get(6)?,
+            balance: row.get(7)?,
+            currency: row.get(8)?,
         })
     })?
     .collect::<Result<Vec<_>, _>>()?;
@@ -149,14 +163,166 @@ fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     Ok(transactions)
 }
 
+fn load_categories(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT category FROM (
+            SELECT category_name AS category FROM transactions WHERE category_name != ''
+            UNION
+            SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''
+        ) ORDER BY category"
+    )?;
+    let categories = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(categories)
+}
+
+fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
+        params![category, transaction_id],
+    )?;
+    Ok(())
+}
+
+fn fuzzy_match(query: &str, target: &str) -> bool {
+    if query.is_empty() {
+        return true;
+    }
+    let query_lower = query.to_lowercase();
+    let target_lower = target.to_lowercase();
+
+    let mut query_chars = query_lower.chars().peekable();
+    for c in target_lower.chars() {
+        if query_chars.peek() == Some(&c) {
+            query_chars.next();
+        }
+    }
+    query_chars.peek().is_none()
+}
+
+fn fuzzy_score(query: &str, target: &str) -> i32 {
+    if query.is_empty() {
+        return 0;
+    }
+    let query_lower = query.to_lowercase();
+    let target_lower = target.to_lowercase();
+
+    if target_lower.starts_with(&query_lower) {
+        return 1000 - target.len() as i32;
+    }
+    if target_lower.contains(&query_lower) {
+        return 500 - target.len() as i32;
+    }
+
+    let mut score = 0;
+    let mut query_chars = query_lower.chars().peekable();
+    let mut prev_matched = false;
+
+    for c in target_lower.chars() {
+        if query_chars.peek() == Some(&c) {
+            query_chars.next();
+            score += if prev_matched { 20 } else { 10 };
+            prev_matched = true;
+        } else {
+            prev_matched = false;
+        }
+    }
+
+    score - target.len() as i32
+}
+
+#[derive(Default)]
+struct CategoryPicker {
+    input: String,
+    all_categories: Vec<String>,
+    filtered: Vec<String>,
+    list_state: ListState,
+}
+
+impl CategoryPicker {
+    fn new(categories: Vec<String>) -> Self {
+        let filtered = categories.clone();
+        let mut picker = Self {
+            input: String::new(),
+            all_categories: categories,
+            filtered,
+            list_state: ListState::default(),
+        };
+        if !picker.filtered.is_empty() {
+            picker.list_state.select(Some(0));
+        }
+        picker
+    }
+
+    fn update_filter(&mut self) {
+        let mut matches: Vec<_> = self.all_categories
+            .iter()
+            .filter(|cat| fuzzy_match(&self.input, cat))
+            .map(|cat| (cat.clone(), fuzzy_score(&self.input, cat)))
+            .collect();
+
+        matches.sort_by(|a, b| b.1.cmp(&a.1));
+        self.filtered = matches.into_iter().map(|(cat, _)| cat).collect();
+
+        if self.filtered.is_empty() {
+            self.list_state.select(None);
+        } else {
+            self.list_state.select(Some(0));
+        }
+    }
+
+    fn next(&mut self) {
+        if self.filtered.is_empty() {
+            return;
+        }
+        let i = match self.list_state.selected() {
+            Some(i) => (i + 1).min(self.filtered.len() - 1),
+            None => 0,
+        };
+        self.list_state.select(Some(i));
+    }
+
+    fn previous(&mut self) {
+        if self.filtered.is_empty() {
+            return;
+        }
+        let i = match self.list_state.selected() {
+            Some(i) => i.saturating_sub(1),
+            None => 0,
+        };
+        self.list_state.select(Some(i));
+    }
+
+    fn selected(&self) -> Option<&str> {
+        self.list_state.selected()
+            .and_then(|i| self.filtered.get(i))
+            .map(|s| s.as_str())
+    }
+
+    fn input_or_selected(&self) -> &str {
+        if !self.input.is_empty() && (self.filtered.is_empty() || self.list_state.selected().is_none()) {
+            &self.input
+        } else {
+            self.selected().unwrap_or(&self.input)
+        }
+    }
+}
+
+enum Mode {
+    Normal,
+    CategoryEdit(CategoryPicker),
+}
+
 struct App {
     transactions: Vec<Transaction>,
     state: TableState,
     scroll_state: ScrollbarState,
+    mode: Mode,
+    db_path: PathBuf,
 }
 
 impl App {
-    fn new(transactions: Vec<Transaction>) -> Self {
+    fn new(transactions: Vec<Transaction>, db_path: PathBuf) -> Self {
         let len = transactions.len();
         let mut state = TableState::default();
         if !transactions.is_empty() {
@@ -166,7 +332,17 @@ impl App {
             transactions,
             state,
             scroll_state: ScrollbarState::new(len),
+            mode: Mode::Normal,
+            db_path,
         }
+    }
+
+    fn selected_transaction(&self) -> Option<&Transaction> {
+        self.state.selected().and_then(|i| self.transactions.get(i))
+    }
+
+    fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
+        self.state.selected().and_then(|i| self.transactions.get_mut(i))
     }
 
     fn next(&mut self) {
@@ -232,6 +408,28 @@ impl App {
         }
     }
 
+    fn open_category_picker(&mut self) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        let categories = load_categories(&conn)?;
+        self.mode = Mode::CategoryEdit(CategoryPicker::new(categories));
+        Ok(())
+    }
+
+    fn apply_category(&mut self) -> Result<()> {
+        if let Mode::CategoryEdit(ref picker) = self.mode {
+            let new_category = picker.input_or_selected().to_string();
+            if let Some(transaction) = self.selected_transaction() {
+                let conn = Connection::open(&self.db_path)?;
+                update_user_category(&conn, &transaction.id, &new_category)?;
+            }
+            if let Some(transaction) = self.selected_transaction_mut() {
+                transaction.user_category = Some(new_category);
+            }
+        }
+        self.mode = Mode::Normal;
+        Ok(())
+    }
+
     fn run(mut self, mut terminal: DefaultTerminal) -> Result<()> {
         loop {
             terminal.draw(|frame| self.draw(frame))?;
@@ -240,16 +438,39 @@ impl App {
                 if key.kind != KeyEventKind::Press {
                     continue;
                 }
-                let page_size = terminal.size()?.height.saturating_sub(6) as usize;
-                match key.code {
-                    KeyCode::Char('q') | KeyCode::Esc => break,
-                    KeyCode::Char('j') | KeyCode::Down => self.next(),
-                    KeyCode::Char('k') | KeyCode::Up => self.previous(),
-                    KeyCode::Char('d') | KeyCode::PageDown => self.page_down(page_size / 2),
-                    KeyCode::Char('u') | KeyCode::PageUp => self.page_up(page_size / 2),
-                    KeyCode::Char('g') | KeyCode::Home => self.home(),
-                    KeyCode::Char('G') | KeyCode::End => self.end(),
-                    _ => {}
+
+                match &mut self.mode {
+                    Mode::Normal => {
+                        let page_size = terminal.size()?.height.saturating_sub(6) as usize;
+                        match key.code {
+                            KeyCode::Char('q') | KeyCode::Esc => break,
+                            KeyCode::Char('j') | KeyCode::Down => self.next(),
+                            KeyCode::Char('k') | KeyCode::Up => self.previous(),
+                            KeyCode::Char('d') | KeyCode::PageDown => self.page_down(page_size / 2),
+                            KeyCode::Char('u') | KeyCode::PageUp => self.page_up(page_size / 2),
+                            KeyCode::Char('g') | KeyCode::Home => self.home(),
+                            KeyCode::Char('G') | KeyCode::End => self.end(),
+                            KeyCode::Char('c') => self.open_category_picker()?,
+                            _ => {}
+                        }
+                    }
+                    Mode::CategoryEdit(picker) => {
+                        match key.code {
+                            KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Enter => self.apply_category()?,
+                            KeyCode::Down | KeyCode::Tab => picker.next(),
+                            KeyCode::Up | KeyCode::BackTab => picker.previous(),
+                            KeyCode::Backspace => {
+                                picker.input.pop();
+                                picker.update_filter();
+                            }
+                            KeyCode::Char(c) => {
+                                picker.input.push(c);
+                                picker.update_filter();
+                            }
+                            _ => {}
+                        }
+                    }
                 }
             }
         }
@@ -262,6 +483,10 @@ impl App {
 
         self.render_table(frame, layout[0]);
         self.render_footer(frame, layout[1]);
+
+        if matches!(self.mode, Mode::CategoryEdit(_)) {
+            self.render_category_popup(frame, area);
+        }
     }
 
     fn render_table(&mut self, frame: &mut Frame, area: Rect) {
@@ -287,7 +512,7 @@ impl App {
             Row::new(vec![
                 Cell::from(date.to_string()),
                 Cell::from(truncate(&t.description, 40)),
-                Cell::from(truncate(&t.category_name, 20)),
+                Cell::from(truncate(t.display_category(), 20)),
                 Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style),
                 Cell::from(format!("{:>12.2}", t.balance)),
                 Cell::from(truncate(&t.account_name, 20)),
@@ -329,14 +554,73 @@ impl App {
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
     }
 
+    fn render_category_popup(&mut self, frame: &mut Frame, area: Rect) {
+        let Mode::CategoryEdit(picker) = &mut self.mode else { return };
+
+        let popup_width = 50.min(area.width.saturating_sub(4));
+        let popup_height = 15.min(area.height.saturating_sub(4));
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Set Category ")
+            .title_style(Style::new().bold().fg(Color::Cyan));
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        let layout = Layout::vertical([
+            Constraint::Length(3),
+            Constraint::Min(1),
+        ]).split(inner);
+
+        let input_block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Yellow))
+            .title(" Search ");
+
+        let input_text = Paragraph::new(picker.input.as_str())
+            .block(input_block);
+        frame.render_widget(input_text, layout[0]);
+
+        let items: Vec<ListItem> = picker.filtered
+            .iter()
+            .take(popup_height.saturating_sub(5) as usize)
+            .map(|cat| ListItem::new(Line::from(cat.as_str())))
+            .collect();
+
+        let list = List::new(items)
+            .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .highlight_symbol("> ");
+
+        frame.render_stateful_widget(list, layout[1], &mut picker.list_state);
+    }
+
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
-        let selected = self.state.selected().map(|i| i + 1).unwrap_or(0);
-        let total = self.transactions.len();
-        let footer = Text::raw(format!(
-            " {}/{} | j/k: navigate | d/u: page | g/G: home/end | q: quit",
-            selected, total
-        ))
-        .style(Style::new().fg(Color::DarkGray));
+        let footer_text = match &self.mode {
+            Mode::Normal => {
+                let selected = self.state.selected().map(|i| i + 1).unwrap_or(0);
+                let total = self.transactions.len();
+                format!(
+                    " {}/{} | j/k: navigate | d/u: page | g/G: home/end | c: category | q: quit",
+                    selected, total
+                )
+            }
+            Mode::CategoryEdit(_) => {
+                " Type to search | ↑/↓: select | Enter: apply | Esc: cancel".to_string()
+            }
+        };
+
+        let footer = Text::raw(footer_text).style(Style::new().fg(Color::DarkGray));
         frame.render_widget(footer, area);
     }
 }
@@ -379,12 +663,13 @@ fn main() -> Result<()> {
         }
         Some("view") | None => {
             let transactions = load_transactions(&conn)?;
+            drop(conn);
             if transactions.is_empty() {
                 eprintln!("No transactions found. Import some first:");
                 eprintln!("  shellout import <file.json>");
                 return Ok(());
             }
-            let app = App::new(transactions);
+            let app = App::new(transactions, db_path);
             let terminal = ratatui::init();
             let result = app.run(terminal);
             ratatui::restore();
