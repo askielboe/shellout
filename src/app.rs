@@ -16,6 +16,10 @@ use crate::db::{archive_account, load_categories, save_account_order, save_categ
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
+const PANEL_WIDTH: u16 = 30;
+const MONTH_TAB_WIDTH: usize = 10;
+const AMOUNT_COLUMN_WIDTH: u16 = 12;
+
 pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
@@ -98,6 +102,10 @@ impl AccountPanel {
         }
     }
 
+    fn selected_row(&self) -> Option<&AccountRow> {
+        self.list_state.selected().and_then(|i| self.rows.get(i))
+    }
+
     fn is_selectable(&self, idx: usize) -> bool {
         matches!(
             self.rows.get(idx),
@@ -126,7 +134,7 @@ impl AccountPanel {
     }
 
     pub fn selected_account(&self) -> Option<&str> {
-        match self.list_state.selected().and_then(|i| self.rows.get(i)) {
+        match self.selected_row() {
             Some(AccountRow::AllAccounts) => None,
             Some(AccountRow::Active(i)) => Some(&self.active_accounts[*i].name),
             Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
@@ -135,15 +143,11 @@ impl AccountPanel {
     }
 
     pub fn is_budget_selected(&self) -> bool {
-        matches!(
-            self.list_state.selected().and_then(|i| self.rows.get(i)),
-            Some(AccountRow::Budget)
-        )
+        matches!(self.selected_row(), Some(AccountRow::Budget))
     }
 
     pub fn toggle_archive(&mut self, db_path: &PathBuf) -> Result<()> {
-        let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
-        match selected {
+        match self.selected_row().cloned() {
             Some(AccountRow::Active(i)) => {
                 let account = self.active_accounts.remove(i);
                 let conn = Connection::open(db_path)?;
@@ -168,8 +172,7 @@ impl AccountPanel {
     }
 
     pub fn move_down(&mut self, db_path: &PathBuf) -> Result<()> {
-        let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
-        match selected {
+        match self.selected_row().cloned() {
             Some(AccountRow::Active(i)) if i + 1 < self.active_accounts.len() => {
                 self.active_accounts.swap(i, i + 1);
                 self.rebuild_rows();
@@ -188,8 +191,7 @@ impl AccountPanel {
     }
 
     pub fn move_up(&mut self, db_path: &PathBuf) -> Result<()> {
-        let selected = self.list_state.selected().and_then(|i| self.rows.get(i).cloned());
-        match selected {
+        match self.selected_row().cloned() {
             Some(AccountRow::Active(i)) if i > 0 => {
                 self.active_accounts.swap(i, i - 1);
                 self.rebuild_rows();
@@ -594,7 +596,7 @@ impl App {
         match self.view_mode {
             ViewMode::Transactions => {
                 if self.panel_open {
-                    let h_layout = Layout::horizontal([Constraint::Length(30), Constraint::Min(0)])
+                    let h_layout = Layout::horizontal([Constraint::Length(PANEL_WIDTH), Constraint::Min(0)])
                         .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_table(frame, h_layout[1]);
@@ -604,7 +606,7 @@ impl App {
             }
             ViewMode::Budget => {
                 if self.panel_open {
-                    let h_layout = Layout::horizontal([Constraint::Length(30), Constraint::Min(0)])
+                    let h_layout = Layout::horizontal([Constraint::Length(PANEL_WIDTH), Constraint::Min(0)])
                         .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_budget(frame, h_layout[1]);
@@ -796,7 +798,7 @@ impl App {
         ]).split(area);
 
         let available_width = layout[0].width.saturating_sub(2).saturating_sub(10) as usize;
-        let month_width = 10;
+        let month_width = MONTH_TAB_WIDTH;
         let max_visible_months = available_width / month_width;
 
         let total_months = budget.months.len();
@@ -878,9 +880,9 @@ impl App {
 
         let widths = [
             Constraint::Min(20),
-            Constraint::Length(12),
-            Constraint::Length(12),
-            Constraint::Length(12),
+            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+            Constraint::Length(AMOUNT_COLUMN_WIDTH),
         ];
 
         let table = Table::new(rows, widths)

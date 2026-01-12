@@ -203,11 +203,11 @@ impl BudgetView {
             return;
         }
 
-        let insert_pos = self.table_state.selected().unwrap_or(0);
         self.ensure_order_complete();
+        let insert_pos = self.table_state.selected().unwrap_or(0);
 
-        if insert_pos < self.category_order.len() {
-            let item_key = self.order_key_for_item(&self.items[insert_pos]);
+        if let Some(item) = self.items.get(insert_pos) {
+            let item_key = self.order_key_for_item(item);
             if let Some(order_pos) = self.category_order.iter().position(|c| c == &item_key) {
                 self.category_order.insert(order_pos, header_key);
             } else {
@@ -329,6 +329,7 @@ fn build_budget_items(
     items
 }
 
+#[cfg(test)]
 fn calculate_category_sums(
     transactions: &[Transaction],
     month: &str,

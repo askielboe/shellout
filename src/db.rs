@@ -33,10 +33,10 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC)",
         [],
     )?;
-    conn.execute(
+    let _ = conn.execute(
         "ALTER TABLE transactions ADD COLUMN user_category TEXT",
         [],
-    ).ok();
+    ); // Ignore error if column already exists (schema migration)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS archived_accounts (
             account_name TEXT PRIMARY KEY
@@ -173,34 +173,36 @@ pub fn unarchive_account(conn: &Connection, account_name: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn load_account_order(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT account_name FROM account_order ORDER BY position")?;
+fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+    let sql = format!("SELECT {} FROM {} ORDER BY position", column, table);
+    let mut stmt = conn.prepare(&sql)?;
     let order = stmt.query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(order)
+}
+
+fn save_order(conn: &Connection, table: &str, column: &str, items: &[String]) -> Result<()> {
+    conn.execute(&format!("DELETE FROM {}", table), [])?;
+    let sql = format!("INSERT INTO {} ({}, position) VALUES (?1, ?2)", table, column);
+    let mut stmt = conn.prepare(&sql)?;
+    for (i, name) in items.iter().enumerate() {
+        stmt.execute(params![name, i as i64])?;
+    }
+    Ok(())
+}
+
+pub fn load_account_order(conn: &Connection) -> Result<Vec<String>> {
+    load_order(conn, "account_order", "account_name")
 }
 
 pub fn save_account_order(conn: &Connection, accounts: &[String]) -> Result<()> {
-    conn.execute("DELETE FROM account_order", [])?;
-    let mut stmt = conn.prepare("INSERT INTO account_order (account_name, position) VALUES (?1, ?2)")?;
-    for (i, name) in accounts.iter().enumerate() {
-        stmt.execute(params![name, i as i64])?;
-    }
-    Ok(())
+    save_order(conn, "account_order", "account_name", accounts)
 }
 
 pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT category_name FROM category_order ORDER BY position")?;
-    let order = stmt.query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(order)
+    load_order(conn, "category_order", "category_name")
 }
 
 pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
-    conn.execute("DELETE FROM category_order", [])?;
-    let mut stmt = conn.prepare("INSERT INTO category_order (category_name, position) VALUES (?1, ?2)")?;
-    for (i, name) in categories.iter().enumerate() {
-        stmt.execute(params![name, i as i64])?;
-    }
-    Ok(())
+    save_order(conn, "category_order", "category_name", categories)
 }
