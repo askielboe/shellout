@@ -406,10 +406,7 @@ impl App {
                             KeyCode::Char('q') => break,
                             KeyCode::Char('e') => self.toggle_panel(),
                             KeyCode::Esc => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    self.view_mode = ViewMode::Transactions;
-                                    self.budget_view = None;
-                                } else if self.panel_open {
+                                if self.panel_open {
                                     self.panel_open = false;
                                     self.focus = Focus::Transactions;
                                 }
@@ -881,7 +878,7 @@ impl App {
                         )
                     }
                     ViewMode::Budget => {
-                        " e: accounts | h/l: change month | j/k: navigate | Esc: exit budget | q: quit".to_string()
+                        " e: accounts | h/l: change month | j/k: navigate | q: quit".to_string()
                     }
                 }
             }

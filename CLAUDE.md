@@ -54,7 +54,7 @@ src/
 | `j/k` | Navigate up/down categories |
 | `h/l` | Navigate left/right between months |
 | `e` | Toggle account panel |
-| `Esc` | Exit budget view |
+| `Esc` | Close panel |
 | `q` | Quit |
 
 ## Import Format
