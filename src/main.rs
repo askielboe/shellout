@@ -1,13 +1,11 @@
 mod action;
 mod app;
-mod budget;
 mod components;
 mod db;
 mod input;
 mod modals;
 mod models;
 mod picker;
-mod schedule;
 mod state;
 mod tui;
 mod utils;
