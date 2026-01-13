@@ -58,10 +58,20 @@ fn main() -> Result<()> {
                 return Ok(());
             }
             let app = App::new(transactions, accounts, archived, account_order, category_order, hidden_categories, schedules, db_path);
+
+            let panic_hook = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                let _ = execute!(std::io::stdout(), DisableMouseCapture);
+                let _ = ratatui::restore();
+                panic_hook(info);
+            }));
+
             let terminal = ratatui::init();
-            execute!(std::io::stdout(), EnableMouseCapture)?;
-            let result = app.run(terminal);
-            execute!(std::io::stdout(), DisableMouseCapture)?;
+            let result = (|| {
+                execute!(std::io::stdout(), EnableMouseCapture)?;
+                app.run(terminal)
+            })();
+            let _ = execute!(std::io::stdout(), DisableMouseCapture);
             ratatui::restore();
             result?;
         }
