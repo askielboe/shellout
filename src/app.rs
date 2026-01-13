@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use color_eyre::Result;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -702,9 +702,13 @@ impl App {
                 match &mut self.mode {
                     Mode::Normal => {
                         let page_size = term_size.height.saturating_sub(6) as usize;
+                        if key.code == KeyCode::Char('e') && key.modifiers.contains(KeyModifiers::CONTROL) {
+                            self.toggle_panel();
+                            continue;
+                        }
+
                         match key.code {
                             KeyCode::Char('q') => break,
-                            KeyCode::Char('e') => self.toggle_panel(),
                             KeyCode::Esc => {
                                 if self.category_panel_open {
                                     self.category_panel_open = false;
@@ -911,7 +915,7 @@ impl App {
                                     .unwrap_or_default();
                                 self.mode = Mode::ScheduleEdit(ScheduleEditor::new(categories));
                             }
-                            KeyCode::Char('E') if matches!(self.view_mode, ViewMode::Schedule) => {
+                            KeyCode::Char('e') if matches!(self.view_mode, ViewMode::Schedule) => {
                                 if let Some(ref schedule_view) = self.schedule_view {
                                     if let Some(schedule) = schedule_view.selected() {
                                         let categories = Connection::open(&self.db_path)
