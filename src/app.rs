@@ -1690,32 +1690,29 @@ impl App {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let rows = self.visible_transactions().map(|t| {
-            let date = t.date.split('T').next().unwrap_or(&t.date);
-            let amount_style = if t.amount < Decimal::ZERO {
+        let rows: Vec<_> = self.visible_transactions().map(|t| {
+            let amount_style = if t.is_expense() {
                 Style::new().fg(Color::Red)
             } else {
                 Style::new().fg(Color::Green)
             };
 
-            let status_cell = if t.reconciled {
-                Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
-            } else if t.cleared {
-                Cell::from("✓").style(Style::new().fg(Color::Green))
-            } else {
-                Cell::from(" ")
+            let status_cell = match t.status_icon() {
+                "🔒" => Cell::from("🔒").style(Style::new().fg(Color::DarkGray)),
+                "✓" => Cell::from("✓").style(Style::new().fg(Color::Green)),
+                _ => Cell::from(" "),
             };
 
             Row::new(vec![
                 status_cell,
-                Cell::from(date.to_string()),
+                Cell::from(t.display_date().to_string()),
                 Cell::from(truncate(&t.description, 40)),
                 Cell::from(truncate(t.display_category(), 20)),
                 Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style),
                 Cell::from(format!("{:>12.2}", t.balance)),
                 Cell::from(truncate(&t.account_name, 20)),
             ])
-        });
+        }).collect();
 
         let widths = [
             Constraint::Length(2),
@@ -2477,6 +2474,121 @@ fn truncate(s: &str, max: usize) -> String {
         s.to_string()
     } else {
         format!("{}…", s.chars().take(max - 1).collect::<String>())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rust_decimal_macros::dec;
+
+    fn test_transaction(id: &str, account: &str, date: &str, desc: &str, category: &str, amount: Decimal) -> Transaction {
+        Transaction {
+            id: id.into(),
+            account_name: account.into(),
+            date: date.into(),
+            description: desc.into(),
+            category_name: category.into(),
+            user_category: None,
+            amount,
+            balance: dec!(1000),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+        }
+    }
+
+    fn test_account(name: &str, balance: Decimal) -> Account {
+        Account {
+            name: name.into(),
+            balance,
+            currency: "DKK".into(),
+        }
+    }
+
+    #[test]
+    fn test_app_empty_state() {
+        let app = App::new(
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            std::path::PathBuf::from("/tmp/test.db"),
+        );
+
+        assert!(app.filtered_transactions.is_empty());
+        assert!(app.all_transactions.is_empty());
+        assert_eq!(app.state.selected(), None);
+    }
+
+    #[test]
+    fn test_app_with_transactions() {
+        let transactions = vec![
+            test_transaction("1", "Checking", "2025-01-15", "Coffee", "Food", dec!(-5)),
+            test_transaction("2", "Checking", "2025-01-16", "Salary", "Income", dec!(1000)),
+        ];
+        let accounts = vec![test_account("Checking", dec!(995))];
+
+        let app = App::new(
+            transactions,
+            accounts,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            std::path::PathBuf::from("/tmp/test.db"),
+        );
+
+        assert_eq!(app.all_transactions.len(), 2);
+        assert_eq!(app.filtered_transactions.len(), 2);
+        assert_eq!(app.state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_app_selected_transaction() {
+        let transactions = vec![
+            test_transaction("1", "Checking", "2025-01-15", "Coffee", "Food", dec!(-5)),
+            test_transaction("2", "Checking", "2025-01-16", "Lunch", "Food", dec!(-10)),
+        ];
+
+        let app = App::new(
+            transactions,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            std::path::PathBuf::from("/tmp/test.db"),
+        );
+
+        let selected = app.selected_transaction();
+        assert!(selected.is_some());
+        assert_eq!(selected.unwrap().id, "1");
+    }
+
+    #[test]
+    fn test_truncate_short_string() {
+        assert_eq!(truncate("hello", 10), "hello");
+    }
+
+    #[test]
+    fn test_truncate_exact_length() {
+        assert_eq!(truncate("hello", 5), "hello");
+    }
+
+    #[test]
+    fn test_truncate_long_string() {
+        assert_eq!(truncate("hello world", 8), "hello w…");
+    }
+
+    #[test]
+    fn test_truncate_unicode() {
+        assert_eq!(truncate("æøåæøå", 4), "æøå…");
     }
 }
 

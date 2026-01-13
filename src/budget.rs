@@ -12,6 +12,24 @@ pub struct CategorySum {
     pub allowance: Option<Decimal>,
 }
 
+impl CategorySum {
+    pub fn net(&self) -> Decimal {
+        self.income - self.spending
+    }
+
+    pub fn remaining(&self) -> Option<Decimal> {
+        self.allowance.map(|a| a - self.spending)
+    }
+
+    pub fn display_name(&self) -> &str {
+        if self.category.is_empty() {
+            "Uncategorized"
+        } else {
+            &self.category
+        }
+    }
+}
+
 pub struct CategoryStats {
     pub avg_all_time: Decimal,
     pub avg_12_months: Decimal,
@@ -695,5 +713,108 @@ mod tests {
         assert_eq!(sums[0].category, "Transport");
         assert_eq!(sums[1].category, "Food");
         assert_eq!(sums[2].category, "Entertainment");
+    }
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+    use rust_decimal_macros::dec;
+
+    #[test]
+    fn test_category_net_calculation() {
+        let sum = CategorySum {
+            category: "Food".into(),
+            income: Decimal::ZERO,
+            spending: dec!(150),
+            allowance: Some(dec!(200)),
+        };
+
+        assert_eq!(sum.net(), dec!(-150));
+    }
+
+    #[test]
+    fn test_category_net_with_income() {
+        let sum = CategorySum {
+            category: "Salary".into(),
+            income: dec!(1000),
+            spending: Decimal::ZERO,
+            allowance: None,
+        };
+
+        assert_eq!(sum.net(), dec!(1000));
+    }
+
+    #[test]
+    fn test_category_remaining_budget() {
+        let sum = CategorySum {
+            category: "Food".into(),
+            income: Decimal::ZERO,
+            spending: dec!(150),
+            allowance: Some(dec!(200)),
+        };
+
+        assert_eq!(sum.remaining(), Some(dec!(50)));
+    }
+
+    #[test]
+    fn test_category_remaining_over_budget() {
+        let sum = CategorySum {
+            category: "Food".into(),
+            income: Decimal::ZERO,
+            spending: dec!(250),
+            allowance: Some(dec!(200)),
+        };
+
+        assert_eq!(sum.remaining(), Some(dec!(-50)));
+    }
+
+    #[test]
+    fn test_category_remaining_no_allowance() {
+        let sum = CategorySum {
+            category: "Food".into(),
+            income: Decimal::ZERO,
+            spending: dec!(100),
+            allowance: None,
+        };
+
+        assert_eq!(sum.remaining(), None);
+    }
+
+    #[test]
+    fn test_empty_category_displays_uncategorized() {
+        let sum = CategorySum {
+            category: "".into(),
+            income: Decimal::ZERO,
+            spending: dec!(100),
+            allowance: None,
+        };
+
+        assert_eq!(sum.display_name(), "Uncategorized");
+    }
+
+    #[test]
+    fn test_named_category_displays_name() {
+        let sum = CategorySum {
+            category: "Food".into(),
+            income: Decimal::ZERO,
+            spending: dec!(100),
+            allowance: None,
+        };
+
+        assert_eq!(sum.display_name(), "Food");
+    }
+
+    #[test]
+    fn test_category_zero_activity() {
+        let sum = CategorySum {
+            category: "Unused".into(),
+            income: Decimal::ZERO,
+            spending: Decimal::ZERO,
+            allowance: Some(dec!(100)),
+        };
+
+        assert_eq!(sum.net(), Decimal::ZERO);
+        assert_eq!(sum.remaining(), Some(dec!(100)));
     }
 }

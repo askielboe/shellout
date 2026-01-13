@@ -181,6 +181,24 @@ impl Transaction {
     pub fn display_category(&self) -> &str {
         self.user_category.as_deref().unwrap_or(&self.category_name)
     }
+
+    pub fn status_icon(&self) -> &'static str {
+        if self.reconciled {
+            "🔒"
+        } else if self.cleared {
+            "✓"
+        } else {
+            " "
+        }
+    }
+
+    pub fn is_expense(&self) -> bool {
+        self.amount < Decimal::ZERO
+    }
+
+    pub fn display_date(&self) -> &str {
+        self.date.split('T').next().unwrap_or(&self.date)
+    }
 }
 
 impl JsonTransaction {
@@ -457,5 +475,88 @@ mod tests {
             total += dec!(0.01);
         }
         assert_eq!(total, dec!(1.00));
+    }
+}
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+    use rust_decimal_macros::dec;
+
+    fn test_transaction() -> Transaction {
+        Transaction {
+            id: "1".into(),
+            account_name: "Checking".into(),
+            date: "2025-01-15T10:00:00".into(),
+            description: "Coffee Shop".into(),
+            category_name: "Food".into(),
+            user_category: None,
+            amount: dec!(-5.50),
+            balance: dec!(1000),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+        }
+    }
+
+    #[test]
+    fn test_transaction_date_display() {
+        let t = test_transaction();
+        assert_eq!(t.display_date(), "2025-01-15");
+    }
+
+    #[test]
+    fn test_transaction_date_display_no_time() {
+        let mut t = test_transaction();
+        t.date = "2025-01-15".into();
+        assert_eq!(t.display_date(), "2025-01-15");
+    }
+
+    #[test]
+    fn test_cleared_transaction_shows_checkmark() {
+        let mut t = test_transaction();
+        t.cleared = true;
+        assert_eq!(t.status_icon(), "✓");
+    }
+
+    #[test]
+    fn test_reconciled_transaction_shows_lock() {
+        let mut t = test_transaction();
+        t.reconciled = true;
+        assert_eq!(t.status_icon(), "🔒");
+    }
+
+    #[test]
+    fn test_reconciled_takes_precedence_over_cleared() {
+        let mut t = test_transaction();
+        t.cleared = true;
+        t.reconciled = true;
+        assert_eq!(t.status_icon(), "🔒");
+    }
+
+    #[test]
+    fn test_uncleared_transaction_shows_blank() {
+        let t = test_transaction();
+        assert_eq!(t.status_icon(), " ");
+    }
+
+    #[test]
+    fn test_negative_amount_is_expense() {
+        let t = test_transaction();
+        assert!(t.is_expense());
+    }
+
+    #[test]
+    fn test_positive_amount_is_not_expense() {
+        let mut t = test_transaction();
+        t.amount = dec!(100);
+        assert!(!t.is_expense());
+    }
+
+    #[test]
+    fn test_zero_amount_is_not_expense() {
+        let mut t = test_transaction();
+        t.amount = Decimal::ZERO;
+        assert!(!t.is_expense());
     }
 }
