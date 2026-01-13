@@ -10,6 +10,8 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState},
     DefaultTerminal, Frame,
 };
+use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
 use rusqlite::Connection;
 
 use crate::budget::{calculate_category_stats, BudgetView};
@@ -21,8 +23,8 @@ use crate::schedule::ScheduleView;
 pub struct ReconciliationState {
     pub account_name: String,
     pub input: String,
-    pub cleared_balance: f64,
-    pub reconciled_balance: f64,
+    pub cleared_balance: Decimal,
+    pub reconciled_balance: Decimal,
 }
 
 const DEFAULT_PANEL_WIDTH: u16 = 30;
@@ -40,10 +42,10 @@ const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
 
 pub enum AllowanceOption {
-    Avg12Mo(f64),
-    Avg6Mo(f64),
-    Avg3Mo(f64),
-    LastMonth(f64),
+    Avg12Mo(Decimal),
+    Avg6Mo(Decimal),
+    Avg3Mo(Decimal),
+    LastMonth(Decimal),
     Manual,
 }
 
@@ -58,7 +60,7 @@ impl AllowanceOption {
         }
     }
 
-    fn value(&self) -> Option<f64> {
+    fn value(&self) -> Option<Decimal> {
         match self {
             AllowanceOption::Avg12Mo(v) => Some(*v),
             AllowanceOption::Avg6Mo(v) => Some(*v),
@@ -77,7 +79,7 @@ pub struct AllowanceHelper {
 }
 
 impl AllowanceHelper {
-    pub fn new(category: String, avg_12: f64, avg_6: f64, avg_3: f64, last_month: Option<f64>) -> Self {
+    pub fn new(category: String, avg_12: Decimal, avg_6: Decimal, avg_3: Decimal, last_month: Option<Decimal>) -> Self {
         let mut options = vec![
             AllowanceOption::Avg12Mo(avg_12),
             AllowanceOption::Avg6Mo(avg_6),
@@ -107,7 +109,7 @@ impl AllowanceHelper {
         }
     }
 
-    pub fn selected_value(&self) -> Option<f64> {
+    pub fn selected_value(&self) -> Option<Decimal> {
         match &self.options[self.selected] {
             AllowanceOption::Manual => self.manual_input.parse().ok(),
             opt => opt.value(),
@@ -255,14 +257,14 @@ impl ScheduleEditor {
     }
 
     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
-        let amount: f64 = self.amount.parse().ok()?;
+        let amount: Decimal = self.amount.parse().ok()?;
         let id = self.id.clone().unwrap_or_else(|| {
             use std::collections::hash_map::DefaultHasher;
             use std::hash::{Hash, Hasher};
             let mut hasher = DefaultHasher::new();
             self.description.hash(&mut hasher);
             self.next_date.hash(&mut hasher);
-            amount.to_bits().hash(&mut hasher);
+            amount.to_string().hash(&mut hasher);
             chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0).hash(&mut hasher);
             format!("sched_{:016x}", hasher.finish())
         });
@@ -683,7 +685,7 @@ impl App {
         Ok(())
     }
 
-    fn load_allowances_for_month(&self, month: &str) -> HashMap<String, f64> {
+    fn load_allowances_for_month(&self, month: &str) -> HashMap<String, Decimal> {
         Connection::open(&self.db_path)
             .ok()
             .and_then(|conn| load_budget_allowances(&conn, month).ok())
@@ -1358,10 +1360,10 @@ impl App {
                         match key.code {
                             KeyCode::Esc => self.mode = Mode::Normal,
                             KeyCode::Enter => {
-                                if let Ok(statement_balance) = state.input.parse::<f64>() {
+                                if let Ok(statement_balance) = state.input.parse::<Decimal>() {
                                     let expected = state.reconciled_balance + state.cleared_balance;
                                     let diff = (statement_balance - expected).abs();
-                                    if diff < 0.01 {
+                                    if diff < Decimal::new(1, 2) {
                                         self.finish_reconciliation()?;
                                     }
                                 }
@@ -1583,7 +1585,7 @@ impl App {
                     format!("{}{:<12} {}", prefix, opt.label(), input_display)
                 }
                 _ => {
-                    format!("{}{:<12} {:>10.2}", prefix, opt.label(), opt.value().unwrap_or(0.0))
+                    format!("{}{:<12} {:>10.2}", prefix, opt.label(), opt.value().unwrap_or(Decimal::ZERO))
                 }
             };
 
@@ -1631,10 +1633,10 @@ impl App {
         frame.render_widget(block, popup_area);
 
         let expected_balance = state.reconciled_balance + state.cleared_balance;
-        let statement_balance: f64 = state.input.parse().unwrap_or(0.0);
+        let statement_balance: Decimal = state.input.parse().unwrap_or(Decimal::ZERO);
         let difference = statement_balance - expected_balance;
 
-        let diff_style = if difference.abs() < 0.01 {
+        let diff_style = if difference.abs() < Decimal::new(1, 2) {
             Style::new().fg(Color::Green)
         } else {
             Style::new().fg(Color::Red)
@@ -1664,7 +1666,7 @@ impl App {
                 ratatui::text::Span::styled(format!("{:>12.2}", difference), diff_style),
             ]),
             Line::from(""),
-            if difference.abs() < 0.01 {
+            if difference.abs() < Decimal::new(1, 2) {
                 Line::from(ratatui::text::Span::styled(" Press Enter to reconcile", Style::new().fg(Color::Green)))
             } else {
                 Line::from(ratatui::text::Span::styled(" Balances must match to reconcile", Style::new().fg(Color::DarkGray)))
@@ -1764,7 +1766,7 @@ impl App {
 
         let rows = self.visible_transactions().map(|t| {
             let date = t.date.split('T').next().unwrap_or(&t.date);
-            let amount_style = if t.amount < 0.0 {
+            let amount_style = if t.amount < Decimal::ZERO {
                 Style::new().fg(Color::Red)
             } else {
                 Style::new().fg(Color::Green)
@@ -1914,7 +1916,7 @@ impl App {
                 }
                 crate::budget::BudgetItem::Category(cs) => {
                     let net = cs.income - cs.spending;
-                    let net_style = if net < 0.0 {
+                    let net_style = if net < Decimal::ZERO {
                         Style::new().fg(Color::Red)
                     } else {
                         Style::new().fg(Color::Green)
@@ -1926,7 +1928,7 @@ impl App {
 
                     let remaining_cell = if let Some(allowance) = cs.allowance {
                         let remaining = allowance - cs.spending;
-                        let style = if remaining < 0.0 {
+                        let style = if remaining < Decimal::ZERO {
                             Style::new().fg(Color::Red)
                         } else {
                             Style::new().fg(Color::Green)
@@ -2013,7 +2015,7 @@ impl App {
                 Style::new()
             };
 
-            let amount_style = if s.amount < 0.0 {
+            let amount_style = if s.amount < Decimal::ZERO {
                 Style::new().fg(Color::Red)
             } else {
                 Style::new().fg(Color::Green)
@@ -2111,7 +2113,7 @@ impl App {
             .rev()
             .take(12)
             .rev()
-            .map(|(_, _, s)| (*s * 100.0) as u64)
+            .map(|(_, _, s)| (*s * Decimal::from(100)).to_u64().unwrap_or(0))
             .collect();
 
         let sparkline = Sparkline::default()
@@ -2148,7 +2150,7 @@ impl App {
             .take(visible_height)
             .map(|t| {
                 let date = t.date.get(0..10).unwrap_or(&t.date);
-                let amount_style = if t.amount < 0.0 {
+                let amount_style = if t.amount < Decimal::ZERO {
                     Style::new().fg(Color::Red)
                 } else {
                     Style::new().fg(Color::Green)
@@ -2465,7 +2467,7 @@ impl App {
         let items: Vec<ListItem> = matcher.candidates.iter()
             .map(|t| {
                 let date = t.date.get(0..10).unwrap_or(&t.date);
-                let amount_style = if t.amount < 0.0 {
+                let amount_style = if t.amount < Decimal::ZERO {
                     Style::new().fg(Color::Red)
                 } else {
                     Style::new().fg(Color::Green)

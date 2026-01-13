@@ -2,9 +2,19 @@ use std::{collections::HashMap, fs::File, io::BufReader, path::PathBuf};
 
 use color_eyre::Result;
 use directories::ProjectDirs;
+use rust_decimal::Decimal;
+use rust_decimal::prelude::*;
 use rusqlite::{Connection, params};
 
 use crate::models::{Account, JsonTransaction, Recurrence, ScheduledTransaction, Transaction};
+
+fn decimal_from_db(value: f64) -> Decimal {
+    Decimal::from_f64(value).unwrap_or(Decimal::ZERO)
+}
+
+fn decimal_to_db(value: Decimal) -> f64 {
+    value.to_f64().unwrap_or(0.0)
+}
 
 pub fn get_db_path() -> Result<PathBuf> {
     let proj_dirs = ProjectDirs::from("", "", "shellout")
@@ -115,10 +125,12 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
 
     for jt in json_transactions {
         let t = jt.into_transaction();
+        let amount_f64 = decimal_to_db(t.amount);
+        let balance_f64 = decimal_to_db(t.balance);
         let result = conn.execute(
             "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![t.id, t.account_name, t.date, t.description, t.category_name, t.amount, t.balance, t.currency],
+            params![t.id, t.account_name, t.date, t.description, t.category_name, amount_f64, balance_f64, t.currency],
         )?;
         if result > 0 {
             imported += 1;
@@ -144,8 +156,8 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
             description: row.get(3)?,
             category_name: row.get(4)?,
             user_category: row.get(5)?,
-            amount: row.get(6)?,
-            balance: row.get(7)?,
+            amount: decimal_from_db(row.get(6)?),
+            balance: decimal_from_db(row.get(7)?),
             currency: row.get(8)?,
             cleared: row.get::<_, i32>(9)? != 0,
             reconciled: row.get::<_, i32>(10)? != 0,
@@ -188,7 +200,7 @@ pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
     let accounts = stmt.query_map([], |row| {
         Ok(Account {
             name: row.get(0)?,
-            balance: row.get(1)?,
+            balance: decimal_from_db(row.get(1)?),
             currency: row.get(2)?,
         })
     })?
@@ -254,21 +266,21 @@ pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<(
     save_order(conn, "category_order", "category_name", categories)
 }
 
-pub fn load_budget_allowances(conn: &Connection, month: &str) -> Result<HashMap<String, f64>> {
+pub fn load_budget_allowances(conn: &Connection, month: &str) -> Result<HashMap<String, Decimal>> {
     let mut stmt = conn.prepare(
         "SELECT category_name, amount FROM budget_allowances WHERE month = ?1"
     )?;
     let allowances = stmt.query_map(params![month], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
+        Ok((row.get::<_, String>(0)?, decimal_from_db(row.get(1)?)))
     })?
-    .collect::<Result<HashMap<String, f64>, _>>()?;
+    .collect::<Result<HashMap<String, Decimal>, _>>()?;
     Ok(allowances)
 }
 
-pub fn save_budget_allowance(conn: &Connection, category: &str, month: &str, amount: f64) -> Result<()> {
+pub fn save_budget_allowance(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
     conn.execute(
         "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
-        params![category, month, amount],
+        params![category, month, decimal_to_db(amount)],
     )?;
     Ok(())
 }
@@ -310,7 +322,7 @@ pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTra
             id: row.get(0)?,
             description: row.get(1)?,
             category: row.get(2)?,
-            amount: row.get(3)?,
+            amount: decimal_from_db(row.get(3)?),
             currency: row.get(4)?,
             recurrence,
             next_date: row.get(6)?,
@@ -331,7 +343,7 @@ pub fn save_scheduled_transaction(conn: &Connection, schedule: &ScheduledTransac
             schedule.id,
             schedule.description,
             schedule.category,
-            schedule.amount,
+            decimal_to_db(schedule.amount),
             schedule.currency,
             schedule.recurrence.to_db_string(),
             schedule.next_date,
@@ -371,9 +383,10 @@ pub fn get_candidate_transactions(
     conn: &Connection,
     schedule: &ScheduledTransaction,
 ) -> Result<Vec<Transaction>> {
-    let amount_tolerance = (schedule.amount.abs() * 0.1).max(1.0);
-    let min_amount = schedule.amount - amount_tolerance;
-    let max_amount = schedule.amount + amount_tolerance;
+    let amount_f64 = decimal_to_db(schedule.amount);
+    let amount_tolerance = (amount_f64.abs() * 0.1).max(1.0);
+    let min_amount = amount_f64 - amount_tolerance;
+    let max_amount = amount_f64 + amount_tolerance;
 
     let mut stmt = conn.prepare(
         "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.reconciled
@@ -395,8 +408,8 @@ pub fn get_candidate_transactions(
             description: row.get(3)?,
             category_name: row.get(4)?,
             user_category: row.get(5)?,
-            amount: row.get(6)?,
-            balance: row.get(7)?,
+            amount: decimal_from_db(row.get(6)?),
+            balance: decimal_from_db(row.get(7)?),
             currency: row.get(8)?,
             cleared: row.get::<_, i32>(9)? != 0,
             reconciled: row.get::<_, i32>(10)? != 0,
@@ -415,20 +428,20 @@ pub fn set_transaction_cleared(conn: &Connection, transaction_id: &str, cleared:
     Ok(())
 }
 
-pub fn get_cleared_balance(conn: &Connection, account_name: &str) -> Result<f64> {
+pub fn get_cleared_balance(conn: &Connection, account_name: &str) -> Result<Decimal> {
     let mut stmt = conn.prepare(
         "SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE account_name = ?1 AND cleared = 1 AND reconciled = 0"
     )?;
     let balance: f64 = stmt.query_row(params![account_name], |row| row.get(0))?;
-    Ok(balance)
+    Ok(decimal_from_db(balance))
 }
 
-pub fn get_reconciled_balance(conn: &Connection, account_name: &str) -> Result<f64> {
+pub fn get_reconciled_balance(conn: &Connection, account_name: &str) -> Result<Decimal> {
     let mut stmt = conn.prepare(
         "SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE account_name = ?1 AND reconciled = 1"
     )?;
     let balance: f64 = stmt.query_row(params![account_name], |row| row.get(0))?;
-    Ok(balance)
+    Ok(decimal_from_db(balance))
 }
 
 pub fn reconcile_account(conn: &Connection, account_name: &str) -> Result<usize> {

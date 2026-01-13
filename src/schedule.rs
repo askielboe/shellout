@@ -104,8 +104,10 @@ impl ScheduleView {
 mod tests {
     use super::*;
     use crate::models::Recurrence;
+    use rust_decimal::Decimal;
+    use rust_decimal_macros::dec;
 
-    fn create_test_schedule(id: &str, next_date: &str, amount: f64) -> ScheduledTransaction {
+    fn create_test_schedule(id: &str, next_date: &str, amount: Decimal) -> ScheduledTransaction {
         ScheduledTransaction {
             id: id.to_string(),
             description: "Test".to_string(),
@@ -121,8 +123,8 @@ mod tests {
     #[test]
     fn test_schedule_view_initialization() {
         let schedules = vec![
-            create_test_schedule("1", "2025-01-15", -100.0),
-            create_test_schedule("2", "2025-02-15", -200.0),
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
         ];
 
         let view = ScheduleView::new(schedules);
@@ -142,9 +144,9 @@ mod tests {
     #[test]
     fn test_schedule_view_navigation() {
         let schedules = vec![
-            create_test_schedule("1", "2025-01-15", -100.0),
-            create_test_schedule("2", "2025-02-15", -200.0),
-            create_test_schedule("3", "2025-03-15", -300.0),
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
+            create_test_schedule("3", "2025-03-15", dec!(-300)),
         ];
 
         let mut view = ScheduleView::new(schedules);
@@ -173,9 +175,9 @@ mod tests {
     #[test]
     fn test_schedule_view_delete() {
         let schedules = vec![
-            create_test_schedule("1", "2025-01-15", -100.0),
-            create_test_schedule("2", "2025-02-15", -200.0),
-            create_test_schedule("3", "2025-03-15", -300.0),
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
+            create_test_schedule("3", "2025-03-15", dec!(-300)),
         ];
 
         let mut view = ScheduleView::new(schedules);
@@ -192,8 +194,8 @@ mod tests {
     #[test]
     fn test_schedule_view_delete_last() {
         let schedules = vec![
-            create_test_schedule("1", "2025-01-15", -100.0),
-            create_test_schedule("2", "2025-02-15", -200.0),
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
         ];
 
         let mut view = ScheduleView::new(schedules);
@@ -209,12 +211,12 @@ mod tests {
     #[test]
     fn test_schedule_view_add_maintains_order() {
         let schedules = vec![
-            create_test_schedule("1", "2025-01-15", -100.0),
-            create_test_schedule("3", "2025-03-15", -300.0),
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("3", "2025-03-15", dec!(-300)),
         ];
 
         let mut view = ScheduleView::new(schedules);
-        view.add(create_test_schedule("2", "2025-02-15", -200.0));
+        view.add(create_test_schedule("2", "2025-02-15", dec!(-200)));
 
         assert_eq!(view.schedules.len(), 3);
         assert_eq!(view.schedules[0].id, "1");

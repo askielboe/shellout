@@ -1,22 +1,23 @@
 use std::collections::HashMap;
 
 use ratatui::widgets::{ScrollbarState, TableState};
+use rust_decimal::Decimal;
 
 use crate::models::Transaction;
 
 pub struct CategorySum {
     pub category: String,
-    pub income: f64,
-    pub spending: f64,
-    pub allowance: Option<f64>,
+    pub income: Decimal,
+    pub spending: Decimal,
+    pub allowance: Option<Decimal>,
 }
 
 pub struct CategoryStats {
-    pub avg_all_time: f64,
-    pub avg_12_months: f64,
-    pub avg_6_months: f64,
-    pub avg_3_months: f64,
-    pub monthly_data: Vec<(String, f64, f64)>,
+    pub avg_all_time: Decimal,
+    pub avg_12_months: Decimal,
+    pub avg_6_months: Decimal,
+    pub avg_3_months: Decimal,
+    pub monthly_data: Vec<(String, Decimal, Decimal)>,
 }
 
 pub fn calculate_category_stats(
@@ -26,7 +27,7 @@ pub fn calculate_category_stats(
 ) -> CategoryStats {
     use std::collections::BTreeMap;
 
-    let mut monthly: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    let mut monthly: BTreeMap<String, (Decimal, Decimal)> = BTreeMap::new();
 
     for t in transactions {
         if archived.contains(&t.account_name) {
@@ -41,15 +42,15 @@ pub fn calculate_category_stats(
             continue;
         }
 
-        let (income, spending) = monthly.entry(month).or_insert((0.0, 0.0));
-        if t.amount >= 0.0 {
+        let (income, spending) = monthly.entry(month).or_insert((Decimal::ZERO, Decimal::ZERO));
+        if t.amount >= Decimal::ZERO {
             *income += t.amount;
         } else {
             *spending += t.amount.abs();
         }
     }
 
-    let monthly_data: Vec<(String, f64, f64)> = monthly
+    let monthly_data: Vec<(String, Decimal, Decimal)> = monthly
         .iter()
         .map(|(m, (i, s))| (m.clone(), *i, *s))
         .collect();
@@ -57,30 +58,30 @@ pub fn calculate_category_stats(
     let total_months = monthly_data.len();
 
     let avg_all_time = if total_months > 0 {
-        monthly_data.iter().map(|(_, i, s)| s - i).sum::<f64>() / total_months as f64
+        monthly_data.iter().map(|(_, i, s)| *s - *i).sum::<Decimal>() / Decimal::from(total_months)
     } else {
-        0.0
+        Decimal::ZERO
     };
 
     let recent_12: Vec<_> = monthly_data.iter().rev().take(12).collect();
     let avg_12_months = if !recent_12.is_empty() {
-        recent_12.iter().map(|(_, i, s)| s - i).sum::<f64>() / recent_12.len() as f64
+        recent_12.iter().map(|(_, i, s)| *s - *i).sum::<Decimal>() / Decimal::from(recent_12.len())
     } else {
-        0.0
+        Decimal::ZERO
     };
 
     let recent_6: Vec<_> = monthly_data.iter().rev().take(6).collect();
     let avg_6_months = if !recent_6.is_empty() {
-        recent_6.iter().map(|(_, i, s)| s - i).sum::<f64>() / recent_6.len() as f64
+        recent_6.iter().map(|(_, i, s)| *s - *i).sum::<Decimal>() / Decimal::from(recent_6.len())
     } else {
-        0.0
+        Decimal::ZERO
     };
 
     let recent_3: Vec<_> = monthly_data.iter().rev().take(3).collect();
     let avg_3_months = if !recent_3.is_empty() {
-        recent_3.iter().map(|(_, i, s)| s - i).sum::<f64>() / recent_3.len() as f64
+        recent_3.iter().map(|(_, i, s)| *s - *i).sum::<Decimal>() / Decimal::from(recent_3.len())
     } else {
-        0.0
+        Decimal::ZERO
     };
 
     CategoryStats {
@@ -121,11 +122,11 @@ pub struct BudgetView {
     pub items: Vec<BudgetItem>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
-    pub allowances: HashMap<String, f64>,
+    pub allowances: HashMap<String, Decimal>,
 }
 
 impl BudgetView {
-    pub fn new(transactions: &[Transaction], archived: &[String], category_order: Vec<String>, allowances: HashMap<String, f64>, hidden_categories: Vec<String>) -> Self {
+    pub fn new(transactions: &[Transaction], archived: &[String], category_order: Vec<String>, allowances: HashMap<String, Decimal>, hidden_categories: Vec<String>) -> Self {
         let mut months: Vec<String> = transactions
             .iter()
             .filter(|t| !archived.contains(&t.account_name))
@@ -332,7 +333,7 @@ impl BudgetView {
             })
     }
 
-    pub fn set_allowance(&mut self, category: &str, amount: f64) {
+    pub fn set_allowance(&mut self, category: &str, amount: Decimal) {
         self.allowances.insert(category.to_string(), amount);
         for item in &mut self.items {
             if let BudgetItem::Category(cs) = item {
@@ -344,7 +345,7 @@ impl BudgetView {
         }
     }
 
-    pub fn update_allowances(&mut self, allowances: HashMap<String, f64>, transactions: &[Transaction], archived: &[String]) {
+    pub fn update_allowances(&mut self, allowances: HashMap<String, Decimal>, transactions: &[Transaction], archived: &[String]) {
         self.allowances = allowances;
         self.update_items(transactions, archived);
     }
@@ -372,7 +373,7 @@ fn build_budget_items(
     month: &str,
     archived: &[String],
     category_order: &[String],
-    allowances: &HashMap<String, f64>,
+    allowances: &HashMap<String, Decimal>,
     hidden_categories: &[String],
 ) -> Vec<BudgetItem> {
     use std::collections::HashSet;
@@ -385,9 +386,9 @@ fn build_budget_items(
         all_categories.insert(t.display_category().to_string());
     }
 
-    let mut category_map: HashMap<String, (f64, f64)> = HashMap::new();
+    let mut category_map: HashMap<String, (Decimal, Decimal)> = HashMap::new();
     for category in &all_categories {
-        category_map.insert(category.clone(), (0.0, 0.0));
+        category_map.insert(category.clone(), (Decimal::ZERO, Decimal::ZERO));
     }
 
     for t in transactions {
@@ -399,9 +400,9 @@ fn build_budget_items(
         }
 
         let category = t.display_category().to_string();
-        let (income, spending) = category_map.entry(category).or_insert((0.0, 0.0));
+        let (income, spending) = category_map.entry(category).or_insert((Decimal::ZERO, Decimal::ZERO));
 
-        if t.amount >= 0.0 {
+        if t.amount >= Decimal::ZERO {
             *income += t.amount;
         } else {
             *spending += t.amount.abs();
@@ -428,7 +429,7 @@ fn build_budget_items(
             (None, None) => {
                 let a_total = a.spending - a.income;
                 let b_total = b.spending - b.income;
-                b_total.partial_cmp(&a_total).unwrap_or(std::cmp::Ordering::Equal)
+                b_total.cmp(&a_total)
             }
         }
     });
@@ -493,8 +494,9 @@ fn calculate_category_sums(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rust_decimal_macros::dec;
 
-    fn create_test_transaction(account: &str, date: &str, category: &str, amount: f64) -> Transaction {
+    fn create_test_transaction(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction {
         crate::models::Transaction {
             id: "test".to_string(),
             account_name: account.to_string(),
@@ -503,7 +505,7 @@ mod tests {
             category_name: category.to_string(),
             user_category: None,
             amount,
-            balance: 0.0,
+            balance: Decimal::ZERO,
             currency: "DKK".to_string(),
             cleared: false,
             reconciled: false,
@@ -521,9 +523,9 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_income_and_spending() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Checking", "2025-01-16", "Food", -30.0),
-            create_test_transaction("Checking", "2025-01-17", "Salary", 1000.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-16", "Food", dec!(-30)),
+            create_test_transaction("Checking", "2025-01-17", "Salary", dec!(1000)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -531,47 +533,47 @@ mod tests {
         assert_eq!(sums.len(), 2);
 
         let food = sums.iter().find(|s| s.category == "Food").unwrap();
-        assert_eq!(food.income, 0.0);
-        assert_eq!(food.spending, 80.0);
+        assert_eq!(food.income, Decimal::ZERO);
+        assert_eq!(food.spending, dec!(80));
 
         let salary = sums.iter().find(|s| s.category == "Salary").unwrap();
-        assert_eq!(salary.income, 1000.0);
-        assert_eq!(salary.spending, 0.0);
+        assert_eq!(salary.income, dec!(1000));
+        assert_eq!(salary.spending, Decimal::ZERO);
     }
 
     #[test]
     fn test_calculate_category_sums_excludes_archived() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Archived", "2025-01-16", "Food", -30.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Archived", "2025-01-16", "Food", dec!(-30)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &vec!["Archived".to_string()], &[]);
 
         assert_eq!(sums.len(), 1);
         let food = &sums[0];
-        assert_eq!(food.spending, 50.0);
+        assert_eq!(food.spending, dec!(50));
     }
 
     #[test]
     fn test_calculate_category_sums_filters_by_month() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Checking", "2025-02-15", "Food", -30.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
 
         assert_eq!(sums.len(), 1);
-        assert_eq!(sums[0].spending, 50.0);
+        assert_eq!(sums[0].spending, dec!(50));
     }
 
     #[test]
     fn test_calculate_category_sums_sorting() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -100.0),
-            create_test_transaction("Checking", "2025-01-16", "Transport", -50.0),
-            create_test_transaction("Checking", "2025-01-17", "Entertainment", -200.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-200)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -584,8 +586,8 @@ mod tests {
     #[test]
     fn test_budget_view_initialization() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Checking", "2025-02-15", "Food", -30.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
         let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
@@ -599,9 +601,9 @@ mod tests {
     #[test]
     fn test_budget_view_month_navigation() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Checking", "2025-02-15", "Food", -30.0),
-            create_test_transaction("Checking", "2025-03-15", "Food", -20.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+            create_test_transaction("Checking", "2025-03-15", "Food", dec!(-20)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
@@ -624,9 +626,9 @@ mod tests {
     #[test]
     fn test_budget_view_category_navigation() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Checking", "2025-01-16", "Transport", -30.0),
-            create_test_transaction("Checking", "2025-01-17", "Entertainment", -20.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-30)),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-20)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
@@ -665,26 +667,26 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_shows_all_categories() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -50.0),
-            create_test_transaction("Checking", "2025-02-15", "Transport", -30.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Transport", dec!(-30)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
 
         assert_eq!(sums.len(), 2);
         let food = sums.iter().find(|s| s.category == "Food").unwrap();
-        assert_eq!(food.spending, 50.0);
+        assert_eq!(food.spending, dec!(50));
         let transport = sums.iter().find(|s| s.category == "Transport").unwrap();
-        assert_eq!(transport.spending, 0.0);
-        assert_eq!(transport.income, 0.0);
+        assert_eq!(transport.spending, Decimal::ZERO);
+        assert_eq!(transport.income, Decimal::ZERO);
     }
 
     #[test]
     fn test_calculate_category_sums_respects_custom_order() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", -100.0),
-            create_test_transaction("Checking", "2025-01-16", "Transport", -50.0),
-            create_test_transaction("Checking", "2025-01-17", "Entertainment", -200.0),
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-200)),
         ];
 
         let order = vec!["Transport".to_string(), "Food".to_string()];

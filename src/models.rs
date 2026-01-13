@@ -1,10 +1,11 @@
+use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
 
-fn deserialize_nullable_f64<'de, D>(deserializer: D) -> Result<f64, D::Error>
+fn deserialize_nullable_decimal<'de, D>(deserializer: D) -> Result<Decimal, D::Error>
 where
     D: Deserializer<'de>,
 {
-    Option::<f64>::deserialize(deserializer).map(|opt| opt.unwrap_or(0.0))
+    Option::<Decimal>::deserialize(deserializer).map(|opt| opt.unwrap_or(Decimal::ZERO))
 }
 
 #[derive(Deserialize)]
@@ -15,10 +16,10 @@ pub struct JsonTransaction {
     pub date: String,
     pub description: Option<String>,
     pub category_name: Option<String>,
-    #[serde(deserialize_with = "deserialize_nullable_f64")]
-    pub amount: f64,
-    #[serde(deserialize_with = "deserialize_nullable_f64")]
-    pub balance: f64,
+    #[serde(deserialize_with = "deserialize_nullable_decimal")]
+    pub amount: Decimal,
+    #[serde(deserialize_with = "deserialize_nullable_decimal")]
+    pub balance: Decimal,
     pub currency: Option<String>,
 }
 
@@ -29,8 +30,8 @@ pub struct Transaction {
     pub description: String,
     pub category_name: String,
     pub user_category: Option<String>,
-    pub amount: f64,
-    pub balance: f64,
+    pub amount: Decimal,
+    pub balance: Decimal,
     pub currency: String,
     pub cleared: bool,
     pub reconciled: bool,
@@ -38,7 +39,7 @@ pub struct Transaction {
 
 pub struct Account {
     pub name: String,
-    pub balance: f64,
+    pub balance: Decimal,
     pub currency: String,
 }
 
@@ -169,7 +170,7 @@ pub struct ScheduledTransaction {
     pub id: String,
     pub description: String,
     pub category: String,
-    pub amount: f64,
+    pub amount: Decimal,
     pub currency: String,
     pub recurrence: Recurrence,
     pub next_date: String,
@@ -190,7 +191,7 @@ impl JsonTransaction {
         let id = self.id.unwrap_or_else(|| {
             let mut hasher = DefaultHasher::new();
             self.date.hash(&mut hasher);
-            self.amount.to_bits().hash(&mut hasher);
+            self.amount.to_string().hash(&mut hasher);
             self.description.as_deref().unwrap_or("").hash(&mut hasher);
             self.account_name.as_deref().unwrap_or("").hash(&mut hasher);
             format!("gen_{:016x}", hasher.finish())
@@ -215,6 +216,7 @@ impl JsonTransaction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rust_decimal_macros::dec;
 
     #[test]
     fn test_display_category_prefers_user_category() {
@@ -225,8 +227,8 @@ mod tests {
             description: "test".into(),
             category_name: "original".into(),
             user_category: Some("custom".into()),
-            amount: 100.0,
-            balance: 100.0,
+            amount: dec!(100),
+            balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
             reconciled: false,
@@ -243,8 +245,8 @@ mod tests {
             description: "test".into(),
             category_name: "original".into(),
             user_category: None,
-            amount: 100.0,
-            balance: 100.0,
+            amount: dec!(100),
+            balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
             reconciled: false,
@@ -260,8 +262,8 @@ mod tests {
             date: "2025-01-01T00:00:00".into(),
             description: Some("Coffee".into()),
             category_name: Some("Food".into()),
-            amount: -5.0,
-            balance: 100.0,
+            amount: dec!(-5),
+            balance: dec!(100),
             currency: Some("USD".into()),
         };
 
@@ -280,8 +282,8 @@ mod tests {
             date: "2025-01-01".into(),
             description: Some("Coffee".into()),
             category_name: Some("Food".into()),
-            amount: -5.0,
-            balance: 100.0,
+            amount: dec!(-5),
+            balance: dec!(100),
             currency: Some("USD".into()),
         };
 
@@ -298,8 +300,8 @@ mod tests {
             date: "2025-01-01".into(),
             description: Some("test".into()),
             category_name: Some("test".into()),
-            amount: 0.0,
-            balance: 0.0,
+            amount: Decimal::ZERO,
+            balance: Decimal::ZERO,
             currency: None,
         };
 
@@ -315,8 +317,8 @@ mod tests {
             date: "2025-01-01".into(),
             description: None,
             category_name: None,
-            amount: 0.0,
-            balance: 0.0,
+            amount: Decimal::ZERO,
+            balance: Decimal::ZERO,
             currency: None,
         };
 
@@ -425,5 +427,35 @@ mod tests {
         assert_eq!(Recurrence::Quarterly.display(), "Every 3 months");
         assert_eq!(Recurrence::Semiannual.display(), "Every 6 months");
         assert_eq!(Recurrence::Yearly.display(), "Yearly");
+    }
+
+    #[test]
+    fn test_decimal_precision_preserved() {
+        let a = dec!(0.1);
+        let b = dec!(0.2);
+        assert_eq!(a + b, dec!(0.3));
+    }
+
+    #[test]
+    fn test_decimal_large_amounts() {
+        let large = dec!(999999999.99);
+        let small = dec!(0.01);
+        assert_eq!(large + small, dec!(1000000000.00));
+    }
+
+    #[test]
+    fn test_decimal_small_amounts() {
+        let a = dec!(0.01);
+        let b = dec!(0.02);
+        assert_eq!(a + b, dec!(0.03));
+    }
+
+    #[test]
+    fn test_decimal_repeated_addition() {
+        let mut total = Decimal::ZERO;
+        for _ in 0..100 {
+            total += dec!(0.01);
+        }
+        assert_eq!(total, dec!(1.00));
     }
 }
