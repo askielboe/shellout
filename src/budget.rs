@@ -57,28 +57,28 @@ pub fn calculate_category_stats(
     let total_months = monthly_data.len();
 
     let avg_all_time = if total_months > 0 {
-        monthly_data.iter().map(|(_, _, s)| s).sum::<f64>() / total_months as f64
+        monthly_data.iter().map(|(_, i, s)| s - i).sum::<f64>() / total_months as f64
     } else {
         0.0
     };
 
     let recent_12: Vec<_> = monthly_data.iter().rev().take(12).collect();
     let avg_12_months = if !recent_12.is_empty() {
-        recent_12.iter().map(|(_, _, s)| s).sum::<f64>() / recent_12.len() as f64
+        recent_12.iter().map(|(_, i, s)| s - i).sum::<f64>() / recent_12.len() as f64
     } else {
         0.0
     };
 
     let recent_6: Vec<_> = monthly_data.iter().rev().take(6).collect();
     let avg_6_months = if !recent_6.is_empty() {
-        recent_6.iter().map(|(_, _, s)| s).sum::<f64>() / recent_6.len() as f64
+        recent_6.iter().map(|(_, i, s)| s - i).sum::<f64>() / recent_6.len() as f64
     } else {
         0.0
     };
 
     let recent_3: Vec<_> = monthly_data.iter().rev().take(3).collect();
     let avg_3_months = if !recent_3.is_empty() {
-        recent_3.iter().map(|(_, _, s)| s).sum::<f64>() / recent_3.len() as f64
+        recent_3.iter().map(|(_, i, s)| s - i).sum::<f64>() / recent_3.len() as f64
     } else {
         0.0
     };

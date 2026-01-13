@@ -23,11 +23,91 @@ const CATEGORY_PANEL_WIDTH: u16 = 45;
 const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
 
+pub enum AllowanceOption {
+    Avg12Mo(f64),
+    Avg6Mo(f64),
+    Avg3Mo(f64),
+    LastMonth(f64),
+    Manual,
+}
+
+impl AllowanceOption {
+    fn label(&self) -> &'static str {
+        match self {
+            AllowanceOption::Avg12Mo(_) => "Avg (12mo)",
+            AllowanceOption::Avg6Mo(_) => "Avg (6mo)",
+            AllowanceOption::Avg3Mo(_) => "Avg (3mo)",
+            AllowanceOption::LastMonth(_) => "Last month",
+            AllowanceOption::Manual => "Manual",
+        }
+    }
+
+    fn value(&self) -> Option<f64> {
+        match self {
+            AllowanceOption::Avg12Mo(v) => Some(*v),
+            AllowanceOption::Avg6Mo(v) => Some(*v),
+            AllowanceOption::Avg3Mo(v) => Some(*v),
+            AllowanceOption::LastMonth(v) => Some(*v),
+            AllowanceOption::Manual => None,
+        }
+    }
+}
+
+pub struct AllowanceHelper {
+    pub category: String,
+    pub options: Vec<AllowanceOption>,
+    pub selected: usize,
+    pub manual_input: String,
+}
+
+impl AllowanceHelper {
+    pub fn new(category: String, avg_12: f64, avg_6: f64, avg_3: f64, last_month: Option<f64>) -> Self {
+        let mut options = vec![
+            AllowanceOption::Avg12Mo(avg_12),
+            AllowanceOption::Avg6Mo(avg_6),
+            AllowanceOption::Avg3Mo(avg_3),
+        ];
+        if let Some(lm) = last_month {
+            options.push(AllowanceOption::LastMonth(lm));
+        }
+        options.push(AllowanceOption::Manual);
+        Self {
+            category,
+            options,
+            selected: 0,
+            manual_input: String::new(),
+        }
+    }
+
+    pub fn next(&mut self) {
+        if self.selected + 1 < self.options.len() {
+            self.selected += 1;
+        }
+    }
+
+    pub fn previous(&mut self) {
+        if self.selected > 0 {
+            self.selected -= 1;
+        }
+    }
+
+    pub fn selected_value(&self) -> Option<f64> {
+        match &self.options[self.selected] {
+            AllowanceOption::Manual => self.manual_input.parse().ok(),
+            opt => opt.value(),
+        }
+    }
+
+    pub fn is_manual_selected(&self) -> bool {
+        matches!(self.options[self.selected], AllowanceOption::Manual)
+    }
+}
+
 pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
     HeaderEdit(String),
-    AllowanceEdit(String),
+    AllowanceEdit(AllowanceHelper),
     ScheduleEdit(ScheduleEditor),
     ScheduleMatch(TransactionMatcher),
 }
@@ -740,7 +820,7 @@ impl App {
                             KeyCode::Char('G') | KeyCode::End if self.focus == Focus::Transactions => {
                                 self.end();
                             }
-                            KeyCode::Char('c') if self.focus == Focus::Transactions => {
+                            KeyCode::Char('c') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
                                 self.open_category_picker()?;
                             }
                             KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => {
@@ -756,16 +836,21 @@ impl App {
                             }
                             KeyCode::Char('b') if matches!(self.view_mode, ViewMode::Budget) => {
                                 if let Some(ref budget) = self.budget_view {
-                                    if budget.selected_category().is_some() {
-                                        let initial = budget.table_state.selected()
-                                            .and_then(|i| budget.items.get(i))
-                                            .and_then(|item| match item {
-                                                crate::budget::BudgetItem::Category(cs) => cs.allowance,
-                                                _ => None,
-                                            })
-                                            .map(|a| format!("{:.2}", a))
-                                            .unwrap_or_default();
-                                        self.mode = Mode::AllowanceEdit(initial);
+                                    if let Some(category) = budget.selected_category() {
+                                        let stats = calculate_category_stats(
+                                            &self.all_transactions,
+                                            category,
+                                            &self.archived_account_names,
+                                        );
+                                        let last_month_allowance = budget.allowances.get(category).copied();
+                                        let helper = AllowanceHelper::new(
+                                            category.to_string(),
+                                            stats.avg_12_months,
+                                            stats.avg_6_months,
+                                            stats.avg_3_months,
+                                            last_month_allowance,
+                                        );
+                                        self.mode = Mode::AllowanceEdit(helper);
                                     }
                                 }
                             }
@@ -867,28 +952,30 @@ impl App {
                             _ => {}
                         }
                     }
-                    Mode::AllowanceEdit(input) => {
+                    Mode::AllowanceEdit(helper) => {
                         match key.code {
                             KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Down | KeyCode::Char('j') => helper.next(),
+                            KeyCode::Up | KeyCode::Char('k') => helper.previous(),
                             KeyCode::Enter => {
-                                if let Ok(amount) = input.parse::<f64>() {
+                                if let Some(amount) = helper.selected_value() {
                                     if let Some(ref mut budget) = self.budget_view {
-                                        if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                                            let month = budget.selected_month().to_string();
-                                            budget.set_allowance(&category, amount);
-                                            if let Ok(conn) = Connection::open(&self.db_path) {
-                                                let _ = save_budget_allowance(&conn, &category, &month, amount);
-                                            }
+                                        let category = helper.category.clone();
+                                        let month = budget.selected_month().to_string();
+                                        budget.set_allowance(&category, amount);
+                                        if let Ok(conn) = Connection::open(&self.db_path) {
+                                            let _ = save_budget_allowance(&conn, &category, &month, amount);
                                         }
                                     }
                                 }
                                 self.mode = Mode::Normal;
                             }
-                            KeyCode::Backspace => {
-                                input.pop();
+                            KeyCode::Backspace if helper.is_manual_selected() => {
+                                helper.manual_input.pop();
                             }
                             KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
-                                input.push(c);
+                                helper.selected = helper.options.len() - 1;
+                                helper.manual_input.push(c);
                             }
                             _ => {}
                         }
@@ -1082,8 +1169,8 @@ impl App {
             self.render_header_popup(frame, area, input);
         }
 
-        if let Mode::AllowanceEdit(ref input) = self.mode {
-            self.render_allowance_popup(frame, area, input);
+        if let Mode::AllowanceEdit(ref helper) = self.mode {
+            self.render_allowance_popup(frame, area, helper);
         }
 
         if matches!(self.mode, Mode::ScheduleEdit(_)) {
@@ -1122,9 +1209,9 @@ impl App {
         frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
     }
 
-    fn render_allowance_popup(&self, frame: &mut Frame, area: Rect, input: &str) {
-        let popup_width = 40.min(area.width.saturating_sub(4));
-        let popup_height = 5;
+    fn render_allowance_popup(&self, frame: &mut Frame, area: Rect, helper: &AllowanceHelper) {
+        let popup_width = 36.min(area.width.saturating_sub(4));
+        let popup_height = (helper.options.len() as u16 + 3).min(area.height.saturating_sub(4));
 
         let popup_area = Rect {
             x: (area.width - popup_width) / 2,
@@ -1135,22 +1222,53 @@ impl App {
 
         frame.render_widget(Clear, popup_area);
 
-        let category_name = self.budget_view.as_ref()
-            .and_then(|b| b.selected_category())
-            .unwrap_or("Category");
+        let display_name = if helper.category.is_empty() {
+            "Uncategorized"
+        } else {
+            &helper.category
+        };
 
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
-            .title(format!(" Set Allowance: {} ", truncate(category_name, 20)))
+            .title(format!(" {} ", truncate(display_name, 24)))
             .title_style(Style::new().bold());
 
         let inner = block.inner(popup_area);
         frame.render_widget(block, popup_area);
 
-        let input_text = Paragraph::new(input)
-            .style(Style::new().bold().fg(Color::Yellow));
-        frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
+        for (i, opt) in helper.options.iter().enumerate() {
+            let is_selected = i == helper.selected;
+            let prefix = if is_selected { "▶ " } else { "  " };
+
+            let line = match opt {
+                AllowanceOption::Manual => {
+                    let input_display = if helper.manual_input.is_empty() {
+                        "_".to_string()
+                    } else {
+                        format!("{}_", helper.manual_input)
+                    };
+                    format!("{}{:<12} {}", prefix, opt.label(), input_display)
+                }
+                _ => {
+                    format!("{}{:<12} {:>10.2}", prefix, opt.label(), opt.value().unwrap_or(0.0))
+                }
+            };
+
+            let style = if is_selected {
+                Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+            } else {
+                Style::new()
+            };
+
+            let y = inner.y + i as u16;
+            if y < inner.y + inner.height {
+                frame.render_widget(
+                    Paragraph::new(line).style(style),
+                    Rect { x: inner.x, y, width: inner.width, height: 1 },
+                );
+            }
+        }
     }
 
     fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
@@ -1866,7 +1984,7 @@ impl App {
                 " Type header name | Enter: add | Esc: cancel".to_string()
             }
             Mode::AllowanceEdit(_) => {
-                " Type amount | Enter: save | Esc: cancel".to_string()
+                " j/k: select | Enter: apply | Type: manual | Esc: cancel".to_string()
             }
             Mode::ScheduleEdit(_) => {
                 " Tab: next field | Enter: save | Esc: cancel".to_string()
