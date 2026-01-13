@@ -1,5 +1,3 @@
-use color_eyre::Result;
-use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -8,7 +6,6 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::action::Action;
 use crate::state::AppState;
 use crate::utils::truncate;
 
@@ -100,64 +97,6 @@ impl TransactionsView {
 }
 
 impl super::Component for TransactionsView {
-    fn handle_key(&mut self, key: KeyEvent, state: &AppState) -> Action {
-        match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.navigate_down(state.filtered_indices.len());
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.navigate_up();
-                Action::Noop
-            }
-            KeyCode::Char('d') | KeyCode::PageDown => {
-                self.page_down(state.filtered_indices.len(), 10);
-                Action::Noop
-            }
-            KeyCode::Char('u') | KeyCode::PageUp => {
-                self.page_up(10);
-                Action::Noop
-            }
-            KeyCode::Char('g') | KeyCode::Home => {
-                self.home();
-                Action::Noop
-            }
-            KeyCode::Char('G') | KeyCode::End => {
-                self.end(state.filtered_indices.len());
-                Action::Noop
-            }
-            KeyCode::Char('c') => Action::OpenCategoryPicker,
-            KeyCode::Char(' ') => Action::ToggleCleared,
-            KeyCode::Char('R') => Action::OpenReconciliation,
-            _ => Action::Noop,
-        }
-    }
-
-    fn update(&mut self, action: &Action, state: &mut AppState) -> Result<Option<Action>> {
-        match action {
-            Action::NavigateDown => {
-                self.navigate_down(state.filtered_indices.len());
-            }
-            Action::NavigateUp => {
-                self.navigate_up();
-            }
-            Action::PageDown => {
-                self.page_down(state.filtered_indices.len(), 10);
-            }
-            Action::PageUp => {
-                self.page_up(10);
-            }
-            Action::Home => {
-                self.home();
-            }
-            Action::End => {
-                self.end(state.filtered_indices.len());
-            }
-            _ => {}
-        }
-        Ok(None)
-    }
-
     fn render(&self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool) {
         let border_style = if focused {
             Style::new()
@@ -241,9 +180,5 @@ impl super::Component for TransactionsView {
         };
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
-    }
-
-    fn help_text(&self) -> &'static str {
-        "j/k: navigate | c: category | Space: clear"
     }
 }

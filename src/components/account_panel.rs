@@ -1,5 +1,3 @@
-use color_eyre::Result;
-use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style, Stylize},
@@ -8,7 +6,6 @@ use ratatui::{
     Frame,
 };
 
-use crate::action::Action;
 use crate::models::Account;
 use crate::state::AppState;
 use crate::utils::truncate;
@@ -193,49 +190,6 @@ impl AccountPanel {
 }
 
 impl super::Component for AccountPanel {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> Action {
-        match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.next();
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.previous();
-                Action::Noop
-            }
-            KeyCode::Char('J') => {
-                if self.move_down() {
-                    Action::MoveDown
-                } else {
-                    Action::Noop
-                }
-            }
-            KeyCode::Char('K') => {
-                if self.move_up() {
-                    Action::MoveUp
-                } else {
-                    Action::Noop
-                }
-            }
-            KeyCode::Enter => Action::SelectItem,
-            KeyCode::Char('a') => Action::ToggleArchive,
-            _ => Action::Noop,
-        }
-    }
-
-    fn update(&mut self, action: &Action, _state: &mut AppState) -> Result<Option<Action>> {
-        match action {
-            Action::NavigateDown => {
-                self.next();
-            }
-            Action::NavigateUp => {
-                self.previous();
-            }
-            _ => {}
-        }
-        Ok(None)
-    }
-
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
             Style::new().fg(Color::Cyan)
@@ -302,9 +256,5 @@ impl super::Component for AccountPanel {
             .highlight_symbol("> ");
 
         frame.render_stateful_widget(list, area, &mut self.list_state.clone());
-    }
-
-    fn help_text(&self) -> &'static str {
-        "j/k: navigate | a: archive | Enter: select"
     }
 }

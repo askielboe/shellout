@@ -1,5 +1,3 @@
-use color_eyre::Result;
-use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -8,7 +6,6 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::action::Action;
 use crate::models::ScheduledTransaction;
 use crate::state::AppState;
 use crate::utils::truncate;
@@ -112,37 +109,6 @@ impl ScheduleView {
 }
 
 impl super::Component for ScheduleView {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> Action {
-        match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.next();
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.previous();
-                Action::Noop
-            }
-            KeyCode::Char('n') => Action::OpenScheduleEditor,
-            KeyCode::Char('e') => Action::EditSchedule,
-            KeyCode::Char('d') | KeyCode::Char('x') => Action::DeleteSchedule,
-            KeyCode::Char('m') => Action::OpenTransactionMatcher,
-            _ => Action::Noop,
-        }
-    }
-
-    fn update(&mut self, action: &Action, _state: &mut AppState) -> Result<Option<Action>> {
-        match action {
-            Action::NavigateDown => {
-                self.next();
-            }
-            Action::NavigateUp => {
-                self.previous();
-            }
-            _ => {}
-        }
-        Ok(None)
-    }
-
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
             Style::new()
@@ -222,8 +188,129 @@ impl super::Component for ScheduleView {
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
     }
+}
 
-    fn help_text(&self) -> &'static str {
-        "n: new | e: edit | d: delete | m: match"
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::Recurrence;
+    use rust_decimal_macros::dec;
+
+    fn create_test_schedule(id: &str, next_date: &str, amount: Decimal) -> ScheduledTransaction {
+        ScheduledTransaction {
+            id: id.to_string(),
+            description: "Test".to_string(),
+            category: "Test".to_string(),
+            amount,
+            currency: "DKK".to_string(),
+            recurrence: Recurrence::Once,
+            next_date: next_date.to_string(),
+            created_at: "2025-01-01".to_string(),
+        }
+    }
+
+    #[test]
+    fn test_schedule_view_initialization() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
+        ];
+
+        let view = ScheduleView::new(schedules);
+
+        assert_eq!(view.schedules.len(), 2);
+        assert_eq!(view.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_schedule_view_empty() {
+        let view = ScheduleView::new(vec![]);
+
+        assert_eq!(view.schedules.len(), 0);
+        assert_eq!(view.table_state.selected(), None);
+    }
+
+    #[test]
+    fn test_schedule_view_navigation() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
+            create_test_schedule("3", "2025-03-15", dec!(-300)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+
+        assert_eq!(view.table_state.selected(), Some(0));
+
+        view.next();
+        assert_eq!(view.table_state.selected(), Some(1));
+
+        view.next();
+        assert_eq!(view.table_state.selected(), Some(2));
+
+        view.next();
+        assert_eq!(view.table_state.selected(), Some(2));
+
+        view.previous();
+        assert_eq!(view.table_state.selected(), Some(1));
+
+        view.previous();
+        assert_eq!(view.table_state.selected(), Some(0));
+
+        view.previous();
+        assert_eq!(view.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_schedule_view_delete() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
+            create_test_schedule("3", "2025-03-15", dec!(-300)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.next();
+        assert_eq!(view.table_state.selected(), Some(1));
+
+        let deleted_id = view.delete_selected();
+        assert_eq!(deleted_id, Some("2".to_string()));
+        assert_eq!(view.schedules.len(), 2);
+        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.schedules[1].id, "3");
+    }
+
+    #[test]
+    fn test_schedule_view_delete_last() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-02-15", dec!(-200)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.next();
+        assert_eq!(view.table_state.selected(), Some(1));
+
+        let deleted_id = view.delete_selected();
+        assert_eq!(deleted_id, Some("2".to_string()));
+        assert_eq!(view.schedules.len(), 1);
+        assert_eq!(view.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_schedule_view_add_maintains_order() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("3", "2025-03-15", dec!(-300)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.add(create_test_schedule("2", "2025-02-15", dec!(-200)));
+
+        assert_eq!(view.schedules.len(), 3);
+        assert_eq!(view.schedules[0].id, "1");
+        assert_eq!(view.schedules[1].id, "2");
+        assert_eq!(view.schedules[2].id, "3");
+        assert_eq!(view.table_state.selected(), Some(1));
     }
 }

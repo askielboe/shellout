@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 
-use color_eyre::Result;
-use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -11,7 +9,6 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::action::Action;
 use crate::models::Transaction;
 use crate::state::AppState;
 use crate::utils::truncate;
@@ -112,17 +109,6 @@ impl BudgetView {
 
     pub fn selected_month(&self) -> &str {
         self.months.get(self.selected_month_idx).map(|s| s.as_str()).unwrap_or("")
-    }
-
-    pub fn ensure_month_visible(&mut self, visible_count: usize) {
-        if visible_count == 0 {
-            return;
-        }
-        if self.selected_month_idx < self.month_scroll_offset {
-            self.month_scroll_offset = self.selected_month_idx;
-        } else if self.selected_month_idx >= self.month_scroll_offset + visible_count {
-            self.month_scroll_offset = self.selected_month_idx - visible_count + 1;
-        }
     }
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
@@ -408,54 +394,6 @@ fn build_budget_items(
 }
 
 impl super::Component for BudgetView {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> Action {
-        match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.next();
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.previous();
-                Action::Noop
-            }
-            KeyCode::Char('h') | KeyCode::Left => Action::NavigateLeft,
-            KeyCode::Char('l') | KeyCode::Right => Action::NavigateRight,
-            KeyCode::Char('J') => Action::MoveDown,
-            KeyCode::Char('K') => Action::MoveUp,
-            KeyCode::Char('n') => Action::OpenHeaderEditor,
-            KeyCode::Char('x') => Action::DeleteHeader,
-            KeyCode::Char('b') => Action::OpenAllowanceEditor,
-            KeyCode::Char('H') => Action::ToggleHidden,
-            KeyCode::Enter => Action::ToggleCategoryPanel,
-            _ => Action::Noop,
-        }
-    }
-
-    fn update(&mut self, action: &Action, state: &mut AppState) -> Result<Option<Action>> {
-        match action {
-            Action::NavigateDown => {
-                self.next();
-            }
-            Action::NavigateUp => {
-                self.previous();
-            }
-            Action::NavigateLeft => {
-                self.previous_month(&state.all_transactions, &state.archived_account_names);
-            }
-            Action::NavigateRight => {
-                self.next_month(&state.all_transactions, &state.archived_account_names);
-            }
-            Action::MoveDown => {
-                self.move_down(&state.all_transactions, &state.archived_account_names);
-            }
-            Action::MoveUp => {
-                self.move_up(&state.all_transactions, &state.archived_account_names);
-            }
-            _ => {}
-        }
-        Ok(None)
-    }
-
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
             Style::new()
@@ -604,8 +542,227 @@ impl super::Component for BudgetView {
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
     }
+}
 
-    fn help_text(&self) -> &'static str {
-        "h/l: month | j/k: navigate | b: allowance | n: header"
+#[cfg(test)]
+fn calculate_category_sums(
+    transactions: &[Transaction],
+    month: &str,
+    archived: &[String],
+    category_order: &[String],
+) -> Vec<CategorySum> {
+    build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[])
+        .into_iter()
+        .filter_map(|item| match item {
+            BudgetItem::Category(sum) => Some(sum),
+            BudgetItem::Header(_) => None,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rust_decimal_macros::dec;
+
+    fn create_test_transaction(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction {
+        Transaction {
+            id: "test".to_string(),
+            account_name: account.to_string(),
+            date: date.to_string(),
+            description: "test".to_string(),
+            category_name: category.to_string(),
+            user_category: None,
+            amount,
+            balance: Decimal::ZERO,
+            currency: "DKK".to_string(),
+            cleared: false,
+            reconciled: false,
+        }
+    }
+
+    #[test]
+    fn test_extract_month() {
+        assert_eq!(extract_month("2025-01-15"), "2025-01");
+        assert_eq!(extract_month("2024-12-31T23:59:59"), "2024-12");
+        assert_eq!(extract_month("2025"), "");
+        assert_eq!(extract_month(""), "");
+    }
+
+    #[test]
+    fn test_calculate_category_sums_income_and_spending() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-16", "Food", dec!(-30)),
+            create_test_transaction("Checking", "2025-01-17", "Salary", dec!(1000)),
+        ];
+
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
+
+        assert_eq!(sums.len(), 2);
+
+        let food = sums.iter().find(|s| s.category == "Food").unwrap();
+        assert_eq!(food.income, Decimal::ZERO);
+        assert_eq!(food.spending, dec!(80));
+
+        let salary = sums.iter().find(|s| s.category == "Salary").unwrap();
+        assert_eq!(salary.income, dec!(1000));
+        assert_eq!(salary.spending, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_calculate_category_sums_excludes_archived() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Archived", "2025-01-16", "Food", dec!(-30)),
+        ];
+
+        let sums = calculate_category_sums(&transactions, "2025-01", &vec!["Archived".to_string()], &[]);
+
+        assert_eq!(sums.len(), 1);
+        let food = &sums[0];
+        assert_eq!(food.spending, dec!(50));
+    }
+
+    #[test]
+    fn test_calculate_category_sums_filters_by_month() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+        ];
+
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
+
+        assert_eq!(sums.len(), 1);
+        assert_eq!(sums[0].spending, dec!(50));
+    }
+
+    #[test]
+    fn test_calculate_category_sums_sorting() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-200)),
+        ];
+
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
+
+        assert_eq!(sums[0].category, "Entertainment");
+        assert_eq!(sums[1].category, "Food");
+        assert_eq!(sums[2].category, "Transport");
+    }
+
+    #[test]
+    fn test_budget_view_initialization() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+        ];
+
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
+
+        assert_eq!(budget.months, vec!["2025-02", "2025-01"]);
+        assert_eq!(budget.selected_month_idx, 0);
+        assert_eq!(budget.selected_month(), "2025-02");
+        assert_eq!(budget.items.len(), 1);
+    }
+
+    #[test]
+    fn test_budget_view_month_navigation() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+            create_test_transaction("Checking", "2025-03-15", "Food", dec!(-20)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
+
+        assert_eq!(budget.selected_month(), "2025-03");
+
+        budget.next_month(&transactions, &[]);
+        assert_eq!(budget.selected_month(), "2025-02");
+
+        budget.next_month(&transactions, &[]);
+        assert_eq!(budget.selected_month(), "2025-01");
+
+        budget.next_month(&transactions, &[]);
+        assert_eq!(budget.selected_month(), "2025-01");
+
+        budget.previous_month(&transactions, &[]);
+        assert_eq!(budget.selected_month(), "2025-02");
+    }
+
+    #[test]
+    fn test_budget_view_category_navigation() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-30)),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-20)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
+
+        assert_eq!(budget.table_state.selected(), Some(0));
+
+        budget.next();
+        assert_eq!(budget.table_state.selected(), Some(1));
+
+        budget.next();
+        assert_eq!(budget.table_state.selected(), Some(2));
+
+        budget.next();
+        assert_eq!(budget.table_state.selected(), Some(2));
+
+        budget.previous();
+        assert_eq!(budget.table_state.selected(), Some(1));
+
+        budget.previous();
+        assert_eq!(budget.table_state.selected(), Some(0));
+
+        budget.previous();
+        assert_eq!(budget.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_budget_view_empty_transactions() {
+        let budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![]);
+
+        assert_eq!(budget.months.len(), 0);
+        assert_eq!(budget.selected_month(), "");
+        assert_eq!(budget.items.len(), 0);
+        assert_eq!(budget.table_state.selected(), None);
+    }
+
+    #[test]
+    fn test_calculate_category_sums_shows_all_categories() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Transport", dec!(-30)),
+        ];
+
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
+
+        assert_eq!(sums.len(), 2);
+        let food = sums.iter().find(|s| s.category == "Food").unwrap();
+        assert_eq!(food.spending, dec!(50));
+        let transport = sums.iter().find(|s| s.category == "Transport").unwrap();
+        assert_eq!(transport.spending, Decimal::ZERO);
+        assert_eq!(transport.income, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_calculate_category_sums_respects_custom_order() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-50)),
+            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-200)),
+        ];
+
+        let order = vec!["Transport".to_string(), "Food".to_string()];
+        let sums = calculate_category_sums(&transactions, "2025-01", &[], &order);
+
+        assert_eq!(sums[0].category, "Transport");
+        assert_eq!(sums[1].category, "Food");
+        assert_eq!(sums[2].category, "Entertainment");
     }
 }
