@@ -50,22 +50,35 @@ pub fn fuzzy_score(query: &str, target: &str) -> i32 {
     score - target.len() as i32
 }
 
-#[derive(Default)]
-pub struct CategoryPicker {
+pub struct FuzzyPicker<T> {
     pub input: TextInput,
-    all_categories: Vec<String>,
-    pub filtered: Vec<String>,
+    all_items: Vec<T>,
+    pub filtered: Vec<T>,
     pub list_state: ListState,
+    display_fn: fn(&T) -> &str,
 }
 
-impl CategoryPicker {
-    pub fn new(categories: Vec<String>) -> Self {
-        let filtered = categories.clone();
+impl<T> Default for FuzzyPicker<T> {
+    fn default() -> Self {
+        Self {
+            input: TextInput::new(),
+            all_items: Vec::new(),
+            filtered: Vec::new(),
+            list_state: ListState::default(),
+            display_fn: |_| "",
+        }
+    }
+}
+
+impl<T: Clone> FuzzyPicker<T> {
+    pub fn with_display_fn(items: Vec<T>, display_fn: fn(&T) -> &str) -> Self {
+        let filtered = items.clone();
         let mut picker = Self {
             input: TextInput::new(),
-            all_categories: categories,
+            all_items: items,
             filtered,
             list_state: ListState::default(),
+            display_fn,
         };
         if !picker.filtered.is_empty() {
             picker.list_state.select(Some(0));
@@ -74,14 +87,20 @@ impl CategoryPicker {
     }
 
     pub fn update_filter(&mut self) {
-        let mut matches: Vec<_> = self.all_categories
+        let mut matches: Vec<_> = self
+            .all_items
             .iter()
-            .filter(|cat| fuzzy_match(&self.input.text, cat))
-            .map(|cat| (cat.clone(), fuzzy_score(&self.input.text, cat)))
+            .filter(|item| fuzzy_match(&self.input.text, (self.display_fn)(item)))
+            .map(|item| {
+                (
+                    item.clone(),
+                    fuzzy_score(&self.input.text, (self.display_fn)(item)),
+                )
+            })
             .collect();
 
         matches.sort_by(|a, b| b.1.cmp(&a.1));
-        self.filtered = matches.into_iter().map(|(cat, _)| cat).collect();
+        self.filtered = matches.into_iter().map(|(item, _)| item).collect();
 
         if self.filtered.is_empty() {
             self.list_state.select(None);
@@ -120,97 +139,44 @@ impl CategoryPicker {
         self.list_state.select(Some(i));
     }
 
-    pub fn selected(&self) -> Option<&str> {
-        self.list_state.selected()
+    pub fn selected_item(&self) -> Option<&T> {
+        self.list_state
+            .selected()
             .and_then(|i| self.filtered.get(i))
-            .map(|s| s.as_str())
+    }
+
+    pub fn selected_display(&self) -> Option<&str> {
+        self.selected_item().map(|item| (self.display_fn)(item))
+    }
+}
+
+pub type StringPicker = FuzzyPicker<String>;
+
+impl StringPicker {
+    pub fn new(items: Vec<String>) -> Self {
+        FuzzyPicker::with_display_fn(items, |s| s.as_str())
     }
 
     pub fn input_or_selected(&self) -> &str {
-        if !self.input.text.is_empty() && (self.filtered.is_empty() || self.list_state.selected().is_none()) {
+        if !self.input.text.is_empty()
+            && (self.filtered.is_empty() || self.list_state.selected().is_none())
+        {
             &self.input.text
         } else {
-            self.selected().unwrap_or(&self.input.text)
+            self.selected_display().unwrap_or(&self.input.text)
         }
-    }
-}
-
-#[derive(Default)]
-pub struct AccountPicker {
-    pub input: TextInput,
-    all_accounts: Vec<String>,
-    pub filtered: Vec<String>,
-    pub list_state: ListState,
-}
-
-impl AccountPicker {
-    pub fn new(accounts: Vec<String>) -> Self {
-        let filtered = accounts.clone();
-        let mut picker = Self {
-            input: TextInput::new(),
-            all_accounts: accounts,
-            filtered,
-            list_state: ListState::default(),
-        };
-        if !picker.filtered.is_empty() {
-            picker.list_state.select(Some(0));
-        }
-        picker
-    }
-
-    pub fn update_filter(&mut self) {
-        let mut matches: Vec<_> = self.all_accounts
-            .iter()
-            .filter(|acc| fuzzy_match(&self.input.text, acc))
-            .map(|acc| (acc.clone(), fuzzy_score(&self.input.text, acc)))
-            .collect();
-
-        matches.sort_by(|a, b| b.1.cmp(&a.1));
-        self.filtered = matches.into_iter().map(|(acc, _)| acc).collect();
-
-        if self.filtered.is_empty() {
-            self.list_state.select(None);
-        } else {
-            self.list_state.select(Some(0));
-        }
-    }
-
-    pub fn handle_key(&mut self, key: KeyCode) -> bool {
-        let changed = self.input.handle_key(key);
-        if changed && matches!(key, KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete) {
-            self.update_filter();
-        }
-        changed
-    }
-
-    pub fn next(&mut self) {
-        if self.filtered.is_empty() {
-            return;
-        }
-        let i = match self.list_state.selected() {
-            Some(i) => (i + 1).min(self.filtered.len() - 1),
-            None => 0,
-        };
-        self.list_state.select(Some(i));
-    }
-
-    pub fn previous(&mut self) {
-        if self.filtered.is_empty() {
-            return;
-        }
-        let i = match self.list_state.selected() {
-            Some(i) => i.saturating_sub(1),
-            None => 0,
-        };
-        self.list_state.select(Some(i));
     }
 
     pub fn selected(&self) -> Option<&str> {
-        self.list_state.selected()
+        self.list_state
+            .selected()
             .and_then(|i| self.filtered.get(i))
             .map(|s| s.as_str())
     }
 }
+
+pub type CategoryPicker = StringPicker;
+pub type AccountPicker = StringPicker;
 
 #[cfg(test)]
 mod tests {
@@ -510,5 +476,75 @@ mod tests {
 
         assert_eq!(picker.filtered, vec!["Savings"]);
         assert_eq!(picker.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_generic_picker_with_strings() {
+        let items = vec![
+            "Apple".to_string(),
+            "Banana".to_string(),
+            "Cherry".to_string(),
+        ];
+        let mut picker = FuzzyPicker::with_display_fn(items, |s| s.as_str());
+
+        picker.input.text = "an".to_string();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered, vec!["Banana"]);
+    }
+
+    #[test]
+    fn test_generic_picker_with_structs() {
+        #[derive(Clone)]
+        struct Item {
+            name: String,
+            value: i32,
+        }
+
+        let items = vec![
+            Item {
+                name: "Foo".into(),
+                value: 1,
+            },
+            Item {
+                name: "Bar".into(),
+                value: 2,
+            },
+        ];
+
+        let mut picker = FuzzyPicker::with_display_fn(items, |i| i.name.as_str());
+        picker.input.text = "foo".to_string();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered.len(), 1);
+        assert_eq!(picker.selected_item().unwrap().value, 1);
+    }
+
+    #[test]
+    fn test_generic_picker_selected_display() {
+        #[derive(Clone)]
+        struct Account {
+            name: String,
+            balance: i32,
+        }
+
+        let items = vec![
+            Account {
+                name: "Checking".into(),
+                balance: 1000,
+            },
+            Account {
+                name: "Savings".into(),
+                balance: 5000,
+            },
+        ];
+
+        let mut picker = FuzzyPicker::with_display_fn(items, |a| a.name.as_str());
+
+        assert_eq!(picker.selected_display(), Some("Checking"));
+
+        picker.next();
+        assert_eq!(picker.selected_display(), Some("Savings"));
+        assert_eq!(picker.selected_item().unwrap().balance, 5000);
     }
 }
