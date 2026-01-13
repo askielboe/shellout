@@ -4,7 +4,7 @@ use color_eyre::Result;
 use directories::ProjectDirs;
 use rusqlite::{Connection, params};
 
-use crate::models::{Account, JsonTransaction, Transaction};
+use crate::models::{Account, JsonTransaction, Recurrence, ScheduledTransaction, Transaction};
 
 pub fn get_db_path() -> Result<PathBuf> {
     let proj_dirs = ProjectDirs::from("", "", "shellout")
@@ -69,6 +69,28 @@ pub fn init_db(conn: &Connection) -> Result<()> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS hidden_categories (
             category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS scheduled_transactions (
+            id TEXT PRIMARY KEY,
+            description TEXT NOT NULL,
+            category TEXT NOT NULL,
+            amount REAL NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'DKK',
+            recurrence TEXT NOT NULL,
+            next_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )",
+        [],
+    )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schedule_matches (
+            schedule_id TEXT NOT NULL,
+            transaction_id TEXT NOT NULL,
+            matched_at TEXT NOT NULL,
+            PRIMARY KEY (schedule_id, transaction_id)
         )",
         [],
     )?;
@@ -262,4 +284,111 @@ pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
         params![category],
     )?;
     Ok(())
+}
+
+pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, description, category, amount, currency, recurrence, next_date, created_at
+         FROM scheduled_transactions ORDER BY next_date ASC"
+    )?;
+
+    let schedules = stmt.query_map([], |row| {
+        let recurrence_str: String = row.get(5)?;
+        let recurrence = Recurrence::from_db_string(&recurrence_str)
+            .unwrap_or(Recurrence::Once);
+        Ok(ScheduledTransaction {
+            id: row.get(0)?,
+            description: row.get(1)?,
+            category: row.get(2)?,
+            amount: row.get(3)?,
+            currency: row.get(4)?,
+            recurrence,
+            next_date: row.get(6)?,
+            created_at: row.get(7)?,
+        })
+    })?
+    .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(schedules)
+}
+
+pub fn save_scheduled_transaction(conn: &Connection, schedule: &ScheduledTransaction) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO scheduled_transactions
+         (id, description, category, amount, currency, recurrence, next_date, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            schedule.id,
+            schedule.description,
+            schedule.category,
+            schedule.amount,
+            schedule.currency,
+            schedule.recurrence.to_db_string(),
+            schedule.next_date,
+            schedule.created_at
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn delete_scheduled_transaction(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM scheduled_transactions WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
+}
+
+pub fn update_schedule_next_date(conn: &Connection, id: &str, next_date: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE scheduled_transactions SET next_date = ?1 WHERE id = ?2",
+        params![next_date, id],
+    )?;
+    Ok(())
+}
+
+pub fn save_schedule_match(conn: &Connection, schedule_id: &str, transaction_id: &str) -> Result<()> {
+    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    conn.execute(
+        "INSERT OR IGNORE INTO schedule_matches (schedule_id, transaction_id, matched_at)
+         VALUES (?1, ?2, ?3)",
+        params![schedule_id, transaction_id, now],
+    )?;
+    Ok(())
+}
+
+pub fn get_candidate_transactions(
+    conn: &Connection,
+    schedule: &ScheduledTransaction,
+) -> Result<Vec<Transaction>> {
+    let amount_tolerance = (schedule.amount.abs() * 0.1).max(1.0);
+    let min_amount = schedule.amount - amount_tolerance;
+    let max_amount = schedule.amount + amount_tolerance;
+
+    let mut stmt = conn.prepare(
+        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency
+         FROM transactions t
+         LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
+         WHERE sm.transaction_id IS NULL
+           AND t.amount BETWEEN ?2 AND ?3
+         ORDER BY ABS(julianday(t.date) - julianday(?4)) ASC
+         LIMIT 50"
+    )?;
+
+    let transactions = stmt.query_map(params![schedule.id, min_amount, max_amount, schedule.next_date], |row| {
+        Ok(Transaction {
+            id: row.get(0)?,
+            account_name: row.get(1)?,
+            date: row.get(2)?,
+            description: row.get(3)?,
+            category_name: row.get(4)?,
+            user_category: row.get(5)?,
+            amount: row.get(6)?,
+            balance: row.get(7)?,
+            currency: row.get(8)?,
+        })
+    })?
+    .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(transactions)
 }

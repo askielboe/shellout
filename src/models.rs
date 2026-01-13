@@ -40,6 +40,140 @@ pub struct Account {
     pub currency: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Recurrence {
+    Once,
+    Monthly(u8),
+    MonthlyLast,
+    Bimonthly,
+    Quarterly,
+    Semiannual,
+    Yearly,
+}
+
+impl Recurrence {
+    pub fn to_db_string(&self) -> String {
+        match self {
+            Recurrence::Once => "once".into(),
+            Recurrence::Monthly(day) => format!("monthly_{}", day),
+            Recurrence::MonthlyLast => "monthly_last".into(),
+            Recurrence::Bimonthly => "bimonthly".into(),
+            Recurrence::Quarterly => "quarterly".into(),
+            Recurrence::Semiannual => "semiannual".into(),
+            Recurrence::Yearly => "yearly".into(),
+        }
+    }
+
+    pub fn from_db_string(s: &str) -> Option<Self> {
+        match s {
+            "once" => Some(Recurrence::Once),
+            "monthly_last" => Some(Recurrence::MonthlyLast),
+            "bimonthly" => Some(Recurrence::Bimonthly),
+            "quarterly" => Some(Recurrence::Quarterly),
+            "semiannual" => Some(Recurrence::Semiannual),
+            "yearly" => Some(Recurrence::Yearly),
+            s if s.starts_with("monthly_") => {
+                s.strip_prefix("monthly_")?.parse::<u8>().ok().map(Recurrence::Monthly)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn display(&self) -> String {
+        match self {
+            Recurrence::Once => "Once".into(),
+            Recurrence::Monthly(day) => format!("Monthly ({})", day),
+            Recurrence::MonthlyLast => "Monthly (last)".into(),
+            Recurrence::Bimonthly => "Every 2 months".into(),
+            Recurrence::Quarterly => "Every 3 months".into(),
+            Recurrence::Semiannual => "Every 6 months".into(),
+            Recurrence::Yearly => "Yearly".into(),
+        }
+    }
+
+    pub fn calculate_next_date(&self, current_date: &str) -> Option<String> {
+        use chrono::{Datelike, NaiveDate};
+
+        let date = NaiveDate::parse_from_str(current_date, "%Y-%m-%d").ok()?;
+
+        match self {
+            Recurrence::Once => None,
+            Recurrence::Monthly(day) => {
+                let (mut year, mut month) = (date.year(), date.month());
+                month += 1;
+                if month > 12 {
+                    month = 1;
+                    year += 1;
+                }
+                let days_in_month = days_in_month(year, month);
+                let actual_day = (*day as u32).min(days_in_month);
+                Some(NaiveDate::from_ymd_opt(year, month, actual_day)?.format("%Y-%m-%d").to_string())
+            }
+            Recurrence::MonthlyLast => {
+                let (mut year, mut month) = (date.year(), date.month());
+                month += 1;
+                if month > 12 {
+                    month = 1;
+                    year += 1;
+                }
+                let last_day = days_in_month(year, month);
+                Some(NaiveDate::from_ymd_opt(year, month, last_day)?.format("%Y-%m-%d").to_string())
+            }
+            Recurrence::Bimonthly => add_months(&date, 2),
+            Recurrence::Quarterly => add_months(&date, 3),
+            Recurrence::Semiannual => add_months(&date, 6),
+            Recurrence::Yearly => add_months(&date, 12),
+        }
+    }
+
+    pub fn all_options() -> Vec<Recurrence> {
+        let mut options = vec![
+            Recurrence::Once,
+            Recurrence::MonthlyLast,
+            Recurrence::Bimonthly,
+            Recurrence::Quarterly,
+            Recurrence::Semiannual,
+            Recurrence::Yearly,
+        ];
+        for day in 1..=28 {
+            options.insert(1, Recurrence::Monthly(29 - day));
+        }
+        options
+    }
+}
+
+fn days_in_month(year: i32, month: u32) -> u32 {
+    use chrono::{Datelike, NaiveDate};
+    let (next_year, next_month) = if month == 12 { (year + 1, 1) } else { (year, month + 1) };
+    NaiveDate::from_ymd_opt(next_year, next_month, 1)
+        .unwrap()
+        .pred_opt()
+        .unwrap()
+        .day()
+}
+
+fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
+    use chrono::{Datelike, NaiveDate};
+
+    let total_months = date.month0() + months;
+    let year = date.year() + (total_months / 12) as i32;
+    let month = (total_months % 12) + 1;
+    let days_in_target = days_in_month(year, month);
+    let day = date.day().min(days_in_target);
+    Some(NaiveDate::from_ymd_opt(year, month, day)?.format("%Y-%m-%d").to_string())
+}
+
+pub struct ScheduledTransaction {
+    pub id: String,
+    pub description: String,
+    pub category: String,
+    pub amount: f64,
+    pub currency: String,
+    pub recurrence: Recurrence,
+    pub next_date: String,
+    pub created_at: String,
+}
+
 impl Transaction {
     pub fn display_category(&self) -> &str {
         self.user_category.as_deref().unwrap_or(&self.category_name)
@@ -183,5 +317,105 @@ mod tests {
         assert_eq!(tx.description, "");
         assert_eq!(tx.category_name, "");
         assert_eq!(tx.currency, "DKK");
+    }
+
+    #[test]
+    fn test_recurrence_once_returns_none() {
+        let result = Recurrence::Once.calculate_next_date("2025-01-15");
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_recurrence_monthly_specific_day() {
+        let result = Recurrence::Monthly(15).calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2025-02-15".to_string()));
+
+        let result = Recurrence::Monthly(15).calculate_next_date("2025-12-15");
+        assert_eq!(result, Some("2026-01-15".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_monthly_handles_short_months() {
+        let result = Recurrence::Monthly(31).calculate_next_date("2025-01-31");
+        assert_eq!(result, Some("2025-02-28".to_string()));
+
+        let result = Recurrence::Monthly(30).calculate_next_date("2025-01-30");
+        assert_eq!(result, Some("2025-02-28".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_monthly_last() {
+        let result = Recurrence::MonthlyLast.calculate_next_date("2025-01-31");
+        assert_eq!(result, Some("2025-02-28".to_string()));
+
+        let result = Recurrence::MonthlyLast.calculate_next_date("2025-02-28");
+        assert_eq!(result, Some("2025-03-31".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_bimonthly() {
+        let result = Recurrence::Bimonthly.calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2025-03-15".to_string()));
+
+        let result = Recurrence::Bimonthly.calculate_next_date("2025-11-15");
+        assert_eq!(result, Some("2026-01-15".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_quarterly() {
+        let result = Recurrence::Quarterly.calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2025-04-15".to_string()));
+
+        let result = Recurrence::Quarterly.calculate_next_date("2025-10-15");
+        assert_eq!(result, Some("2026-01-15".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_semiannual() {
+        let result = Recurrence::Semiannual.calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2025-07-15".to_string()));
+
+        let result = Recurrence::Semiannual.calculate_next_date("2025-07-15");
+        assert_eq!(result, Some("2026-01-15".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_yearly() {
+        let result = Recurrence::Yearly.calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2026-01-15".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_to_db_string() {
+        assert_eq!(Recurrence::Once.to_db_string(), "once");
+        assert_eq!(Recurrence::Monthly(15).to_db_string(), "monthly_15");
+        assert_eq!(Recurrence::MonthlyLast.to_db_string(), "monthly_last");
+        assert_eq!(Recurrence::Bimonthly.to_db_string(), "bimonthly");
+        assert_eq!(Recurrence::Quarterly.to_db_string(), "quarterly");
+        assert_eq!(Recurrence::Semiannual.to_db_string(), "semiannual");
+        assert_eq!(Recurrence::Yearly.to_db_string(), "yearly");
+    }
+
+    #[test]
+    fn test_recurrence_from_db_string() {
+        assert_eq!(Recurrence::from_db_string("once"), Some(Recurrence::Once));
+        assert_eq!(Recurrence::from_db_string("monthly_15"), Some(Recurrence::Monthly(15)));
+        assert_eq!(Recurrence::from_db_string("monthly_last"), Some(Recurrence::MonthlyLast));
+        assert_eq!(Recurrence::from_db_string("bimonthly"), Some(Recurrence::Bimonthly));
+        assert_eq!(Recurrence::from_db_string("quarterly"), Some(Recurrence::Quarterly));
+        assert_eq!(Recurrence::from_db_string("semiannual"), Some(Recurrence::Semiannual));
+        assert_eq!(Recurrence::from_db_string("yearly"), Some(Recurrence::Yearly));
+        assert_eq!(Recurrence::from_db_string("invalid"), None);
+    }
+
+    #[test]
+    fn test_recurrence_display() {
+        assert_eq!(Recurrence::Once.display(), "Once");
+        assert_eq!(Recurrence::Monthly(15).display(), "Monthly (15)");
+        assert_eq!(Recurrence::MonthlyLast.display(), "Monthly (last)");
+        assert_eq!(Recurrence::Bimonthly.display(), "Every 2 months");
+        assert_eq!(Recurrence::Quarterly.display(), "Every 3 months");
+        assert_eq!(Recurrence::Semiannual.display(), "Every 6 months");
+        assert_eq!(Recurrence::Yearly.display(), "Yearly");
     }
 }

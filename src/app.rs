@@ -13,9 +13,10 @@ use ratatui::{
 use rusqlite::Connection;
 
 use crate::budget::{calculate_category_stats, BudgetView};
-use crate::db::{archive_account, hide_category, load_budget_allowances, load_categories, save_account_order, save_budget_allowance, save_category_order, unarchive_account, unhide_category, update_user_category};
-use crate::models::{Account, Transaction};
+use crate::db::{archive_account, delete_scheduled_transaction, get_candidate_transactions, hide_category, load_budget_allowances, load_categories, load_scheduled_transactions, save_account_order, save_budget_allowance, save_category_order, save_schedule_match, save_scheduled_transaction, unarchive_account, unhide_category, update_schedule_next_date, update_user_category};
+use crate::models::{Account, Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::CategoryPicker;
+use crate::schedule::ScheduleView;
 
 const PANEL_WIDTH: u16 = 30;
 const CATEGORY_PANEL_WIDTH: u16 = 45;
@@ -27,11 +28,125 @@ pub enum Mode {
     CategoryEdit(CategoryPicker),
     HeaderEdit(String),
     AllowanceEdit(String),
+    ScheduleEdit(ScheduleEditor),
+    ScheduleMatch(TransactionMatcher),
+}
+
+pub struct ScheduleEditor {
+    pub id: Option<String>,
+    pub description: String,
+    pub category: String,
+    pub amount: String,
+    pub currency: String,
+    pub recurrence: Recurrence,
+    pub next_date: String,
+    pub field_focus: ScheduleField,
+    pub recurrence_picker_open: bool,
+    pub recurrence_index: usize,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum ScheduleField {
+    Description,
+    Category,
+    Amount,
+    Recurrence,
+    NextDate,
+}
+
+impl ScheduleEditor {
+    pub fn new() -> Self {
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        Self {
+            id: None,
+            description: String::new(),
+            category: String::new(),
+            amount: String::new(),
+            currency: "DKK".to_string(),
+            recurrence: Recurrence::Once,
+            next_date: today,
+            field_focus: ScheduleField::Description,
+            recurrence_picker_open: false,
+            recurrence_index: 0,
+        }
+    }
+
+    pub fn from_schedule(schedule: &ScheduledTransaction) -> Self {
+        let recurrence_options = Recurrence::all_options();
+        let recurrence_index = recurrence_options.iter()
+            .position(|r| r == &schedule.recurrence)
+            .unwrap_or(0);
+
+        Self {
+            id: Some(schedule.id.clone()),
+            description: schedule.description.clone(),
+            category: schedule.category.clone(),
+            amount: format!("{:.2}", schedule.amount),
+            currency: schedule.currency.clone(),
+            recurrence: schedule.recurrence,
+            next_date: schedule.next_date.clone(),
+            field_focus: ScheduleField::Description,
+            recurrence_picker_open: false,
+            recurrence_index,
+        }
+    }
+
+    pub fn next_field(&mut self) {
+        self.field_focus = match self.field_focus {
+            ScheduleField::Description => ScheduleField::Category,
+            ScheduleField::Category => ScheduleField::Amount,
+            ScheduleField::Amount => ScheduleField::Recurrence,
+            ScheduleField::Recurrence => ScheduleField::NextDate,
+            ScheduleField::NextDate => ScheduleField::Description,
+        };
+    }
+
+    pub fn prev_field(&mut self) {
+        self.field_focus = match self.field_focus {
+            ScheduleField::Description => ScheduleField::NextDate,
+            ScheduleField::Category => ScheduleField::Description,
+            ScheduleField::Amount => ScheduleField::Category,
+            ScheduleField::Recurrence => ScheduleField::Amount,
+            ScheduleField::NextDate => ScheduleField::Recurrence,
+        };
+    }
+
+    pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
+        let amount: f64 = self.amount.parse().ok()?;
+        let id = self.id.clone().unwrap_or_else(|| {
+            use std::collections::hash_map::DefaultHasher;
+            use std::hash::{Hash, Hasher};
+            let mut hasher = DefaultHasher::new();
+            self.description.hash(&mut hasher);
+            self.next_date.hash(&mut hasher);
+            amount.to_bits().hash(&mut hasher);
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0).hash(&mut hasher);
+            format!("sched_{:016x}", hasher.finish())
+        });
+
+        Some(ScheduledTransaction {
+            id,
+            description: self.description.clone(),
+            category: self.category.clone(),
+            amount,
+            currency: self.currency.clone(),
+            recurrence: self.recurrence,
+            next_date: self.next_date.clone(),
+            created_at: chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+        })
+    }
+}
+
+pub struct TransactionMatcher {
+    pub schedule_id: String,
+    pub candidates: Vec<Transaction>,
+    pub list_state: ListState,
 }
 
 pub enum ViewMode {
     Transactions,
     Budget,
+    Schedule,
 }
 
 #[derive(PartialEq, Clone)]
@@ -44,6 +159,7 @@ pub enum Focus {
 pub enum AccountRow {
     AllAccounts,
     Budget,
+    Schedule,
     Separator,
     Active(usize),
     ArchivedHeader,
@@ -92,6 +208,7 @@ impl AccountPanel {
         self.rows.clear();
         self.rows.push(AccountRow::AllAccounts);
         self.rows.push(AccountRow::Budget);
+        self.rows.push(AccountRow::Schedule);
         self.rows.push(AccountRow::Separator);
         for i in 0..self.active_accounts.len() {
             self.rows.push(AccountRow::Active(i));
@@ -112,7 +229,7 @@ impl AccountPanel {
     fn is_selectable(&self, idx: usize) -> bool {
         matches!(
             self.rows.get(idx),
-            Some(AccountRow::AllAccounts | AccountRow::Budget | AccountRow::Active(_) | AccountRow::Archived(_))
+            Some(AccountRow::AllAccounts | AccountRow::Budget | AccountRow::Schedule | AccountRow::Active(_) | AccountRow::Archived(_))
         )
     }
 
@@ -147,6 +264,10 @@ impl AccountPanel {
 
     pub fn is_budget_selected(&self) -> bool {
         matches!(self.selected_row(), Some(AccountRow::Budget))
+    }
+
+    pub fn is_schedule_selected(&self) -> bool {
+        matches!(self.selected_row(), Some(AccountRow::Schedule))
     }
 
     pub fn toggle_archive(&mut self, db_path: &PathBuf) -> Result<()> {
@@ -231,6 +352,7 @@ pub struct App {
     mode: Mode,
     view_mode: ViewMode,
     budget_view: Option<BudgetView>,
+    schedule_view: Option<ScheduleView>,
     archived_account_names: Vec<String>,
     category_order: Vec<String>,
     hidden_categories: Vec<String>,
@@ -243,7 +365,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, account_order: Vec<String>, category_order: Vec<String>, hidden_categories: Vec<String>, db_path: PathBuf) -> Self {
+    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, account_order: Vec<String>, category_order: Vec<String>, hidden_categories: Vec<String>, schedules: Vec<ScheduledTransaction>, db_path: PathBuf) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
         let mut state = TableState::default();
@@ -259,6 +381,7 @@ impl App {
             mode: Mode::Normal,
             view_mode: ViewMode::Transactions,
             budget_view: None,
+            schedule_view: Some(ScheduleView::new(schedules)),
             archived_account_names: archived_names,
             category_order,
             hidden_categories,
@@ -302,6 +425,9 @@ impl App {
             let selected_month = sorted_months.first().map(|s| s.as_str()).unwrap_or("");
             let allowances = self.load_allowances_for_month(selected_month);
             self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names, self.category_order.clone(), allowances, self.hidden_categories.clone()));
+        } else if self.account_panel.is_schedule_selected() {
+            self.view_mode = ViewMode::Schedule;
+            self.budget_view = None;
         } else {
             self.view_mode = ViewMode::Transactions;
             self.budget_view = None;
@@ -487,33 +613,43 @@ impl App {
                                 };
                             }
                             KeyCode::Char('h') | KeyCode::Left => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    if self.focus == Focus::Transactions && self.panel_open {
-                                        self.focus = Focus::Accounts;
-                                    } else {
-                                        if let Some(ref mut budget) = self.budget_view {
-                                            budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                                match self.view_mode {
+                                    ViewMode::Budget => {
+                                        if self.focus == Focus::Transactions && self.panel_open {
+                                            self.focus = Focus::Accounts;
+                                        } else {
+                                            if let Some(ref mut budget) = self.budget_view {
+                                                budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                                            }
+                                            self.reload_budget_allowances();
+                                            self.category_panel_scroll = 0;
                                         }
-                                        self.reload_budget_allowances();
-                                        self.category_panel_scroll = 0;
                                     }
-                                } else if self.panel_open {
-                                    self.focus = Focus::Accounts;
+                                    ViewMode::Schedule | ViewMode::Transactions => {
+                                        if self.panel_open && self.focus == Focus::Transactions {
+                                            self.focus = Focus::Accounts;
+                                        }
+                                    }
                                 }
                             }
                             KeyCode::Char('l') | KeyCode::Right => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    if self.focus == Focus::Accounts {
-                                        self.focus = Focus::Transactions;
-                                    } else {
-                                        if let Some(ref mut budget) = self.budget_view {
-                                            budget.next_month(&self.all_transactions, &self.archived_account_names);
+                                match self.view_mode {
+                                    ViewMode::Budget => {
+                                        if self.focus == Focus::Accounts {
+                                            self.focus = Focus::Transactions;
+                                        } else {
+                                            if let Some(ref mut budget) = self.budget_view {
+                                                budget.next_month(&self.all_transactions, &self.archived_account_names);
+                                            }
+                                            self.reload_budget_allowances();
+                                            self.category_panel_scroll = 0;
                                         }
-                                        self.reload_budget_allowances();
-                                        self.category_panel_scroll = 0;
                                     }
-                                } else if self.panel_open {
-                                    self.focus = Focus::Transactions;
+                                    ViewMode::Schedule | ViewMode::Transactions => {
+                                        if self.panel_open && self.focus == Focus::Accounts {
+                                            self.focus = Focus::Transactions;
+                                        }
+                                    }
                                 }
                             }
                             KeyCode::Char('j') | KeyCode::Down => {
@@ -522,6 +658,13 @@ impl App {
                                         budget.next();
                                     }
                                     self.category_panel_scroll = 0;
+                                } else if matches!(self.view_mode, ViewMode::Schedule) {
+                                    if self.focus == Focus::Accounts {
+                                        self.account_panel.next();
+                                        self.update_filter();
+                                    } else if let Some(ref mut schedule) = self.schedule_view {
+                                        schedule.next();
+                                    }
                                 } else {
                                     match self.focus {
                                         Focus::Accounts => {
@@ -538,6 +681,13 @@ impl App {
                                         budget.previous();
                                     }
                                     self.category_panel_scroll = 0;
+                                } else if matches!(self.view_mode, ViewMode::Schedule) {
+                                    if self.focus == Focus::Accounts {
+                                        self.account_panel.previous();
+                                        self.update_filter();
+                                    } else if let Some(ref mut schedule) = self.schedule_view {
+                                        schedule.previous();
+                                    }
                                 } else {
                                     match self.focus {
                                         Focus::Accounts => {
@@ -636,6 +786,44 @@ impl App {
                                     }
                                 }
                             }
+                            KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Schedule) => {
+                                self.mode = Mode::ScheduleEdit(ScheduleEditor::new());
+                            }
+                            KeyCode::Char('E') if matches!(self.view_mode, ViewMode::Schedule) => {
+                                if let Some(ref schedule_view) = self.schedule_view {
+                                    if let Some(schedule) = schedule_view.selected() {
+                                        self.mode = Mode::ScheduleEdit(ScheduleEditor::from_schedule(schedule));
+                                    }
+                                }
+                            }
+                            KeyCode::Char('d') | KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Schedule) && self.focus != Focus::Accounts => {
+                                if let Some(ref mut schedule_view) = self.schedule_view {
+                                    if let Some(id) = schedule_view.delete_selected() {
+                                        if let Ok(conn) = Connection::open(&self.db_path) {
+                                            let _ = delete_scheduled_transaction(&conn, &id);
+                                        }
+                                    }
+                                }
+                            }
+                            KeyCode::Char('m') if matches!(self.view_mode, ViewMode::Schedule) && self.focus != Focus::Accounts => {
+                                if let Some(ref schedule_view) = self.schedule_view {
+                                    if let Some(schedule) = schedule_view.selected() {
+                                        if let Ok(conn) = Connection::open(&self.db_path) {
+                                            if let Ok(candidates) = get_candidate_transactions(&conn, schedule) {
+                                                let mut matcher = TransactionMatcher {
+                                                    schedule_id: schedule.id.clone(),
+                                                    candidates,
+                                                    list_state: ListState::default(),
+                                                };
+                                                if !matcher.candidates.is_empty() {
+                                                    matcher.list_state.select(Some(0));
+                                                }
+                                                self.mode = Mode::ScheduleMatch(matcher);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             _ => {}
                         }
                     }
@@ -705,6 +893,119 @@ impl App {
                             _ => {}
                         }
                     }
+                    Mode::ScheduleEdit(editor) => {
+                        if editor.recurrence_picker_open {
+                            match key.code {
+                                KeyCode::Esc => editor.recurrence_picker_open = false,
+                                KeyCode::Down | KeyCode::Char('j') => {
+                                    let options = Recurrence::all_options();
+                                    editor.recurrence_index = (editor.recurrence_index + 1).min(options.len() - 1);
+                                }
+                                KeyCode::Up | KeyCode::Char('k') => {
+                                    editor.recurrence_index = editor.recurrence_index.saturating_sub(1);
+                                }
+                                KeyCode::Enter => {
+                                    let options = Recurrence::all_options();
+                                    if let Some(recurrence) = options.get(editor.recurrence_index) {
+                                        editor.recurrence = *recurrence;
+                                    }
+                                    editor.recurrence_picker_open = false;
+                                }
+                                _ => {}
+                            }
+                        } else {
+                            match key.code {
+                                KeyCode::Esc => self.mode = Mode::Normal,
+                                KeyCode::Tab => editor.next_field(),
+                                KeyCode::BackTab => editor.prev_field(),
+                                KeyCode::Enter if editor.field_focus == ScheduleField::Recurrence => {
+                                    editor.recurrence_picker_open = true;
+                                }
+                                KeyCode::Enter => {
+                                    if let Some(schedule) = editor.to_scheduled_transaction() {
+                                        if let Ok(conn) = Connection::open(&self.db_path) {
+                                            if save_scheduled_transaction(&conn, &schedule).is_ok() {
+                                                if let Some(ref mut schedule_view) = self.schedule_view {
+                                                    if editor.id.is_some() {
+                                                        if let Ok(schedules) = load_scheduled_transactions(&conn) {
+                                                            schedule_view.refresh(schedules);
+                                                        }
+                                                    } else {
+                                                        schedule_view.add(schedule);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    self.mode = Mode::Normal;
+                                }
+                                KeyCode::Backspace => {
+                                    match editor.field_focus {
+                                        ScheduleField::Description => { editor.description.pop(); }
+                                        ScheduleField::Category => { editor.category.pop(); }
+                                        ScheduleField::Amount => { editor.amount.pop(); }
+                                        ScheduleField::NextDate => { editor.next_date.pop(); }
+                                        ScheduleField::Recurrence => {}
+                                    }
+                                }
+                                KeyCode::Char(c) => {
+                                    match editor.field_focus {
+                                        ScheduleField::Description => editor.description.push(c),
+                                        ScheduleField::Category => editor.category.push(c),
+                                        ScheduleField::Amount if c.is_ascii_digit() || c == '.' || c == '-' => editor.amount.push(c),
+                                        ScheduleField::NextDate if c.is_ascii_digit() || c == '-' => editor.next_date.push(c),
+                                        ScheduleField::Recurrence => {}
+                                        _ => {}
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Mode::ScheduleMatch(matcher) => {
+                        match key.code {
+                            KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Down | KeyCode::Char('j') => {
+                                let current = matcher.list_state.selected().unwrap_or(0);
+                                let next = (current + 1).min(matcher.candidates.len().saturating_sub(1));
+                                matcher.list_state.select(Some(next));
+                            }
+                            KeyCode::Up | KeyCode::Char('k') => {
+                                let current = matcher.list_state.selected().unwrap_or(0);
+                                matcher.list_state.select(Some(current.saturating_sub(1)));
+                            }
+                            KeyCode::Enter => {
+                                if let Some(selected) = matcher.list_state.selected() {
+                                    if let Some(transaction) = matcher.candidates.get(selected) {
+                                        let schedule_id = matcher.schedule_id.clone();
+                                        let transaction_id = transaction.id.clone();
+
+                                        if let Ok(conn) = Connection::open(&self.db_path) {
+                                            let _ = save_schedule_match(&conn, &schedule_id, &transaction_id);
+
+                                            if let Some(ref schedule_view) = self.schedule_view {
+                                                if let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id) {
+                                                    if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
+                                                        let _ = update_schedule_next_date(&conn, &schedule_id, &next_date);
+                                                    } else {
+                                                        let _ = delete_scheduled_transaction(&conn, &schedule_id);
+                                                    }
+                                                }
+                                            }
+
+                                            if let Some(ref mut schedule_view) = self.schedule_view {
+                                                if let Ok(schedules) = load_scheduled_transactions(&conn) {
+                                                    schedule_view.refresh(schedules);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                self.mode = Mode::Normal;
+                            }
+                            _ => {}
+                        }
+                    }
                 }
             }
         }
@@ -759,6 +1060,16 @@ impl App {
                     }
                 }
             }
+            ViewMode::Schedule => {
+                if self.panel_open {
+                    let h_layout = Layout::horizontal([Constraint::Length(PANEL_WIDTH), Constraint::Min(0)])
+                        .split(main_layout[0]);
+                    self.render_account_panel(frame, h_layout[0]);
+                    self.render_schedule(frame, h_layout[1]);
+                } else {
+                    self.render_schedule(frame, main_layout[0]);
+                }
+            }
         }
 
         self.render_footer(frame, main_layout[1]);
@@ -773,6 +1084,14 @@ impl App {
 
         if let Mode::AllowanceEdit(ref input) = self.mode {
             self.render_allowance_popup(frame, area, input);
+        }
+
+        if matches!(self.mode, Mode::ScheduleEdit(_)) {
+            self.render_schedule_popup(frame, area);
+        }
+
+        if matches!(self.mode, Mode::ScheduleMatch(_)) {
+            self.render_match_popup(frame, area);
         }
     }
 
@@ -854,6 +1173,9 @@ impl App {
                 }
                 AccountRow::Budget => {
                     ListItem::new(Line::from("  Budget"))
+                }
+                AccountRow::Schedule => {
+                    ListItem::new(Line::from("  Schedule"))
                 }
                 AccountRow::Separator => {
                     ListItem::new(Line::from("  ────────────────────────"))
@@ -1116,6 +1438,81 @@ impl App {
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut budget.scroll_state);
     }
 
+    fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
+        let Some(ref mut schedule) = self.schedule_view else { return };
+
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+
+        let header = Row::new(vec![
+            Cell::from("Next Date"),
+            Cell::from("Description"),
+            Cell::from("Category"),
+            Cell::from("Amount"),
+            Cell::from("Recurrence"),
+        ])
+        .style(Style::new().bold().fg(Color::Yellow))
+        .height(1);
+
+        let rows = schedule.schedules.iter().map(|s| {
+            let is_overdue = s.next_date < today;
+            let date_style = if is_overdue {
+                Style::new().fg(Color::Red)
+            } else {
+                Style::new()
+            };
+
+            let amount_style = if s.amount < 0.0 {
+                Style::new().fg(Color::Red)
+            } else {
+                Style::new().fg(Color::Green)
+            };
+
+            Row::new(vec![
+                Cell::from(s.next_date.clone()).style(date_style),
+                Cell::from(truncate(&s.description, 30)),
+                Cell::from(truncate(&s.category, 20)),
+                Cell::from(format!("{:>10.2} {}", s.amount, s.currency)).style(amount_style),
+                Cell::from(s.recurrence.display()),
+            ])
+        });
+
+        let widths = [
+            Constraint::Length(12),
+            Constraint::Min(20),
+            Constraint::Length(22),
+            Constraint::Length(18),
+            Constraint::Length(18),
+        ];
+
+        let count = schedule.schedules.len();
+        let title = format!(" Schedule ({}) ", count);
+
+        let table = Table::new(rows, widths)
+            .header(header)
+            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(title)
+                    .title_style(Style::new().bold()),
+            );
+
+        frame.render_stateful_widget(table, area, &mut schedule.table_state);
+
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .begin_symbol(Some("↑"))
+            .end_symbol(Some("↓"));
+
+        let scrollbar_area = Rect {
+            x: area.right().saturating_sub(1),
+            y: area.y + 1,
+            width: 1,
+            height: area.height.saturating_sub(2),
+        };
+
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut schedule.scroll_state);
+    }
+
     fn render_category_panel(&self, frame: &mut Frame, area: Rect) {
         let Some(ref budget) = self.budget_view else { return };
         let Some(category) = budget.selected_category() else { return };
@@ -1270,6 +1667,170 @@ impl App {
         frame.render_stateful_widget(list, layout[1], &mut picker.list_state);
     }
 
+    fn render_schedule_popup(&self, frame: &mut Frame, area: Rect) {
+        let Mode::ScheduleEdit(editor) = &self.mode else { return };
+
+        let popup_width = 60.min(area.width.saturating_sub(4));
+        let popup_height = 18.min(area.height.saturating_sub(4));
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let title = if editor.id.is_some() { " Edit Schedule " } else { " New Schedule " };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(title)
+            .title_style(Style::new().bold());
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        let field_layout = Layout::vertical([
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Min(1),
+        ]).split(inner);
+
+        let fields = [
+            ("Description", &editor.description, ScheduleField::Description),
+            ("Category", &editor.category, ScheduleField::Category),
+            ("Amount", &editor.amount, ScheduleField::Amount),
+            ("Next Date", &editor.next_date, ScheduleField::NextDate),
+        ];
+
+        for (i, (label, value, field)) in fields.iter().enumerate() {
+            let border_style = if editor.field_focus == *field {
+                Style::new().fg(Color::Yellow)
+            } else {
+                Style::new().fg(Color::DarkGray)
+            };
+            let field_block = Block::default()
+                .borders(Borders::ALL)
+                .border_style(border_style)
+                .title(format!(" {} ", label));
+            let text = Paragraph::new(value.as_str()).block(field_block);
+            frame.render_widget(text, field_layout[i]);
+        }
+
+        let recurrence_border = if editor.field_focus == ScheduleField::Recurrence {
+            Style::new().fg(Color::Yellow)
+        } else {
+            Style::new().fg(Color::DarkGray)
+        };
+        let recurrence_block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(recurrence_border)
+            .title(" Recurrence (Enter to change) ");
+        let recurrence_text = Paragraph::new(editor.recurrence.display()).block(recurrence_block);
+        frame.render_widget(recurrence_text, field_layout[4]);
+
+        if editor.recurrence_picker_open {
+            let picker_width = 30.min(popup_width.saturating_sub(4));
+            let picker_height = 10.min(popup_height.saturating_sub(10));
+            let picker_area = Rect {
+                x: popup_area.x + (popup_width - picker_width) / 2,
+                y: popup_area.y + 12,
+                width: picker_width,
+                height: picker_height,
+            };
+
+            frame.render_widget(Clear, picker_area);
+
+            let picker_block = Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::new().fg(Color::Cyan))
+                .title(" Select Recurrence ");
+
+            let picker_inner = picker_block.inner(picker_area);
+            frame.render_widget(picker_block, picker_area);
+
+            let options = Recurrence::all_options();
+            let items: Vec<ListItem> = options.iter()
+                .enumerate()
+                .skip(editor.recurrence_index.saturating_sub(picker_height as usize / 2))
+                .take(picker_height as usize - 2)
+                .map(|(i, r)| {
+                    let style = if i == editor.recurrence_index {
+                        Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan)
+                    } else {
+                        Style::new()
+                    };
+                    ListItem::new(r.display()).style(style)
+                })
+                .collect();
+
+            let list = List::new(items);
+            frame.render_widget(list, picker_inner);
+        }
+    }
+
+    fn render_match_popup(&mut self, frame: &mut Frame, area: Rect) {
+        let Mode::ScheduleMatch(matcher) = &mut self.mode else { return };
+
+        let popup_width = 80.min(area.width.saturating_sub(4));
+        let popup_height = 20.min(area.height.saturating_sub(4));
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Match Transaction ")
+            .title_style(Style::new().bold());
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        if matcher.candidates.is_empty() {
+            let text = Paragraph::new("No matching transactions found.\nPress Esc to cancel.")
+                .style(Style::new().fg(Color::DarkGray));
+            frame.render_widget(text, inner);
+            return;
+        }
+
+        let items: Vec<ListItem> = matcher.candidates.iter()
+            .map(|t| {
+                let date = t.date.get(0..10).unwrap_or(&t.date);
+                let amount_style = if t.amount < 0.0 {
+                    Style::new().fg(Color::Red)
+                } else {
+                    Style::new().fg(Color::Green)
+                };
+                let line = Line::from(vec![
+                    ratatui::text::Span::raw(format!("{} ", date)),
+                    ratatui::text::Span::styled(format!("{:>10.2} ", t.amount), amount_style),
+                    ratatui::text::Span::raw(truncate(&t.description, 35)),
+                    ratatui::text::Span::raw(" "),
+                    ratatui::text::Span::styled(truncate(&t.account_name, 15), Style::new().fg(Color::DarkGray)),
+                ]);
+                ListItem::new(line)
+            })
+            .collect();
+
+        let list = List::new(items)
+            .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .highlight_symbol("> ");
+
+        frame.render_stateful_widget(list, inner, &mut matcher.list_state);
+    }
+
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
         let footer_text = match &self.mode {
             Mode::Normal => {
@@ -1285,6 +1846,17 @@ impl App {
                     ViewMode::Budget => {
                         " e: accounts | h/l: month/panel | j/k: navigate | Enter: details | b: allowance | n: header | q: quit".to_string()
                     }
+                    ViewMode::Schedule => {
+                        let count = self.schedule_view.as_ref().map(|s| s.schedules.len()).unwrap_or(0);
+                        let selected = self.schedule_view.as_ref()
+                            .and_then(|s| s.table_state.selected())
+                            .map(|i| i + 1)
+                            .unwrap_or(0);
+                        format!(
+                            " {}/{} | e: accounts | j/k: navigate | n: new | e: edit | d: delete | m: match | q: quit",
+                            selected, count
+                        )
+                    }
                 }
             }
             Mode::CategoryEdit(_) => {
@@ -1295,6 +1867,12 @@ impl App {
             }
             Mode::AllowanceEdit(_) => {
                 " Type amount | Enter: save | Esc: cancel".to_string()
+            }
+            Mode::ScheduleEdit(_) => {
+                " Tab: next field | Enter: save | Esc: cancel".to_string()
+            }
+            Mode::ScheduleMatch(_) => {
+                " ↑/↓: select | Enter: match | Esc: cancel".to_string()
             }
         };
 
