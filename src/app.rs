@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use color_eyre::Result;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind};
+
+use crate::action::Action;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -777,533 +779,752 @@ impl App {
         }
     }
 
+    fn map_event(&self, key: KeyEvent) -> Action {
+        if key.code == KeyCode::Char('e') && key.modifiers.contains(KeyModifiers::CONTROL) {
+            return Action::TogglePanel;
+        }
+
+        match &self.mode {
+            Mode::Normal => self.map_normal_key(key),
+            Mode::CategoryEdit(_) => self.map_category_edit_key(key),
+            Mode::ReconcileAccountSelect(_) => self.map_account_select_key(key),
+            Mode::HeaderEdit(_) => self.map_header_edit_key(key),
+            Mode::AllowanceEdit(helper) => self.map_allowance_edit_key(key, helper),
+            Mode::ScheduleEdit(editor) => self.map_schedule_edit_key(key, editor),
+            Mode::ScheduleMatch(_) => self.map_schedule_match_key(key),
+            Mode::Reconciling(_) => self.map_reconciling_key(key),
+        }
+    }
+
+    fn map_normal_key(&self, key: KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('q') => Action::Quit,
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
+
+            KeyCode::Char('h') | KeyCode::Left => Action::NavigateLeft,
+            KeyCode::Char('l') | KeyCode::Right => Action::NavigateRight,
+            KeyCode::Char('j') | KeyCode::Down => Action::NavigateDown,
+            KeyCode::Char('k') | KeyCode::Up => Action::NavigateUp,
+
+            KeyCode::Char('J') => Action::MoveAccountDown,
+            KeyCode::Char('K') => Action::MoveAccountUp,
+
+            KeyCode::Enter if self.focus == Focus::Accounts => Action::SelectAccount,
+
+            KeyCode::Char('a') if self.focus == Focus::Accounts => Action::ToggleArchive,
+
+            KeyCode::Char('d') | KeyCode::PageDown if self.focus == Focus::Transactions => Action::PageDown,
+            KeyCode::Char('u') | KeyCode::PageUp if self.focus == Focus::Transactions => Action::PageUp,
+            KeyCode::Char('g') | KeyCode::Home if self.focus == Focus::Transactions => Action::Home,
+            KeyCode::Char('G') | KeyCode::End if self.focus == Focus::Transactions => Action::End,
+
+            KeyCode::Char('c') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
+                Action::OpenCategoryPicker
+            }
+            KeyCode::Char(' ') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
+                Action::ToggleCleared
+            }
+            KeyCode::Char('R') if matches!(self.view_mode, ViewMode::Transactions) => Action::OpenReconciliation,
+
+            KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => Action::AddHeader(String::new()),
+            KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Budget) => Action::DeleteHeader,
+            KeyCode::Char('b') if matches!(self.view_mode, ViewMode::Budget) => Action::OpenAllowanceEditor,
+            KeyCode::Char('H') if matches!(self.view_mode, ViewMode::Budget) => Action::ToggleHidden,
+            KeyCode::Enter if matches!(self.view_mode, ViewMode::Budget) && self.focus != Focus::Accounts => {
+                Action::ToggleCategoryPanel
+            }
+
+            KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Schedule) => Action::OpenScheduleEditor,
+            KeyCode::Char('e') if matches!(self.view_mode, ViewMode::Schedule) => Action::EditSchedule,
+            KeyCode::Char('d') | KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Schedule) && self.focus != Focus::Accounts => {
+                Action::DeleteSchedule
+            }
+            KeyCode::Char('m') if matches!(self.view_mode, ViewMode::Schedule) && self.focus != Focus::Accounts => {
+                Action::OpenMatcher
+            }
+
+            _ => Action::Noop,
+        }
+    }
+
+    fn map_category_edit_key(&self, key: KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Enter => Action::ApplyCategory,
+            KeyCode::Down | KeyCode::Tab => Action::NavigateDown,
+            KeyCode::Up | KeyCode::BackTab => Action::NavigateUp,
+            _ => Action::PickerHandleKey(key.code),
+        }
+    }
+
+    fn map_account_select_key(&self, key: KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Enter => Action::ConfirmModal,
+            KeyCode::Down | KeyCode::Tab => Action::NavigateDown,
+            KeyCode::Up | KeyCode::BackTab => Action::NavigateUp,
+            _ => Action::PickerHandleKey(key.code),
+        }
+    }
+
+    fn map_header_edit_key(&self, key: KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Enter => Action::ConfirmModal,
+            _ => Action::PickerHandleKey(key.code),
+        }
+    }
+
+    fn map_allowance_edit_key(&self, key: KeyEvent, helper: &AllowanceHelper) -> Action {
+        match key.code {
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Down | KeyCode::Char('j') => Action::AllowanceNext,
+            KeyCode::Up | KeyCode::Char('k') => Action::AllowancePrevious,
+            KeyCode::Enter => Action::ConfirmModal,
+            KeyCode::Backspace if helper.is_manual_selected() => Action::InputBackspace,
+            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => Action::InputChar(c),
+            _ => Action::Noop,
+        }
+    }
+
+    fn map_schedule_edit_key(&self, key: KeyEvent, editor: &ScheduleEditor) -> Action {
+        if editor.recurrence_picker_open {
+            match key.code {
+                KeyCode::Esc => Action::CloseRecurrencePicker,
+                KeyCode::Down | KeyCode::Char('j') => Action::RecurrenceNext,
+                KeyCode::Up | KeyCode::Char('k') => Action::RecurrencePrevious,
+                KeyCode::Enter => Action::SelectRecurrence,
+                _ => Action::Noop,
+            }
+        } else {
+            match key.code {
+                KeyCode::Esc => Action::CloseModal,
+                KeyCode::Tab => Action::ScheduleNextField,
+                KeyCode::BackTab => Action::SchedulePrevField,
+                KeyCode::Enter if editor.field_focus == ScheduleField::Recurrence => Action::OpenRecurrencePicker,
+                KeyCode::Enter if editor.field_focus == ScheduleField::Category => Action::ScheduleConfirmCategory,
+                KeyCode::Enter => Action::ConfirmModal,
+                KeyCode::Down if editor.field_focus == ScheduleField::Category => Action::ScheduleCategoryDown,
+                KeyCode::Up if editor.field_focus == ScheduleField::Category => Action::ScheduleCategoryUp,
+                KeyCode::Left => Action::InputLeft,
+                KeyCode::Right => Action::InputRight,
+                KeyCode::Backspace => Action::InputBackspace,
+                KeyCode::Char(c) => Action::InputChar(c),
+                _ => Action::Noop,
+            }
+        }
+    }
+
+    fn map_schedule_match_key(&self, key: KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Down | KeyCode::Char('j') => Action::MatcherDown,
+            KeyCode::Up | KeyCode::Char('k') => Action::MatcherUp,
+            KeyCode::Enter => Action::MatchTransaction,
+            _ => Action::Noop,
+        }
+    }
+
+    fn map_reconciling_key(&self, key: KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Esc => Action::CloseModal,
+            KeyCode::Enter => Action::FinishReconciliation,
+            KeyCode::Backspace => Action::InputBackspace,
+            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => Action::InputChar(c),
+            _ => Action::Noop,
+        }
+    }
+
+    fn update(&mut self, action: Action, page_size: usize) -> Result<bool> {
+        match action {
+            Action::Quit => return Ok(false),
+            Action::Noop => {}
+
+            Action::TogglePanel => self.toggle_panel(),
+
+            Action::CloseModal => {
+                match &self.mode {
+                    Mode::Normal => {
+                        if self.category_panel_open {
+                            self.category_panel_open = false;
+                        } else if self.panel_open {
+                            self.panel_open = false;
+                            self.focus = Focus::Transactions;
+                        }
+                    }
+                    _ => self.mode = Mode::Normal,
+                }
+            }
+
+            Action::SwitchFocus => {
+                self.focus = match self.focus {
+                    Focus::Accounts => Focus::Transactions,
+                    Focus::Transactions => Focus::Accounts,
+                };
+            }
+
+            Action::NavigateLeft => {
+                match self.view_mode {
+                    ViewMode::Budget => {
+                        if self.focus == Focus::Transactions && self.panel_open {
+                            self.focus = Focus::Accounts;
+                        } else {
+                            if let Some(ref mut budget) = self.budget_view {
+                                budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                            }
+                            self.reload_budget_allowances();
+                            self.category_panel_scroll = 0;
+                        }
+                    }
+                    ViewMode::Schedule | ViewMode::Transactions => {
+                        if self.panel_open && self.focus == Focus::Transactions {
+                            self.focus = Focus::Accounts;
+                        }
+                    }
+                }
+            }
+
+            Action::NavigateRight => {
+                match self.view_mode {
+                    ViewMode::Budget => {
+                        if self.focus == Focus::Accounts {
+                            self.focus = Focus::Transactions;
+                        } else {
+                            if let Some(ref mut budget) = self.budget_view {
+                                budget.next_month(&self.all_transactions, &self.archived_account_names);
+                            }
+                            self.reload_budget_allowances();
+                            self.category_panel_scroll = 0;
+                        }
+                    }
+                    ViewMode::Schedule | ViewMode::Transactions => {
+                        if self.panel_open && self.focus == Focus::Accounts {
+                            self.focus = Focus::Transactions;
+                        }
+                    }
+                }
+            }
+
+            Action::NavigateDown => {
+                match &mut self.mode {
+                    Mode::Normal => {
+                        if matches!(self.view_mode, ViewMode::Budget) {
+                            if self.focus == Focus::Accounts {
+                                self.account_panel.next();
+                                self.update_filter();
+                            } else if let Some(ref mut budget) = self.budget_view {
+                                budget.next();
+                            }
+                            self.category_panel_scroll = 0;
+                        } else if matches!(self.view_mode, ViewMode::Schedule) {
+                            if self.focus == Focus::Accounts {
+                                self.account_panel.next();
+                                self.update_filter();
+                            } else if let Some(ref mut schedule) = self.schedule_view {
+                                schedule.next();
+                            }
+                        } else {
+                            match self.focus {
+                                Focus::Accounts => {
+                                    self.account_panel.next();
+                                    self.update_filter();
+                                }
+                                Focus::Transactions => self.next(),
+                            }
+                        }
+                    }
+                    Mode::CategoryEdit(picker) => picker.next(),
+                    Mode::ReconcileAccountSelect(picker) => picker.next(),
+                    _ => {}
+                }
+            }
+
+            Action::NavigateUp => {
+                match &mut self.mode {
+                    Mode::Normal => {
+                        if matches!(self.view_mode, ViewMode::Budget) {
+                            if self.focus == Focus::Accounts {
+                                self.account_panel.previous();
+                                self.update_filter();
+                            } else if let Some(ref mut budget) = self.budget_view {
+                                budget.previous();
+                            }
+                            self.category_panel_scroll = 0;
+                        } else if matches!(self.view_mode, ViewMode::Schedule) {
+                            if self.focus == Focus::Accounts {
+                                self.account_panel.previous();
+                                self.update_filter();
+                            } else if let Some(ref mut schedule) = self.schedule_view {
+                                schedule.previous();
+                            }
+                        } else {
+                            match self.focus {
+                                Focus::Accounts => {
+                                    self.account_panel.previous();
+                                    self.update_filter();
+                                }
+                                Focus::Transactions => self.previous(),
+                            }
+                        }
+                    }
+                    Mode::CategoryEdit(picker) => picker.previous(),
+                    Mode::ReconcileAccountSelect(picker) => picker.previous(),
+                    _ => {}
+                }
+            }
+
+            Action::MoveAccountDown => {
+                if matches!(self.view_mode, ViewMode::Budget) {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.move_down(&self.all_transactions, &self.archived_account_names);
+                        self.category_order = budget.category_order.clone();
+                        self.save_category_order()?;
+                    }
+                } else if self.focus == Focus::Accounts {
+                    self.account_panel.move_down(&self.db_path)?;
+                    self.update_filter();
+                }
+            }
+
+            Action::MoveAccountUp => {
+                if matches!(self.view_mode, ViewMode::Budget) {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.move_up(&self.all_transactions, &self.archived_account_names);
+                        self.category_order = budget.category_order.clone();
+                        self.save_category_order()?;
+                    }
+                } else if self.focus == Focus::Accounts {
+                    self.account_panel.move_up(&self.db_path)?;
+                    self.update_filter();
+                }
+            }
+
+            Action::SelectAccount => {
+                self.focus = Focus::Transactions;
+            }
+
+            Action::ToggleArchive => {
+                self.account_panel.toggle_archive(&self.db_path)?;
+            }
+
+            Action::PageDown => self.page_down(page_size / 2),
+            Action::PageUp => self.page_up(page_size / 2),
+            Action::Home => self.home(),
+            Action::End => self.end(),
+
+            Action::OpenCategoryPicker => self.open_category_picker()?,
+            Action::ToggleCleared => self.toggle_cleared()?,
+            Action::ApplyCategory => self.apply_category()?,
+            Action::OpenReconciliation => self.open_reconcile_account_picker(),
+
+            Action::ConfirmModal => {
+                match &mut self.mode {
+                    Mode::ReconcileAccountSelect(picker) => {
+                        if let Some(account) = picker.selected() {
+                            let account_name = account.to_string();
+                            self.start_reconciliation(account_name)?;
+                        }
+                    }
+                    Mode::HeaderEdit(input) => {
+                        if !input.text.is_empty() {
+                            let name = input.text.clone();
+                            if let Some(ref mut budget) = self.budget_view {
+                                budget.add_header(name, &self.all_transactions, &self.archived_account_names);
+                                self.category_order = budget.category_order.clone();
+                                self.save_category_order()?;
+                            }
+                        }
+                        self.mode = Mode::Normal;
+                    }
+                    Mode::AllowanceEdit(helper) => {
+                        if let Some(amount) = helper.selected_value() {
+                            if let Some(ref mut budget) = self.budget_view {
+                                let category = helper.category.clone();
+                                let month = budget.selected_month().to_string();
+                                budget.set_allowance(&category, amount);
+                                if let Ok(conn) = Connection::open(&self.db_path) {
+                                    let _ = save_budget_allowance(&conn, &category, &month, amount);
+                                }
+                            }
+                        }
+                        self.mode = Mode::Normal;
+                    }
+                    Mode::ScheduleEdit(editor) => {
+                        if let Some(schedule) = editor.to_scheduled_transaction() {
+                            if let Ok(conn) = Connection::open(&self.db_path) {
+                                if save_scheduled_transaction(&conn, &schedule).is_ok() {
+                                    if let Some(ref mut schedule_view) = self.schedule_view {
+                                        if editor.id.is_some() {
+                                            if let Ok(schedules) = load_scheduled_transactions(&conn) {
+                                                schedule_view.refresh(schedules);
+                                            }
+                                        } else {
+                                            schedule_view.add(schedule);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        self.mode = Mode::Normal;
+                    }
+                    _ => {}
+                }
+            }
+
+            Action::AddHeader(_) => {
+                self.mode = Mode::HeaderEdit(TextInput::new());
+            }
+
+            Action::DeleteHeader => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if budget.delete_header(&self.all_transactions, &self.archived_account_names) {
+                        self.category_order = budget.category_order.clone();
+                        self.save_category_order()?;
+                    }
+                }
+            }
+
+            Action::OpenAllowanceEditor => {
+                if let Some(ref budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category() {
+                        let stats = calculate_category_stats(
+                            &self.all_transactions,
+                            category,
+                            &self.archived_account_names,
+                        );
+                        let last_month_allowance = budget.allowances.get(category).copied();
+                        let helper = AllowanceHelper::new(
+                            category.to_string(),
+                            stats.avg_12_months,
+                            stats.avg_6_months,
+                            stats.avg_3_months,
+                            last_month_allowance,
+                        );
+                        self.mode = Mode::AllowanceEdit(helper);
+                    }
+                }
+            }
+
+            Action::ToggleHidden => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                        let is_now_hidden = budget.toggle_hidden(&category, &self.all_transactions, &self.archived_account_names);
+                        self.hidden_categories = budget.hidden_categories.clone();
+                        self.save_hidden_category(&category, is_now_hidden)?;
+                    }
+                }
+            }
+
+            Action::ToggleCategoryPanel => {
+                if let Some(ref budget) = self.budget_view {
+                    if budget.selected_category().is_some() {
+                        self.category_panel_open = !self.category_panel_open;
+                        self.category_panel_scroll = 0;
+                    }
+                }
+            }
+
+            Action::OpenScheduleEditor => {
+                let categories = Connection::open(&self.db_path)
+                    .ok()
+                    .and_then(|conn| load_categories(&conn).ok())
+                    .unwrap_or_default();
+                self.mode = Mode::ScheduleEdit(ScheduleEditor::new(categories));
+            }
+
+            Action::EditSchedule => {
+                if let Some(ref schedule_view) = self.schedule_view {
+                    if let Some(schedule) = schedule_view.selected() {
+                        let categories = Connection::open(&self.db_path)
+                            .ok()
+                            .and_then(|conn| load_categories(&conn).ok())
+                            .unwrap_or_default();
+                        self.mode = Mode::ScheduleEdit(ScheduleEditor::from_schedule(schedule, categories));
+                    }
+                }
+            }
+
+            Action::DeleteSchedule => {
+                if let Some(ref mut schedule_view) = self.schedule_view {
+                    if let Some(id) = schedule_view.delete_selected() {
+                        if let Ok(conn) = Connection::open(&self.db_path) {
+                            let _ = delete_scheduled_transaction(&conn, &id);
+                        }
+                    }
+                }
+            }
+
+            Action::OpenMatcher => {
+                if let Some(ref schedule_view) = self.schedule_view {
+                    if let Some(schedule) = schedule_view.selected() {
+                        if let Ok(conn) = Connection::open(&self.db_path) {
+                            if let Ok(candidates) = get_candidate_transactions(&conn, schedule) {
+                                let mut matcher = TransactionMatcher {
+                                    schedule_id: schedule.id.clone(),
+                                    candidates,
+                                    list_state: ListState::default(),
+                                };
+                                if !matcher.candidates.is_empty() {
+                                    matcher.list_state.select(Some(0));
+                                }
+                                self.mode = Mode::ScheduleMatch(matcher);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Action::MatchTransaction => {
+                if let Mode::ScheduleMatch(ref matcher) = self.mode {
+                    if let Some(selected) = matcher.list_state.selected() {
+                        if let Some(transaction) = matcher.candidates.get(selected) {
+                            let schedule_id = matcher.schedule_id.clone();
+                            let transaction_id = transaction.id.clone();
+
+                            if let Ok(conn) = Connection::open(&self.db_path) {
+                                let _ = save_schedule_match(&conn, &schedule_id, &transaction_id);
+
+                                if let Some(ref schedule_view) = self.schedule_view {
+                                    if let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id) {
+                                        if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
+                                            let _ = update_schedule_next_date(&conn, &schedule_id, &next_date);
+                                        } else {
+                                            let _ = delete_scheduled_transaction(&conn, &schedule_id);
+                                        }
+                                    }
+                                }
+
+                                if let Some(ref mut schedule_view) = self.schedule_view {
+                                    if let Ok(schedules) = load_scheduled_transactions(&conn) {
+                                        schedule_view.refresh(schedules);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                self.mode = Mode::Normal;
+            }
+
+            Action::FinishReconciliation => {
+                if let Mode::Reconciling(ref state) = self.mode {
+                    if let Ok(statement_balance) = state.input.parse::<Decimal>() {
+                        let expected = state.reconciled_balance + state.cleared_balance;
+                        let diff = (statement_balance - expected).abs();
+                        if diff < Decimal::new(1, 2) {
+                            self.finish_reconciliation()?;
+                        }
+                    }
+                }
+            }
+
+            Action::PickerHandleKey(key_code) => {
+                match &mut self.mode {
+                    Mode::CategoryEdit(picker) => { picker.handle_key(key_code); }
+                    Mode::ReconcileAccountSelect(picker) => { picker.handle_key(key_code); }
+                    Mode::HeaderEdit(input) => { input.handle_key(key_code); }
+                    _ => {}
+                }
+            }
+
+            Action::AllowanceNext => {
+                if let Mode::AllowanceEdit(helper) = &mut self.mode {
+                    helper.next();
+                }
+            }
+
+            Action::AllowancePrevious => {
+                if let Mode::AllowanceEdit(helper) = &mut self.mode {
+                    helper.previous();
+                }
+            }
+
+            Action::InputChar(c) => {
+                match &mut self.mode {
+                    Mode::AllowanceEdit(helper) => {
+                        helper.selected = helper.options.len() - 1;
+                        helper.manual_input.push(c);
+                    }
+                    Mode::Reconciling(state) => {
+                        state.input.push(c);
+                    }
+                    Mode::ScheduleEdit(editor) => {
+                        let pos = editor.cursor_pos;
+                        match editor.field_focus {
+                            ScheduleField::Description => {
+                                editor.description.insert(pos, c);
+                                editor.cursor_pos += 1;
+                            }
+                            ScheduleField::Category => {
+                                editor.category_picker.input.text.insert(pos, c);
+                                editor.category_picker.update_filter();
+                                editor.category = editor.category_picker.input_or_selected().to_string();
+                                editor.cursor_pos += 1;
+                            }
+                            ScheduleField::Amount if c.is_ascii_digit() || c == '.' || c == '-' => {
+                                editor.amount.insert(pos, c);
+                                editor.cursor_pos += 1;
+                            }
+                            ScheduleField::NextDate if c.is_ascii_digit() || c == '-' => {
+                                editor.next_date.insert(pos, c);
+                                editor.cursor_pos += 1;
+                            }
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            Action::InputBackspace => {
+                match &mut self.mode {
+                    Mode::AllowanceEdit(helper) => {
+                        helper.manual_input.pop();
+                    }
+                    Mode::Reconciling(state) => {
+                        state.input.pop();
+                    }
+                    Mode::ScheduleEdit(editor) => {
+                        if editor.cursor_pos > 0 {
+                            let pos = editor.cursor_pos - 1;
+                            match editor.field_focus {
+                                ScheduleField::Description => { editor.description.remove(pos); }
+                                ScheduleField::Category => {
+                                    editor.category_picker.input.text.remove(pos);
+                                    editor.category_picker.update_filter();
+                                    editor.category = editor.category_picker.input_or_selected().to_string();
+                                }
+                                ScheduleField::Amount => { editor.amount.remove(pos); }
+                                ScheduleField::NextDate => { editor.next_date.remove(pos); }
+                                ScheduleField::Recurrence => {}
+                            }
+                            editor.cursor_pos -= 1;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            Action::InputLeft => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    if editor.cursor_pos > 0 {
+                        editor.cursor_pos -= 1;
+                    }
+                }
+            }
+
+            Action::InputRight => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    let len = editor.current_field_value().len();
+                    if editor.cursor_pos < len {
+                        editor.cursor_pos += 1;
+                    }
+                }
+            }
+
+            Action::ScheduleNextField => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.next_field();
+                }
+            }
+
+            Action::SchedulePrevField => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.prev_field();
+                }
+            }
+
+            Action::OpenRecurrencePicker => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.recurrence_picker_open = true;
+                }
+            }
+
+            Action::CloseRecurrencePicker => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.recurrence_picker_open = false;
+                }
+            }
+
+            Action::RecurrenceNext => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    let options = Recurrence::all_options();
+                    editor.recurrence_index = (editor.recurrence_index + 1).min(options.len() - 1);
+                }
+            }
+
+            Action::RecurrencePrevious => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.recurrence_index = editor.recurrence_index.saturating_sub(1);
+                }
+            }
+
+            Action::SelectRecurrence => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    let options = Recurrence::all_options();
+                    if let Some(recurrence) = options.get(editor.recurrence_index) {
+                        editor.recurrence = *recurrence;
+                    }
+                    editor.recurrence_picker_open = false;
+                }
+            }
+
+            Action::ScheduleCategoryUp => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.category_picker.previous();
+                    editor.category = editor.category_picker.input_or_selected().to_string();
+                }
+            }
+
+            Action::ScheduleCategoryDown => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.category_picker.next();
+                    editor.category = editor.category_picker.input_or_selected().to_string();
+                }
+            }
+
+            Action::ScheduleConfirmCategory => {
+                if let Mode::ScheduleEdit(editor) = &mut self.mode {
+                    editor.category = editor.category_picker.input_or_selected().to_string();
+                    editor.next_field();
+                }
+            }
+
+            Action::MatcherUp => {
+                if let Mode::ScheduleMatch(matcher) = &mut self.mode {
+                    let current = matcher.list_state.selected().unwrap_or(0);
+                    matcher.list_state.select(Some(current.saturating_sub(1)));
+                }
+            }
+
+            Action::MatcherDown => {
+                if let Mode::ScheduleMatch(matcher) = &mut self.mode {
+                    let current = matcher.list_state.selected().unwrap_or(0);
+                    let next = (current + 1).min(matcher.candidates.len().saturating_sub(1));
+                    matcher.list_state.select(Some(next));
+                }
+            }
+        }
+        Ok(true)
+    }
+
     pub fn run(mut self, mut terminal: DefaultTerminal) -> Result<()> {
         loop {
             terminal.draw(|frame| self.draw(frame))?;
 
             let term_size = terminal.size()?;
+            let page_size = term_size.height.saturating_sub(6) as usize;
+
             match event::read()? {
                 Event::Mouse(mouse) => {
                     self.handle_mouse(mouse, term_size.width);
                 }
-                Event::Key(key) => {
-                    if key.kind != KeyEventKind::Press {
-                        continue;
+                Event::Key(key) if key.kind == KeyEventKind::Press => {
+                    let action = self.map_event(key);
+                    if !self.update(action, page_size)? {
+                        break;
                     }
-
-                match &mut self.mode {
-                    Mode::Normal => {
-                        let page_size = term_size.height.saturating_sub(6) as usize;
-                        if key.code == KeyCode::Char('e') && key.modifiers.contains(KeyModifiers::CONTROL) {
-                            self.toggle_panel();
-                            continue;
-                        }
-
-                        match key.code {
-                            KeyCode::Char('q') => break,
-                            KeyCode::Esc => {
-                                if self.category_panel_open {
-                                    self.category_panel_open = false;
-                                } else if self.panel_open {
-                                    self.panel_open = false;
-                                    self.focus = Focus::Transactions;
-                                }
-                            }
-                            KeyCode::Tab | KeyCode::BackTab if self.panel_open => {
-                                self.focus = match self.focus {
-                                    Focus::Accounts => Focus::Transactions,
-                                    Focus::Transactions => Focus::Accounts,
-                                };
-                            }
-                            KeyCode::Char('h') | KeyCode::Left => {
-                                match self.view_mode {
-                                    ViewMode::Budget => {
-                                        if self.focus == Focus::Transactions && self.panel_open {
-                                            self.focus = Focus::Accounts;
-                                        } else {
-                                            if let Some(ref mut budget) = self.budget_view {
-                                                budget.previous_month(&self.all_transactions, &self.archived_account_names);
-                                            }
-                                            self.reload_budget_allowances();
-                                            self.category_panel_scroll = 0;
-                                        }
-                                    }
-                                    ViewMode::Schedule | ViewMode::Transactions => {
-                                        if self.panel_open && self.focus == Focus::Transactions {
-                                            self.focus = Focus::Accounts;
-                                        }
-                                    }
-                                }
-                            }
-                            KeyCode::Char('l') | KeyCode::Right => {
-                                match self.view_mode {
-                                    ViewMode::Budget => {
-                                        if self.focus == Focus::Accounts {
-                                            self.focus = Focus::Transactions;
-                                        } else {
-                                            if let Some(ref mut budget) = self.budget_view {
-                                                budget.next_month(&self.all_transactions, &self.archived_account_names);
-                                            }
-                                            self.reload_budget_allowances();
-                                            self.category_panel_scroll = 0;
-                                        }
-                                    }
-                                    ViewMode::Schedule | ViewMode::Transactions => {
-                                        if self.panel_open && self.focus == Focus::Accounts {
-                                            self.focus = Focus::Transactions;
-                                        }
-                                    }
-                                }
-                            }
-                            KeyCode::Char('j') | KeyCode::Down => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    if self.focus == Focus::Accounts {
-                                        self.account_panel.next();
-                                        self.update_filter();
-                                    } else if let Some(ref mut budget) = self.budget_view {
-                                        budget.next();
-                                    }
-                                    self.category_panel_scroll = 0;
-                                } else if matches!(self.view_mode, ViewMode::Schedule) {
-                                    if self.focus == Focus::Accounts {
-                                        self.account_panel.next();
-                                        self.update_filter();
-                                    } else if let Some(ref mut schedule) = self.schedule_view {
-                                        schedule.next();
-                                    }
-                                } else {
-                                    match self.focus {
-                                        Focus::Accounts => {
-                                            self.account_panel.next();
-                                            self.update_filter();
-                                        }
-                                        Focus::Transactions => self.next(),
-                                    }
-                                }
-                            }
-                            KeyCode::Char('k') | KeyCode::Up => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    if self.focus == Focus::Accounts {
-                                        self.account_panel.previous();
-                                        self.update_filter();
-                                    } else if let Some(ref mut budget) = self.budget_view {
-                                        budget.previous();
-                                    }
-                                    self.category_panel_scroll = 0;
-                                } else if matches!(self.view_mode, ViewMode::Schedule) {
-                                    if self.focus == Focus::Accounts {
-                                        self.account_panel.previous();
-                                        self.update_filter();
-                                    } else if let Some(ref mut schedule) = self.schedule_view {
-                                        schedule.previous();
-                                    }
-                                } else {
-                                    match self.focus {
-                                        Focus::Accounts => {
-                                            self.account_panel.previous();
-                                            self.update_filter();
-                                        }
-                                        Focus::Transactions => self.previous(),
-                                    }
-                                }
-                            }
-                            KeyCode::Char('J') => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    if let Some(ref mut budget) = self.budget_view {
-                                        budget.move_down(&self.all_transactions, &self.archived_account_names);
-                                        self.category_order = budget.category_order.clone();
-                                        self.save_category_order()?;
-                                    }
-                                } else if self.focus == Focus::Accounts {
-                                    self.account_panel.move_down(&self.db_path)?;
-                                    self.update_filter();
-                                }
-                            }
-                            KeyCode::Char('K') => {
-                                if matches!(self.view_mode, ViewMode::Budget) {
-                                    if let Some(ref mut budget) = self.budget_view {
-                                        budget.move_up(&self.all_transactions, &self.archived_account_names);
-                                        self.category_order = budget.category_order.clone();
-                                        self.save_category_order()?;
-                                    }
-                                } else if self.focus == Focus::Accounts {
-                                    self.account_panel.move_up(&self.db_path)?;
-                                    self.update_filter();
-                                }
-                            }
-                            KeyCode::Enter if self.focus == Focus::Accounts => {
-                                self.focus = Focus::Transactions;
-                            }
-                            KeyCode::Char('a') if self.focus == Focus::Accounts => {
-                                self.account_panel.toggle_archive(&self.db_path)?;
-                            }
-                            KeyCode::Char('d') | KeyCode::PageDown if self.focus == Focus::Transactions => {
-                                self.page_down(page_size / 2);
-                            }
-                            KeyCode::Char('u') | KeyCode::PageUp if self.focus == Focus::Transactions => {
-                                self.page_up(page_size / 2);
-                            }
-                            KeyCode::Char('g') | KeyCode::Home if self.focus == Focus::Transactions => {
-                                self.home();
-                            }
-                            KeyCode::Char('G') | KeyCode::End if self.focus == Focus::Transactions => {
-                                self.end();
-                            }
-                            KeyCode::Char('c') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
-                                self.open_category_picker()?;
-                            }
-                            KeyCode::Char(' ') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
-                                self.toggle_cleared()?;
-                            }
-                            KeyCode::Char('R') if matches!(self.view_mode, ViewMode::Transactions) => {
-                                self.open_reconcile_account_picker();
-                            }
-                            KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => {
-                                self.mode = Mode::HeaderEdit(TextInput::new());
-                            }
-                            KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Budget) => {
-                                if let Some(ref mut budget) = self.budget_view {
-                                    if budget.delete_header(&self.all_transactions, &self.archived_account_names) {
-                                        self.category_order = budget.category_order.clone();
-                                        self.save_category_order()?;
-                                    }
-                                }
-                            }
-                            KeyCode::Char('b') if matches!(self.view_mode, ViewMode::Budget) => {
-                                if let Some(ref budget) = self.budget_view {
-                                    if let Some(category) = budget.selected_category() {
-                                        let stats = calculate_category_stats(
-                                            &self.all_transactions,
-                                            category,
-                                            &self.archived_account_names,
-                                        );
-                                        let last_month_allowance = budget.allowances.get(category).copied();
-                                        let helper = AllowanceHelper::new(
-                                            category.to_string(),
-                                            stats.avg_12_months,
-                                            stats.avg_6_months,
-                                            stats.avg_3_months,
-                                            last_month_allowance,
-                                        );
-                                        self.mode = Mode::AllowanceEdit(helper);
-                                    }
-                                }
-                            }
-                            KeyCode::Char('H') if matches!(self.view_mode, ViewMode::Budget) => {
-                                if let Some(ref mut budget) = self.budget_view {
-                                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                                        let is_now_hidden = budget.toggle_hidden(&category, &self.all_transactions, &self.archived_account_names);
-                                        self.hidden_categories = budget.hidden_categories.clone();
-                                        self.save_hidden_category(&category, is_now_hidden)?;
-                                    }
-                                }
-                            }
-                            KeyCode::Enter if matches!(self.view_mode, ViewMode::Budget) && self.focus != Focus::Accounts => {
-                                if let Some(ref budget) = self.budget_view {
-                                    if budget.selected_category().is_some() {
-                                        self.category_panel_open = !self.category_panel_open;
-                                        self.category_panel_scroll = 0;
-                                    }
-                                }
-                            }
-                            KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Schedule) => {
-                                let categories = Connection::open(&self.db_path)
-                                    .ok()
-                                    .and_then(|conn| load_categories(&conn).ok())
-                                    .unwrap_or_default();
-                                self.mode = Mode::ScheduleEdit(ScheduleEditor::new(categories));
-                            }
-                            KeyCode::Char('e') if matches!(self.view_mode, ViewMode::Schedule) => {
-                                if let Some(ref schedule_view) = self.schedule_view {
-                                    if let Some(schedule) = schedule_view.selected() {
-                                        let categories = Connection::open(&self.db_path)
-                                            .ok()
-                                            .and_then(|conn| load_categories(&conn).ok())
-                                            .unwrap_or_default();
-                                        self.mode = Mode::ScheduleEdit(ScheduleEditor::from_schedule(schedule, categories));
-                                    }
-                                }
-                            }
-                            KeyCode::Char('d') | KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Schedule) && self.focus != Focus::Accounts => {
-                                if let Some(ref mut schedule_view) = self.schedule_view {
-                                    if let Some(id) = schedule_view.delete_selected() {
-                                        if let Ok(conn) = Connection::open(&self.db_path) {
-                                            let _ = delete_scheduled_transaction(&conn, &id);
-                                        }
-                                    }
-                                }
-                            }
-                            KeyCode::Char('m') if matches!(self.view_mode, ViewMode::Schedule) && self.focus != Focus::Accounts => {
-                                if let Some(ref schedule_view) = self.schedule_view {
-                                    if let Some(schedule) = schedule_view.selected() {
-                                        if let Ok(conn) = Connection::open(&self.db_path) {
-                                            if let Ok(candidates) = get_candidate_transactions(&conn, schedule) {
-                                                let mut matcher = TransactionMatcher {
-                                                    schedule_id: schedule.id.clone(),
-                                                    candidates,
-                                                    list_state: ListState::default(),
-                                                };
-                                                if !matcher.candidates.is_empty() {
-                                                    matcher.list_state.select(Some(0));
-                                                }
-                                                self.mode = Mode::ScheduleMatch(matcher);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                    Mode::CategoryEdit(picker) => {
-                        match key.code {
-                            KeyCode::Esc => self.mode = Mode::Normal,
-                            KeyCode::Enter => self.apply_category()?,
-                            KeyCode::Down | KeyCode::Tab => picker.next(),
-                            KeyCode::Up | KeyCode::BackTab => picker.previous(),
-                            _ => { picker.handle_key(key.code); }
-                        }
-                    }
-                    Mode::ReconcileAccountSelect(picker) => {
-                        match key.code {
-                            KeyCode::Esc => self.mode = Mode::Normal,
-                            KeyCode::Enter => {
-                                if let Some(account) = picker.selected() {
-                                    let account_name = account.to_string();
-                                    self.start_reconciliation(account_name)?;
-                                }
-                            }
-                            KeyCode::Down | KeyCode::Tab => picker.next(),
-                            KeyCode::Up | KeyCode::BackTab => picker.previous(),
-                            _ => { picker.handle_key(key.code); }
-                        }
-                    }
-                    Mode::HeaderEdit(input) => {
-                        match key.code {
-                            KeyCode::Esc => self.mode = Mode::Normal,
-                            KeyCode::Enter => {
-                                if !input.text.is_empty() {
-                                    let name = input.text.clone();
-                                    if let Some(ref mut budget) = self.budget_view {
-                                        budget.add_header(name, &self.all_transactions, &self.archived_account_names);
-                                        self.category_order = budget.category_order.clone();
-                                        self.save_category_order()?;
-                                    }
-                                }
-                                self.mode = Mode::Normal;
-                            }
-                            _ => { input.handle_key(key.code); }
-                        }
-                    }
-                    Mode::AllowanceEdit(helper) => {
-                        match key.code {
-                            KeyCode::Esc => self.mode = Mode::Normal,
-                            KeyCode::Down | KeyCode::Char('j') => helper.next(),
-                            KeyCode::Up | KeyCode::Char('k') => helper.previous(),
-                            KeyCode::Enter => {
-                                if let Some(amount) = helper.selected_value() {
-                                    if let Some(ref mut budget) = self.budget_view {
-                                        let category = helper.category.clone();
-                                        let month = budget.selected_month().to_string();
-                                        budget.set_allowance(&category, amount);
-                                        if let Ok(conn) = Connection::open(&self.db_path) {
-                                            let _ = save_budget_allowance(&conn, &category, &month, amount);
-                                        }
-                                    }
-                                }
-                                self.mode = Mode::Normal;
-                            }
-                            KeyCode::Backspace if helper.is_manual_selected() => {
-                                helper.manual_input.pop();
-                            }
-                            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
-                                helper.selected = helper.options.len() - 1;
-                                helper.manual_input.push(c);
-                            }
-                            _ => {}
-                        }
-                    }
-                    Mode::ScheduleEdit(editor) => {
-                        if editor.recurrence_picker_open {
-                            match key.code {
-                                KeyCode::Esc => editor.recurrence_picker_open = false,
-                                KeyCode::Down | KeyCode::Char('j') => {
-                                    let options = Recurrence::all_options();
-                                    editor.recurrence_index = (editor.recurrence_index + 1).min(options.len() - 1);
-                                }
-                                KeyCode::Up | KeyCode::Char('k') => {
-                                    editor.recurrence_index = editor.recurrence_index.saturating_sub(1);
-                                }
-                                KeyCode::Enter => {
-                                    let options = Recurrence::all_options();
-                                    if let Some(recurrence) = options.get(editor.recurrence_index) {
-                                        editor.recurrence = *recurrence;
-                                    }
-                                    editor.recurrence_picker_open = false;
-                                }
-                                _ => {}
-                            }
-                        } else {
-                            match key.code {
-                                KeyCode::Esc => self.mode = Mode::Normal,
-                                KeyCode::Tab => editor.next_field(),
-                                KeyCode::BackTab => editor.prev_field(),
-                                KeyCode::Enter if editor.field_focus == ScheduleField::Recurrence => {
-                                    editor.recurrence_picker_open = true;
-                                }
-                                KeyCode::Enter if editor.field_focus == ScheduleField::Category => {
-                                    editor.category = editor.category_picker.input_or_selected().to_string();
-                                    editor.next_field();
-                                }
-                                KeyCode::Enter => {
-                                    if let Some(schedule) = editor.to_scheduled_transaction() {
-                                        if let Ok(conn) = Connection::open(&self.db_path) {
-                                            if save_scheduled_transaction(&conn, &schedule).is_ok() {
-                                                if let Some(ref mut schedule_view) = self.schedule_view {
-                                                    if editor.id.is_some() {
-                                                        if let Ok(schedules) = load_scheduled_transactions(&conn) {
-                                                            schedule_view.refresh(schedules);
-                                                        }
-                                                    } else {
-                                                        schedule_view.add(schedule);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    self.mode = Mode::Normal;
-                                }
-                                KeyCode::Down if editor.field_focus == ScheduleField::Category => {
-                                    editor.category_picker.next();
-                                    editor.category = editor.category_picker.input_or_selected().to_string();
-                                }
-                                KeyCode::Up if editor.field_focus == ScheduleField::Category => {
-                                    editor.category_picker.previous();
-                                    editor.category = editor.category_picker.input_or_selected().to_string();
-                                }
-                                KeyCode::Left => {
-                                    if editor.cursor_pos > 0 {
-                                        editor.cursor_pos -= 1;
-                                    }
-                                }
-                                KeyCode::Right => {
-                                    let len = editor.current_field_value().len();
-                                    if editor.cursor_pos < len {
-                                        editor.cursor_pos += 1;
-                                    }
-                                }
-                                KeyCode::Backspace => {
-                                    if editor.cursor_pos > 0 {
-                                        let pos = editor.cursor_pos - 1;
-                                        match editor.field_focus {
-                                            ScheduleField::Description => { editor.description.remove(pos); }
-                                            ScheduleField::Category => {
-                                                editor.category_picker.input.text.remove(pos);
-                                                editor.category_picker.update_filter();
-                                                editor.category = editor.category_picker.input_or_selected().to_string();
-                                            }
-                                            ScheduleField::Amount => { editor.amount.remove(pos); }
-                                            ScheduleField::NextDate => { editor.next_date.remove(pos); }
-                                            ScheduleField::Recurrence => {}
-                                        }
-                                        editor.cursor_pos -= 1;
-                                    }
-                                }
-                                KeyCode::Char(c) => {
-                                    let pos = editor.cursor_pos;
-                                    match editor.field_focus {
-                                        ScheduleField::Description => {
-                                            editor.description.insert(pos, c);
-                                            editor.cursor_pos += 1;
-                                        }
-                                        ScheduleField::Category => {
-                                            editor.category_picker.input.text.insert(pos, c);
-                                            editor.category_picker.update_filter();
-                                            editor.category = editor.category_picker.input_or_selected().to_string();
-                                            editor.cursor_pos += 1;
-                                        }
-                                        ScheduleField::Amount if c.is_ascii_digit() || c == '.' || c == '-' => {
-                                            editor.amount.insert(pos, c);
-                                            editor.cursor_pos += 1;
-                                        }
-                                        ScheduleField::NextDate if c.is_ascii_digit() || c == '-' => {
-                                            editor.next_date.insert(pos, c);
-                                            editor.cursor_pos += 1;
-                                        }
-                                        ScheduleField::Recurrence => {}
-                                        _ => {}
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    Mode::ScheduleMatch(matcher) => {
-                        match key.code {
-                            KeyCode::Esc => self.mode = Mode::Normal,
-                            KeyCode::Down | KeyCode::Char('j') => {
-                                let current = matcher.list_state.selected().unwrap_or(0);
-                                let next = (current + 1).min(matcher.candidates.len().saturating_sub(1));
-                                matcher.list_state.select(Some(next));
-                            }
-                            KeyCode::Up | KeyCode::Char('k') => {
-                                let current = matcher.list_state.selected().unwrap_or(0);
-                                matcher.list_state.select(Some(current.saturating_sub(1)));
-                            }
-                            KeyCode::Enter => {
-                                if let Some(selected) = matcher.list_state.selected() {
-                                    if let Some(transaction) = matcher.candidates.get(selected) {
-                                        let schedule_id = matcher.schedule_id.clone();
-                                        let transaction_id = transaction.id.clone();
-
-                                        if let Ok(conn) = Connection::open(&self.db_path) {
-                                            let _ = save_schedule_match(&conn, &schedule_id, &transaction_id);
-
-                                            if let Some(ref schedule_view) = self.schedule_view {
-                                                if let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id) {
-                                                    if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
-                                                        let _ = update_schedule_next_date(&conn, &schedule_id, &next_date);
-                                                    } else {
-                                                        let _ = delete_scheduled_transaction(&conn, &schedule_id);
-                                                    }
-                                                }
-                                            }
-
-                                            if let Some(ref mut schedule_view) = self.schedule_view {
-                                                if let Ok(schedules) = load_scheduled_transactions(&conn) {
-                                                    schedule_view.refresh(schedules);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                self.mode = Mode::Normal;
-                            }
-                            _ => {}
-                        }
-                    }
-                    Mode::Reconciling(state) => {
-                        match key.code {
-                            KeyCode::Esc => self.mode = Mode::Normal,
-                            KeyCode::Enter => {
-                                if let Ok(statement_balance) = state.input.parse::<Decimal>() {
-                                    let expected = state.reconciled_balance + state.cleared_balance;
-                                    let diff = (statement_balance - expected).abs();
-                                    if diff < Decimal::new(1, 2) {
-                                        self.finish_reconciliation()?;
-                                    }
-                                }
-                            }
-                            KeyCode::Backspace => {
-                                state.input.pop();
-                            }
-                            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
-                                state.input.push(c);
-                            }
-                            _ => {}
-                        }
-                    }
-                }
                 }
                 _ => {}
             }
@@ -2477,6 +2698,145 @@ fn truncate(s: &str, max: usize) -> String {
         s.to_string()
     } else {
         format!("{}…", s.chars().take(max - 1).collect::<String>())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::empty(),
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn key_with_modifiers(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers,
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn test_app() -> App {
+        let transactions = vec![
+            Transaction {
+                id: "t1".to_string(),
+                account_name: "Checking".to_string(),
+                date: "2024-01-15".to_string(),
+                description: "Test".to_string(),
+                category_name: "Food".to_string(),
+                user_category: None,
+                amount: Decimal::ZERO,
+                balance: Decimal::ZERO,
+                currency: "DKK".to_string(),
+                cleared: false,
+                reconciled: false,
+            },
+        ];
+        let accounts = vec![Account {
+            name: "Checking".to_string(),
+            balance: Decimal::ZERO,
+            currency: "DKK".to_string(),
+        }];
+        let db_path = std::path::PathBuf::from("/tmp/test.db");
+        App::new(transactions, accounts, vec![], vec![], vec![], vec![], vec![], db_path)
+    }
+
+    #[test]
+    fn test_quit_action() {
+        let app = test_app();
+        assert_eq!(app.map_event(key(KeyCode::Char('q'))), Action::Quit);
+    }
+
+    #[test]
+    fn test_navigation_actions() {
+        let app = test_app();
+        assert_eq!(app.map_event(key(KeyCode::Char('j'))), Action::NavigateDown);
+        assert_eq!(app.map_event(key(KeyCode::Down)), Action::NavigateDown);
+        assert_eq!(app.map_event(key(KeyCode::Char('k'))), Action::NavigateUp);
+        assert_eq!(app.map_event(key(KeyCode::Up)), Action::NavigateUp);
+        assert_eq!(app.map_event(key(KeyCode::Char('h'))), Action::NavigateLeft);
+        assert_eq!(app.map_event(key(KeyCode::Left)), Action::NavigateLeft);
+        assert_eq!(app.map_event(key(KeyCode::Char('l'))), Action::NavigateRight);
+        assert_eq!(app.map_event(key(KeyCode::Right)), Action::NavigateRight);
+    }
+
+    #[test]
+    fn test_page_navigation_actions() {
+        let mut app = test_app();
+        app.focus = Focus::Transactions;
+        assert_eq!(app.map_event(key(KeyCode::Char('d'))), Action::PageDown);
+        assert_eq!(app.map_event(key(KeyCode::PageDown)), Action::PageDown);
+        assert_eq!(app.map_event(key(KeyCode::Char('u'))), Action::PageUp);
+        assert_eq!(app.map_event(key(KeyCode::PageUp)), Action::PageUp);
+        assert_eq!(app.map_event(key(KeyCode::Char('g'))), Action::Home);
+        assert_eq!(app.map_event(key(KeyCode::Home)), Action::Home);
+        assert_eq!(app.map_event(key(KeyCode::Char('G'))), Action::End);
+        assert_eq!(app.map_event(key(KeyCode::End)), Action::End);
+    }
+
+    #[test]
+    fn test_move_account_actions() {
+        let app = test_app();
+        assert_eq!(app.map_event(key(KeyCode::Char('J'))), Action::MoveAccountDown);
+        assert_eq!(app.map_event(key(KeyCode::Char('K'))), Action::MoveAccountUp);
+    }
+
+    #[test]
+    fn test_toggle_panel_with_ctrl_e() {
+        let app = test_app();
+        assert_eq!(
+            app.map_event(key_with_modifiers(KeyCode::Char('e'), KeyModifiers::CONTROL)),
+            Action::TogglePanel
+        );
+    }
+
+    #[test]
+    fn test_esc_closes_modal() {
+        let app = test_app();
+        assert_eq!(app.map_event(key(KeyCode::Esc)), Action::CloseModal);
+    }
+
+    #[test]
+    fn test_category_edit_mode_mapping() {
+        let mut app = test_app();
+        app.mode = Mode::CategoryEdit(CategoryPicker::new(vec!["Food".to_string()]));
+
+        assert_eq!(app.map_event(key(KeyCode::Esc)), Action::CloseModal);
+        assert_eq!(app.map_event(key(KeyCode::Enter)), Action::ApplyCategory);
+        assert_eq!(app.map_event(key(KeyCode::Down)), Action::NavigateDown);
+        assert_eq!(app.map_event(key(KeyCode::Up)), Action::NavigateUp);
+    }
+
+    #[test]
+    fn test_reconciling_mode_mapping() {
+        let mut app = test_app();
+        app.mode = Mode::Reconciling(ReconciliationState {
+            account_name: "Checking".to_string(),
+            input: String::new(),
+            cleared_balance: Decimal::ZERO,
+            reconciled_balance: Decimal::ZERO,
+        });
+
+        assert_eq!(app.map_event(key(KeyCode::Esc)), Action::CloseModal);
+        assert_eq!(app.map_event(key(KeyCode::Enter)), Action::FinishReconciliation);
+        assert_eq!(app.map_event(key(KeyCode::Backspace)), Action::InputBackspace);
+        assert_eq!(app.map_event(key(KeyCode::Char('5'))), Action::InputChar('5'));
+        assert_eq!(app.map_event(key(KeyCode::Char('.'))), Action::InputChar('.'));
+    }
+
+    #[test]
+    fn test_unknown_key_returns_noop() {
+        let app = test_app();
+        assert_eq!(app.map_event(key(KeyCode::F(1))), Action::Noop);
+        assert_eq!(app.map_event(key(KeyCode::F(12))), Action::Noop);
     }
 }
 
