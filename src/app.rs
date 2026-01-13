@@ -1418,6 +1418,12 @@ impl App {
     fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
         let Some(ref mut budget) = self.budget_view else { return };
 
+        let border_style = if self.focus == Focus::Transactions {
+            Style::new()
+        } else {
+            Style::new().fg(Color::DarkGray)
+        };
+
         let layout = Layout::vertical([
             Constraint::Length(3),
             Constraint::Min(0),
@@ -1464,7 +1470,7 @@ impl App {
 
         let tabs_text = Text::from(Line::from(spans));
         let tabs = Paragraph::new(tabs_text)
-            .block(Block::default().borders(Borders::ALL).title(" Budget ").title_style(Style::new().bold()));
+            .block(Block::default().borders(Borders::ALL).border_style(border_style).title(" Budget ").title_style(Style::new().bold()));
         frame.render_widget(tabs, layout[0]);
 
         let header = Row::new(vec![
@@ -1544,7 +1550,7 @@ impl App {
         let table = Table::new(rows, widths)
             .header(header)
             .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
-            .block(Block::default().borders(Borders::ALL));
+            .block(Block::default().borders(Borders::ALL).border_style(border_style));
 
         frame.render_stateful_widget(table, layout[1], &mut budget.table_state);
 
@@ -1564,6 +1570,12 @@ impl App {
 
     fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
         let Some(ref mut schedule) = self.schedule_view else { return };
+
+        let border_style = if self.focus == Focus::Transactions {
+            Style::new()
+        } else {
+            Style::new().fg(Color::DarkGray)
+        };
 
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
 
@@ -1617,6 +1629,7 @@ impl App {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .border_style(border_style)
                     .title(title)
                     .title_style(Style::new().bold()),
             );
