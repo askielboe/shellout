@@ -1,6 +1,6 @@
 use ratatui::widgets::ListState;
 
-fn fuzzy_match(query: &str, target: &str) -> bool {
+pub fn fuzzy_match(query: &str, target: &str) -> bool {
     if query.is_empty() {
         return true;
     }
@@ -16,7 +16,7 @@ fn fuzzy_match(query: &str, target: &str) -> bool {
     query_chars.peek().is_none()
 }
 
-fn fuzzy_score(query: &str, target: &str) -> i32 {
+pub fn fuzzy_score(query: &str, target: &str) -> i32 {
     if query.is_empty() {
         return 0;
     }
@@ -123,6 +123,77 @@ impl CategoryPicker {
         } else {
             self.selected().unwrap_or(&self.input)
         }
+    }
+}
+
+#[derive(Default)]
+pub struct AccountPicker {
+    pub input: String,
+    all_accounts: Vec<String>,
+    pub filtered: Vec<String>,
+    pub list_state: ListState,
+    pub cursor_pos: usize,
+}
+
+impl AccountPicker {
+    pub fn new(accounts: Vec<String>) -> Self {
+        let filtered = accounts.clone();
+        let mut picker = Self {
+            input: String::new(),
+            all_accounts: accounts,
+            filtered,
+            list_state: ListState::default(),
+            cursor_pos: 0,
+        };
+        if !picker.filtered.is_empty() {
+            picker.list_state.select(Some(0));
+        }
+        picker
+    }
+
+    pub fn update_filter(&mut self) {
+        let mut matches: Vec<_> = self.all_accounts
+            .iter()
+            .filter(|acc| fuzzy_match(&self.input, acc))
+            .map(|acc| (acc.clone(), fuzzy_score(&self.input, acc)))
+            .collect();
+
+        matches.sort_by(|a, b| b.1.cmp(&a.1));
+        self.filtered = matches.into_iter().map(|(acc, _)| acc).collect();
+
+        if self.filtered.is_empty() {
+            self.list_state.select(None);
+        } else {
+            self.list_state.select(Some(0));
+        }
+    }
+
+    pub fn next(&mut self) {
+        if self.filtered.is_empty() {
+            return;
+        }
+        let i = match self.list_state.selected() {
+            Some(i) => (i + 1).min(self.filtered.len() - 1),
+            None => 0,
+        };
+        self.list_state.select(Some(i));
+    }
+
+    pub fn previous(&mut self) {
+        if self.filtered.is_empty() {
+            return;
+        }
+        let i = match self.list_state.selected() {
+            Some(i) => i.saturating_sub(1),
+            None => 0,
+        };
+        self.list_state.select(Some(i));
+    }
+
+    pub fn selected(&self) -> Option<&str> {
+        self.list_state.selected()
+            .and_then(|i| self.filtered.get(i))
+            .map(|s| s.as_str())
     }
 }
 

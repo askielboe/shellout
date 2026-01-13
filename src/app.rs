@@ -15,7 +15,7 @@ use rusqlite::Connection;
 use crate::budget::{calculate_category_stats, BudgetView};
 use crate::db::{archive_account, delete_scheduled_transaction, get_candidate_transactions, get_cleared_balance, get_reconciled_balance, hide_category, load_budget_allowances, load_categories, load_scheduled_transactions, reconcile_account, save_account_order, save_budget_allowance, save_category_order, save_schedule_match, save_scheduled_transaction, set_transaction_cleared, unarchive_account, unhide_category, update_schedule_next_date, update_user_category};
 use crate::models::{Account, Recurrence, ScheduledTransaction, Transaction};
-use crate::picker::CategoryPicker;
+use crate::picker::{AccountPicker, CategoryPicker};
 use crate::schedule::ScheduleView;
 
 pub struct ReconciliationState {
@@ -137,6 +137,7 @@ pub enum Mode {
     AllowanceEdit(AllowanceHelper),
     ScheduleEdit(ScheduleEditor),
     ScheduleMatch(TransactionMatcher),
+    ReconcileAccountSelect(AccountPicker),
     Reconciling(ReconciliationState),
 }
 
@@ -722,11 +723,15 @@ impl App {
         Ok(())
     }
 
-    fn start_reconciliation(&mut self) -> Result<()> {
-        let Some(account_name) = self.account_panel.selected_account() else {
-            return Ok(());
-        };
-        let account_name = account_name.to_string();
+    fn open_reconcile_account_picker(&mut self) {
+        let accounts: Vec<String> = self.account_panel.active_accounts
+            .iter()
+            .map(|a| a.name.clone())
+            .collect();
+        self.mode = Mode::ReconcileAccountSelect(AccountPicker::new(accounts));
+    }
+
+    fn start_reconciliation(&mut self, account_name: String) -> Result<()> {
         let conn = Connection::open(&self.db_path)?;
         let cleared_balance = get_cleared_balance(&conn, &account_name)?;
         let reconciled_balance = get_reconciled_balance(&conn, &account_name)?;
@@ -958,8 +963,8 @@ impl App {
                             KeyCode::Char(' ') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
                                 self.toggle_cleared()?;
                             }
-                            KeyCode::Char('R') if matches!(self.view_mode, ViewMode::Transactions) && self.account_panel.selected_account().is_some() => {
-                                self.start_reconciliation()?;
+                            KeyCode::Char('R') if matches!(self.view_mode, ViewMode::Transactions) => {
+                                self.open_reconcile_account_picker();
                             }
                             KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => {
                                 self.mode = Mode::HeaderEdit(TextInput::new());
@@ -1062,6 +1067,42 @@ impl App {
                         match key.code {
                             KeyCode::Esc => self.mode = Mode::Normal,
                             KeyCode::Enter => self.apply_category()?,
+                            KeyCode::Down | KeyCode::Tab => picker.next(),
+                            KeyCode::Up | KeyCode::BackTab => picker.previous(),
+                            KeyCode::Left => {
+                                if picker.cursor_pos > 0 {
+                                    picker.cursor_pos -= 1;
+                                }
+                            }
+                            KeyCode::Right => {
+                                if picker.cursor_pos < picker.input.len() {
+                                    picker.cursor_pos += 1;
+                                }
+                            }
+                            KeyCode::Backspace => {
+                                if picker.cursor_pos > 0 {
+                                    picker.input.remove(picker.cursor_pos - 1);
+                                    picker.cursor_pos -= 1;
+                                    picker.update_filter();
+                                }
+                            }
+                            KeyCode::Char(c) => {
+                                picker.input.insert(picker.cursor_pos, c);
+                                picker.cursor_pos += 1;
+                                picker.update_filter();
+                            }
+                            _ => {}
+                        }
+                    }
+                    Mode::ReconcileAccountSelect(picker) => {
+                        match key.code {
+                            KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Enter => {
+                                if let Some(account) = picker.selected() {
+                                    let account_name = account.to_string();
+                                    self.start_reconciliation(account_name)?;
+                                }
+                            }
                             KeyCode::Down | KeyCode::Tab => picker.next(),
                             KeyCode::Up | KeyCode::BackTab => picker.previous(),
                             KeyCode::Left => {
@@ -1442,6 +1483,10 @@ impl App {
 
         if matches!(self.mode, Mode::CategoryEdit(_)) {
             self.render_category_popup(frame, area);
+        }
+
+        if matches!(self.mode, Mode::ReconcileAccountSelect(_)) {
+            self.render_account_picker_popup(frame, area);
         }
 
         if let Mode::HeaderEdit(ref input) = self.mode {
@@ -2179,6 +2224,61 @@ impl App {
         frame.render_stateful_widget(list, layout[1], &mut picker.list_state);
     }
 
+    fn render_account_picker_popup(&mut self, frame: &mut Frame, area: Rect) {
+        let Mode::ReconcileAccountSelect(picker) = &mut self.mode else { return };
+
+        let popup_width = 50.min(area.width.saturating_sub(4));
+        let popup_height = 15.min(area.height.saturating_sub(4));
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Select Account to Reconcile ")
+            .title_style(Style::new().bold().fg(Color::Cyan));
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        let layout = Layout::vertical([
+            Constraint::Length(3),
+            Constraint::Min(1),
+        ]).split(inner);
+
+        let input_block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Yellow))
+            .title(" Search ");
+
+        let input_text = Paragraph::new(picker.input.as_str())
+            .block(input_block);
+        frame.render_widget(input_text, layout[0]);
+
+        let cursor_x = layout[0].x + 1 + picker.cursor_pos as u16;
+        let cursor_y = layout[0].y + 1;
+        frame.set_cursor_position((cursor_x, cursor_y));
+
+        let items: Vec<ListItem> = picker.filtered
+            .iter()
+            .take(popup_height.saturating_sub(5) as usize)
+            .map(|acc| ListItem::new(Line::from(acc.as_str())))
+            .collect();
+
+        let list = List::new(items)
+            .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .highlight_symbol("> ");
+
+        frame.render_stateful_widget(list, layout[1], &mut picker.list_state);
+    }
+
     fn render_schedule_popup(&self, frame: &mut Frame, area: Rect) {
         let Mode::ScheduleEdit(editor) = &self.mode else { return };
 
@@ -2430,6 +2530,9 @@ impl App {
             }
             Mode::ScheduleMatch(_) => {
                 " ↑/↓: select | Enter: match | Esc: cancel".to_string()
+            }
+            Mode::ReconcileAccountSelect(_) => {
+                " Type to search | ↑/↓: select | Enter: reconcile | Esc: cancel".to_string()
             }
             Mode::Reconciling(_) => {
                 " Enter statement balance | Enter: reconcile | Esc: cancel".to_string()
