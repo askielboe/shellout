@@ -73,38 +73,20 @@ impl App {
                 self.focus = Focus::Main;
             }
             Action::NavigateLeft => {
-                match self.view_mode {
-                    ViewMode::Budget => {
-                        if self.focus == Focus::Main && self.panel_open {
-                            self.focus = Focus::Accounts;
-                        } else if let Some(ref mut budget) = self.budget_view {
-                            budget.previous_month(&self.all_transactions, &self.archived_account_names);
-                            self.reload_budget_allowances();
-                            self.category_panel_scroll = 0;
-                        }
-                    }
-                    _ => {
-                        if self.panel_open && self.focus == Focus::Main {
-                            self.focus = Focus::Accounts;
-                        }
+                if let ViewMode::Budget = self.view_mode {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                        self.reload_budget_allowances();
+                        self.category_panel_scroll = 0;
                     }
                 }
             }
             Action::NavigateRight => {
-                match self.view_mode {
-                    ViewMode::Budget => {
-                        if self.focus == Focus::Accounts {
-                            self.focus = Focus::Main;
-                        } else if let Some(ref mut budget) = self.budget_view {
-                            budget.next_month(&self.all_transactions, &self.archived_account_names);
-                            self.reload_budget_allowances();
-                            self.category_panel_scroll = 0;
-                        }
-                    }
-                    _ => {
-                        if self.panel_open && self.focus == Focus::Accounts {
-                            self.focus = Focus::Main;
-                        }
+                if let ViewMode::Budget = self.view_mode {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.next_month(&self.all_transactions, &self.archived_account_names);
+                        self.reload_budget_allowances();
+                        self.category_panel_scroll = 0;
                     }
                 }
             }

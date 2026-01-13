@@ -39,10 +39,9 @@ src/
 |-----|--------|
 | `j/k` | Navigate up/down (filters immediately in account panel) |
 | `J/K` | Move account up/down in list (persisted) |
-| `h/l` | Navigate left/right between panels |
 | `d/u` | Half-page down/up |
 | `g/G` | Home/End |
-| `e` | Toggle account panel |
+| `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
 | `Enter` | Select account/budget (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
@@ -60,7 +59,7 @@ src/
 | `h/l` | Navigate left/right between months |
 | `n` | Add new header at current position |
 | `x` | Delete selected header |
-| `e` | Toggle account panel |
+| `Ctrl+e` | Toggle account panel |
 | `Esc` | Close panel |
 | `q` | Quit |
 
