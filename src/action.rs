@@ -1,7 +1,7 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
-    Quit,
     Noop,
+    Quit,
 
     NavigateUp,
     NavigateDown,
@@ -12,56 +12,35 @@ pub enum Action {
     Home,
     End,
 
-    TogglePanel,
-    SwitchFocus,
-    CloseModal,
-    ConfirmModal,
-    SelectAccount,
+    MoveUp,
+    MoveDown,
 
-    ToggleCleared,
+    TogglePanel,
+    ClosePanel,
+    SwitchFocus,
+    SelectItem,
+
     OpenCategoryPicker,
-    ApplyCategory,
+    ToggleCleared,
+    OpenReconciliation,
+    FinishReconciliation,
 
     ToggleArchive,
-    MoveAccountUp,
-    MoveAccountDown,
 
-    OpenAllowanceEditor,
-    AddHeader(String),
+    OpenHeaderEditor,
     DeleteHeader,
+    OpenAllowanceEditor,
     ToggleHidden,
     ToggleCategoryPanel,
 
     OpenScheduleEditor,
     EditSchedule,
     DeleteSchedule,
-    OpenMatcher,
-    MatchTransaction,
+    OpenTransactionMatcher,
 
-    OpenReconciliation,
-    FinishReconciliation,
-
-    InputChar(char),
-    InputBackspace,
-    InputLeft,
-    InputRight,
-
-    PickerHandleKey(crossterm::event::KeyCode),
-
-    AllowanceNext,
-    AllowancePrevious,
-
-    ScheduleNextField,
-    SchedulePrevField,
-    OpenRecurrencePicker,
-    SelectRecurrence,
-    CloseRecurrencePicker,
-    RecurrenceNext,
-    RecurrencePrevious,
-    ScheduleCategoryUp,
-    ScheduleCategoryDown,
-    ScheduleConfirmCategory,
-
-    MatcherUp,
-    MatcherDown,
+    ApplyCategory(String),
+    SetAllowance(String, rust_decimal::Decimal),
+    SaveSchedule,
+    MatchTransaction(String, String),
+    StartReconciliation(String),
 }

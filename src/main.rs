@@ -1,21 +1,28 @@
 mod action;
 mod app;
 mod budget;
+mod components;
 mod db;
 mod input;
+mod modals;
 mod models;
 mod picker;
 mod schedule;
+mod state;
+mod tui;
+mod utils;
 
 use std::path::PathBuf;
 
 use color_eyre::Result;
-use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
-use crossterm::execute;
 use rusqlite::Connection;
 
 use app::App;
-use db::{get_db_path, import_transactions, init_db, load_account_order, load_accounts, load_archived_accounts, load_category_order, load_hidden_categories, load_scheduled_transactions, load_transactions};
+use db::{
+    get_db_path, import_transactions, init_db, load_account_order, load_accounts,
+    load_archived_accounts, load_category_order, load_hidden_categories,
+    load_scheduled_transactions, load_transactions,
+};
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -54,27 +61,27 @@ fn main() -> Result<()> {
             let hidden_categories = load_hidden_categories(&conn)?;
             let schedules = load_scheduled_transactions(&conn)?;
             drop(conn);
+
             if transactions.is_empty() {
                 eprintln!("No transactions found. Import some first:");
                 eprintln!("  shellout import <file.json>");
                 return Ok(());
             }
-            let app = App::new(transactions, accounts, archived, account_order, category_order, hidden_categories, schedules, db_path);
 
-            let panic_hook = std::panic::take_hook();
-            std::panic::set_hook(Box::new(move |info| {
-                let _ = execute!(std::io::stdout(), DisableMouseCapture);
-                let _ = ratatui::restore();
-                panic_hook(info);
-            }));
+            let app = App::new(
+                transactions,
+                accounts,
+                archived,
+                account_order,
+                category_order,
+                hidden_categories,
+                schedules,
+                db_path,
+            );
 
-            let terminal = ratatui::init();
-            let result = (|| {
-                execute!(std::io::stdout(), EnableMouseCapture)?;
-                app.run(terminal)
-            })();
-            let _ = execute!(std::io::stdout(), DisableMouseCapture);
-            ratatui::restore();
+            let terminal = tui::init()?;
+            let result = app.run(terminal);
+            tui::restore();
             result?;
         }
         Some(cmd) => {
