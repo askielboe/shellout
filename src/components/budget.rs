@@ -31,6 +31,18 @@ impl Default for AssignmentStatus {
 }
 
 #[derive(Clone)]
+pub struct MonthStats {
+    pub total_income: Decimal,
+    pub total_budgeted: Decimal,
+    pub transaction_count: usize,
+}
+
+impl MonthStats {
+    pub fn difference(&self) -> Decimal {
+        self.total_income - self.total_budgeted
+    }
+}
+
 pub struct CategorySum {
     pub category: String,
     pub income: Decimal,
@@ -64,6 +76,37 @@ fn extract_month(date: &str) -> String {
     date.get(0..7).unwrap_or("").to_string()
 }
 
+fn calculate_month_stats(
+    transactions: &[Transaction],
+    month: &str,
+    archived: &[String],
+    allowances: &HashMap<String, Decimal>,
+) -> MonthStats {
+    let mut total_income = Decimal::ZERO;
+    let mut transaction_count = 0;
+
+    for t in transactions {
+        if archived.contains(&t.account_name) {
+            continue;
+        }
+        if extract_month(&t.date) != month {
+            continue;
+        }
+        transaction_count += 1;
+        if t.amount > Decimal::ZERO {
+            total_income += t.amount;
+        }
+    }
+
+    let total_budgeted: Decimal = allowances.values().copied().sum();
+
+    MonthStats {
+        total_income,
+        total_budgeted,
+        transaction_count,
+    }
+}
+
 pub struct BudgetView {
     pub months: Vec<String>,
     pub selected_month_idx: usize,
@@ -76,6 +119,7 @@ pub struct BudgetView {
     pub allowances: HashMap<String, Decimal>,
     pub schedules: Vec<ScheduledTransaction>,
     pub targets: Vec<CategoryTarget>,
+    pub stats: MonthStats,
 }
 
 impl BudgetView {
@@ -107,6 +151,7 @@ impl BudgetView {
         }
 
         let len = items.len();
+        let stats = calculate_month_stats(transactions, selected_month, archived, &allowances);
 
         Self {
             months,
@@ -120,6 +165,7 @@ impl BudgetView {
             allowances,
             schedules,
             targets,
+            stats,
         }
     }
 
@@ -142,8 +188,9 @@ impl BudgetView {
     }
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
-        let month = self.selected_month();
+let month = self.selected_month().to_string();
         self.items = build_budget_items(transactions, month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.schedules, &self.targets);
+        self.stats = calculate_month_stats(transactions, &month, archived, &self.allowances);
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
         if !self.items.is_empty() {
@@ -535,6 +582,7 @@ impl super::Component for BudgetView {
 
         let layout = Layout::vertical([
             Constraint::Length(3),
+            Constraint::Length(1),
             Constraint::Min(0),
         ]).split(area);
 
@@ -579,6 +627,25 @@ impl super::Component for BudgetView {
         let tabs = Paragraph::new(tabs_text)
             .block(Block::default().borders(Borders::ALL).border_style(border_style).title(" Budget ").title_style(Style::new().bold()));
         frame.render_widget(tabs, layout[0]);
+
+        let diff = self.stats.difference();
+        let diff_style = if diff >= Decimal::ZERO {
+            Style::new().fg(Color::Green)
+        } else {
+            Style::new().fg(Color::Red)
+        };
+        let stats_spans = vec![
+            ratatui::text::Span::styled(" Income: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_income), Style::new().fg(Color::Green)),
+            ratatui::text::Span::styled("  Budgeted: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_budgeted), Style::new()),
+            ratatui::text::Span::styled("  Diff: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{:.2}", diff), diff_style),
+            ratatui::text::Span::styled("  Transactions: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{}", self.stats.transaction_count), Style::new()),
+        ];
+        let stats_line = Paragraph::new(Line::from(stats_spans));
+        frame.render_widget(stats_line, layout[1]);
 
         let header = Row::new(vec![
             Cell::from("Category"),
@@ -679,17 +746,17 @@ impl super::Component for BudgetView {
             .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
             .block(Block::default().borders(Borders::ALL).border_style(border_style));
 
-        frame.render_stateful_widget(table, layout[1], &mut self.table_state.clone());
+        frame.render_stateful_widget(table, layout[2], &mut self.table_state.clone());
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
             .end_symbol(Some("↓"));
 
         let scrollbar_area = Rect {
-            x: layout[1].right().saturating_sub(1),
-            y: layout[1].y + 1,
+            x: layout[2].right().saturating_sub(1),
+            y: layout[2].y + 1,
             width: 1,
-            height: layout[1].height.saturating_sub(2),
+            height: layout[2].height.saturating_sub(2),
         };
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
