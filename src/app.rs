@@ -1316,7 +1316,7 @@ impl App {
                 }
                 AccountRow::Active(i) => {
                     let account = &self.account_panel.active_accounts[*i];
-                    let line = format!("  {} {:>10.2} {}",
+                    let line = format!("  {:<12} {:>10.2} {}",
                         truncate(&account.name, 12),
                         account.balance,
                         account.currency
@@ -1329,7 +1329,7 @@ impl App {
                 }
                 AccountRow::Archived(i) => {
                     let account = &self.account_panel.archived_accounts[*i];
-                    let line = format!("  {} {:>10.2} {}",
+                    let line = format!("  {:<12} {:>10.2} {}",
                         truncate(&account.name, 12),
                         account.balance,
                         account.currency
