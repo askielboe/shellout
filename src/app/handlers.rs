@@ -1,0 +1,392 @@
+use color_eyre::Result;
+use rusqlite::Connection;
+
+use crate::action::Action;
+use crate::db::{
+    archive_account, delete_scheduled_transaction, get_candidate_transactions,
+    get_cleared_balance, get_reconciled_balance, load_categories, load_scheduled_transactions,
+    reconcile_account, save_account_order, save_budget_allowance, save_schedule_match,
+    save_scheduled_transaction, set_transaction_cleared, unarchive_account,
+    update_schedule_next_date, update_user_category,
+};
+use crate::modals::{
+    AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, ReconciliationModal,
+    ScheduleEditorModal, TransactionMatcherModal,
+};
+use crate::picker::AccountPicker;
+use crate::utils::calculate_category_stats;
+
+use super::{ActiveModal, App, Focus, ViewMode};
+
+impl App {
+    pub(crate) fn handle_action(&mut self, action: Action) -> Result<bool> {
+        match action {
+            Action::Quit => return Ok(true),
+            Action::Noop => {}
+
+            Action::TogglePanel | Action::ClosePanel | Action::SwitchFocus | Action::SelectItem
+            | Action::NavigateLeft | Action::NavigateRight | Action::MoveDown | Action::MoveUp => {
+                self.handle_navigation_action(action)?;
+            }
+
+            Action::ToggleArchive => self.handle_archive_action()?,
+
+            Action::OpenCategoryPicker | Action::ApplyCategory(_) | Action::ToggleCleared => {
+                self.handle_category_action(action)?;
+            }
+
+            Action::OpenReconciliation | Action::StartReconciliation(_) | Action::FinishReconciliation => {
+                self.handle_reconciliation_action(action)?;
+            }
+
+            Action::OpenHeaderEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
+            | Action::SetAllowance(_, _) | Action::ToggleHidden | Action::ToggleCategoryPanel => {
+                self.handle_budget_action(action)?;
+            }
+
+            Action::OpenScheduleEditor | Action::EditSchedule | Action::SaveSchedule
+            | Action::DeleteSchedule | Action::OpenTransactionMatcher | Action::MatchTransaction(_, _) => {
+                self.handle_schedule_action(action)?;
+            }
+        }
+        Ok(false)
+    }
+
+    pub(crate) fn handle_navigation_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::TogglePanel => self.toggle_panel(),
+            Action::ClosePanel => {
+                if self.category_panel_open {
+                    self.category_panel_open = false;
+                } else if self.panel_open {
+                    self.panel_open = false;
+                    self.focus = Focus::Main;
+                }
+            }
+            Action::SwitchFocus => {
+                self.focus = match self.focus {
+                    Focus::Accounts => Focus::Main,
+                    Focus::Main => Focus::Accounts,
+                };
+            }
+            Action::SelectItem => {
+                self.focus = Focus::Main;
+            }
+            Action::NavigateLeft => {
+                match self.view_mode {
+                    ViewMode::Budget => {
+                        if self.focus == Focus::Main && self.panel_open {
+                            self.focus = Focus::Accounts;
+                        } else if let Some(ref mut budget) = self.budget_view {
+                            budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                            self.reload_budget_allowances();
+                            self.category_panel_scroll = 0;
+                        }
+                    }
+                    _ => {
+                        if self.panel_open && self.focus == Focus::Main {
+                            self.focus = Focus::Accounts;
+                        }
+                    }
+                }
+            }
+            Action::NavigateRight => {
+                match self.view_mode {
+                    ViewMode::Budget => {
+                        if self.focus == Focus::Accounts {
+                            self.focus = Focus::Main;
+                        } else if let Some(ref mut budget) = self.budget_view {
+                            budget.next_month(&self.all_transactions, &self.archived_account_names);
+                            self.reload_budget_allowances();
+                            self.category_panel_scroll = 0;
+                        }
+                    }
+                    _ => {
+                        if self.panel_open && self.focus == Focus::Accounts {
+                            self.focus = Focus::Main;
+                        }
+                    }
+                }
+            }
+            Action::MoveDown => {
+                if matches!(self.view_mode, ViewMode::Budget) {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.move_down(&self.all_transactions, &self.archived_account_names);
+                        self.category_order = budget.category_order.clone();
+                        self.save_category_order()?;
+                    }
+                } else if self.focus == Focus::Accounts {
+                    if self.account_panel.move_down() {
+                        self.with_db(|conn| save_account_order(conn, &self.account_panel.get_order()))?;
+                    }
+                    self.update_filter();
+                }
+            }
+            Action::MoveUp => {
+                if matches!(self.view_mode, ViewMode::Budget) {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.move_up(&self.all_transactions, &self.archived_account_names);
+                        self.category_order = budget.category_order.clone();
+                        self.save_category_order()?;
+                    }
+                } else if self.focus == Focus::Accounts {
+                    if self.account_panel.move_up() {
+                        self.with_db(|conn| save_account_order(conn, &self.account_panel.get_order()))?;
+                    }
+                    self.update_filter();
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn handle_archive_action(&mut self) -> Result<()> {
+        if self.focus != Focus::Accounts {
+            return Ok(());
+        }
+        let Some(account_name) = self.account_panel.selected_account().map(|s| s.to_string()) else {
+            return Ok(());
+        };
+        let conn = Connection::open(&self.db_path)?;
+        if self.archived_account_names.contains(&account_name) {
+            unarchive_account(&conn, &account_name)?;
+            self.archived_account_names.retain(|n| n != &account_name);
+            self.account_panel.unarchive_selected();
+        } else {
+            archive_account(&conn, &account_name)?;
+            self.archived_account_names.push(account_name);
+            self.account_panel.archive_selected();
+        }
+        Ok(())
+    }
+
+    fn handle_category_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::OpenCategoryPicker => {
+                let conn = Connection::open(&self.db_path)?;
+                let categories = load_categories(&conn)?;
+                self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(categories));
+            }
+            Action::ApplyCategory(category) => {
+                if let Some(transaction) = self.selected_transaction() {
+                    let conn = Connection::open(&self.db_path)?;
+                    update_user_category(&conn, &transaction.id, &category)?;
+                }
+                if let Some(transaction) = self.selected_transaction_mut() {
+                    transaction.user_category = Some(category);
+                }
+                self.active_modal = ActiveModal::None;
+            }
+            Action::ToggleCleared => {
+                if let Some(transaction) = self.selected_transaction() {
+                    if !transaction.reconciled {
+                        let new_cleared = !transaction.cleared;
+                        let conn = Connection::open(&self.db_path)?;
+                        set_transaction_cleared(&conn, &transaction.id, new_cleared)?;
+                    }
+                }
+                if let Some(transaction) = self.selected_transaction_mut() {
+                    if !transaction.reconciled {
+                        transaction.cleared = !transaction.cleared;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn handle_reconciliation_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::OpenReconciliation => {
+                let accounts: Vec<String> = self.account_panel.active_accounts
+                    .iter()
+                    .map(|a| a.name.clone())
+                    .collect();
+                self.active_modal = ActiveModal::AccountPicker(AccountPicker::new(accounts));
+            }
+            Action::StartReconciliation(account_name) => {
+                let conn = Connection::open(&self.db_path)?;
+                let cleared_balance = get_cleared_balance(&conn, &account_name)?;
+                let reconciled_balance = get_reconciled_balance(&conn, &account_name)?;
+                self.active_modal = ActiveModal::Reconciliation(ReconciliationModal::new(
+                    account_name,
+                    cleared_balance,
+                    reconciled_balance,
+                ));
+            }
+            Action::FinishReconciliation => {
+                if let ActiveModal::Reconciliation(ref state) = self.active_modal {
+                    let conn = Connection::open(&self.db_path)?;
+                    let count = reconcile_account(&conn, &state.account_name)?;
+                    if count > 0 {
+                        for t in &mut self.all_transactions {
+                            if t.account_name == state.account_name && t.cleared && !t.reconciled {
+                                t.reconciled = true;
+                            }
+                        }
+                    }
+                }
+                self.active_modal = ActiveModal::None;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn handle_budget_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::OpenHeaderEditor => {
+                self.active_modal = ActiveModal::HeaderEditor(HeaderEditorModal::new());
+            }
+            Action::DeleteHeader => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if budget.delete_header(&self.all_transactions, &self.archived_account_names) {
+                        self.category_order = budget.category_order.clone();
+                        self.save_category_order()?;
+                    }
+                }
+            }
+            Action::OpenAllowanceEditor => {
+                if let Some(ref budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category() {
+                        let stats = calculate_category_stats(
+                            &self.all_transactions,
+                            category,
+                            &self.archived_account_names,
+                        );
+                        let last_month_allowance = budget.allowances.get(category).copied();
+                        self.active_modal = ActiveModal::AllowanceEditor(AllowanceEditorModal::new(
+                            category.to_string(),
+                            stats.avg_12_months,
+                            stats.avg_6_months,
+                            stats.avg_3_months,
+                            last_month_allowance,
+                        ));
+                    }
+                }
+            }
+            Action::SetAllowance(category, amount) => {
+                if let Some(ref mut budget) = self.budget_view {
+                    let month = budget.selected_month().to_string();
+                    budget.set_allowance(&category, amount);
+                    self.with_db(|conn| save_budget_allowance(conn, &category, &month, amount))?;
+                }
+                self.active_modal = ActiveModal::None;
+            }
+            Action::ToggleHidden => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                        let is_now_hidden = budget.toggle_hidden(&category, &self.all_transactions, &self.archived_account_names);
+                        self.hidden_categories = budget.hidden_categories.clone();
+                        self.save_hidden_category(&category, is_now_hidden)?;
+                    }
+                }
+            }
+            Action::ToggleCategoryPanel => {
+                if self.budget_view.as_ref().and_then(|b| b.selected_category()).is_some() {
+                    self.category_panel_open = !self.category_panel_open;
+                    self.category_panel_scroll = 0;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn handle_schedule_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::OpenScheduleEditor => {
+                let categories = self.load_categories_or_empty();
+                self.active_modal = ActiveModal::ScheduleEditor(ScheduleEditorModal::new(categories));
+            }
+            Action::EditSchedule => {
+                if let Some(ref schedule_view) = self.schedule_view {
+                    if let Some(schedule) = schedule_view.selected() {
+                        let categories = self.load_categories_or_empty();
+                        self.active_modal = ActiveModal::ScheduleEditor(
+                            ScheduleEditorModal::from_schedule(schedule, categories),
+                        );
+                    }
+                }
+            }
+            Action::SaveSchedule => {
+                self.save_schedule()?;
+                self.active_modal = ActiveModal::None;
+            }
+            Action::DeleteSchedule => {
+                if let Some(ref mut schedule_view) = self.schedule_view {
+                    if let Some(id) = schedule_view.delete_selected() {
+                        self.with_db(|conn| delete_scheduled_transaction(conn, &id))?;
+                    }
+                }
+            }
+            Action::OpenTransactionMatcher => {
+                if let Some(ref schedule_view) = self.schedule_view {
+                    if let Some(schedule) = schedule_view.selected() {
+                        let conn = Connection::open(&self.db_path)?;
+                        let candidates = get_candidate_transactions(&conn, schedule)?;
+                        self.active_modal = ActiveModal::TransactionMatcher(
+                            TransactionMatcherModal::new(schedule.id.clone(), candidates),
+                        );
+                    }
+                }
+            }
+            Action::MatchTransaction(schedule_id, transaction_id) => {
+                self.match_transaction(&schedule_id, &transaction_id)?;
+                self.active_modal = ActiveModal::None;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn load_categories_or_empty(&self) -> Vec<String> {
+        Connection::open(&self.db_path)
+            .ok()
+            .and_then(|conn| load_categories(&conn).ok())
+            .unwrap_or_default()
+    }
+
+    fn save_schedule(&mut self) -> Result<()> {
+        let ActiveModal::ScheduleEditor(ref editor) = self.active_modal else {
+            return Ok(());
+        };
+        let Some(schedule) = editor.to_scheduled_transaction() else {
+            return Ok(());
+        };
+        let conn = Connection::open(&self.db_path)?;
+        save_scheduled_transaction(&conn, &schedule)?;
+        if let Some(ref mut schedule_view) = self.schedule_view {
+            if editor.id.is_some() {
+                let schedules = load_scheduled_transactions(&conn)?;
+                schedule_view.refresh(schedules);
+            } else {
+                schedule_view.add(schedule);
+            }
+        }
+        Ok(())
+    }
+
+    fn match_transaction(&mut self, schedule_id: &str, transaction_id: &str) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        save_schedule_match(&conn, schedule_id, transaction_id)?;
+
+        if let Some(ref schedule_view) = self.schedule_view {
+            if let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id) {
+                if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
+                    update_schedule_next_date(&conn, schedule_id, &next_date)?;
+                } else {
+                    delete_scheduled_transaction(&conn, schedule_id)?;
+                }
+            }
+        }
+
+        if let Some(ref mut schedule_view) = self.schedule_view {
+            let schedules = load_scheduled_transactions(&conn)?;
+            schedule_view.refresh(schedules);
+        }
+        Ok(())
+    }
+}

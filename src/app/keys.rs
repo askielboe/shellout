@@ -1,0 +1,255 @@
+use color_eyre::Result;
+use crossterm::event::{self, KeyCode};
+use ratatui::{
+    layout::{Constraint, Layout, Rect},
+    style::{Color, Modifier, Style, Stylize},
+    text::Line,
+    widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
+    Frame,
+};
+
+use crate::action::Action;
+use crate::modals::{Modal, ModalResult};
+use crate::picker::AccountPicker;
+
+use super::{dummy_state, ActiveModal, App, Focus, ViewMode};
+
+impl App {
+    pub(crate) fn handle_modal_key(&mut self, key: event::KeyEvent) -> Result<bool> {
+        let result = match &mut self.active_modal {
+            ActiveModal::CategoryPicker(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::HeaderEditor(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::AllowanceEditor(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::Reconciliation(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
+            ActiveModal::None => ModalResult::Continue,
+        };
+
+        self.process_modal_result(result)
+    }
+
+    pub(crate) fn process_modal_result(&mut self, result: ModalResult) -> Result<bool> {
+        match result {
+            ModalResult::Close => {
+                self.active_modal = ActiveModal::None;
+                Ok(false)
+            }
+            ModalResult::Action(Action::ApplyCategory(ref name)) if matches!(self.active_modal, ActiveModal::HeaderEditor(_)) => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names);
+                    self.category_order = budget.category_order.clone();
+                    if let Err(e) = self.save_category_order() {
+                        eprintln!("Failed to save category order: {}", e);
+                    }
+                }
+                self.active_modal = ActiveModal::None;
+                Ok(false)
+            }
+            ModalResult::Action(action) => self.handle_action(action),
+            ModalResult::Continue => Ok(false),
+        }
+    }
+
+    pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('q') => Action::Quit,
+            KeyCode::Esc => Action::ClosePanel,
+            KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
+            KeyCode::Char('h') | KeyCode::Left => Action::NavigateLeft,
+            KeyCode::Char('l') | KeyCode::Right => Action::NavigateRight,
+            _ => {
+                if self.focus == Focus::Accounts {
+                    self.handle_account_panel_key(key)
+                } else {
+                    match self.view_mode {
+                        ViewMode::Transactions => self.handle_transactions_key(key),
+                        ViewMode::Budget => self.handle_budget_key(key),
+                        ViewMode::Schedule => self.handle_schedule_key(key),
+                    }
+                }
+            }
+        }
+    }
+
+    fn handle_account_panel_key(&mut self, key: event::KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.account_panel.next();
+                self.update_filter();
+                Action::Noop
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.account_panel.previous();
+                self.update_filter();
+                Action::Noop
+            }
+            KeyCode::Char('J') => Action::MoveDown,
+            KeyCode::Char('K') => Action::MoveUp,
+            KeyCode::Enter => Action::SelectItem,
+            KeyCode::Char('a') => Action::ToggleArchive,
+            _ => Action::Noop,
+        }
+    }
+
+    fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.transactions_view.navigate_down(self.filtered_indices.len());
+                Action::Noop
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.transactions_view.navigate_up();
+                Action::Noop
+            }
+            KeyCode::Char('d') | KeyCode::PageDown => {
+                self.transactions_view.page_down(self.filtered_indices.len(), 10);
+                Action::Noop
+            }
+            KeyCode::Char('u') | KeyCode::PageUp => {
+                self.transactions_view.page_up(10);
+                Action::Noop
+            }
+            KeyCode::Char('g') | KeyCode::Home => {
+                self.transactions_view.home();
+                Action::Noop
+            }
+            KeyCode::Char('G') | KeyCode::End => {
+                self.transactions_view.end(self.filtered_indices.len());
+                Action::Noop
+            }
+            KeyCode::Char('c') => Action::OpenCategoryPicker,
+            KeyCode::Char(' ') => Action::ToggleCleared,
+            KeyCode::Char('R') => Action::OpenReconciliation,
+            _ => Action::Noop,
+        }
+    }
+
+    fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.next();
+                }
+                self.category_panel_scroll = 0;
+                Action::Noop
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.previous();
+                }
+                self.category_panel_scroll = 0;
+                Action::Noop
+            }
+            KeyCode::Char('J') => Action::MoveDown,
+            KeyCode::Char('K') => Action::MoveUp,
+            KeyCode::Char('n') => Action::OpenHeaderEditor,
+            KeyCode::Char('x') => Action::DeleteHeader,
+            KeyCode::Char('b') => Action::OpenAllowanceEditor,
+            KeyCode::Char('H') => Action::ToggleHidden,
+            KeyCode::Enter => Action::ToggleCategoryPanel,
+            _ => Action::Noop,
+        }
+    }
+
+    fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                if let Some(ref mut schedule) = self.schedule_view {
+                    schedule.next();
+                }
+                Action::Noop
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                if let Some(ref mut schedule) = self.schedule_view {
+                    schedule.previous();
+                }
+                Action::Noop
+            }
+            KeyCode::Char('n') => Action::OpenScheduleEditor,
+            KeyCode::Char('e') => Action::EditSchedule,
+            KeyCode::Char('d') | KeyCode::Char('x') => Action::DeleteSchedule,
+            KeyCode::Char('m') => Action::OpenTransactionMatcher,
+            _ => Action::Noop,
+        }
+    }
+}
+
+pub(crate) fn handle_account_picker_key(picker: &mut AccountPicker, key: event::KeyEvent) -> ModalResult {
+    match key.code {
+        KeyCode::Esc => ModalResult::Close,
+        KeyCode::Enter => {
+            if let Some(account) = picker.selected() {
+                ModalResult::Action(Action::StartReconciliation(account.to_string()))
+            } else {
+                ModalResult::Continue
+            }
+        }
+        KeyCode::Down | KeyCode::Tab => {
+            picker.next();
+            ModalResult::Continue
+        }
+        KeyCode::Up | KeyCode::BackTab => {
+            picker.previous();
+            ModalResult::Continue
+        }
+        _ => {
+            picker.handle_key(key.code);
+            ModalResult::Continue
+        }
+    }
+}
+
+pub(crate) fn render_account_picker_popup(frame: &mut Frame, area: Rect, picker: &mut AccountPicker) {
+    let popup_width = 50.min(area.width.saturating_sub(4));
+    let popup_height = 15.min(area.height.saturating_sub(4));
+
+    let popup_area = Rect {
+        x: (area.width - popup_width) / 2,
+        y: (area.height - popup_height) / 2,
+        width: popup_width,
+        height: popup_height,
+    };
+
+    frame.render_widget(Clear, popup_area);
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::new().fg(Color::Cyan))
+        .title(" Select Account to Reconcile ")
+        .title_style(Style::new().bold().fg(Color::Cyan));
+
+    let inner = block.inner(popup_area);
+    frame.render_widget(block, popup_area);
+
+    let layout = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Min(1),
+    ]).split(inner);
+
+    let input_block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::new().fg(Color::Yellow))
+        .title(" Search ");
+
+    let input_text = Paragraph::new(picker.input.text.as_str())
+        .block(input_block);
+    frame.render_widget(input_text, layout[0]);
+
+    let cursor_x = layout[0].x + 1 + picker.input.cursor_pos as u16;
+    let cursor_y = layout[0].y + 1;
+    frame.set_cursor_position((cursor_x, cursor_y));
+
+    let items: Vec<ListItem> = picker.filtered
+        .iter()
+        .take(popup_height.saturating_sub(5) as usize)
+        .map(|acc| ListItem::new(Line::from(acc.as_str())))
+        .collect();
+
+    let list = List::new(items)
+        .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+        .highlight_symbol("> ");
+
+    frame.render_stateful_widget(list, layout[1], &mut picker.list_state);
+}
