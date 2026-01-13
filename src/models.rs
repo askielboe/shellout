@@ -183,6 +183,7 @@ impl Transaction {
         self.user_category.as_deref().unwrap_or(&self.category_name)
     }
 
+    #[allow(dead_code)]
     pub fn status_icon(&self) -> &'static str {
         if self.reconciled {
             "🔒"
@@ -193,10 +194,12 @@ impl Transaction {
         }
     }
 
+    #[allow(dead_code)]
     pub fn is_expense(&self) -> bool {
         self.amount < Decimal::ZERO
     }
 
+    #[allow(dead_code)]
     pub fn display_date(&self) -> &str {
         self.date.split('T').next().unwrap_or(&self.date)
     }

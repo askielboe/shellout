@@ -11,6 +11,7 @@ impl TextInput {
         Self { text: String::new(), cursor_pos: 0 }
     }
 
+    #[allow(dead_code)]
     pub fn with_text(text: String) -> Self {
         let cursor_pos = text.chars().count();
         Self { text, cursor_pos }
@@ -82,6 +83,7 @@ impl TextInput {
         }
     }
 
+    #[allow(dead_code)]
     pub fn handle_key_filtered(&mut self, key: KeyCode, filter: fn(char) -> bool) -> bool {
         if let KeyCode::Char(c) = key {
             if !filter(c) {
@@ -91,6 +93,7 @@ impl TextInput {
         self.handle_key(key)
     }
 
+    #[allow(dead_code)]
     pub fn clear(&mut self) {
         self.text.clear();
         self.cursor_pos = 0;

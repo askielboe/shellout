@@ -5,6 +5,7 @@ use rust_decimal::Decimal;
 
 use crate::models::{Account, ScheduledTransaction, Transaction};
 
+#[allow(dead_code)]
 pub struct AppState {
     pub all_transactions: Vec<Transaction>,
     pub filtered_indices: Vec<usize>,
@@ -51,14 +52,17 @@ impl AppState {
         self.filtered_indices.iter().map(|&i| &self.all_transactions[i])
     }
 
+    #[allow(dead_code)]
     pub fn selected_transaction(&self, index: usize) -> Option<&Transaction> {
         self.filtered_indices.get(index).map(|&i| &self.all_transactions[i])
     }
 
+    #[allow(dead_code)]
     pub fn selected_transaction_mut(&mut self, index: usize) -> Option<&mut Transaction> {
         self.filtered_indices.get(index).copied().map(|i| &mut self.all_transactions[i])
     }
 
+    #[allow(dead_code)]
     pub fn update_filter(&mut self, account: Option<&str>) {
         self.filtered_indices = self.all_transactions
             .iter()
@@ -68,6 +72,7 @@ impl AppState {
             .collect();
     }
 
+    #[allow(dead_code)]
     pub fn active_accounts(&self) -> Vec<&Account> {
         self.accounts
             .iter()
@@ -75,6 +80,7 @@ impl AppState {
             .collect()
     }
 
+    #[allow(dead_code)]
     pub fn archived_accounts(&self) -> Vec<&Account> {
         self.accounts
             .iter()

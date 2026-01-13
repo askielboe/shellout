@@ -1,16 +1,11 @@
 #[derive(Debug, Clone, PartialEq)]
+#[allow(dead_code)]
 pub enum Action {
     Noop,
     Quit,
 
-    NavigateUp,
-    NavigateDown,
     NavigateLeft,
     NavigateRight,
-    PageUp,
-    PageDown,
-    Home,
-    End,
 
     MoveUp,
     MoveDown,
