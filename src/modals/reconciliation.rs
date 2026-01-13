@@ -129,3 +129,104 @@ impl Modal for ReconciliationModal {
         " Enter statement balance | Enter: reconcile | Esc: cancel"
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
+    use rust_decimal_macros::dec;
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::empty(),
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn test_state() -> AppState {
+        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
+    }
+
+    #[test]
+    fn test_new() {
+        let modal = ReconciliationModal::new("Checking".into(), dec!(100), dec!(500));
+        assert_eq!(modal.account_name, "Checking");
+        assert_eq!(modal.cleared_balance, dec!(100));
+        assert_eq!(modal.reconciled_balance, dec!(500));
+        assert!(modal.input.is_empty());
+    }
+
+    #[test]
+    fn test_escape_closes() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(0), dec!(0));
+        let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+        assert!(matches!(result, ModalResult::Close));
+    }
+
+    #[test]
+    fn test_typing_digits() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(0), dec!(0));
+        modal.handle_key(key(KeyCode::Char('1')), &test_state());
+        modal.handle_key(key(KeyCode::Char('2')), &test_state());
+        modal.handle_key(key(KeyCode::Char('3')), &test_state());
+
+        assert_eq!(modal.input, "123");
+    }
+
+    #[test]
+    fn test_typing_decimal() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(0), dec!(0));
+        modal.handle_key(key(KeyCode::Char('1')), &test_state());
+        modal.handle_key(key(KeyCode::Char('.')), &test_state());
+        modal.handle_key(key(KeyCode::Char('5')), &test_state());
+
+        assert_eq!(modal.input, "1.5");
+    }
+
+    #[test]
+    fn test_backspace() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(0), dec!(0));
+        modal.input = "123".into();
+        modal.handle_key(key(KeyCode::Backspace), &test_state());
+
+        assert_eq!(modal.input, "12");
+    }
+
+    #[test]
+    fn test_enter_reconciles_when_balanced() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(100), dec!(500));
+        modal.input = "600".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Action(Action::FinishReconciliation)));
+    }
+
+    #[test]
+    fn test_enter_continues_when_not_balanced() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(100), dec!(500));
+        modal.input = "700".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
+    }
+
+    #[test]
+    fn test_negative_balance() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(0), dec!(0));
+        modal.handle_key(key(KeyCode::Char('-')), &test_state());
+        modal.handle_key(key(KeyCode::Char('5')), &test_state());
+
+        assert_eq!(modal.input, "-5");
+    }
+
+    #[test]
+    fn test_ignores_invalid_chars() {
+        let mut modal = ReconciliationModal::new("Checking".into(), dec!(0), dec!(0));
+        modal.handle_key(key(KeyCode::Char('a')), &test_state());
+        modal.handle_key(key(KeyCode::Char('!')), &test_state());
+
+        assert!(modal.input.is_empty());
+    }
+}

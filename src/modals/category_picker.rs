@@ -173,3 +173,131 @@ impl Modal for CategoryPickerModal {
         " Type to search | ↑/↓: select | Enter: apply | Esc: cancel"
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::empty(),
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn test_state() -> AppState {
+        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
+    }
+
+    #[test]
+    fn test_new_with_categories() {
+        let modal = CategoryPickerModal::new(vec!["Food".into(), "Transport".into()]);
+        assert_eq!(modal.filtered.len(), 2);
+        assert_eq!(modal.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_new_empty() {
+        let modal = CategoryPickerModal::new(vec![]);
+        assert!(modal.filtered.is_empty());
+        assert_eq!(modal.list_state.selected(), None);
+    }
+
+    #[test]
+    fn test_navigation_down() {
+        let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into(), "C".into()]);
+        assert_eq!(modal.list_state.selected(), Some(0));
+
+        modal.next();
+        assert_eq!(modal.list_state.selected(), Some(1));
+
+        modal.next();
+        assert_eq!(modal.list_state.selected(), Some(2));
+
+        modal.next();
+        assert_eq!(modal.list_state.selected(), Some(2));
+    }
+
+    #[test]
+    fn test_navigation_up() {
+        let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into(), "C".into()]);
+        modal.list_state.select(Some(2));
+
+        modal.previous();
+        assert_eq!(modal.list_state.selected(), Some(1));
+
+        modal.previous();
+        assert_eq!(modal.list_state.selected(), Some(0));
+
+        modal.previous();
+        assert_eq!(modal.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_filter_updates_on_input() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into(), "Transport".into(), "Fun".into()]);
+        modal.input.text = "Fo".into();
+        modal.update_filter();
+
+        assert_eq!(modal.filtered, vec!["Food"]);
+    }
+
+    #[test]
+    fn test_selected_returns_category() {
+        let modal = CategoryPickerModal::new(vec!["Food".into(), "Transport".into()]);
+        assert_eq!(modal.selected(), Some("Food"));
+    }
+
+    #[test]
+    fn test_input_or_selected_uses_selected_when_available() {
+        let modal = CategoryPickerModal::new(vec!["Food".into(), "Transport".into()]);
+        assert_eq!(modal.input_or_selected(), "Food");
+    }
+
+    #[test]
+    fn test_input_or_selected_uses_input_when_no_matches() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()]);
+        modal.input.text = "NewCategory".into();
+        modal.update_filter();
+
+        assert_eq!(modal.input_or_selected(), "NewCategory");
+    }
+
+    #[test]
+    fn test_escape_closes() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()]);
+        let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+        assert!(matches!(result, ModalResult::Close));
+    }
+
+    #[test]
+    fn test_enter_applies_category() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()]);
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+
+        match result {
+            ModalResult::Action(Action::ApplyCategory(cat)) => assert_eq!(cat, "Food"),
+            _ => panic!("Expected ApplyCategory action"),
+        }
+    }
+
+    #[test]
+    fn test_down_navigates() {
+        let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into()]);
+        let result = modal.handle_key(key(KeyCode::Down), &test_state());
+
+        assert!(matches!(result, ModalResult::Continue));
+        assert_eq!(modal.list_state.selected(), Some(1));
+    }
+
+    #[test]
+    fn test_typing_filters() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into(), "Fun".into(), "Transport".into()]);
+        modal.handle_key(key(KeyCode::Char('F')), &test_state());
+
+        assert_eq!(modal.filtered.len(), 2);
+    }
+}

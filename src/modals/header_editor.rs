@@ -77,3 +77,75 @@ impl Modal for HeaderEditorModal {
         " Type header name | Enter: add | Esc: cancel"
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::empty(),
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn test_state() -> AppState {
+        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
+    }
+
+    #[test]
+    fn test_new_creates_empty_input() {
+        let modal = HeaderEditorModal::new();
+        assert!(modal.input.text.is_empty());
+    }
+
+    #[test]
+    fn test_escape_closes() {
+        let mut modal = HeaderEditorModal::new();
+        let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+        assert!(matches!(result, ModalResult::Close));
+    }
+
+    #[test]
+    fn test_enter_with_empty_closes() {
+        let mut modal = HeaderEditorModal::new();
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Close));
+    }
+
+    #[test]
+    fn test_enter_with_text_applies() {
+        let mut modal = HeaderEditorModal::new();
+        modal.input.text = "Income".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::ApplyCategory(name)) => assert_eq!(name, "Income"),
+            _ => panic!("Expected ApplyCategory action"),
+        }
+    }
+
+    #[test]
+    fn test_typing_updates_input() {
+        let mut modal = HeaderEditorModal::new();
+        modal.handle_key(key(KeyCode::Char('T')), &test_state());
+        modal.handle_key(key(KeyCode::Char('e')), &test_state());
+        modal.handle_key(key(KeyCode::Char('s')), &test_state());
+        modal.handle_key(key(KeyCode::Char('t')), &test_state());
+
+        assert_eq!(modal.input.text, "Test");
+    }
+
+    #[test]
+    fn test_backspace_removes_char() {
+        let mut modal = HeaderEditorModal::new();
+        modal.input.text = "Test".into();
+        modal.input.cursor_pos = 4;
+
+        modal.handle_key(key(KeyCode::Backspace), &test_state());
+        assert_eq!(modal.input.text, "Tes");
+    }
+}

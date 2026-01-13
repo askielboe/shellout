@@ -196,3 +196,167 @@ impl Modal for AllowanceEditorModal {
         " j/k: select | Enter: apply | Type: manual | Esc: cancel"
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
+    use rust_decimal_macros::dec;
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::empty(),
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn test_state() -> AppState {
+        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
+    }
+
+    #[test]
+    fn test_new_with_averages() {
+        let modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        assert_eq!(modal.category, "Food");
+        assert_eq!(modal.options.len(), 4);
+        assert_eq!(modal.selected, 0);
+    }
+
+    #[test]
+    fn test_new_with_last_month() {
+        let modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), Some(dec!(200)));
+        assert_eq!(modal.options.len(), 5);
+    }
+
+    #[test]
+    fn test_escape_closes() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+        assert!(matches!(result, ModalResult::Close));
+    }
+
+    #[test]
+    fn test_navigation_down() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        assert_eq!(modal.selected, 0);
+
+        modal.handle_key(key(KeyCode::Down), &test_state());
+        assert_eq!(modal.selected, 1);
+
+        modal.handle_key(key(KeyCode::Char('j')), &test_state());
+        assert_eq!(modal.selected, 2);
+    }
+
+    #[test]
+    fn test_navigation_up() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        modal.selected = 2;
+
+        modal.handle_key(key(KeyCode::Up), &test_state());
+        assert_eq!(modal.selected, 1);
+
+        modal.handle_key(key(KeyCode::Char('k')), &test_state());
+        assert_eq!(modal.selected, 0);
+    }
+
+    #[test]
+    fn test_navigation_boundaries() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+
+        modal.handle_key(key(KeyCode::Up), &test_state());
+        assert_eq!(modal.selected, 0);
+
+        modal.selected = modal.options.len() - 1;
+        modal.handle_key(key(KeyCode::Down), &test_state());
+        assert_eq!(modal.selected, modal.options.len() - 1);
+    }
+
+    #[test]
+    fn test_enter_applies_selected_average() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        modal.selected = 1;
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::SetAllowance(cat, amount)) => {
+                assert_eq!(cat, "Food");
+                assert_eq!(amount, dec!(120));
+            }
+            _ => panic!("Expected SetAllowance action"),
+        }
+    }
+
+    #[test]
+    fn test_typing_switches_to_manual() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        assert_eq!(modal.selected, 0);
+
+        modal.handle_key(key(KeyCode::Char('5')), &test_state());
+        assert_eq!(modal.selected, modal.options.len() - 1);
+        assert_eq!(modal.manual_input, "5");
+    }
+
+    #[test]
+    fn test_manual_input_accumulates() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        modal.handle_key(key(KeyCode::Char('1')), &test_state());
+        modal.handle_key(key(KeyCode::Char('2')), &test_state());
+        modal.handle_key(key(KeyCode::Char('5')), &test_state());
+        modal.handle_key(key(KeyCode::Char('.')), &test_state());
+        modal.handle_key(key(KeyCode::Char('5')), &test_state());
+        modal.handle_key(key(KeyCode::Char('0')), &test_state());
+
+        assert_eq!(modal.manual_input, "125.50");
+    }
+
+    #[test]
+    fn test_backspace_on_manual() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        modal.selected = modal.options.len() - 1;
+        modal.manual_input = "123".into();
+
+        modal.handle_key(key(KeyCode::Backspace), &test_state());
+        assert_eq!(modal.manual_input, "12");
+    }
+
+    #[test]
+    fn test_enter_with_manual_input() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        modal.selected = modal.options.len() - 1;
+        modal.manual_input = "200.50".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::SetAllowance(_, amount)) => {
+                assert_eq!(amount, dec!(200.50));
+            }
+            _ => panic!("Expected SetAllowance action"),
+        }
+    }
+
+    #[test]
+    fn test_enter_with_empty_manual_continues() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        modal.selected = modal.options.len() - 1;
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
+    }
+
+    #[test]
+    fn test_selected_value_returns_average() {
+        let modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        assert_eq!(modal.selected_value(), Some(dec!(100)));
+    }
+
+    #[test]
+    fn test_is_manual_selected() {
+        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        assert!(!modal.is_manual_selected());
+
+        modal.selected = modal.options.len() - 1;
+        assert!(modal.is_manual_selected());
+    }
+}
