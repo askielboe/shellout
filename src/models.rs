@@ -23,6 +23,7 @@ pub struct JsonTransaction {
     pub currency: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct Transaction {
     pub id: String,
     pub account_name: String,
