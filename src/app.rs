@@ -112,10 +112,21 @@ impl AllowanceHelper {
     }
 }
 
+pub struct TextInput {
+    pub text: String,
+    pub cursor_pos: usize,
+}
+
+impl TextInput {
+    pub fn new() -> Self {
+        Self { text: String::new(), cursor_pos: 0 }
+    }
+}
+
 pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
-    HeaderEdit(String),
+    HeaderEdit(TextInput),
     AllowanceEdit(AllowanceHelper),
     ScheduleEdit(ScheduleEditor),
     ScheduleMatch(TransactionMatcher),
@@ -133,6 +144,7 @@ pub struct ScheduleEditor {
     pub recurrence_picker_open: bool,
     pub recurrence_index: usize,
     pub category_picker: CategoryPicker,
+    pub cursor_pos: usize,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -159,6 +171,7 @@ impl ScheduleEditor {
             recurrence_picker_open: false,
             recurrence_index: 0,
             category_picker: CategoryPicker::new(categories),
+            cursor_pos: 0,
         }
     }
 
@@ -184,10 +197,28 @@ impl ScheduleEditor {
             recurrence_picker_open: false,
             recurrence_index,
             category_picker,
+            cursor_pos: 0,
+        }
+    }
+
+    pub fn current_field_value(&self) -> &str {
+        match self.field_focus {
+            ScheduleField::Description => &self.description,
+            ScheduleField::Category => &self.category_picker.input,
+            ScheduleField::Amount => &self.amount,
+            ScheduleField::NextDate => &self.next_date,
+            ScheduleField::Recurrence => "",
         }
     }
 
     pub fn next_field(&mut self) {
+        self.cursor_pos = match self.field_focus {
+            ScheduleField::Description => self.category_picker.input.len(),
+            ScheduleField::Category => self.amount.len(),
+            ScheduleField::Amount => self.next_date.len(),
+            ScheduleField::NextDate => 0,
+            ScheduleField::Recurrence => self.description.len(),
+        };
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Category,
             ScheduleField::Category => ScheduleField::Amount,
@@ -198,6 +229,13 @@ impl ScheduleEditor {
     }
 
     pub fn prev_field(&mut self) {
+        self.cursor_pos = match self.field_focus {
+            ScheduleField::Description => 0,
+            ScheduleField::Category => self.description.len(),
+            ScheduleField::Amount => self.category_picker.input.len(),
+            ScheduleField::NextDate => self.amount.len(),
+            ScheduleField::Recurrence => self.next_date.len(),
+        };
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Recurrence,
             ScheduleField::Category => ScheduleField::Description,
@@ -861,7 +899,7 @@ impl App {
                                 self.open_category_picker()?;
                             }
                             KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => {
-                                self.mode = Mode::HeaderEdit(String::new());
+                                self.mode = Mode::HeaderEdit(TextInput::new());
                             }
                             KeyCode::Char('x') if matches!(self.view_mode, ViewMode::Budget) => {
                                 if let Some(ref mut budget) = self.budget_view {
@@ -963,12 +1001,26 @@ impl App {
                             KeyCode::Enter => self.apply_category()?,
                             KeyCode::Down | KeyCode::Tab => picker.next(),
                             KeyCode::Up | KeyCode::BackTab => picker.previous(),
+                            KeyCode::Left => {
+                                if picker.cursor_pos > 0 {
+                                    picker.cursor_pos -= 1;
+                                }
+                            }
+                            KeyCode::Right => {
+                                if picker.cursor_pos < picker.input.len() {
+                                    picker.cursor_pos += 1;
+                                }
+                            }
                             KeyCode::Backspace => {
-                                picker.input.pop();
-                                picker.update_filter();
+                                if picker.cursor_pos > 0 {
+                                    picker.input.remove(picker.cursor_pos - 1);
+                                    picker.cursor_pos -= 1;
+                                    picker.update_filter();
+                                }
                             }
                             KeyCode::Char(c) => {
-                                picker.input.push(c);
+                                picker.input.insert(picker.cursor_pos, c);
+                                picker.cursor_pos += 1;
                                 picker.update_filter();
                             }
                             _ => {}
@@ -978,8 +1030,8 @@ impl App {
                         match key.code {
                             KeyCode::Esc => self.mode = Mode::Normal,
                             KeyCode::Enter => {
-                                if !input.is_empty() {
-                                    let name = input.clone();
+                                if !input.text.is_empty() {
+                                    let name = input.text.clone();
                                     if let Some(ref mut budget) = self.budget_view {
                                         budget.add_header(name, &self.all_transactions, &self.archived_account_names);
                                         self.category_order = budget.category_order.clone();
@@ -988,11 +1040,25 @@ impl App {
                                 }
                                 self.mode = Mode::Normal;
                             }
+                            KeyCode::Left => {
+                                if input.cursor_pos > 0 {
+                                    input.cursor_pos -= 1;
+                                }
+                            }
+                            KeyCode::Right => {
+                                if input.cursor_pos < input.text.len() {
+                                    input.cursor_pos += 1;
+                                }
+                            }
                             KeyCode::Backspace => {
-                                input.pop();
+                                if input.cursor_pos > 0 {
+                                    input.text.remove(input.cursor_pos - 1);
+                                    input.cursor_pos -= 1;
+                                }
                             }
                             KeyCode::Char(c) => {
-                                input.push(c);
+                                input.text.insert(input.cursor_pos, c);
+                                input.cursor_pos += 1;
                             }
                             _ => {}
                         }
@@ -1075,37 +1141,63 @@ impl App {
                                     }
                                     self.mode = Mode::Normal;
                                 }
-                                KeyCode::Down | KeyCode::Char('j') if editor.field_focus == ScheduleField::Category => {
+                                KeyCode::Down if editor.field_focus == ScheduleField::Category => {
                                     editor.category_picker.next();
                                     editor.category = editor.category_picker.input_or_selected().to_string();
                                 }
-                                KeyCode::Up | KeyCode::Char('k') if editor.field_focus == ScheduleField::Category => {
+                                KeyCode::Up if editor.field_focus == ScheduleField::Category => {
                                     editor.category_picker.previous();
                                     editor.category = editor.category_picker.input_or_selected().to_string();
                                 }
+                                KeyCode::Left => {
+                                    if editor.cursor_pos > 0 {
+                                        editor.cursor_pos -= 1;
+                                    }
+                                }
+                                KeyCode::Right => {
+                                    let len = editor.current_field_value().len();
+                                    if editor.cursor_pos < len {
+                                        editor.cursor_pos += 1;
+                                    }
+                                }
                                 KeyCode::Backspace => {
-                                    match editor.field_focus {
-                                        ScheduleField::Description => { editor.description.pop(); }
-                                        ScheduleField::Category => {
-                                            editor.category_picker.input.pop();
-                                            editor.category_picker.update_filter();
-                                            editor.category = editor.category_picker.input_or_selected().to_string();
+                                    if editor.cursor_pos > 0 {
+                                        let pos = editor.cursor_pos - 1;
+                                        match editor.field_focus {
+                                            ScheduleField::Description => { editor.description.remove(pos); }
+                                            ScheduleField::Category => {
+                                                editor.category_picker.input.remove(pos);
+                                                editor.category_picker.update_filter();
+                                                editor.category = editor.category_picker.input_or_selected().to_string();
+                                            }
+                                            ScheduleField::Amount => { editor.amount.remove(pos); }
+                                            ScheduleField::NextDate => { editor.next_date.remove(pos); }
+                                            ScheduleField::Recurrence => {}
                                         }
-                                        ScheduleField::Amount => { editor.amount.pop(); }
-                                        ScheduleField::NextDate => { editor.next_date.pop(); }
-                                        ScheduleField::Recurrence => {}
+                                        editor.cursor_pos -= 1;
                                     }
                                 }
                                 KeyCode::Char(c) => {
+                                    let pos = editor.cursor_pos;
                                     match editor.field_focus {
-                                        ScheduleField::Description => editor.description.push(c),
+                                        ScheduleField::Description => {
+                                            editor.description.insert(pos, c);
+                                            editor.cursor_pos += 1;
+                                        }
                                         ScheduleField::Category => {
-                                            editor.category_picker.input.push(c);
+                                            editor.category_picker.input.insert(pos, c);
                                             editor.category_picker.update_filter();
                                             editor.category = editor.category_picker.input_or_selected().to_string();
+                                            editor.cursor_pos += 1;
                                         }
-                                        ScheduleField::Amount if c.is_ascii_digit() || c == '.' || c == '-' => editor.amount.push(c),
-                                        ScheduleField::NextDate if c.is_ascii_digit() || c == '-' => editor.next_date.push(c),
+                                        ScheduleField::Amount if c.is_ascii_digit() || c == '.' || c == '-' => {
+                                            editor.amount.insert(pos, c);
+                                            editor.cursor_pos += 1;
+                                        }
+                                        ScheduleField::NextDate if c.is_ascii_digit() || c == '-' => {
+                                            editor.next_date.insert(pos, c);
+                                            editor.cursor_pos += 1;
+                                        }
                                         ScheduleField::Recurrence => {}
                                         _ => {}
                                     }
@@ -1285,7 +1377,7 @@ impl App {
         }
     }
 
-    fn render_header_popup(&self, frame: &mut Frame, area: Rect, input: &str) {
+    fn render_header_popup(&self, frame: &mut Frame, area: Rect, input: &TextInput) {
         let popup_width = 40.min(area.width.saturating_sub(4));
         let popup_height = 5;
 
@@ -1307,11 +1399,11 @@ impl App {
         let inner = block.inner(popup_area);
         frame.render_widget(block, popup_area);
 
-        let input_text = Paragraph::new(format!("= {} =", input))
+        let input_text = Paragraph::new(format!("= {} =", input.text))
             .style(Style::new().bold().fg(Color::Yellow));
         frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
 
-        let cursor_x = inner.x + 2 + input.len() as u16;
+        let cursor_x = inner.x + 2 + input.cursor_pos as u16;
         let cursor_y = inner.y + 1;
         frame.set_cursor_position((cursor_x, cursor_y));
     }
@@ -1904,7 +1996,7 @@ impl App {
             .block(input_block);
         frame.render_widget(input_text, layout[0]);
 
-        let cursor_x = layout[0].x + 1 + picker.input.len() as u16;
+        let cursor_x = layout[0].x + 1 + picker.cursor_pos as u16;
         let cursor_y = layout[0].y + 1;
         frame.set_cursor_position((cursor_x, cursor_y));
 
@@ -1984,7 +2076,7 @@ impl App {
             frame.render_widget(text, field_layout[i]);
 
             if is_focused && !editor.recurrence_picker_open {
-                let cursor_x = field_layout[i].x + 1 + display_value.len() as u16;
+                let cursor_x = field_layout[i].x + 1 + editor.cursor_pos as u16;
                 let cursor_y = field_layout[i].y + 1;
                 frame.set_cursor_position((cursor_x, cursor_y));
             }

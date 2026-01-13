@@ -53,6 +53,7 @@ pub struct CategoryPicker {
     all_categories: Vec<String>,
     pub filtered: Vec<String>,
     pub list_state: ListState,
+    pub cursor_pos: usize,
 }
 
 impl CategoryPicker {
@@ -63,6 +64,7 @@ impl CategoryPicker {
             all_categories: categories,
             filtered,
             list_state: ListState::default(),
+            cursor_pos: 0,
         };
         if !picker.filtered.is_empty() {
             picker.list_state.select(Some(0));
