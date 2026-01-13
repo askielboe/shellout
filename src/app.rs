@@ -175,19 +175,19 @@ impl ScheduleEditor {
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Category,
             ScheduleField::Category => ScheduleField::Amount,
-            ScheduleField::Amount => ScheduleField::Recurrence,
-            ScheduleField::Recurrence => ScheduleField::NextDate,
-            ScheduleField::NextDate => ScheduleField::Description,
+            ScheduleField::Amount => ScheduleField::NextDate,
+            ScheduleField::NextDate => ScheduleField::Recurrence,
+            ScheduleField::Recurrence => ScheduleField::Description,
         };
     }
 
     pub fn prev_field(&mut self) {
         self.field_focus = match self.field_focus {
-            ScheduleField::Description => ScheduleField::NextDate,
+            ScheduleField::Description => ScheduleField::Recurrence,
             ScheduleField::Category => ScheduleField::Description,
             ScheduleField::Amount => ScheduleField::Category,
-            ScheduleField::Recurrence => ScheduleField::Amount,
-            ScheduleField::NextDate => ScheduleField::Recurrence,
+            ScheduleField::NextDate => ScheduleField::Amount,
+            ScheduleField::Recurrence => ScheduleField::NextDate,
         };
     }
 
