@@ -548,3 +548,74 @@ mod tests {
         assert_eq!(picker.selected_item().unwrap().balance, 5000);
     }
 }
+
+#[cfg(test)]
+mod render_tests {
+    use super::*;
+
+    #[test]
+    fn test_category_picker_highlights_selected() {
+        let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
+        let mut picker = CategoryPicker::new(categories);
+        picker.next();
+
+        assert_eq!(picker.selected(), Some("Transport"));
+        assert_eq!(picker.list_state.selected(), Some(1));
+    }
+
+    #[test]
+    fn test_filtered_list_prefers_shorter_matches() {
+        let categories = vec!["Foo".into(), "Food".into(), "Bar".into()];
+        let mut picker = CategoryPicker::new(categories);
+        picker.input.text = "foo".into();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered[0], "Foo");
+        assert_eq!(picker.filtered[1], "Food");
+        assert!(!picker.filtered.contains(&"Bar".to_string()));
+    }
+
+    #[test]
+    fn test_picker_shows_all_when_filter_empty() {
+        let categories = vec!["A".into(), "B".into(), "C".into()];
+        let picker = CategoryPicker::new(categories);
+
+        assert_eq!(picker.filtered.len(), 3);
+        assert_eq!(picker.selected(), Some("A"));
+    }
+
+    #[test]
+    fn test_picker_shows_none_when_no_matches() {
+        let categories = vec!["Food".into(), "Transport".into()];
+        let mut picker = CategoryPicker::new(categories);
+        picker.input.text = "xyz".into();
+        picker.update_filter();
+
+        assert!(picker.filtered.is_empty());
+        assert_eq!(picker.selected(), None);
+    }
+
+    #[test]
+    fn test_navigation_wraps_at_boundaries() {
+        let categories = vec!["A".into(), "B".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(0));
+
+        picker.next();
+        picker.next();
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(1));
+    }
+
+    #[test]
+    fn test_input_or_selected_returns_custom_input() {
+        let categories = vec!["Food".into(), "Transport".into()];
+        let mut picker = CategoryPicker::new(categories);
+        picker.input.text = "New Category".into();
+        picker.update_filter();
+
+        assert_eq!(picker.input_or_selected(), "New Category");
+    }
+}
