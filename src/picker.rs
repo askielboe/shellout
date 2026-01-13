@@ -1,4 +1,7 @@
+use crossterm::event::KeyCode;
 use ratatui::widgets::ListState;
+
+use crate::input::TextInput;
 
 pub fn fuzzy_match(query: &str, target: &str) -> bool {
     if query.is_empty() {
@@ -49,22 +52,20 @@ pub fn fuzzy_score(query: &str, target: &str) -> i32 {
 
 #[derive(Default)]
 pub struct CategoryPicker {
-    pub input: String,
+    pub input: TextInput,
     all_categories: Vec<String>,
     pub filtered: Vec<String>,
     pub list_state: ListState,
-    pub cursor_pos: usize,
 }
 
 impl CategoryPicker {
     pub fn new(categories: Vec<String>) -> Self {
         let filtered = categories.clone();
         let mut picker = Self {
-            input: String::new(),
+            input: TextInput::new(),
             all_categories: categories,
             filtered,
             list_state: ListState::default(),
-            cursor_pos: 0,
         };
         if !picker.filtered.is_empty() {
             picker.list_state.select(Some(0));
@@ -75,8 +76,8 @@ impl CategoryPicker {
     pub fn update_filter(&mut self) {
         let mut matches: Vec<_> = self.all_categories
             .iter()
-            .filter(|cat| fuzzy_match(&self.input, cat))
-            .map(|cat| (cat.clone(), fuzzy_score(&self.input, cat)))
+            .filter(|cat| fuzzy_match(&self.input.text, cat))
+            .map(|cat| (cat.clone(), fuzzy_score(&self.input.text, cat)))
             .collect();
 
         matches.sort_by(|a, b| b.1.cmp(&a.1));
@@ -87,6 +88,14 @@ impl CategoryPicker {
         } else {
             self.list_state.select(Some(0));
         }
+    }
+
+    pub fn handle_key(&mut self, key: KeyCode) -> bool {
+        let changed = self.input.handle_key(key);
+        if changed && matches!(key, KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete) {
+            self.update_filter();
+        }
+        changed
     }
 
     pub fn next(&mut self) {
@@ -118,32 +127,30 @@ impl CategoryPicker {
     }
 
     pub fn input_or_selected(&self) -> &str {
-        if !self.input.is_empty() && (self.filtered.is_empty() || self.list_state.selected().is_none()) {
-            &self.input
+        if !self.input.text.is_empty() && (self.filtered.is_empty() || self.list_state.selected().is_none()) {
+            &self.input.text
         } else {
-            self.selected().unwrap_or(&self.input)
+            self.selected().unwrap_or(&self.input.text)
         }
     }
 }
 
 #[derive(Default)]
 pub struct AccountPicker {
-    pub input: String,
+    pub input: TextInput,
     all_accounts: Vec<String>,
     pub filtered: Vec<String>,
     pub list_state: ListState,
-    pub cursor_pos: usize,
 }
 
 impl AccountPicker {
     pub fn new(accounts: Vec<String>) -> Self {
         let filtered = accounts.clone();
         let mut picker = Self {
-            input: String::new(),
+            input: TextInput::new(),
             all_accounts: accounts,
             filtered,
             list_state: ListState::default(),
-            cursor_pos: 0,
         };
         if !picker.filtered.is_empty() {
             picker.list_state.select(Some(0));
@@ -154,8 +161,8 @@ impl AccountPicker {
     pub fn update_filter(&mut self) {
         let mut matches: Vec<_> = self.all_accounts
             .iter()
-            .filter(|acc| fuzzy_match(&self.input, acc))
-            .map(|acc| (acc.clone(), fuzzy_score(&self.input, acc)))
+            .filter(|acc| fuzzy_match(&self.input.text, acc))
+            .map(|acc| (acc.clone(), fuzzy_score(&self.input.text, acc)))
             .collect();
 
         matches.sort_by(|a, b| b.1.cmp(&a.1));
@@ -166,6 +173,14 @@ impl AccountPicker {
         } else {
             self.list_state.select(Some(0));
         }
+    }
+
+    pub fn handle_key(&mut self, key: KeyCode) -> bool {
+        let changed = self.input.handle_key(key);
+        if changed && matches!(key, KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete) {
+            self.update_filter();
+        }
+        changed
     }
 
     pub fn next(&mut self) {
@@ -279,7 +294,7 @@ mod tests {
         let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
         let mut picker = CategoryPicker::new(categories);
 
-        picker.input = "fo".into();
+        picker.input.text = "fo".into();
         picker.update_filter();
 
         assert_eq!(picker.filtered, vec!["Food"]);
@@ -291,7 +306,7 @@ mod tests {
         let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
         let mut picker = CategoryPicker::new(categories);
 
-        picker.input = "trp".into();
+        picker.input.text = "trp".into();
         picker.update_filter();
 
         assert_eq!(picker.filtered, vec!["Transport"]);
@@ -302,7 +317,7 @@ mod tests {
         let categories = vec!["Food".into(), "Transport".into()];
         let mut picker = CategoryPicker::new(categories);
 
-        picker.input = "xyz".into();
+        picker.input.text = "xyz".into();
         picker.update_filter();
 
         assert!(picker.filtered.is_empty());
@@ -314,7 +329,7 @@ mod tests {
         let categories = vec!["Foobar".into(), "Food".into(), "Frozen".into()];
         let mut picker = CategoryPicker::new(categories);
 
-        picker.input = "fo".into();
+        picker.input.text = "fo".into();
         picker.update_filter();
 
         assert_eq!(picker.filtered[0], "Food");
@@ -364,7 +379,7 @@ mod tests {
         let categories = vec!["Food".into(), "Transport".into()];
         let mut picker = CategoryPicker::new(categories);
 
-        picker.input = "fo".into();
+        picker.input.text = "fo".into();
         picker.update_filter();
 
         assert_eq!(picker.input_or_selected(), "Food");
@@ -375,9 +390,125 @@ mod tests {
         let categories = vec!["Food".into(), "Transport".into()];
         let mut picker = CategoryPicker::new(categories);
 
-        picker.input = "Custom Category".into();
+        picker.input.text = "Custom Category".into();
         picker.update_filter();
 
         assert_eq!(picker.input_or_selected(), "Custom Category");
+    }
+
+    #[test]
+    fn test_category_picker_handle_key() {
+        let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.handle_key(KeyCode::Char('f'));
+        picker.handle_key(KeyCode::Char('o'));
+        assert_eq!(picker.input.text, "fo");
+        assert_eq!(picker.filtered, vec!["Food"]);
+
+        picker.handle_key(KeyCode::Backspace);
+        assert_eq!(picker.input.text, "f");
+        assert_eq!(picker.filtered.len(), 1);
+    }
+
+    #[test]
+    fn test_category_picker_handle_delete_updates_filter() {
+        let categories = vec!["Food".into(), "Transport".into(), "Shopping".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.handle_key(KeyCode::Char('f'));
+        picker.handle_key(KeyCode::Char('x'));
+        assert_eq!(picker.input.text, "fx");
+        assert!(picker.filtered.is_empty());
+
+        picker.input.cursor_pos = 1;
+        picker.handle_key(KeyCode::Delete);
+        assert_eq!(picker.input.text, "f");
+        assert_eq!(picker.filtered.len(), 1);
+    }
+
+    #[test]
+    fn test_account_picker_initialization() {
+        let accounts = vec!["Checking".into(), "Savings".into(), "Credit".into()];
+        let picker = AccountPicker::new(accounts.clone());
+
+        assert_eq!(picker.filtered, accounts);
+        assert_eq!(picker.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_account_picker_empty_initialization() {
+        let picker = AccountPicker::new(vec![]);
+
+        assert!(picker.filtered.is_empty());
+        assert_eq!(picker.list_state.selected(), None);
+    }
+
+    #[test]
+    fn test_account_picker_handle_key() {
+        let accounts = vec!["Checking".into(), "Savings".into(), "Credit".into()];
+        let mut picker = AccountPicker::new(accounts);
+
+        picker.handle_key(KeyCode::Char('c'));
+        assert_eq!(picker.input.text, "c");
+        assert_eq!(picker.filtered.len(), 2);
+
+        picker.handle_key(KeyCode::Char('r'));
+        assert_eq!(picker.input.text, "cr");
+        assert_eq!(picker.filtered, vec!["Credit"]);
+
+        picker.handle_key(KeyCode::Backspace);
+        picker.handle_key(KeyCode::Backspace);
+        assert_eq!(picker.input.text, "");
+        assert_eq!(picker.filtered.len(), 3);
+    }
+
+    #[test]
+    fn test_account_picker_navigation() {
+        let accounts = vec!["A".into(), "B".into(), "C".into()];
+        let mut picker = AccountPicker::new(accounts);
+
+        assert_eq!(picker.list_state.selected(), Some(0));
+
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(1));
+
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(2));
+
+        picker.next();
+        assert_eq!(picker.list_state.selected(), Some(2));
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(1));
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(0));
+
+        picker.previous();
+        assert_eq!(picker.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_account_picker_selected() {
+        let accounts = vec!["Checking".into(), "Savings".into()];
+        let mut picker = AccountPicker::new(accounts);
+
+        assert_eq!(picker.selected(), Some("Checking"));
+
+        picker.next();
+        assert_eq!(picker.selected(), Some("Savings"));
+    }
+
+    #[test]
+    fn test_account_picker_filter_by_prefix() {
+        let accounts = vec!["Checking".into(), "Savings".into(), "Credit".into()];
+        let mut picker = AccountPicker::new(accounts);
+
+        picker.input.text = "sa".into();
+        picker.update_filter();
+
+        assert_eq!(picker.filtered, vec!["Savings"]);
+        assert_eq!(picker.list_state.selected(), Some(0));
     }
 }

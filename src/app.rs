@@ -16,6 +16,7 @@ use rusqlite::Connection;
 
 use crate::budget::{calculate_category_stats, BudgetView};
 use crate::db::{archive_account, delete_scheduled_transaction, get_candidate_transactions, get_cleared_balance, get_reconciled_balance, hide_category, load_budget_allowances, load_categories, load_scheduled_transactions, reconcile_account, save_account_order, save_budget_allowance, save_category_order, save_schedule_match, save_scheduled_transaction, set_transaction_cleared, unarchive_account, unhide_category, update_schedule_next_date, update_user_category};
+use crate::input::TextInput;
 use crate::models::{Account, Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::{AccountPicker, CategoryPicker};
 use crate::schedule::ScheduleView;
@@ -121,17 +122,6 @@ impl AllowanceHelper {
     }
 }
 
-pub struct TextInput {
-    pub text: String,
-    pub cursor_pos: usize,
-}
-
-impl TextInput {
-    pub fn new() -> Self {
-        Self { text: String::new(), cursor_pos: 0 }
-    }
-}
-
 pub enum Mode {
     Normal,
     CategoryEdit(CategoryPicker),
@@ -193,7 +183,7 @@ impl ScheduleEditor {
             .unwrap_or(0);
 
         let mut category_picker = CategoryPicker::new(categories);
-        category_picker.input = schedule.category.clone();
+        category_picker.input.text = schedule.category.clone();
         category_picker.update_filter();
 
         Self {
@@ -215,7 +205,7 @@ impl ScheduleEditor {
     pub fn current_field_value(&self) -> &str {
         match self.field_focus {
             ScheduleField::Description => &self.description,
-            ScheduleField::Category => &self.category_picker.input,
+            ScheduleField::Category => &self.category_picker.input.text,
             ScheduleField::Amount => &self.amount,
             ScheduleField::NextDate => &self.next_date,
             ScheduleField::Recurrence => "",
@@ -224,7 +214,7 @@ impl ScheduleEditor {
 
     pub fn next_field(&mut self) {
         self.cursor_pos = match self.field_focus {
-            ScheduleField::Description => self.category_picker.input.len(),
+            ScheduleField::Description => self.category_picker.input.text.len(),
             ScheduleField::Category => self.amount.len(),
             ScheduleField::Amount => self.next_date.len(),
             ScheduleField::NextDate => 0,
@@ -243,7 +233,7 @@ impl ScheduleEditor {
         self.cursor_pos = match self.field_focus {
             ScheduleField::Description => 0,
             ScheduleField::Category => self.description.len(),
-            ScheduleField::Amount => self.category_picker.input.len(),
+            ScheduleField::Amount => self.category_picker.input.text.len(),
             ScheduleField::NextDate => self.amount.len(),
             ScheduleField::Recurrence => self.next_date.len(),
         };
@@ -1071,29 +1061,7 @@ impl App {
                             KeyCode::Enter => self.apply_category()?,
                             KeyCode::Down | KeyCode::Tab => picker.next(),
                             KeyCode::Up | KeyCode::BackTab => picker.previous(),
-                            KeyCode::Left => {
-                                if picker.cursor_pos > 0 {
-                                    picker.cursor_pos -= 1;
-                                }
-                            }
-                            KeyCode::Right => {
-                                if picker.cursor_pos < picker.input.len() {
-                                    picker.cursor_pos += 1;
-                                }
-                            }
-                            KeyCode::Backspace => {
-                                if picker.cursor_pos > 0 {
-                                    picker.input.remove(picker.cursor_pos - 1);
-                                    picker.cursor_pos -= 1;
-                                    picker.update_filter();
-                                }
-                            }
-                            KeyCode::Char(c) => {
-                                picker.input.insert(picker.cursor_pos, c);
-                                picker.cursor_pos += 1;
-                                picker.update_filter();
-                            }
-                            _ => {}
+                            _ => { picker.handle_key(key.code); }
                         }
                     }
                     Mode::ReconcileAccountSelect(picker) => {
@@ -1107,29 +1075,7 @@ impl App {
                             }
                             KeyCode::Down | KeyCode::Tab => picker.next(),
                             KeyCode::Up | KeyCode::BackTab => picker.previous(),
-                            KeyCode::Left => {
-                                if picker.cursor_pos > 0 {
-                                    picker.cursor_pos -= 1;
-                                }
-                            }
-                            KeyCode::Right => {
-                                if picker.cursor_pos < picker.input.len() {
-                                    picker.cursor_pos += 1;
-                                }
-                            }
-                            KeyCode::Backspace => {
-                                if picker.cursor_pos > 0 {
-                                    picker.input.remove(picker.cursor_pos - 1);
-                                    picker.cursor_pos -= 1;
-                                    picker.update_filter();
-                                }
-                            }
-                            KeyCode::Char(c) => {
-                                picker.input.insert(picker.cursor_pos, c);
-                                picker.cursor_pos += 1;
-                                picker.update_filter();
-                            }
-                            _ => {}
+                            _ => { picker.handle_key(key.code); }
                         }
                     }
                     Mode::HeaderEdit(input) => {
@@ -1146,27 +1092,7 @@ impl App {
                                 }
                                 self.mode = Mode::Normal;
                             }
-                            KeyCode::Left => {
-                                if input.cursor_pos > 0 {
-                                    input.cursor_pos -= 1;
-                                }
-                            }
-                            KeyCode::Right => {
-                                if input.cursor_pos < input.text.len() {
-                                    input.cursor_pos += 1;
-                                }
-                            }
-                            KeyCode::Backspace => {
-                                if input.cursor_pos > 0 {
-                                    input.text.remove(input.cursor_pos - 1);
-                                    input.cursor_pos -= 1;
-                                }
-                            }
-                            KeyCode::Char(c) => {
-                                input.text.insert(input.cursor_pos, c);
-                                input.cursor_pos += 1;
-                            }
-                            _ => {}
+                            _ => { input.handle_key(key.code); }
                         }
                     }
                     Mode::AllowanceEdit(helper) => {
@@ -1272,7 +1198,7 @@ impl App {
                                         match editor.field_focus {
                                             ScheduleField::Description => { editor.description.remove(pos); }
                                             ScheduleField::Category => {
-                                                editor.category_picker.input.remove(pos);
+                                                editor.category_picker.input.text.remove(pos);
                                                 editor.category_picker.update_filter();
                                                 editor.category = editor.category_picker.input_or_selected().to_string();
                                             }
@@ -1291,7 +1217,7 @@ impl App {
                                             editor.cursor_pos += 1;
                                         }
                                         ScheduleField::Category => {
-                                            editor.category_picker.input.insert(pos, c);
+                                            editor.category_picker.input.text.insert(pos, c);
                                             editor.category_picker.update_filter();
                                             editor.category = editor.category_picker.input_or_selected().to_string();
                                             editor.cursor_pos += 1;
@@ -2205,11 +2131,11 @@ impl App {
             .border_style(Style::new().fg(Color::Yellow))
             .title(" Search ");
 
-        let input_text = Paragraph::new(picker.input.as_str())
+        let input_text = Paragraph::new(picker.input.text.as_str())
             .block(input_block);
         frame.render_widget(input_text, layout[0]);
 
-        let cursor_x = layout[0].x + 1 + picker.cursor_pos as u16;
+        let cursor_x = layout[0].x + 1 + picker.input.cursor_pos as u16;
         let cursor_y = layout[0].y + 1;
         frame.set_cursor_position((cursor_x, cursor_y));
 
@@ -2260,11 +2186,11 @@ impl App {
             .border_style(Style::new().fg(Color::Yellow))
             .title(" Search ");
 
-        let input_text = Paragraph::new(picker.input.as_str())
+        let input_text = Paragraph::new(picker.input.text.as_str())
             .block(input_block);
         frame.render_widget(input_text, layout[0]);
 
-        let cursor_x = layout[0].x + 1 + picker.cursor_pos as u16;
+        let cursor_x = layout[0].x + 1 + picker.input.cursor_pos as u16;
         let cursor_y = layout[0].y + 1;
         frame.set_cursor_position((cursor_x, cursor_y));
 
@@ -2335,7 +2261,7 @@ impl App {
                 .title(format!(" {} ", label));
 
             let display_value = if *field == ScheduleField::Category {
-                editor.category_picker.input.as_str()
+                editor.category_picker.input.text.as_str()
             } else {
                 value.as_str()
             };

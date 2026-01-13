@@ -1,6 +1,7 @@
 mod app;
 mod budget;
 mod db;
+mod input;
 mod models;
 mod picker;
 mod schedule;
