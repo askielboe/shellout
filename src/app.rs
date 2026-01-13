@@ -1357,6 +1357,9 @@ impl App {
             .title(" Accounts ")
             .title_style(Style::new().bold());
 
+        let inner_width = area.width.saturating_sub(4) as usize;
+        let separator_line: String = "─".repeat(inner_width);
+
         let items: Vec<ListItem> = self.account_panel.rows.iter().map(|row| {
             match row {
                 AccountRow::AllAccounts => {
@@ -1369,15 +1372,17 @@ impl App {
                     ListItem::new(Line::from("  Schedule"))
                 }
                 AccountRow::Separator => {
-                    ListItem::new(Line::from("  ────────────────────────"))
+                    ListItem::new(Line::from(format!("  {}", separator_line)))
                         .style(Style::new().fg(Color::DarkGray))
                 }
                 AccountRow::Active(i) => {
                     let account = &self.account_panel.active_accounts[*i];
-                    let line = format!("  {:<12} {:>10.2} {}",
-                        truncate(&account.name, 12),
-                        account.balance,
-                        account.currency
+                    let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
+                    let name_width = inner_width.saturating_sub(balance_str.len()).saturating_sub(3);
+                    let line = format!("  {:<width$} {}",
+                        truncate(&account.name, name_width),
+                        balance_str,
+                        width = name_width
                     );
                     ListItem::new(Line::from(line))
                 }
@@ -1387,10 +1392,12 @@ impl App {
                 }
                 AccountRow::Archived(i) => {
                     let account = &self.account_panel.archived_accounts[*i];
-                    let line = format!("  {:<12} {:>10.2} {}",
-                        truncate(&account.name, 12),
-                        account.balance,
-                        account.currency
+                    let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
+                    let name_width = inner_width.saturating_sub(balance_str.len()).saturating_sub(3);
+                    let line = format!("  {:<width$} {}",
+                        truncate(&account.name, name_width),
+                        balance_str,
+                        width = name_width
                     );
                     ListItem::new(Line::from(line)).style(Style::new().fg(Color::DarkGray))
                 }
