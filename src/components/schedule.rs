@@ -1,97 +1,69 @@
 use ratatui::{
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Table, TableState},
+    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
     Frame,
 };
 use rust_decimal::Decimal;
 
 use crate::models::ScheduledTransaction;
+use crate::navigation::TableNavigator;
 use crate::state::AppState;
 use crate::utils::truncate;
 
 pub struct ScheduleView {
     pub schedules: Vec<ScheduledTransaction>,
-    pub table_state: TableState,
-    pub scroll_state: ScrollbarState,
+    nav: TableNavigator,
 }
 
 impl ScheduleView {
     pub fn new(schedules: Vec<ScheduledTransaction>) -> Self {
         let len = schedules.len();
-        let mut table_state = TableState::default();
-        if !schedules.is_empty() {
-            table_state.select(Some(0));
-        }
-
         Self {
             schedules,
-            table_state,
-            scroll_state: ScrollbarState::new(len),
+            nav: TableNavigator::new(len),
         }
     }
 
     pub fn next(&mut self) {
-        if self.schedules.is_empty() {
-            return;
-        }
-        let i = match self.table_state.selected() {
-            Some(i) => (i + 1).min(self.schedules.len() - 1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+        self.nav.next();
     }
 
     pub fn previous(&mut self) {
-        if self.schedules.is_empty() {
-            return;
-        }
-        let i = match self.table_state.selected() {
-            Some(i) => i.saturating_sub(1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+        self.nav.previous();
     }
 
     pub fn selected(&self) -> Option<&ScheduledTransaction> {
-        self.table_state.selected().and_then(|i| self.schedules.get(i))
+        self.nav.selected().and_then(|i| self.schedules.get(i))
     }
 
     pub fn delete_selected(&mut self) -> Option<String> {
-        let selected = self.table_state.selected()?;
+        let selected = self.nav.selected()?;
         if selected >= self.schedules.len() {
             return None;
         }
 
         let removed = self.schedules.remove(selected);
         let len = self.schedules.len();
-        self.scroll_state = ScrollbarState::new(len);
+        self.nav.update_len(len);
 
-        if self.schedules.is_empty() {
-            self.table_state.select(None);
-        } else {
+        if !self.schedules.is_empty() {
             let new_selection = selected.min(len - 1);
-            self.table_state.select(Some(new_selection));
-            self.scroll_state = self.scroll_state.position(new_selection);
+            self.nav.select(Some(new_selection));
         }
 
         Some(removed.id)
     }
 
     pub fn refresh(&mut self, schedules: Vec<ScheduledTransaction>) {
-        let selected = self.table_state.selected().unwrap_or(0);
+        let selected = self.nav.selected().unwrap_or(0);
         self.schedules = schedules;
         let len = self.schedules.len();
-        self.scroll_state = ScrollbarState::new(len);
+        self.nav.update_len(len);
 
-        if self.schedules.is_empty() {
-            self.table_state.select(None);
-        } else {
+        if !self.schedules.is_empty() {
             let new_selection = selected.min(len - 1);
-            self.table_state.select(Some(new_selection));
-            self.scroll_state = self.scroll_state.position(new_selection);
+            self.nav.select(Some(new_selection));
         }
     }
 
@@ -101,10 +73,8 @@ impl ScheduleView {
             .unwrap_or(self.schedules.len());
 
         self.schedules.insert(insert_pos, schedule);
-        let len = self.schedules.len();
-        self.scroll_state = ScrollbarState::new(len);
-        self.table_state.select(Some(insert_pos));
-        self.scroll_state = self.scroll_state.position(insert_pos);
+        self.nav.update_len(self.schedules.len());
+        self.nav.select(Some(insert_pos));
     }
 }
 
@@ -173,7 +143,7 @@ impl super::Component for ScheduleView {
                     .title_style(Style::new().bold()),
             );
 
-        frame.render_stateful_widget(table, area, &mut self.table_state.clone());
+        frame.render_stateful_widget(table, area, &mut self.nav.table_state.clone());
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
@@ -186,7 +156,7 @@ impl super::Component for ScheduleView {
             height: area.height.saturating_sub(2),
         };
 
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state.clone());
     }
 }
 
@@ -219,7 +189,7 @@ mod tests {
         let view = ScheduleView::new(schedules);
 
         assert_eq!(view.schedules.len(), 2);
-        assert_eq!(view.table_state.selected(), Some(0));
+        assert_eq!(view.nav.selected(), Some(0));
     }
 
     #[test]
@@ -227,7 +197,7 @@ mod tests {
         let view = ScheduleView::new(vec![]);
 
         assert_eq!(view.schedules.len(), 0);
-        assert_eq!(view.table_state.selected(), None);
+        assert_eq!(view.nav.selected(), None);
     }
 
     #[test]
@@ -240,25 +210,25 @@ mod tests {
 
         let mut view = ScheduleView::new(schedules);
 
-        assert_eq!(view.table_state.selected(), Some(0));
+        assert_eq!(view.nav.selected(), Some(0));
 
         view.next();
-        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.nav.selected(), Some(1));
 
         view.next();
-        assert_eq!(view.table_state.selected(), Some(2));
+        assert_eq!(view.nav.selected(), Some(2));
 
         view.next();
-        assert_eq!(view.table_state.selected(), Some(2));
+        assert_eq!(view.nav.selected(), Some(2));
 
         view.previous();
-        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.nav.selected(), Some(1));
 
         view.previous();
-        assert_eq!(view.table_state.selected(), Some(0));
+        assert_eq!(view.nav.selected(), Some(0));
 
         view.previous();
-        assert_eq!(view.table_state.selected(), Some(0));
+        assert_eq!(view.nav.selected(), Some(0));
     }
 
     #[test]
@@ -271,12 +241,12 @@ mod tests {
 
         let mut view = ScheduleView::new(schedules);
         view.next();
-        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.nav.selected(), Some(1));
 
         let deleted_id = view.delete_selected();
         assert_eq!(deleted_id, Some("2".to_string()));
         assert_eq!(view.schedules.len(), 2);
-        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.nav.selected(), Some(1));
         assert_eq!(view.schedules[1].id, "3");
     }
 
@@ -289,12 +259,12 @@ mod tests {
 
         let mut view = ScheduleView::new(schedules);
         view.next();
-        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.nav.selected(), Some(1));
 
         let deleted_id = view.delete_selected();
         assert_eq!(deleted_id, Some("2".to_string()));
         assert_eq!(view.schedules.len(), 1);
-        assert_eq!(view.table_state.selected(), Some(0));
+        assert_eq!(view.nav.selected(), Some(0));
     }
 
     #[test]
@@ -311,6 +281,6 @@ mod tests {
         assert_eq!(view.schedules[0].id, "1");
         assert_eq!(view.schedules[1].id, "2");
         assert_eq!(view.schedules[2].id, "3");
-        assert_eq!(view.table_state.selected(), Some(1));
+        assert_eq!(view.nav.selected(), Some(1));
     }
 }

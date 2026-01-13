@@ -5,6 +5,7 @@ mod db;
 mod input;
 mod modals;
 mod models;
+mod navigation;
 mod picker;
 mod state;
 mod tui;

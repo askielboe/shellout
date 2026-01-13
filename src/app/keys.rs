@@ -96,7 +96,7 @@ impl App {
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
         match key.code {
             KeyCode::Char('j') | KeyCode::Down => {
-                self.transactions_view.navigate_down(self.filtered_indices.len());
+                self.transactions_view.navigate_down();
                 Action::Noop
             }
             KeyCode::Char('k') | KeyCode::Up => {
@@ -104,7 +104,7 @@ impl App {
                 Action::Noop
             }
             KeyCode::Char('d') | KeyCode::PageDown => {
-                self.transactions_view.page_down(self.filtered_indices.len(), 10);
+                self.transactions_view.page_down(10);
                 Action::Noop
             }
             KeyCode::Char('u') | KeyCode::PageUp => {
@@ -116,7 +116,7 @@ impl App {
                 Action::Noop
             }
             KeyCode::Char('G') | KeyCode::End => {
-                self.transactions_view.end(self.filtered_indices.len());
+                self.transactions_view.end();
                 Action::Noop
             }
             KeyCode::Char('c') => Action::OpenCategoryPicker,

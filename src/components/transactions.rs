@@ -1,98 +1,56 @@
 use ratatui::{
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Table, TableState},
+    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
     Frame,
 };
 use rust_decimal::Decimal;
 
+use crate::navigation::TableNavigator;
 use crate::state::AppState;
 use crate::utils::truncate;
 
 pub struct TransactionsView {
-    table_state: TableState,
-    scroll_state: ScrollbarState,
+    nav: TableNavigator,
 }
 
 impl TransactionsView {
     pub fn new(count: usize) -> Self {
-        let mut table_state = TableState::default();
-        if count > 0 {
-            table_state.select(Some(0));
-        }
         Self {
-            table_state,
-            scroll_state: ScrollbarState::new(count),
+            nav: TableNavigator::new(count),
         }
     }
 
     pub fn selected_index(&self) -> Option<usize> {
-        self.table_state.selected()
+        self.nav.selected()
     }
 
     pub fn update_count(&mut self, count: usize) {
-        self.scroll_state = ScrollbarState::new(count);
-        if count == 0 {
-            self.table_state.select(None);
-        } else if self.table_state.selected().map_or(true, |i| i >= count) {
-            self.table_state.select(Some(0));
-            self.scroll_state = self.scroll_state.position(0);
-        }
+        self.nav.update_len(count);
     }
 
-    pub fn navigate_down(&mut self, max: usize) {
-        if max == 0 {
-            return;
-        }
-        let i = match self.table_state.selected() {
-            Some(i) => (i + 1).min(max - 1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+    pub fn navigate_down(&mut self) {
+        self.nav.next();
     }
 
     pub fn navigate_up(&mut self) {
-        let i = match self.table_state.selected() {
-            Some(i) => i.saturating_sub(1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+        self.nav.previous();
     }
 
-    pub fn page_down(&mut self, max: usize, page_size: usize) {
-        if max == 0 {
-            return;
-        }
-        let i = match self.table_state.selected() {
-            Some(i) => (i + page_size).min(max - 1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+    pub fn page_down(&mut self, page_size: usize) {
+        self.nav.page_down(page_size);
     }
 
     pub fn page_up(&mut self, page_size: usize) {
-        let i = match self.table_state.selected() {
-            Some(i) => i.saturating_sub(page_size),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+        self.nav.page_up(page_size);
     }
 
     pub fn home(&mut self) {
-        self.table_state.select(Some(0));
-        self.scroll_state = self.scroll_state.position(0);
+        self.nav.home();
     }
 
-    pub fn end(&mut self, max: usize) {
-        if max > 0 {
-            let last = max - 1;
-            self.table_state.select(Some(last));
-            self.scroll_state = self.scroll_state.position(last);
-        }
+    pub fn end(&mut self) {
+        self.nav.end();
     }
 }
 
@@ -166,7 +124,7 @@ impl super::Component for TransactionsView {
                     .title_style(Style::new().bold()),
             );
 
-        frame.render_stateful_widget(table, area, &mut self.table_state.clone());
+        frame.render_stateful_widget(table, area, &mut self.nav.table_state.clone());
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
@@ -179,6 +137,6 @@ impl super::Component for TransactionsView {
             height: area.height.saturating_sub(2),
         };
 
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state.clone());
     }
 }
