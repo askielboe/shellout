@@ -140,3 +140,104 @@ impl super::Component for TransactionsView {
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state.clone());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_new_empty() {
+        let view = TransactionsView::new(0);
+        assert_eq!(view.selected_index(), None);
+    }
+
+    #[test]
+    fn test_new_with_items() {
+        let view = TransactionsView::new(5);
+        assert_eq!(view.selected_index(), Some(0));
+    }
+
+    #[test]
+    fn test_navigate_down() {
+        let mut view = TransactionsView::new(5);
+        view.navigate_down();
+        assert_eq!(view.selected_index(), Some(1));
+        view.navigate_down();
+        assert_eq!(view.selected_index(), Some(2));
+    }
+
+    #[test]
+    fn test_navigate_up() {
+        let mut view = TransactionsView::new(5);
+        view.navigate_down();
+        view.navigate_down();
+        view.navigate_up();
+        assert_eq!(view.selected_index(), Some(1));
+    }
+
+    #[test]
+    fn test_navigate_at_boundaries() {
+        let mut view = TransactionsView::new(3);
+        view.navigate_up();
+        assert_eq!(view.selected_index(), Some(0));
+
+        view.navigate_down();
+        view.navigate_down();
+        view.navigate_down();
+        assert_eq!(view.selected_index(), Some(2));
+    }
+
+    #[test]
+    fn test_page_navigation() {
+        let mut view = TransactionsView::new(30);
+        view.page_down(10);
+        assert_eq!(view.selected_index(), Some(10));
+
+        view.page_up(5);
+        assert_eq!(view.selected_index(), Some(5));
+    }
+
+    #[test]
+    fn test_home_end() {
+        let mut view = TransactionsView::new(20);
+        view.navigate_down();
+        view.navigate_down();
+        view.navigate_down();
+
+        view.home();
+        assert_eq!(view.selected_index(), Some(0));
+
+        view.end();
+        assert_eq!(view.selected_index(), Some(19));
+    }
+
+    #[test]
+    fn test_update_count_shrink() {
+        let mut view = TransactionsView::new(10);
+        view.navigate_down();
+        view.navigate_down();
+        view.navigate_down();
+        assert_eq!(view.selected_index(), Some(3));
+
+        view.update_count(2);
+        assert_eq!(view.selected_index(), Some(0));
+    }
+
+    #[test]
+    fn test_update_count_to_zero() {
+        let mut view = TransactionsView::new(5);
+        view.update_count(0);
+        assert_eq!(view.selected_index(), None);
+    }
+
+    #[test]
+    fn test_update_count_keeps_selection() {
+        let mut view = TransactionsView::new(10);
+        view.navigate_down();
+        view.navigate_down();
+        assert_eq!(view.selected_index(), Some(2));
+
+        view.update_count(20);
+        assert_eq!(view.selected_index(), Some(2));
+    }
+}
