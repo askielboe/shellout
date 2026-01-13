@@ -13,7 +13,7 @@ use ratatui::{
 use rusqlite::Connection;
 
 use crate::budget::{calculate_category_stats, BudgetView};
-use crate::db::{archive_account, load_budget_allowances, load_categories, save_account_order, save_budget_allowance, save_category_order, unarchive_account, update_user_category};
+use crate::db::{archive_account, hide_category, load_budget_allowances, load_categories, save_account_order, save_budget_allowance, save_category_order, unarchive_account, unhide_category, update_user_category};
 use crate::models::{Account, Transaction};
 use crate::picker::CategoryPicker;
 
@@ -233,6 +233,7 @@ pub struct App {
     budget_view: Option<BudgetView>,
     archived_account_names: Vec<String>,
     category_order: Vec<String>,
+    hidden_categories: Vec<String>,
     db_path: PathBuf,
     panel_open: bool,
     account_panel: AccountPanel,
@@ -242,7 +243,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, account_order: Vec<String>, category_order: Vec<String>, db_path: PathBuf) -> Self {
+    pub fn new(transactions: Vec<Transaction>, accounts: Vec<Account>, archived: Vec<String>, account_order: Vec<String>, category_order: Vec<String>, hidden_categories: Vec<String>, db_path: PathBuf) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
         let mut state = TableState::default();
@@ -260,6 +261,7 @@ impl App {
             budget_view: None,
             archived_account_names: archived_names,
             category_order,
+            hidden_categories,
             db_path,
             panel_open: false,
             account_panel: AccountPanel::new(accounts, archived, account_order),
@@ -299,7 +301,7 @@ impl App {
             sorted_months.reverse();
             let selected_month = sorted_months.first().map(|s| s.as_str()).unwrap_or("");
             let allowances = self.load_allowances_for_month(selected_month);
-            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names, self.category_order.clone(), allowances));
+            self.budget_view = Some(BudgetView::new(&self.all_transactions, &self.archived_account_names, self.category_order.clone(), allowances, self.hidden_categories.clone()));
         } else {
             self.view_mode = ViewMode::Transactions;
             self.budget_view = None;
@@ -393,6 +395,16 @@ impl App {
     fn save_category_order(&self) -> Result<()> {
         let conn = Connection::open(&self.db_path)?;
         save_category_order(&conn, &self.category_order)?;
+        Ok(())
+    }
+
+    fn save_hidden_category(&self, category: &str, hidden: bool) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        if hidden {
+            hide_category(&conn, category)?;
+        } else {
+            unhide_category(&conn, category)?;
+        }
         Ok(())
     }
 
@@ -604,6 +616,15 @@ impl App {
                                             .map(|a| format!("{:.2}", a))
                                             .unwrap_or_default();
                                         self.mode = Mode::AllowanceEdit(initial);
+                                    }
+                                }
+                            }
+                            KeyCode::Char('H') if matches!(self.view_mode, ViewMode::Budget) => {
+                                if let Some(ref mut budget) = self.budget_view {
+                                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                                        let is_now_hidden = budget.toggle_hidden(&category, &self.all_transactions, &self.archived_account_names);
+                                        self.hidden_categories = budget.hidden_categories.clone();
+                                        self.save_hidden_category(&category, is_now_hidden)?;
                                     }
                                 }
                             }

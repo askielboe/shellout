@@ -10,7 +10,7 @@ use color_eyre::Result;
 use rusqlite::Connection;
 
 use app::App;
-use db::{get_db_path, import_transactions, init_db, load_account_order, load_accounts, load_archived_accounts, load_category_order, load_transactions};
+use db::{get_db_path, import_transactions, init_db, load_account_order, load_accounts, load_archived_accounts, load_category_order, load_hidden_categories, load_transactions};
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -46,13 +46,14 @@ fn main() -> Result<()> {
             let archived = load_archived_accounts(&conn)?;
             let account_order = load_account_order(&conn)?;
             let category_order = load_category_order(&conn)?;
+            let hidden_categories = load_hidden_categories(&conn)?;
             drop(conn);
             if transactions.is_empty() {
                 eprintln!("No transactions found. Import some first:");
                 eprintln!("  shellout import <file.json>");
                 return Ok(());
             }
-            let app = App::new(transactions, accounts, archived, account_order, category_order, db_path);
+            let app = App::new(transactions, accounts, archived, account_order, category_order, hidden_categories, db_path);
             let terminal = ratatui::init();
             let result = app.run(terminal);
             ratatui::restore();

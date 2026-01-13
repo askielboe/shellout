@@ -66,6 +66,12 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS hidden_categories (
+            category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )?;
     Ok(())
 }
 
@@ -231,6 +237,29 @@ pub fn save_budget_allowance(conn: &Connection, category: &str, month: &str, amo
     conn.execute(
         "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
         params![category, month, amount],
+    )?;
+    Ok(())
+}
+
+pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT category_name FROM hidden_categories")?;
+    let hidden = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(hidden)
+}
+
+pub fn hide_category(conn: &Connection, category: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO hidden_categories (category_name) VALUES (?1)",
+        params![category],
+    )?;
+    Ok(())
+}
+
+pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM hidden_categories WHERE category_name = ?1",
+        params![category],
     )?;
     Ok(())
 }
