@@ -1053,6 +1053,10 @@ impl App {
                                 KeyCode::Enter if editor.field_focus == ScheduleField::Recurrence => {
                                     editor.recurrence_picker_open = true;
                                 }
+                                KeyCode::Enter if editor.field_focus == ScheduleField::Category => {
+                                    editor.category = editor.category_picker.input_or_selected().to_string();
+                                    editor.next_field();
+                                }
                                 KeyCode::Enter => {
                                     if let Some(schedule) = editor.to_scheduled_transaction() {
                                         if let Ok(conn) = Connection::open(&self.db_path) {
@@ -1921,7 +1925,7 @@ impl App {
         let Mode::ScheduleEdit(editor) = &self.mode else { return };
 
         let popup_width = 60.min(area.width.saturating_sub(4));
-        let popup_height = 18.min(area.height.saturating_sub(4));
+        let popup_height = 24.min(area.height.saturating_sub(4));
 
         let popup_area = Rect {
             x: (area.width - popup_width) / 2,
@@ -1987,7 +1991,9 @@ impl App {
         }
 
         if editor.field_focus == ScheduleField::Category && !editor.category_picker.filtered.is_empty() {
-            let suggestions_height = (editor.category_picker.filtered.len() as u16 + 2).min(8);
+            let max_suggestions = 6;
+            let num_suggestions = editor.category_picker.filtered.len().min(max_suggestions);
+            let suggestions_height = (num_suggestions as u16 + 2).min(inner.height.saturating_sub(field_layout[1].y - inner.y + 3));
             let suggestions_area = Rect {
                 x: field_layout[1].x,
                 y: field_layout[1].y + 3,
@@ -2003,7 +2009,7 @@ impl App {
 
             let items: Vec<ListItem> = editor.category_picker.filtered
                 .iter()
-                .take(6)
+                .take(max_suggestions)
                 .map(|cat| ListItem::new(Line::from(cat.as_str())))
                 .collect();
 
