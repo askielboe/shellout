@@ -505,6 +505,8 @@ mod tests {
             amount,
             balance: 0.0,
             currency: "DKK".to_string(),
+            cleared: false,
+            reconciled: false,
         }
     }
 

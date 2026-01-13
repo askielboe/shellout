@@ -26,9 +26,11 @@ src/
 ## Data Storage
 
 - Database: `~/Library/Application Support/shellout/transactions.db` (macOS)
-- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`
+- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `reconciled`
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
+- `cleared` indicates transaction verified against bank statement
+- `reconciled` indicates transaction is locked after reconciliation
 
 ## Key Bindings (TUI)
 
@@ -45,6 +47,8 @@ src/
 | `Enter` | Select account/budget (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker) |
+| `Space` | Toggle cleared status (✓) |
+| `R` | Start reconciliation for current account |
 | `q` | Quit |
 | `Esc` | Close panel/picker |
 
@@ -87,9 +91,24 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 
+## Reconciliation
+
+Reconciliation allows you to verify your transactions match your bank statement:
+
+1. Mark individual transactions as "cleared" using `Space` (shows ✓)
+2. When ready, press `R` to open the reconciliation dialog
+3. Enter your bank statement balance
+4. If the statement balance matches the sum of reconciled + cleared transactions, press Enter to lock all cleared transactions as "reconciled" (shows 🔒)
+5. Reconciled transactions cannot be cleared/uncleared
+
+Status indicators:
+- ` ` (blank): Uncleared transaction
+- `✓`: Cleared - verified against bank statement
+- `🔒`: Reconciled - permanently locked
+
 ## Testing
 
-Unit tests cover core business logic (33 tests):
+Unit tests cover core business logic (35 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation

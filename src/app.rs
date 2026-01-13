@@ -13,10 +13,17 @@ use ratatui::{
 use rusqlite::Connection;
 
 use crate::budget::{calculate_category_stats, BudgetView};
-use crate::db::{archive_account, delete_scheduled_transaction, get_candidate_transactions, hide_category, load_budget_allowances, load_categories, load_scheduled_transactions, save_account_order, save_budget_allowance, save_category_order, save_schedule_match, save_scheduled_transaction, unarchive_account, unhide_category, update_schedule_next_date, update_user_category};
+use crate::db::{archive_account, delete_scheduled_transaction, get_candidate_transactions, get_cleared_balance, get_reconciled_balance, hide_category, load_budget_allowances, load_categories, load_scheduled_transactions, reconcile_account, save_account_order, save_budget_allowance, save_category_order, save_schedule_match, save_scheduled_transaction, set_transaction_cleared, unarchive_account, unhide_category, update_schedule_next_date, update_user_category};
 use crate::models::{Account, Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::CategoryPicker;
 use crate::schedule::ScheduleView;
+
+pub struct ReconciliationState {
+    pub account_name: String,
+    pub input: String,
+    pub cleared_balance: f64,
+    pub reconciled_balance: f64,
+}
 
 const DEFAULT_PANEL_WIDTH: u16 = 30;
 const DEFAULT_CATEGORY_PANEL_WIDTH: u16 = 45;
@@ -130,6 +137,7 @@ pub enum Mode {
     AllowanceEdit(AllowanceHelper),
     ScheduleEdit(ScheduleEditor),
     ScheduleMatch(TransactionMatcher),
+    Reconciling(ReconciliationState),
 }
 
 pub struct ScheduleEditor {
@@ -699,6 +707,55 @@ impl App {
         Ok(())
     }
 
+    fn toggle_cleared(&mut self) -> Result<()> {
+        if let Some(transaction) = self.selected_transaction() {
+            if transaction.reconciled {
+                return Ok(());
+            }
+            let new_cleared = !transaction.cleared;
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_cleared(&conn, &transaction.id, new_cleared)?;
+        }
+        if let Some(transaction) = self.selected_transaction_mut() {
+            transaction.cleared = !transaction.cleared;
+        }
+        Ok(())
+    }
+
+    fn start_reconciliation(&mut self) -> Result<()> {
+        let Some(account_name) = self.account_panel.selected_account() else {
+            return Ok(());
+        };
+        let account_name = account_name.to_string();
+        let conn = Connection::open(&self.db_path)?;
+        let cleared_balance = get_cleared_balance(&conn, &account_name)?;
+        let reconciled_balance = get_reconciled_balance(&conn, &account_name)?;
+
+        self.mode = Mode::Reconciling(ReconciliationState {
+            account_name,
+            input: String::new(),
+            cleared_balance,
+            reconciled_balance,
+        });
+        Ok(())
+    }
+
+    fn finish_reconciliation(&mut self) -> Result<()> {
+        if let Mode::Reconciling(ref state) = self.mode {
+            let conn = Connection::open(&self.db_path)?;
+            let count = reconcile_account(&conn, &state.account_name)?;
+            if count > 0 {
+                for t in &mut self.all_transactions {
+                    if t.account_name == state.account_name && t.cleared && !t.reconciled {
+                        t.reconciled = true;
+                    }
+                }
+            }
+        }
+        self.mode = Mode::Normal;
+        Ok(())
+    }
+
     fn apply_category(&mut self) -> Result<()> {
         if let Mode::CategoryEdit(ref picker) = self.mode {
             let new_category = picker.input_or_selected().to_string();
@@ -897,6 +954,12 @@ impl App {
                             }
                             KeyCode::Char('c') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
                                 self.open_category_picker()?;
+                            }
+                            KeyCode::Char(' ') if self.focus == Focus::Transactions && matches!(self.view_mode, ViewMode::Transactions) => {
+                                self.toggle_cleared()?;
+                            }
+                            KeyCode::Char('R') if matches!(self.view_mode, ViewMode::Transactions) && self.account_panel.selected_account().is_some() => {
+                                self.start_reconciliation()?;
                             }
                             KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Budget) => {
                                 self.mode = Mode::HeaderEdit(TextInput::new());
@@ -1250,6 +1313,27 @@ impl App {
                             _ => {}
                         }
                     }
+                    Mode::Reconciling(state) => {
+                        match key.code {
+                            KeyCode::Esc => self.mode = Mode::Normal,
+                            KeyCode::Enter => {
+                                if let Ok(statement_balance) = state.input.parse::<f64>() {
+                                    let expected = state.reconciled_balance + state.cleared_balance;
+                                    let diff = (statement_balance - expected).abs();
+                                    if diff < 0.01 {
+                                        self.finish_reconciliation()?;
+                                    }
+                                }
+                            }
+                            KeyCode::Backspace => {
+                                state.input.pop();
+                            }
+                            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
+                                state.input.push(c);
+                            }
+                            _ => {}
+                        }
+                    }
                 }
                 }
                 _ => {}
@@ -1375,6 +1459,10 @@ impl App {
         if matches!(self.mode, Mode::ScheduleMatch(_)) {
             self.render_match_popup(frame, area);
         }
+
+        if let Mode::Reconciling(ref state) = self.mode {
+            self.render_reconciliation_popup(frame, area, state);
+        }
     }
 
     fn render_header_popup(&self, frame: &mut Frame, area: Rect, input: &TextInput) {
@@ -1475,6 +1563,73 @@ impl App {
         }
     }
 
+    fn render_reconciliation_popup(&self, frame: &mut Frame, area: Rect, state: &ReconciliationState) {
+        let popup_width = 50.min(area.width.saturating_sub(4));
+        let popup_height = 12;
+
+        let popup_area = Rect {
+            x: (area.width - popup_width) / 2,
+            y: (area.height - popup_height) / 2,
+            width: popup_width,
+            height: popup_height,
+        };
+
+        frame.render_widget(Clear, popup_area);
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(format!(" Reconcile: {} ", truncate(&state.account_name, 25)))
+            .title_style(Style::new().bold());
+
+        let inner = block.inner(popup_area);
+        frame.render_widget(block, popup_area);
+
+        let expected_balance = state.reconciled_balance + state.cleared_balance;
+        let statement_balance: f64 = state.input.parse().unwrap_or(0.0);
+        let difference = statement_balance - expected_balance;
+
+        let diff_style = if difference.abs() < 0.01 {
+            Style::new().fg(Color::Green)
+        } else {
+            Style::new().fg(Color::Red)
+        };
+
+        let lines = vec![
+            Line::from(vec![
+                ratatui::text::Span::raw(" Reconciled balance:  "),
+                ratatui::text::Span::styled(format!("{:>12.2}", state.reconciled_balance), Style::new().fg(Color::DarkGray)),
+            ]),
+            Line::from(vec![
+                ratatui::text::Span::raw(" + Cleared balance:   "),
+                ratatui::text::Span::styled(format!("{:>12.2}", state.cleared_balance), Style::new().fg(Color::Green)),
+            ]),
+            Line::from(vec![
+                ratatui::text::Span::raw(" = Expected balance:  "),
+                ratatui::text::Span::styled(format!("{:>12.2}", expected_balance), Style::new().bold()),
+            ]),
+            Line::from(""),
+            Line::from(vec![
+                ratatui::text::Span::raw(" Statement balance:   "),
+                ratatui::text::Span::styled(format!("{:>12}", if state.input.is_empty() { "_".to_string() } else { state.input.clone() }), Style::new().bold().fg(Color::Yellow)),
+            ]),
+            Line::from(""),
+            Line::from(vec![
+                ratatui::text::Span::raw(" Difference:          "),
+                ratatui::text::Span::styled(format!("{:>12.2}", difference), diff_style),
+            ]),
+            Line::from(""),
+            if difference.abs() < 0.01 {
+                Line::from(ratatui::text::Span::styled(" Press Enter to reconcile", Style::new().fg(Color::Green)))
+            } else {
+                Line::from(ratatui::text::Span::styled(" Balances must match to reconcile", Style::new().fg(Color::DarkGray)))
+            },
+        ];
+
+        let text = Paragraph::new(lines);
+        frame.render_widget(text, inner);
+    }
+
     fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
         let border_style = if self.focus == Focus::Accounts {
             Style::new().fg(Color::Cyan)
@@ -1551,6 +1706,7 @@ impl App {
         };
 
         let header = Row::new(vec![
+            Cell::from(""),
             Cell::from("Date"),
             Cell::from("Payee"),
             Cell::from("Category"),
@@ -1569,7 +1725,16 @@ impl App {
                 Style::new().fg(Color::Green)
             };
 
+            let status_cell = if t.reconciled {
+                Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
+            } else if t.cleared {
+                Cell::from("✓").style(Style::new().fg(Color::Green))
+            } else {
+                Cell::from(" ")
+            };
+
             Row::new(vec![
+                status_cell,
                 Cell::from(date.to_string()),
                 Cell::from(truncate(&t.description, 40)),
                 Cell::from(truncate(t.display_category(), 20)),
@@ -1580,6 +1745,7 @@ impl App {
         });
 
         let widths = [
+            Constraint::Length(2),
             Constraint::Length(12),
             Constraint::Min(20),
             Constraint::Length(22),
@@ -2230,7 +2396,7 @@ impl App {
                         let selected = self.state.selected().map(|i| i + 1).unwrap_or(0);
                         let total = self.filtered_transactions.len();
                         format!(
-                            " {}/{} | e: accounts | h/l: panels | j/k: navigate | c: category | q: quit",
+                            " {}/{} | Space: clear | R: reconcile | c: category | e: accounts | q: quit",
                             selected, total
                         )
                     }
@@ -2264,6 +2430,9 @@ impl App {
             }
             Mode::ScheduleMatch(_) => {
                 " ↑/↓: select | Enter: match | Esc: cancel".to_string()
+            }
+            Mode::Reconciling(_) => {
+                " Enter statement balance | Enter: reconcile | Esc: cancel".to_string()
             }
         };
 

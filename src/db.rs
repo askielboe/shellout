@@ -94,6 +94,14 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    let _ = conn.execute(
+        "ALTER TABLE transactions ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE transactions ADD COLUMN reconciled INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
     Ok(())
 }
 
@@ -124,7 +132,7 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
 
 pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     let mut stmt = conn.prepare(
-        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency
+        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled
          FROM transactions ORDER BY date DESC, id DESC"
     )?;
 
@@ -139,6 +147,8 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
             amount: row.get(6)?,
             balance: row.get(7)?,
             currency: row.get(8)?,
+            cleared: row.get::<_, i32>(9)? != 0,
+            reconciled: row.get::<_, i32>(10)? != 0,
         })
     })?
     .collect::<Result<Vec<_>, _>>()?;
@@ -366,7 +376,7 @@ pub fn get_candidate_transactions(
     let max_amount = schedule.amount + amount_tolerance;
 
     let mut stmt = conn.prepare(
-        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency
+        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.reconciled
          FROM transactions t
          LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
          LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
@@ -388,9 +398,43 @@ pub fn get_candidate_transactions(
             amount: row.get(6)?,
             balance: row.get(7)?,
             currency: row.get(8)?,
+            cleared: row.get::<_, i32>(9)? != 0,
+            reconciled: row.get::<_, i32>(10)? != 0,
         })
     })?
     .collect::<Result<Vec<_>, _>>()?;
 
     Ok(transactions)
+}
+
+pub fn set_transaction_cleared(conn: &Connection, transaction_id: &str, cleared: bool) -> Result<()> {
+    conn.execute(
+        "UPDATE transactions SET cleared = ?1 WHERE id = ?2",
+        params![cleared as i32, transaction_id],
+    )?;
+    Ok(())
+}
+
+pub fn get_cleared_balance(conn: &Connection, account_name: &str) -> Result<f64> {
+    let mut stmt = conn.prepare(
+        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE account_name = ?1 AND cleared = 1 AND reconciled = 0"
+    )?;
+    let balance: f64 = stmt.query_row(params![account_name], |row| row.get(0))?;
+    Ok(balance)
+}
+
+pub fn get_reconciled_balance(conn: &Connection, account_name: &str) -> Result<f64> {
+    let mut stmt = conn.prepare(
+        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE account_name = ?1 AND reconciled = 1"
+    )?;
+    let balance: f64 = stmt.query_row(params![account_name], |row| row.get(0))?;
+    Ok(balance)
+}
+
+pub fn reconcile_account(conn: &Connection, account_name: &str) -> Result<usize> {
+    let count = conn.execute(
+        "UPDATE transactions SET reconciled = 1 WHERE account_name = ?1 AND cleared = 1 AND reconciled = 0",
+        params![account_name],
+    )?;
+    Ok(count)
 }
