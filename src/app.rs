@@ -132,6 +132,7 @@ pub struct ScheduleEditor {
     pub field_focus: ScheduleField,
     pub recurrence_picker_open: bool,
     pub recurrence_index: usize,
+    pub category_picker: CategoryPicker,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -144,7 +145,7 @@ pub enum ScheduleField {
 }
 
 impl ScheduleEditor {
-    pub fn new() -> Self {
+    pub fn new(categories: Vec<String>) -> Self {
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         Self {
             id: None,
@@ -157,14 +158,19 @@ impl ScheduleEditor {
             field_focus: ScheduleField::Description,
             recurrence_picker_open: false,
             recurrence_index: 0,
+            category_picker: CategoryPicker::new(categories),
         }
     }
 
-    pub fn from_schedule(schedule: &ScheduledTransaction) -> Self {
+    pub fn from_schedule(schedule: &ScheduledTransaction, categories: Vec<String>) -> Self {
         let recurrence_options = Recurrence::all_options();
         let recurrence_index = recurrence_options.iter()
             .position(|r| r == &schedule.recurrence)
             .unwrap_or(0);
+
+        let mut category_picker = CategoryPicker::new(categories);
+        category_picker.input = schedule.category.clone();
+        category_picker.update_filter();
 
         Self {
             id: Some(schedule.id.clone()),
@@ -177,6 +183,7 @@ impl ScheduleEditor {
             field_focus: ScheduleField::Description,
             recurrence_picker_open: false,
             recurrence_index,
+            category_picker,
         }
     }
 
@@ -898,12 +905,20 @@ impl App {
                                 }
                             }
                             KeyCode::Char('n') if matches!(self.view_mode, ViewMode::Schedule) => {
-                                self.mode = Mode::ScheduleEdit(ScheduleEditor::new());
+                                let categories = Connection::open(&self.db_path)
+                                    .ok()
+                                    .and_then(|conn| load_categories(&conn).ok())
+                                    .unwrap_or_default();
+                                self.mode = Mode::ScheduleEdit(ScheduleEditor::new(categories));
                             }
                             KeyCode::Char('E') if matches!(self.view_mode, ViewMode::Schedule) => {
                                 if let Some(ref schedule_view) = self.schedule_view {
                                     if let Some(schedule) = schedule_view.selected() {
-                                        self.mode = Mode::ScheduleEdit(ScheduleEditor::from_schedule(schedule));
+                                        let categories = Connection::open(&self.db_path)
+                                            .ok()
+                                            .and_then(|conn| load_categories(&conn).ok())
+                                            .unwrap_or_default();
+                                        self.mode = Mode::ScheduleEdit(ScheduleEditor::from_schedule(schedule, categories));
                                     }
                                 }
                             }
@@ -1052,10 +1067,22 @@ impl App {
                                     }
                                     self.mode = Mode::Normal;
                                 }
+                                KeyCode::Down | KeyCode::Char('j') if editor.field_focus == ScheduleField::Category => {
+                                    editor.category_picker.next();
+                                    editor.category = editor.category_picker.input_or_selected().to_string();
+                                }
+                                KeyCode::Up | KeyCode::Char('k') if editor.field_focus == ScheduleField::Category => {
+                                    editor.category_picker.previous();
+                                    editor.category = editor.category_picker.input_or_selected().to_string();
+                                }
                                 KeyCode::Backspace => {
                                     match editor.field_focus {
                                         ScheduleField::Description => { editor.description.pop(); }
-                                        ScheduleField::Category => { editor.category.pop(); }
+                                        ScheduleField::Category => {
+                                            editor.category_picker.input.pop();
+                                            editor.category_picker.update_filter();
+                                            editor.category = editor.category_picker.input_or_selected().to_string();
+                                        }
                                         ScheduleField::Amount => { editor.amount.pop(); }
                                         ScheduleField::NextDate => { editor.next_date.pop(); }
                                         ScheduleField::Recurrence => {}
@@ -1064,7 +1091,11 @@ impl App {
                                 KeyCode::Char(c) => {
                                     match editor.field_focus {
                                         ScheduleField::Description => editor.description.push(c),
-                                        ScheduleField::Category => editor.category.push(c),
+                                        ScheduleField::Category => {
+                                            editor.category_picker.input.push(c);
+                                            editor.category_picker.update_filter();
+                                            editor.category = editor.category_picker.input_or_selected().to_string();
+                                        }
                                         ScheduleField::Amount if c.is_ascii_digit() || c == '.' || c == '-' => editor.amount.push(c),
                                         ScheduleField::NextDate if c.is_ascii_digit() || c == '-' => editor.next_date.push(c),
                                         ScheduleField::Recurrence => {}
@@ -1934,14 +1965,50 @@ impl App {
                 .borders(Borders::ALL)
                 .border_style(border_style)
                 .title(format!(" {} ", label));
-            let text = Paragraph::new(value.as_str()).block(field_block);
+
+            let display_value = if *field == ScheduleField::Category {
+                editor.category_picker.input.as_str()
+            } else {
+                value.as_str()
+            };
+
+            let text = Paragraph::new(display_value).block(field_block);
             frame.render_widget(text, field_layout[i]);
 
             if is_focused && !editor.recurrence_picker_open {
-                let cursor_x = field_layout[i].x + 1 + value.len() as u16;
+                let cursor_x = field_layout[i].x + 1 + display_value.len() as u16;
                 let cursor_y = field_layout[i].y + 1;
                 frame.set_cursor_position((cursor_x, cursor_y));
             }
+        }
+
+        if editor.field_focus == ScheduleField::Category && !editor.category_picker.filtered.is_empty() {
+            let suggestions_height = (editor.category_picker.filtered.len() as u16 + 2).min(8);
+            let suggestions_area = Rect {
+                x: field_layout[1].x,
+                y: field_layout[1].y + 3,
+                width: field_layout[1].width,
+                height: suggestions_height,
+            };
+
+            frame.render_widget(Clear, suggestions_area);
+
+            let suggestions_block = Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::new().fg(Color::Cyan));
+
+            let items: Vec<ListItem> = editor.category_picker.filtered
+                .iter()
+                .take(6)
+                .map(|cat| ListItem::new(Line::from(cat.as_str())))
+                .collect();
+
+            let list = List::new(items)
+                .block(suggestions_block)
+                .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+                .highlight_symbol("> ");
+
+            frame.render_stateful_widget(list, suggestions_area, &mut editor.category_picker.list_state.clone());
         }
 
         let recurrence_border = if editor.field_focus == ScheduleField::Recurrence {
