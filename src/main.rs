@@ -8,6 +8,8 @@ mod schedule;
 use std::path::PathBuf;
 
 use color_eyre::Result;
+use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
+use crossterm::execute;
 use rusqlite::Connection;
 
 use app::App;
@@ -57,7 +59,9 @@ fn main() -> Result<()> {
             }
             let app = App::new(transactions, accounts, archived, account_order, category_order, hidden_categories, schedules, db_path);
             let terminal = ratatui::init();
+            execute!(std::io::stdout(), EnableMouseCapture)?;
             let result = app.run(terminal);
+            execute!(std::io::stdout(), DisableMouseCapture)?;
             ratatui::restore();
             result?;
         }

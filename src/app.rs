@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use color_eyre::Result;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -18,8 +18,17 @@ use crate::models::{Account, Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::CategoryPicker;
 use crate::schedule::ScheduleView;
 
-const PANEL_WIDTH: u16 = 30;
-const CATEGORY_PANEL_WIDTH: u16 = 45;
+const DEFAULT_PANEL_WIDTH: u16 = 30;
+const DEFAULT_CATEGORY_PANEL_WIDTH: u16 = 45;
+const MIN_PANEL_WIDTH: u16 = 20;
+const MAX_PANEL_WIDTH: u16 = 60;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum DragState {
+    None,
+    LeftPanel,
+    RightPanel,
+}
 const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
 
@@ -442,6 +451,9 @@ pub struct App {
     focus: Focus,
     category_panel_open: bool,
     category_panel_scroll: usize,
+    left_panel_width: u16,
+    right_panel_width: u16,
+    drag_state: DragState,
 }
 
 impl App {
@@ -471,6 +483,9 @@ impl App {
             focus: Focus::Transactions,
             category_panel_open: false,
             category_panel_scroll: 0,
+            left_panel_width: DEFAULT_PANEL_WIDTH,
+            right_panel_width: DEFAULT_CATEGORY_PANEL_WIDTH,
+            drag_state: DragState::None,
         }
     }
 
@@ -667,14 +682,19 @@ impl App {
         loop {
             terminal.draw(|frame| self.draw(frame))?;
 
-            if let Event::Key(key) = event::read()? {
-                if key.kind != KeyEventKind::Press {
-                    continue;
+            let term_size = terminal.size()?;
+            match event::read()? {
+                Event::Mouse(mouse) => {
+                    self.handle_mouse(mouse, term_size.width);
                 }
+                Event::Key(key) => {
+                    if key.kind != KeyEventKind::Press {
+                        continue;
+                    }
 
                 match &mut self.mode {
                     Mode::Normal => {
-                        let page_size = terminal.size()?.height.saturating_sub(6) as usize;
+                        let page_size = term_size.height.saturating_sub(6) as usize;
                         match key.code {
                             KeyCode::Char('q') => break,
                             KeyCode::Char('e') => self.toggle_panel(),
@@ -1100,9 +1120,47 @@ impl App {
                         }
                     }
                 }
+                }
+                _ => {}
             }
         }
         Ok(())
+    }
+
+    fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent, term_width: u16) {
+        let left_border = if self.panel_open { self.left_panel_width } else { 0 };
+        let right_border = if self.category_panel_open {
+            term_width.saturating_sub(self.right_panel_width)
+        } else {
+            term_width
+        };
+
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if self.panel_open && (mouse.column == left_border || mouse.column == left_border.saturating_sub(1)) {
+                    self.drag_state = DragState::LeftPanel;
+                } else if self.category_panel_open && (mouse.column == right_border || mouse.column == right_border + 1) {
+                    self.drag_state = DragState::RightPanel;
+                }
+            }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                match self.drag_state {
+                    DragState::LeftPanel => {
+                        let new_width = mouse.column.max(MIN_PANEL_WIDTH).min(MAX_PANEL_WIDTH);
+                        self.left_panel_width = new_width;
+                    }
+                    DragState::RightPanel => {
+                        let new_width = term_width.saturating_sub(mouse.column).max(MIN_PANEL_WIDTH).min(MAX_PANEL_WIDTH);
+                        self.right_panel_width = new_width;
+                    }
+                    DragState::None => {}
+                }
+            }
+            MouseEventKind::Up(MouseButton::Left) => {
+                self.drag_state = DragState::None;
+            }
+            _ => {}
+        }
     }
 
     fn draw(&mut self, frame: &mut Frame) {
@@ -1112,7 +1170,7 @@ impl App {
         match self.view_mode {
             ViewMode::Transactions => {
                 if self.panel_open {
-                    let h_layout = Layout::horizontal([Constraint::Length(PANEL_WIDTH), Constraint::Min(0)])
+                    let h_layout = Layout::horizontal([Constraint::Length(self.left_panel_width), Constraint::Min(0)])
                         .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_table(frame, h_layout[1]);
@@ -1124,9 +1182,9 @@ impl App {
                 match (self.panel_open, self.category_panel_open) {
                     (true, true) => {
                         let h_layout = Layout::horizontal([
-                            Constraint::Length(PANEL_WIDTH),
+                            Constraint::Length(self.left_panel_width),
                             Constraint::Min(0),
-                            Constraint::Length(CATEGORY_PANEL_WIDTH),
+                            Constraint::Length(self.right_panel_width),
                         ]).split(main_layout[0]);
                         self.render_account_panel(frame, h_layout[0]);
                         self.render_budget(frame, h_layout[1]);
@@ -1134,7 +1192,7 @@ impl App {
                     }
                     (true, false) => {
                         let h_layout = Layout::horizontal([
-                            Constraint::Length(PANEL_WIDTH),
+                            Constraint::Length(self.left_panel_width),
                             Constraint::Min(0),
                         ]).split(main_layout[0]);
                         self.render_account_panel(frame, h_layout[0]);
@@ -1143,7 +1201,7 @@ impl App {
                     (false, true) => {
                         let h_layout = Layout::horizontal([
                             Constraint::Min(0),
-                            Constraint::Length(CATEGORY_PANEL_WIDTH),
+                            Constraint::Length(self.right_panel_width),
                         ]).split(main_layout[0]);
                         self.render_budget(frame, h_layout[0]);
                         self.render_category_panel(frame, h_layout[1]);
@@ -1155,7 +1213,7 @@ impl App {
             }
             ViewMode::Schedule => {
                 if self.panel_open {
-                    let h_layout = Layout::horizontal([Constraint::Length(PANEL_WIDTH), Constraint::Min(0)])
+                    let h_layout = Layout::horizontal([Constraint::Length(self.left_panel_width), Constraint::Min(0)])
                         .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_schedule(frame, h_layout[1]);
