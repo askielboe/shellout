@@ -1213,6 +1213,10 @@ impl App {
         let input_text = Paragraph::new(format!("= {} =", input))
             .style(Style::new().bold().fg(Color::Yellow));
         frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
+
+        let cursor_x = inner.x + 2 + input.len() as u16;
+        let cursor_y = inner.y + 1;
+        frame.set_cursor_position((cursor_x, cursor_y));
     }
 
     fn render_allowance_popup(&self, frame: &mut Frame, area: Rect, helper: &AllowanceHelper) {
@@ -1250,9 +1254,9 @@ impl App {
             let line = match opt {
                 AllowanceOption::Manual => {
                     let input_display = if helper.manual_input.is_empty() {
-                        "_".to_string()
+                        "".to_string()
                     } else {
-                        format!("{}_", helper.manual_input)
+                        helper.manual_input.clone()
                     };
                     format!("{}{:<12} {}", prefix, opt.label(), input_display)
                 }
@@ -1273,6 +1277,11 @@ impl App {
                     Paragraph::new(line).style(style),
                     Rect { x: inner.x, y, width: inner.width, height: 1 },
                 );
+
+                if is_selected && matches!(opt, AllowanceOption::Manual) {
+                    let cursor_x = inner.x + 2 + 12 + 1 + helper.manual_input.len() as u16;
+                    frame.set_cursor_position((cursor_x, y));
+                }
             }
         }
     }
@@ -1791,6 +1800,10 @@ impl App {
             .block(input_block);
         frame.render_widget(input_text, layout[0]);
 
+        let cursor_x = layout[0].x + 1 + picker.input.len() as u16;
+        let cursor_y = layout[0].y + 1;
+        frame.set_cursor_position((cursor_x, cursor_y));
+
         let items: Vec<ListItem> = picker.filtered
             .iter()
             .take(popup_height.saturating_sub(5) as usize)
@@ -1846,7 +1859,8 @@ impl App {
         ];
 
         for (i, (label, value, field)) in fields.iter().enumerate() {
-            let border_style = if editor.field_focus == *field {
+            let is_focused = editor.field_focus == *field;
+            let border_style = if is_focused {
                 Style::new().fg(Color::Yellow)
             } else {
                 Style::new().fg(Color::DarkGray)
@@ -1857,6 +1871,12 @@ impl App {
                 .title(format!(" {} ", label));
             let text = Paragraph::new(value.as_str()).block(field_block);
             frame.render_widget(text, field_layout[i]);
+
+            if is_focused && !editor.recurrence_picker_open {
+                let cursor_x = field_layout[i].x + 1 + value.len() as u16;
+                let cursor_y = field_layout[i].y + 1;
+                frame.set_cursor_position((cursor_x, cursor_y));
+            }
         }
 
         let recurrence_border = if editor.field_focus == ScheduleField::Recurrence {
