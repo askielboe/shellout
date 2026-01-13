@@ -369,7 +369,9 @@ pub fn get_candidate_transactions(
         "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency
          FROM transactions t
          LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
+         LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
          WHERE sm.transaction_id IS NULL
+           AND aa.account_name IS NULL
            AND t.amount BETWEEN ?2 AND ?3
          ORDER BY ABS(julianday(t.date) - julianday(?4)) ASC
          LIMIT 50"
