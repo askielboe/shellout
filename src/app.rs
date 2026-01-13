@@ -734,7 +734,10 @@ impl App {
                             }
                             KeyCode::Char('j') | KeyCode::Down => {
                                 if matches!(self.view_mode, ViewMode::Budget) {
-                                    if let Some(ref mut budget) = self.budget_view {
+                                    if self.focus == Focus::Accounts {
+                                        self.account_panel.next();
+                                        self.update_filter();
+                                    } else if let Some(ref mut budget) = self.budget_view {
                                         budget.next();
                                     }
                                     self.category_panel_scroll = 0;
@@ -757,7 +760,10 @@ impl App {
                             }
                             KeyCode::Char('k') | KeyCode::Up => {
                                 if matches!(self.view_mode, ViewMode::Budget) {
-                                    if let Some(ref mut budget) = self.budget_view {
+                                    if self.focus == Focus::Accounts {
+                                        self.account_panel.previous();
+                                        self.update_filter();
+                                    } else if let Some(ref mut budget) = self.budget_view {
                                         budget.previous();
                                     }
                                     self.category_panel_scroll = 0;
