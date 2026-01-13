@@ -12,8 +12,8 @@ use rust_decimal::Decimal;
 use rusqlite::Connection;
 
 use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView};
-use crate::db::{load_budget_allowances, save_category_order, hide_category, unhide_category};
-use crate::models::{Account, ScheduledTransaction, Transaction};
+use crate::db::{load_budget_allowances, load_category_targets, save_category_order, hide_category, unhide_category};
+use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal,
     ReconciliationModal, ScheduleEditorModal, TransactionMatcherModal,
@@ -137,12 +137,16 @@ impl App {
             sorted_months.reverse();
             let selected_month = sorted_months.first().map(|s| s.as_str()).unwrap_or("");
             let allowances = self.load_allowances_for_month(selected_month);
+            let schedules = self.schedule_view.as_ref().map(|sv| sv.schedules.clone()).unwrap_or_default();
+            let targets = self.load_targets();
             self.budget_view = Some(BudgetView::new(
                 &self.all_transactions,
                 &self.archived_account_names,
                 self.category_order.clone(),
                 allowances,
                 self.hidden_categories.clone(),
+                schedules,
+                targets,
             ));
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
@@ -167,6 +171,13 @@ impl App {
         Connection::open(&self.db_path)
             .ok()
             .and_then(|conn| load_budget_allowances(&conn, month).ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn load_targets(&self) -> Vec<CategoryTarget> {
+        Connection::open(&self.db_path)
+            .ok()
+            .and_then(|conn| load_category_targets(&conn).ok())
             .unwrap_or_default()
     }
 

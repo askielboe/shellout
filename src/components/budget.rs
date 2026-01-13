@@ -9,18 +9,36 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::models::Transaction;
+use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 use crate::state::AppState;
 use crate::utils::truncate;
 
 const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AssignmentStatus {
+    None,
+    Partial,
+    ScheduledMet,
+    FullyMet,
+}
+
+impl Default for AssignmentStatus {
+    fn default() -> Self {
+        Self::None
+    }
+}
+
+#[derive(Clone)]
 pub struct CategorySum {
     pub category: String,
     pub income: Decimal,
     pub spending: Decimal,
     pub allowance: Option<Decimal>,
+    pub scheduled_due: Decimal,
+    pub target_needed: Decimal,
+    pub assignment_status: AssignmentStatus,
 }
 
 pub enum BudgetItem {
@@ -56,10 +74,20 @@ pub struct BudgetView {
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
     pub allowances: HashMap<String, Decimal>,
+    pub schedules: Vec<ScheduledTransaction>,
+    pub targets: Vec<CategoryTarget>,
 }
 
 impl BudgetView {
-    pub fn new(transactions: &[Transaction], archived: &[String], category_order: Vec<String>, allowances: HashMap<String, Decimal>, hidden_categories: Vec<String>) -> Self {
+    pub fn new(
+        transactions: &[Transaction],
+        archived: &[String],
+        category_order: Vec<String>,
+        allowances: HashMap<String, Decimal>,
+        hidden_categories: Vec<String>,
+        schedules: Vec<ScheduledTransaction>,
+        targets: Vec<CategoryTarget>,
+    ) -> Self {
         let mut months: Vec<String> = transactions
             .iter()
             .filter(|t| !archived.contains(&t.account_name))
@@ -71,7 +99,7 @@ impl BudgetView {
 
         let selected_month_idx = 0;
         let selected_month = months.first().map(|s| s.as_str()).unwrap_or("");
-        let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances, &hidden_categories);
+        let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances, &hidden_categories, &schedules, &targets);
 
         let mut table_state = TableState::default();
         if !items.is_empty() {
@@ -90,6 +118,8 @@ impl BudgetView {
             table_state,
             scroll_state: ScrollbarState::new(len),
             allowances,
+            schedules,
+            targets,
         }
     }
 
@@ -113,7 +143,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month();
-        self.items = build_budget_items(transactions, month, archived, &self.category_order, &self.allowances, &self.hidden_categories);
+        self.items = build_budget_items(transactions, month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.schedules, &self.targets);
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
         if !self.items.is_empty() {
@@ -286,6 +316,70 @@ impl BudgetView {
     }
 }
 
+fn calculate_scheduled_due(schedules: &[ScheduledTransaction], category: &str, month: &str) -> Decimal {
+    schedules
+        .iter()
+        .filter(|s| s.category == category && s.next_date.starts_with(month))
+        .map(|s| s.amount.abs())
+        .sum()
+}
+
+fn months_between(from_month: &str, to_month: &str) -> i32 {
+    let parse_month = |m: &str| -> Option<(i32, i32)> {
+        let parts: Vec<&str> = m.split('-').collect();
+        if parts.len() >= 2 {
+            Some((parts[0].parse().ok()?, parts[1].parse().ok()?))
+        } else {
+            None
+        }
+    };
+
+    let Some((from_year, from_month)) = parse_month(from_month) else { return 0 };
+    let Some((to_year, to_month)) = parse_month(to_month) else { return 0 };
+
+    (to_year - from_year) * 12 + (to_month - from_month)
+}
+
+fn calculate_target_needed(targets: &[CategoryTarget], category: &str, current_month: &str) -> Decimal {
+    let Some(target) = targets.iter().find(|t| t.category_name == category) else {
+        return Decimal::ZERO;
+    };
+
+    let remaining_to_save = target.target_amount - target.saved_amount;
+    if remaining_to_save <= Decimal::ZERO {
+        return Decimal::ZERO;
+    }
+
+    let target_month = target.target_date.get(0..7).unwrap_or("");
+    let months_remaining = months_between(current_month, target_month);
+
+    if months_remaining <= 0 {
+        remaining_to_save
+    } else {
+        (remaining_to_save / Decimal::from(months_remaining)).round_dp(2)
+    }
+}
+
+fn determine_status(remaining: Decimal, scheduled_due: Decimal, target_needed: Decimal) -> AssignmentStatus {
+    let has_scheduled = scheduled_due > Decimal::ZERO;
+    let has_target = target_needed > Decimal::ZERO;
+
+    if !has_scheduled && !has_target {
+        return AssignmentStatus::None;
+    }
+
+    let scheduled_covered = remaining >= scheduled_due;
+    let target_covered = remaining >= target_needed;
+
+    if scheduled_covered && target_covered {
+        AssignmentStatus::FullyMet
+    } else if scheduled_covered && has_scheduled {
+        AssignmentStatus::ScheduledMet
+    } else {
+        AssignmentStatus::Partial
+    }
+}
+
 fn build_budget_items(
     transactions: &[Transaction],
     month: &str,
@@ -293,6 +387,8 @@ fn build_budget_items(
     category_order: &[String],
     allowances: &HashMap<String, Decimal>,
     hidden_categories: &[String],
+    schedules: &[ScheduledTransaction],
+    targets: &[CategoryTarget],
 ) -> Vec<BudgetItem> {
     use std::collections::HashSet;
 
@@ -329,11 +425,22 @@ fn build_budget_items(
 
     let mut sums: Vec<CategorySum> = category_map
         .into_iter()
-        .map(|(category, (income, spending))| CategorySum {
-            allowance: allowances.get(&category).copied(),
-            category,
-            income,
-            spending,
+        .map(|(category, (income, spending))| {
+            let allowance = allowances.get(&category).copied();
+            let scheduled_due = calculate_scheduled_due(schedules, &category, month);
+            let target_needed = calculate_target_needed(targets, &category, month);
+            let remaining = allowance.unwrap_or(Decimal::ZERO) - spending;
+            let assignment_status = determine_status(remaining, scheduled_due, target_needed);
+
+            CategorySum {
+                allowance,
+                category,
+                income,
+                spending,
+                scheduled_due,
+                target_needed,
+                assignment_status,
+            }
         })
         .collect();
 
@@ -360,12 +467,7 @@ fn build_budget_items(
         if is_header_entry(entry) {
             items.push(BudgetItem::Header(header_name(entry).to_string()));
         } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
-            let item = BudgetItem::Category(CategorySum {
-                category: sum.category.clone(),
-                income: sum.income,
-                spending: sum.spending,
-                allowance: sum.allowance,
-            });
+            let item = BudgetItem::Category(sum.clone());
             if hidden_categories.contains(&sum.category) {
                 hidden_items.push(item);
             } else {
@@ -455,6 +557,7 @@ impl super::Component for BudgetView {
             Cell::from("Net"),
             Cell::from("Allowance"),
             Cell::from("Remaining"),
+            Cell::from("To Assign"),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
@@ -464,6 +567,7 @@ impl super::Component for BudgetView {
                 BudgetItem::Header(name) => {
                     Row::new(vec![
                         Cell::from(format!("= {} =", name)).style(Style::new().bold().fg(Color::Yellow)),
+                        Cell::from(""),
                         Cell::from(""),
                         Cell::from(""),
                         Cell::from(""),
@@ -495,6 +599,22 @@ impl super::Component for BudgetView {
                         Cell::from("         -")
                     };
 
+                    let to_assign = cs.scheduled_due.max(cs.target_needed);
+                    let to_assign_cell = {
+                        let style = match cs.assignment_status {
+                            AssignmentStatus::None => Style::new().fg(Color::DarkGray),
+                            AssignmentStatus::Partial => Style::new().fg(Color::Yellow),
+                            AssignmentStatus::ScheduledMet => Style::new().fg(Color::Blue),
+                            AssignmentStatus::FullyMet => Style::new().fg(Color::Green),
+                        };
+
+                        if to_assign == Decimal::ZERO {
+                            Cell::from("         -").style(style)
+                        } else {
+                            Cell::from(format!("{:>10.2}", to_assign)).style(style)
+                        }
+                    };
+
                     let (category_name, category_style) = if cs.category.is_empty() {
                         ("Uncategorized", Style::new().fg(Color::Red))
                     } else {
@@ -508,6 +628,7 @@ impl super::Component for BudgetView {
                         Cell::from(format!("{:>10.2}", net)).style(net_style),
                         Cell::from(allowance_text),
                         remaining_cell,
+                        to_assign_cell,
                     ])
                 }
             }
@@ -515,6 +636,7 @@ impl super::Component for BudgetView {
 
         let widths = [
             Constraint::Min(20),
+            Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
@@ -551,7 +673,7 @@ fn calculate_category_sums(
     archived: &[String],
     category_order: &[String],
 ) -> Vec<CategorySum> {
-    build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[])
+    build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[], &[], &[])
         .into_iter()
         .filter_map(|item| match item {
             BudgetItem::Category(sum) => Some(sum),
@@ -659,7 +781,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
-        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
         assert_eq!(budget.months, vec!["2025-02", "2025-01"]);
         assert_eq!(budget.selected_month_idx, 0);
@@ -675,7 +797,7 @@ mod tests {
             create_test_transaction("Checking", "2025-03-15", "Food", dec!(-20)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
         assert_eq!(budget.selected_month(), "2025-03");
 
@@ -700,7 +822,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-20)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
         assert_eq!(budget.table_state.selected(), Some(0));
 
@@ -725,7 +847,7 @@ mod tests {
 
     #[test]
     fn test_budget_view_empty_transactions() {
-        let budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![]);
+        let budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
         assert_eq!(budget.months.len(), 0);
         assert_eq!(budget.selected_month(), "");
@@ -764,5 +886,225 @@ mod tests {
         assert_eq!(sums[0].category, "Transport");
         assert_eq!(sums[1].category, "Food");
         assert_eq!(sums[2].category, "Entertainment");
+    }
+
+    #[test]
+    fn test_months_between_same_month() {
+        assert_eq!(months_between("2025-01", "2025-01"), 0);
+    }
+
+    #[test]
+    fn test_months_between_future() {
+        assert_eq!(months_between("2025-01", "2025-06"), 5);
+        assert_eq!(months_between("2025-01", "2026-01"), 12);
+        assert_eq!(months_between("2025-06", "2026-03"), 9);
+    }
+
+    #[test]
+    fn test_months_between_past() {
+        assert_eq!(months_between("2025-06", "2025-01"), -5);
+    }
+
+    #[test]
+    fn test_months_between_invalid() {
+        assert_eq!(months_between("invalid", "2025-01"), 0);
+        assert_eq!(months_between("2025-01", "invalid"), 0);
+    }
+
+    #[test]
+    fn test_calculate_scheduled_due_matches_month() {
+        let schedules = vec![
+            ScheduledTransaction {
+                id: "1".into(),
+                description: "Rent".into(),
+                category: "Housing".into(),
+                amount: dec!(-1000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(1),
+                next_date: "2025-01-01".into(),
+                created_at: "2025-01-01".into(),
+            },
+            ScheduledTransaction {
+                id: "2".into(),
+                description: "Insurance".into(),
+                category: "Housing".into(),
+                amount: dec!(-200),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(15),
+                next_date: "2025-02-15".into(),
+                created_at: "2025-01-01".into(),
+            },
+        ];
+
+        assert_eq!(calculate_scheduled_due(&schedules, "Housing", "2025-01"), dec!(1000));
+        assert_eq!(calculate_scheduled_due(&schedules, "Housing", "2025-02"), dec!(200));
+        assert_eq!(calculate_scheduled_due(&schedules, "Housing", "2025-03"), dec!(0));
+    }
+
+    #[test]
+    fn test_calculate_scheduled_due_filters_by_category() {
+        let schedules = vec![
+            ScheduledTransaction {
+                id: "1".into(),
+                description: "Rent".into(),
+                category: "Housing".into(),
+                amount: dec!(-1000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(1),
+                next_date: "2025-01-01".into(),
+                created_at: "2025-01-01".into(),
+            },
+        ];
+
+        assert_eq!(calculate_scheduled_due(&schedules, "Food", "2025-01"), dec!(0));
+    }
+
+    #[test]
+    fn test_calculate_scheduled_due_sums_multiple() {
+        let schedules = vec![
+            ScheduledTransaction {
+                id: "1".into(),
+                description: "Rent".into(),
+                category: "Housing".into(),
+                amount: dec!(-1000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(1),
+                next_date: "2025-01-01".into(),
+                created_at: "2025-01-01".into(),
+            },
+            ScheduledTransaction {
+                id: "2".into(),
+                description: "Utilities".into(),
+                category: "Housing".into(),
+                amount: dec!(-200),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(15),
+                next_date: "2025-01-15".into(),
+                created_at: "2025-01-01".into(),
+            },
+        ];
+
+        assert_eq!(calculate_scheduled_due(&schedules, "Housing", "2025-01"), dec!(1200));
+    }
+
+    #[test]
+    fn test_calculate_target_needed_no_target() {
+        let targets: Vec<CategoryTarget> = vec![];
+        assert_eq!(calculate_target_needed(&targets, "Food", "2025-01"), dec!(0));
+    }
+
+    #[test]
+    fn test_calculate_target_needed_future_target() {
+        let targets = vec![CategoryTarget {
+            id: "1".into(),
+            category_name: "Savings".into(),
+            target_amount: dec!(1200),
+            target_date: "2025-12-31".into(),
+            saved_amount: dec!(0),
+            created_at: "2025-01-01".into(),
+        }];
+
+        let needed = calculate_target_needed(&targets, "Savings", "2025-01");
+        assert_eq!(needed, dec!(109.09));
+    }
+
+    #[test]
+    fn test_calculate_target_needed_with_progress() {
+        let targets = vec![CategoryTarget {
+            id: "1".into(),
+            category_name: "Savings".into(),
+            target_amount: dec!(1200),
+            target_date: "2025-12-31".into(),
+            saved_amount: dec!(600),
+            created_at: "2025-01-01".into(),
+        }];
+
+        let needed = calculate_target_needed(&targets, "Savings", "2025-01");
+        assert_eq!(needed, dec!(54.55));
+    }
+
+    #[test]
+    fn test_calculate_target_needed_already_met() {
+        let targets = vec![CategoryTarget {
+            id: "1".into(),
+            category_name: "Savings".into(),
+            target_amount: dec!(1000),
+            target_date: "2025-12-31".into(),
+            saved_amount: dec!(1000),
+            created_at: "2025-01-01".into(),
+        }];
+
+        let needed = calculate_target_needed(&targets, "Savings", "2025-01");
+        assert_eq!(needed, dec!(0));
+    }
+
+    #[test]
+    fn test_calculate_target_needed_over_saved() {
+        let targets = vec![CategoryTarget {
+            id: "1".into(),
+            category_name: "Savings".into(),
+            target_amount: dec!(1000),
+            target_date: "2025-12-31".into(),
+            saved_amount: dec!(1500),
+            created_at: "2025-01-01".into(),
+        }];
+
+        let needed = calculate_target_needed(&targets, "Savings", "2025-01");
+        assert_eq!(needed, dec!(0));
+    }
+
+    #[test]
+    fn test_calculate_target_needed_past_target() {
+        let targets = vec![CategoryTarget {
+            id: "1".into(),
+            category_name: "Savings".into(),
+            target_amount: dec!(1000),
+            target_date: "2024-12-31".into(),
+            saved_amount: dec!(300),
+            created_at: "2024-01-01".into(),
+        }];
+
+        let needed = calculate_target_needed(&targets, "Savings", "2025-01");
+        assert_eq!(needed, dec!(700));
+    }
+
+    #[test]
+    fn test_determine_status_none() {
+        assert_eq!(
+            determine_status(dec!(0), dec!(0), dec!(0)),
+            AssignmentStatus::None
+        );
+    }
+
+    #[test]
+    fn test_determine_status_fully_met() {
+        assert_eq!(
+            determine_status(dec!(500), dec!(100), dec!(200)),
+            AssignmentStatus::FullyMet
+        );
+    }
+
+    #[test]
+    fn test_determine_status_scheduled_met_only() {
+        assert_eq!(
+            determine_status(dec!(150), dec!(100), dec!(200)),
+            AssignmentStatus::ScheduledMet
+        );
+    }
+
+    #[test]
+    fn test_determine_status_partial() {
+        assert_eq!(
+            determine_status(dec!(50), dec!(100), dec!(200)),
+            AssignmentStatus::Partial
+        );
+    }
+
+    #[test]
+    fn test_determine_status_target_only_met() {
+        assert_eq!(
+            determine_status(dec!(200), dec!(0), dec!(200)),
+            AssignmentStatus::FullyMet
+        );
     }
 }

@@ -6,7 +6,7 @@ use rust_decimal::Decimal;
 use rust_decimal::prelude::*;
 use rusqlite::{Connection, params};
 
-use crate::models::{Account, JsonTransaction, Recurrence, ScheduledTransaction, Transaction};
+use crate::models::{Account, CategoryTarget, JsonTransaction, Recurrence, ScheduledTransaction, Transaction};
 
 fn decimal_from_db(value: f64) -> Decimal {
     Decimal::from_f64(value).unwrap_or(Decimal::ZERO)
@@ -110,6 +110,21 @@ pub fn init_db(conn: &Connection) -> Result<()> {
     );
     let _ = conn.execute(
         "ALTER TABLE transactions ADD COLUMN reconciled INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS category_targets (
+            id TEXT PRIMARY KEY,
+            category_name TEXT NOT NULL,
+            target_amount REAL NOT NULL,
+            target_date TEXT NOT NULL,
+            saved_amount REAL NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )",
+        [],
+    )?;
+    let _ = conn.execute(
+        "ALTER TABLE category_targets ADD COLUMN saved_amount REAL NOT NULL DEFAULT 0",
         [],
     );
     Ok(())
@@ -450,4 +465,50 @@ pub fn reconcile_account(conn: &Connection, account_name: &str) -> Result<usize>
         params![account_name],
     )?;
     Ok(count)
+}
+
+pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, category_name, target_amount, target_date, saved_amount, created_at
+         FROM category_targets ORDER BY target_date ASC"
+    )?;
+
+    let targets = stmt.query_map([], |row| {
+        Ok(CategoryTarget {
+            id: row.get(0)?,
+            category_name: row.get(1)?,
+            target_amount: decimal_from_db(row.get(2)?),
+            target_date: row.get(3)?,
+            saved_amount: decimal_from_db(row.get(4)?),
+            created_at: row.get(5)?,
+        })
+    })?
+    .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(targets)
+}
+
+pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO category_targets
+         (id, category_name, target_amount, target_date, saved_amount, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            target.id,
+            target.category_name,
+            decimal_to_db(target.target_amount),
+            target.target_date,
+            decimal_to_db(target.saved_amount),
+            target.created_at
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM category_targets WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
 }

@@ -167,6 +167,7 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
     Some(NaiveDate::from_ymd_opt(year, month, day)?.format("%Y-%m-%d").to_string())
 }
 
+#[derive(Clone)]
 pub struct ScheduledTransaction {
     pub id: String,
     pub description: String,
@@ -175,6 +176,16 @@ pub struct ScheduledTransaction {
     pub currency: String,
     pub recurrence: Recurrence,
     pub next_date: String,
+    pub created_at: String,
+}
+
+#[derive(Clone)]
+pub struct CategoryTarget {
+    pub id: String,
+    pub category_name: String,
+    pub target_amount: Decimal,
+    pub target_date: String,
+    pub saved_amount: Decimal,
     pub created_at: String,
 }
 
