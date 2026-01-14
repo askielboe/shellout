@@ -10,7 +10,7 @@ use ratatui::{
 use crate::action::Action;
 use crate::input::TextInput;
 use crate::models::Transaction;
-use crate::picker::fuzzy_match;
+use crate::picker::fuzzy_score;
 use crate::state::AppState;
 use crate::utils::truncate;
 
@@ -39,21 +39,30 @@ impl TransactionSearchModal {
     }
 
     fn update_filter(&mut self) {
-        let query = self.input.text.to_lowercase();
-        self.filtered = self
+        let query = &self.input.text;
+        if query.is_empty() {
+            self.filtered = (0..self.transactions.len()).collect();
+            if self.filtered.is_empty() {
+                self.list_state.select(None);
+            } else {
+                self.list_state.select(Some(0));
+            }
+            return;
+        }
+        let mut scored: Vec<_> = self
             .transactions
             .iter()
             .enumerate()
-            .filter(|(_, (_, t))| {
-                if query.is_empty() {
-                    return true;
-                }
-                let desc = t.description.to_lowercase();
-                let cat = t.display_category().to_lowercase();
-                fuzzy_match(&query, &desc) || fuzzy_match(&query, &cat)
+            .filter_map(|(i, (_, t))| {
+                let desc_score = fuzzy_score(query, &t.description);
+                let cat_score = fuzzy_score(query, t.display_category());
+                let best_score = desc_score.max(cat_score);
+                best_score.map(|s| (i, s))
             })
-            .map(|(i, _)| i)
             .collect();
+
+        scored.sort_by(|a, b| b.1.cmp(&a.1));
+        self.filtered = scored.into_iter().map(|(i, _)| i).collect();
 
         if self.filtered.is_empty() {
             self.list_state.select(None);

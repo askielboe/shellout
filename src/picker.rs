@@ -1,53 +1,41 @@
 use crossterm::event::KeyCode;
+use nucleo_matcher::{
+    pattern::{AtomKind, CaseMatching, Normalization, Pattern},
+    Config, Matcher, Utf32Str,
+};
 use ratatui::widgets::ListState;
 
 use crate::input::TextInput;
 
-pub fn fuzzy_match(query: &str, target: &str) -> bool {
-    if query.is_empty() {
-        return true;
-    }
-    let query_lower = query.to_lowercase();
-    let target_lower = target.to_lowercase();
-
-    let mut query_chars = query_lower.chars().peekable();
-    for c in target_lower.chars() {
-        if query_chars.peek() == Some(&c) {
-            query_chars.next();
-        }
-    }
-    query_chars.peek().is_none()
+thread_local! {
+    static MATCHER: std::cell::RefCell<Matcher> = std::cell::RefCell::new(Matcher::new(Config::DEFAULT));
+    static BUF: std::cell::RefCell<Vec<char>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-pub fn fuzzy_score(query: &str, target: &str) -> i32 {
+pub fn fuzzy_score(query: &str, target: &str) -> Option<u32> {
     if query.is_empty() {
-        return 0;
+        return Some(0);
     }
-    let query_lower = query.to_lowercase();
-    let target_lower = target.to_lowercase();
+    MATCHER.with(|m| {
+        BUF.with(|b| {
+            let mut matcher = m.borrow_mut();
+            let mut buf = b.borrow_mut();
+            buf.clear();
+            let haystack = Utf32Str::new(target, &mut buf);
+            let pattern = Pattern::new(
+                query,
+                CaseMatching::Ignore,
+                Normalization::Smart,
+                AtomKind::Fuzzy,
+            );
+            pattern.score(haystack, &mut matcher)
+        })
+    })
+}
 
-    if target_lower.starts_with(&query_lower) {
-        return 1000 - target.len() as i32;
-    }
-    if target_lower.contains(&query_lower) {
-        return 500 - target.len() as i32;
-    }
-
-    let mut score = 0;
-    let mut query_chars = query_lower.chars().peekable();
-    let mut prev_matched = false;
-
-    for c in target_lower.chars() {
-        if query_chars.peek() == Some(&c) {
-            query_chars.next();
-            score += if prev_matched { 20 } else { 10 };
-            prev_matched = true;
-        } else {
-            prev_matched = false;
-        }
-    }
-
-    score - target.len() as i32
+#[cfg(test)]
+pub fn fuzzy_match(query: &str, target: &str) -> bool {
+    fuzzy_score(query, target).is_some()
 }
 
 pub struct FuzzyPicker<T> {
@@ -90,12 +78,9 @@ impl<T: Clone> FuzzyPicker<T> {
         let mut matches: Vec<_> = self
             .all_items
             .iter()
-            .filter(|item| fuzzy_match(&self.input.text, (self.display_fn)(item)))
-            .map(|item| {
-                (
-                    item.clone(),
-                    fuzzy_score(&self.input.text, (self.display_fn)(item)),
-                )
+            .filter_map(|item| {
+                fuzzy_score(&self.input.text, (self.display_fn)(item))
+                    .map(|score| (item.clone(), score))
             })
             .collect();
 
@@ -221,21 +206,25 @@ mod tests {
     }
 
     #[test]
-    fn test_fuzzy_score_prefix_match_highest() {
-        let prefix_score = fuzzy_score("foo", "foobar");
-        let substring_score = fuzzy_score("bar", "foobar");
-        let char_sequence_score = fuzzy_score("fbr", "foobar");
+    fn test_fuzzy_score_prefix_better_than_char_sequence() {
+        let prefix_score = fuzzy_score("foo", "foobar").unwrap();
+        let char_sequence_score = fuzzy_score("fbr", "foobar").unwrap();
 
-        assert!(prefix_score > substring_score);
-        assert!(substring_score > char_sequence_score);
+        assert!(prefix_score > char_sequence_score);
     }
 
     #[test]
-    fn test_fuzzy_score_prefers_shorter_matches() {
-        let short = fuzzy_score("foo", "foo");
-        let long = fuzzy_score("foo", "foobar");
+    fn test_fuzzy_score_returns_scores() {
+        assert!(fuzzy_score("foo", "foo").is_some());
+        assert!(fuzzy_score("foo", "foobar").is_some());
+        assert!(fuzzy_score("xyz", "foo").is_none());
+    }
 
-        assert!(short > long);
+    #[test]
+    fn test_fuzzy_score_unicode_danish() {
+        let good_match = fuzzy_score("Løn", "Lønoverførsel Løn").unwrap();
+        let weak_match = fuzzy_score("Løn", "Wikipedia Gaver & Velgørenhed").unwrap();
+        assert!(good_match > weak_match);
     }
 
     #[test]
@@ -292,15 +281,16 @@ mod tests {
 
     #[test]
     fn test_category_picker_sorting() {
-        let categories = vec!["Foobar".into(), "Food".into(), "Frozen".into()];
+        let categories = vec!["Foobar".into(), "Food".into(), "Transport".into()];
         let mut picker = CategoryPicker::new(categories);
 
         picker.input.text = "fo".into();
         picker.update_filter();
 
-        assert_eq!(picker.filtered[0], "Food");
+        assert_eq!(picker.filtered.len(), 2);
+        assert!(picker.filtered.contains(&"Food".to_string()));
         assert!(picker.filtered.contains(&"Foobar".to_string()));
-        assert!(picker.filtered.contains(&"Frozen".to_string()));
+        assert!(!picker.filtered.contains(&"Transport".to_string()));
     }
 
     #[test]
