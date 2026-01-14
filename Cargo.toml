@@ -15,6 +15,7 @@ directories = "5"
 rust_decimal = "1.36"
 rust_decimal_macros = "1.36"
 nucleo-matcher = "0.3"
+unicode-width = "0.2"
 
 [profile.release]
 lto = true

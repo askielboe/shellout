@@ -8,7 +8,7 @@ use ratatui::{
 
 use crate::models::Account;
 use crate::state::AppState;
-use crate::utils::truncate;
+use crate::utils::{pad_to_width, truncate};
 
 #[derive(Clone)]
 pub enum AccountRow {
@@ -242,11 +242,9 @@ impl super::Component for AccountPanel {
                     let account = &self.active_accounts[*i];
                     let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
                     let name_width = inner_width.saturating_sub(balance_str.len()).saturating_sub(3);
-                    let line = format!("  {:<width$} {}",
-                        truncate(&account.name, name_width),
-                        balance_str,
-                        width = name_width
-                    );
+                    let truncated_name = truncate(&account.name, name_width);
+                    let padded_name = pad_to_width(&truncated_name, name_width);
+                    let line = format!("  {} {}", padded_name, balance_str);
                     ListItem::new(Line::from(line))
                 }
                 AccountRow::ArchivedHeader => {
@@ -257,11 +255,9 @@ impl super::Component for AccountPanel {
                     let account = &self.archived_accounts[*i];
                     let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
                     let name_width = inner_width.saturating_sub(balance_str.len()).saturating_sub(3);
-                    let line = format!("  {:<width$} {}",
-                        truncate(&account.name, name_width),
-                        balance_str,
-                        width = name_width
-                    );
+                    let truncated_name = truncate(&account.name, name_width);
+                    let padded_name = pad_to_width(&truncated_name, name_width);
+                    let line = format!("  {} {}", padded_name, balance_str);
                     ListItem::new(Line::from(line)).style(Style::new().fg(Color::DarkGray))
                 }
             }

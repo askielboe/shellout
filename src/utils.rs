@@ -1,14 +1,46 @@
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
+use unicode_width::UnicodeWidthStr;
 
 use crate::models::Transaction;
 
 pub fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
+    if s.width() <= max {
         s.to_string()
     } else {
-        format!("{}…", s.chars().take(max - 1).collect::<String>())
+        let mut result = String::new();
+        let mut width = 0;
+        for c in s.chars() {
+            let char_width = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+            if width + char_width >= max {
+                break;
+            }
+            result.push(c);
+            width += char_width;
+        }
+        format!("{}…", result)
+    }
+}
+
+pub fn display_width(s: &str) -> usize {
+    s.width()
+}
+
+pub fn display_width_up_to(s: &str, char_count: usize) -> usize {
+    use unicode_width::UnicodeWidthChar;
+    s.chars()
+        .take(char_count)
+        .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
+        .sum()
+}
+
+pub fn pad_to_width(s: &str, width: usize) -> String {
+    let current_width = s.width();
+    if current_width >= width {
+        s.to_string()
+    } else {
+        format!("{}{}", s, " ".repeat(width - current_width))
     }
 }
 
@@ -112,6 +144,78 @@ mod tests {
     #[test]
     fn test_truncate_empty() {
         assert_eq!(truncate("", 5), "");
+    }
+
+    #[test]
+    fn test_truncate_wide_chars() {
+        assert_eq!(truncate("日本語", 5), "日本…");
+    }
+
+    #[test]
+    fn test_display_width_ascii() {
+        assert_eq!(display_width("hello"), 5);
+    }
+
+    #[test]
+    fn test_display_width_unicode() {
+        assert_eq!(display_width("æøå"), 3);
+    }
+
+    #[test]
+    fn test_display_width_wide_chars() {
+        assert_eq!(display_width("日本語"), 6);
+    }
+
+    #[test]
+    fn test_pad_to_width_short() {
+        assert_eq!(pad_to_width("hi", 5), "hi   ");
+    }
+
+    #[test]
+    fn test_pad_to_width_exact() {
+        assert_eq!(pad_to_width("hello", 5), "hello");
+    }
+
+    #[test]
+    fn test_pad_to_width_unicode() {
+        assert_eq!(pad_to_width("æøå", 5), "æøå  ");
+    }
+
+    #[test]
+    fn test_pad_to_width_long() {
+        assert_eq!(pad_to_width("hello world", 5), "hello world");
+    }
+
+    #[test]
+    fn test_display_width_up_to_ascii() {
+        assert_eq!(display_width_up_to("hello", 3), 3);
+        assert_eq!(display_width_up_to("hello", 5), 5);
+        assert_eq!(display_width_up_to("hello", 10), 5);
+    }
+
+    #[test]
+    fn test_display_width_up_to_unicode() {
+        assert_eq!(display_width_up_to("æøå", 2), 2);
+        assert_eq!(display_width_up_to("æøå", 3), 3);
+    }
+
+    #[test]
+    fn test_display_width_up_to_wide_chars() {
+        assert_eq!(display_width_up_to("日本語", 1), 2);
+        assert_eq!(display_width_up_to("日本語", 2), 4);
+    }
+
+    #[test]
+    fn test_display_width_up_to_mixed() {
+        assert_eq!(display_width_up_to("a日b", 1), 1);
+        assert_eq!(display_width_up_to("a日b", 2), 3);
+        assert_eq!(display_width_up_to("a日b", 3), 4);
+    }
+
+    #[test]
+    fn test_display_width_up_to_empty() {
+        assert_eq!(display_width_up_to("", 5), 0);
+        assert_eq!(display_width_up_to("hello", 0), 0);
     }
 
     #[test]

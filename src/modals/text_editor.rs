@@ -100,7 +100,7 @@ impl Modal for TextEditorModal {
         let input_text = Paragraph::new(text).style(style);
         frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
 
-        let cursor_x = inner.x + self.cursor_offset() + self.input.cursor_pos as u16;
+        let cursor_x = inner.x + self.cursor_offset() + self.input.cursor_display_offset() as u16;
         let cursor_y = inner.y + 1;
         frame.set_cursor_position((cursor_x, cursor_y));
     }

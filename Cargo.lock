@@ -1055,6 +1055,7 @@ dependencies = [
  "rust_decimal_macros",
  "serde",
  "serde_json",
+ "unicode-width 0.2.0",
 ]
 
 [[package]]

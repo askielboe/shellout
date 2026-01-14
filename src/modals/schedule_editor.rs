@@ -12,6 +12,7 @@ use crate::action::Action;
 use crate::models::{Recurrence, ScheduledTransaction};
 use crate::picker::CategoryPicker;
 use crate::state::AppState;
+use crate::utils::display_width_up_to;
 
 use super::{Modal, ModalResult};
 
@@ -96,11 +97,11 @@ impl ScheduleEditorModal {
 
     fn next_field(&mut self) {
         self.cursor_pos = match self.field_focus {
-            ScheduleField::Description => self.category_picker.input.text.len(),
-            ScheduleField::Category => self.amount.len(),
-            ScheduleField::Amount => self.next_date.len(),
+            ScheduleField::Description => self.category_picker.input.text.chars().count(),
+            ScheduleField::Category => self.amount.chars().count(),
+            ScheduleField::Amount => self.next_date.chars().count(),
             ScheduleField::NextDate => 0,
-            ScheduleField::Recurrence => self.description.len(),
+            ScheduleField::Recurrence => self.description.chars().count(),
         };
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Category,
@@ -114,10 +115,10 @@ impl ScheduleEditorModal {
     fn prev_field(&mut self) {
         self.cursor_pos = match self.field_focus {
             ScheduleField::Description => 0,
-            ScheduleField::Category => self.description.len(),
-            ScheduleField::Amount => self.category_picker.input.text.len(),
-            ScheduleField::NextDate => self.amount.len(),
-            ScheduleField::Recurrence => self.next_date.len(),
+            ScheduleField::Category => self.description.chars().count(),
+            ScheduleField::Amount => self.category_picker.input.text.chars().count(),
+            ScheduleField::NextDate => self.amount.chars().count(),
+            ScheduleField::Recurrence => self.next_date.chars().count(),
         };
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Recurrence,
@@ -126,6 +127,10 @@ impl ScheduleEditorModal {
             ScheduleField::NextDate => ScheduleField::Amount,
             ScheduleField::Recurrence => ScheduleField::NextDate,
         };
+    }
+
+    fn cursor_display_offset(&self) -> usize {
+        display_width_up_to(self.current_field_value(), self.cursor_pos)
     }
 
     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
@@ -213,7 +218,7 @@ impl ScheduleEditorModal {
                 ModalResult::Continue
             }
             KeyCode::Right => {
-                let len = self.current_field_value().len();
+                let len = self.current_field_value().chars().count();
                 if self.cursor_pos < len {
                     self.cursor_pos += 1;
                 }
@@ -319,7 +324,7 @@ impl ScheduleEditorModal {
             frame.render_widget(text, field_layout[i]);
 
             if is_focused && !self.recurrence_picker_open {
-                let cursor_x = field_layout[i].x + 1 + self.cursor_pos as u16;
+                let cursor_x = field_layout[i].x + 1 + self.cursor_display_offset() as u16;
                 let cursor_y = field_layout[i].y + 1;
                 frame.set_cursor_position((cursor_x, cursor_y));
             }

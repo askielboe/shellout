@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 use crate::action::Action;
 use crate::state::AppState;
 use crate::test_utils::is_valid_month;
-use crate::utils::truncate;
+use crate::utils::{display_width, truncate};
 
 use super::{Modal, ModalResult};
 
@@ -175,7 +175,7 @@ impl Modal for TargetEditorModal {
                 );
 
                 if is_selected {
-                    let cursor_x = inner.x + 2 + value.len() as u16;
+                    let cursor_x = inner.x + 2 + display_width(value) as u16;
                     frame.set_cursor_position((cursor_x, y + 1));
                 }
             }

@@ -215,7 +215,7 @@ impl Modal for CategoryPickerModal {
         let input_text = Paragraph::new(display_text);
         frame.render_widget(input_text, input_inner);
 
-        let cursor_x = input_inner.x + self.input.cursor_pos as u16;
+        let cursor_x = input_inner.x + self.input.cursor_display_offset() as u16;
         let cursor_y = input_inner.y;
         frame.set_cursor_position((cursor_x, cursor_y));
 

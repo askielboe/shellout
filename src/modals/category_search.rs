@@ -170,7 +170,7 @@ impl Modal for CategorySearchModal {
         let input_text = Paragraph::new(self.input.text.as_str()).block(input_block);
         frame.render_widget(input_text, layout[0]);
 
-        let cursor_x = layout[0].x + 1 + self.input.cursor_pos as u16;
+        let cursor_x = layout[0].x + 1 + self.input.cursor_display_offset() as u16;
         let cursor_y = layout[0].y + 1;
         frame.set_cursor_position((cursor_x, cursor_y));
 

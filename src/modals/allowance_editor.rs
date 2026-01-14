@@ -9,7 +9,7 @@ use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::state::AppState;
-use crate::utils::truncate;
+use crate::utils::{display_width, truncate};
 
 use super::{Modal, ModalResult};
 
@@ -185,7 +185,7 @@ impl Modal for AllowanceEditorModal {
                 );
 
                 if is_selected && matches!(opt, AllowanceOption::Manual) {
-                    let cursor_x = inner.x + 2 + 12 + 1 + self.manual_input.len() as u16;
+                    let cursor_x = inner.x + 2 + 12 + 1 + display_width(&self.manual_input) as u16;
                     frame.set_cursor_position((cursor_x, y));
                 }
             }
