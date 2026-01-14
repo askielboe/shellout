@@ -24,6 +24,7 @@ pub mod schedule_editor;
 pub mod transaction_matcher;
 pub mod target_editor;
 pub mod transaction_search;
+pub mod category_search;
 pub mod help;
 
 pub use category_picker::CategoryPickerModal;
@@ -34,4 +35,5 @@ pub use schedule_editor::ScheduleEditorModal;
 pub use transaction_matcher::TransactionMatcherModal;
 pub use target_editor::TargetEditorModal;
 pub use transaction_search::TransactionSearchModal;
+pub use category_search::CategorySearchModal;
 pub use help::HelpModal;

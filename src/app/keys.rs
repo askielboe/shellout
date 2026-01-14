@@ -25,6 +25,7 @@ impl App {
             ActiveModal::Reconciliation(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::CategorySearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
@@ -205,6 +206,7 @@ impl App {
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Char('i') => Action::ToggleIgnored,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
+            KeyCode::Char('/') => Action::OpenCategorySearch,
             KeyCode::Enter => Action::ToggleCategoryPanel,
             _ => Action::Noop,
         }

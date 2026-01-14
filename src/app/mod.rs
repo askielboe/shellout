@@ -15,7 +15,7 @@ use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView
 use crate::db::{load_budget_allowances, load_category_targets, save_category_order, hide_category, unhide_category, ignore_category, unignore_category};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, HelpModal,
+    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HeaderEditorModal, HelpModal,
     ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal,
     TransactionSearchModal,
 };
@@ -51,6 +51,7 @@ pub(crate) enum ActiveModal {
     Reconciliation(ReconciliationModal),
     TargetEditor(TargetEditorModal),
     TransactionSearch(TransactionSearchModal),
+    CategorySearch(CategorySearchModal),
     Help(HelpModal),
 }
 

@@ -66,6 +66,7 @@ src/
 | `←/→` | Navigate left/right between months |
 | `.` | Go to current month |
 | `z` | Center view on selected row |
+| `/` | Search categories (fuzzy search) |
 | `b` | Set monthly allowance for category |
 | `t` | Set savings target for category |
 | `n` | Add new header at current position |

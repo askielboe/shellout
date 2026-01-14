@@ -11,8 +11,9 @@ use crate::db::{
     unarchive_account, update_schedule_next_date, update_user_category,
 };
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, HelpModal, ReconciliationModal,
-    ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal, TransactionSearchModal,
+    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HeaderEditorModal, HelpModal,
+    ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal,
+    TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 use crate::utils::calculate_category_stats;
@@ -55,7 +56,8 @@ impl App {
             }
 
             Action::OpenTransactionSearch | Action::JumpToTransaction(_)
-            | Action::NavigateToTransaction(_) => {
+            | Action::NavigateToTransaction(_) | Action::OpenCategorySearch
+            | Action::JumpToCategory(_) => {
                 self.handle_search_action(action)?;
             }
 
@@ -527,6 +529,21 @@ impl App {
                     self.category_panel_open = false;
                     self.focus = Focus::Main;
                 }
+            }
+            Action::OpenCategorySearch => {
+                if let Some(ref budget) = self.budget_view {
+                    self.active_modal =
+                        ActiveModal::CategorySearch(CategorySearchModal::new(&budget.items));
+                }
+            }
+            Action::JumpToCategory(idx) => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.table_state.select(Some(idx));
+                    budget.center();
+                }
+                self.category_panel_scroll = 0;
+                self.category_panel_selected = 0;
+                self.active_modal = ActiveModal::None;
             }
             _ => {}
         }

@@ -44,6 +44,8 @@ pub enum Action {
     OpenTransactionSearch,
     JumpToTransaction(usize),
     NavigateToTransaction(String),
+    OpenCategorySearch,
+    JumpToCategory(usize),
     OpenHelp,
 
     ApplyCategory(String),

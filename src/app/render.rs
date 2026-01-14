@@ -171,6 +171,7 @@ impl App {
                 ActiveModal::Reconciliation(m) => m.help_text(),
                 ActiveModal::TargetEditor(m) => m.help_text(),
                 ActiveModal::TransactionSearch(m) => m.help_text(),
+                ActiveModal::CategorySearch(m) => m.help_text(),
                 ActiveModal::Help(m) => m.help_text(),
                 ActiveModal::AccountPicker(_) => " Type to search | ↑/↓: select | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
@@ -181,7 +182,7 @@ impl App {
                     " Ctrl+d/u: scroll | /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " j/k: navigate | z: center | ←/→: month | Enter: details | b: allowance | t: target | n: header | q: quit"
+                    " j/k: navigate | /: search | ←/→: month | Enter: details | b: allowance | t: target | n: header | q: quit"
                 }
                 ViewMode::Schedule => {
                     " j/k: navigate | z: center | n: new | e: edit | x: delete | m: match | q: quit"
@@ -201,6 +202,7 @@ impl App {
             ActiveModal::Reconciliation(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::CategorySearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Help(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::AccountPicker(picker) => {
                 render_account_picker_popup(frame, area, picker);
