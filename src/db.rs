@@ -616,10 +616,3 @@ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Re
     Ok(())
 }
 
-pub fn unignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM ignored_recurring_suggestions WHERE suggestion_id = ?1",
-        params![suggestion_id],
-    )?;
-    Ok(())
-}

@@ -13,14 +13,10 @@ pub struct RecurringSuggestion {
     pub description: String,
     pub category: String,
     pub mean_amount: Decimal,
-    pub min_amount: Decimal,
-    pub max_amount: Decimal,
     pub amount_variance_pct: f64,
     pub recurrence: Recurrence,
     pub next_date: String,
     pub confidence: u32,
-    pub occurrence_count: usize,
-    pub matched_transaction_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -221,8 +217,8 @@ impl<'a> RecurringDetector<'a> {
         dates: &[NaiveDate],
         interval_confidence: u32,
     ) -> u32 {
-        let (_, _, _, amount_variance) = self.calculate_amount_stats(sorted);
-        let amount_confidence = ((1.0 - amount_variance) * 1000.0).max(0.0) as u32;
+        let (_, amount_variance) = self.calculate_amount_stats(sorted);
+        let amount_confidence = ((1.0 - amount_variance) * 1000.0).max(0.0_f64) as u32;
         let occurrence_confidence = ((sorted.len() as f64 / 6.0).min(1.0) * 1000.0) as u32;
         let recency_confidence = dates
             .last()
@@ -243,8 +239,7 @@ impl<'a> RecurringDetector<'a> {
         confidence: u32,
         avg_day: u8,
     ) -> Option<RecurringSuggestion> {
-        let (mean_amount, min_amount, max_amount, amount_variance) =
-            self.calculate_amount_stats(sorted);
+        let (mean_amount, amount_variance) = self.calculate_amount_stats(sorted);
         let category = most_common_value(sorted.iter().map(|t| {
             t.user_category.as_deref().unwrap_or(&t.category_name)
         }));
@@ -256,14 +251,10 @@ impl<'a> RecurringDetector<'a> {
             description,
             category,
             mean_amount,
-            min_amount,
-            max_amount,
             amount_variance_pct: amount_variance * 100.0,
             recurrence: pattern.to_recurrence(Some(avg_day)),
             next_date,
             confidence,
-            occurrence_count: sorted.len(),
-            matched_transaction_ids: sorted.iter().map(|t| t.id.clone()).collect(),
         })
     }
 
@@ -303,7 +294,7 @@ impl<'a> RecurringDetector<'a> {
         best_match
     }
 
-    fn calculate_amount_stats(&self, txns: &[&Transaction]) -> (Decimal, Decimal, Decimal, f64) {
+    fn calculate_amount_stats(&self, txns: &[&Transaction]) -> (Decimal, f64) {
         let amounts: Vec<Decimal> = txns.iter().map(|t| t.amount).collect();
         let sum: Decimal = amounts.iter().copied().sum();
         let mean = sum / Decimal::from(amounts.len());
@@ -319,7 +310,7 @@ impl<'a> RecurringDetector<'a> {
             0.0
         };
 
-        (mean, min, max, variance_pct.min(1.0))
+        (mean, variance_pct.min(1.0))
     }
 
     fn calculate_recency_confidence(&self, last_date: &NaiveDate) -> u32 {
@@ -627,14 +618,10 @@ mod tests {
             description: "Test".to_string(),
             category: "Test".to_string(),
             mean_amount: dec!(-100),
-            min_amount: dec!(-95),
-            max_amount: dec!(-105),
             amount_variance_pct: 5.0,
             recurrence: Recurrence::Monthly(15),
             next_date: "2025-01-15".to_string(),
             confidence: 850,
-            occurrence_count: 3,
-            matched_transaction_ids: vec![],
         };
 
         assert_eq!(suggestion.variance_display(), "-100 ±5%");
@@ -648,14 +635,10 @@ mod tests {
             description: "Test".to_string(),
             category: "Test".to_string(),
             mean_amount: dec!(-100),
-            min_amount: dec!(-100),
-            max_amount: dec!(-100),
             amount_variance_pct: 0.0,
             recurrence: Recurrence::Monthly(15),
             next_date: "2025-01-15".to_string(),
             confidence: 1000,
-            occurrence_count: 3,
-            matched_transaction_ids: vec![],
         };
 
         assert_eq!(suggestion.variance_display(), "-100");
