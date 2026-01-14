@@ -168,6 +168,7 @@ pub struct BudgetView {
     pub category_order: Vec<String>,
     pub hidden_categories: Vec<String>,
     pub ignored_categories: Vec<String>,
+    pub folded_headers: Vec<String>,
     pub items: Vec<BudgetItem>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
@@ -186,6 +187,7 @@ impl BudgetView {
         allowances: HashMap<String, Decimal>,
         hidden_categories: Vec<String>,
         ignored_categories: Vec<String>,
+        folded_headers: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         targets: Vec<CategoryTarget>,
     ) -> Self {
@@ -208,7 +210,7 @@ impl BudgetView {
         let selected_month_idx = months.iter().position(|m| m == &cur_month).unwrap_or(0);
         let month_scroll_offset = selected_month_idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
         let selected_month = months.get(selected_month_idx).map(|s| s.as_str()).unwrap_or("");
-        let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances, &hidden_categories, &ignored_categories, &schedules, &targets);
+        let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances, &hidden_categories, &ignored_categories, &folded_headers, &schedules, &targets);
 
         let mut table_state = TableState::default();
         if !items.is_empty() {
@@ -226,6 +228,7 @@ impl BudgetView {
             category_order,
             hidden_categories,
             ignored_categories,
+            folded_headers,
             items,
             table_state,
             scroll_state: ScrollbarState::new(len),
@@ -274,7 +277,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
-        self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.ignored_categories, &self.schedules, &self.targets);
+        self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.ignored_categories, &self.folded_headers, &self.schedules, &self.targets);
         self.stats = calculate_month_stats(transactions, &month, archived, &self.allowances, &self.ignored_categories);
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
@@ -447,19 +450,21 @@ impl BudgetView {
         self.update_items(transactions, archived);
     }
 
-    pub fn delete_header(&mut self, transactions: &[Transaction], archived: &[String]) -> bool {
-        let Some(selected) = self.table_state.selected() else { return false };
-        let Some(item) = self.items.get(selected) else { return false };
+    pub fn delete_header(&mut self, transactions: &[Transaction], archived: &[String]) -> Option<String> {
+        let Some(selected) = self.table_state.selected() else { return None };
+        let Some(item) = self.items.get(selected) else { return None };
 
         if let BudgetItem::Header(name) = item {
-            let key = make_header_entry(name);
+            let name = name.clone();
+            let key = make_header_entry(&name);
             if let Some(pos) = self.category_order.iter().position(|c| c == &key) {
                 self.category_order.remove(pos);
+                self.folded_headers.retain(|h| h != &name);
                 self.update_items(transactions, archived);
-                return true;
+                return Some(name);
             }
         }
-        false
+        None
     }
 
     pub fn selected_category(&self) -> Option<&str> {
@@ -469,6 +474,33 @@ impl BudgetView {
                 BudgetItem::Category(cs) => Some(cs.category.as_str()),
                 BudgetItem::Header(_) => None,
             })
+    }
+
+    pub fn selected_header(&self) -> Option<&str> {
+        self.table_state.selected()
+            .and_then(|i| self.items.get(i))
+            .and_then(|item| match item {
+                BudgetItem::Header(name) => Some(name.as_str()),
+                BudgetItem::Category(_) => None,
+            })
+    }
+
+    #[allow(dead_code)]
+    pub fn is_header_folded(&self, name: &str) -> bool {
+        self.folded_headers.contains(&name.to_string())
+    }
+
+    pub fn toggle_fold(&mut self, header: &str, transactions: &[Transaction], archived: &[String]) -> bool {
+        let header = header.to_string();
+        if let Some(pos) = self.folded_headers.iter().position(|h| h == &header) {
+            self.folded_headers.remove(pos);
+            self.update_items(transactions, archived);
+            false
+        } else {
+            self.folded_headers.push(header);
+            self.update_items(transactions, archived);
+            true
+        }
     }
 
     pub fn set_allowance(&mut self, category: &str, amount: Decimal) {
@@ -745,6 +777,7 @@ fn build_items_from_sums(
     category_order: &[String],
     hidden_categories: &[String],
     ignored_categories: &[String],
+    folded_headers: &[String],
 ) -> Vec<BudgetItem> {
     use std::collections::HashSet;
 
@@ -752,6 +785,7 @@ fn build_items_from_sums(
     let mut hidden_items: Vec<BudgetItem> = Vec::new();
     let mut ignored_items: Vec<BudgetItem> = Vec::new();
     let mut used_categories: HashSet<String> = HashSet::new();
+    let mut current_header_folded = false;
 
     let place_item = |item: BudgetItem,
                       category: &str,
@@ -767,11 +801,16 @@ fn build_items_from_sums(
 
     for entry in category_order {
         if is_header_entry(entry) {
-            items.push(BudgetItem::Header(header_name(entry).to_string()));
+            let name = header_name(entry).to_string();
+            current_header_folded = folded_headers.contains(&name);
+            items.push(BudgetItem::Header(name));
         } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
+            used_categories.insert(sum.category.clone());
+            if current_header_folded {
+                continue;
+            }
             let item = BudgetItem::Category(sum.clone());
             place_item(item, &sum.category, &mut items, &mut ignored_items, &mut hidden_items);
-            used_categories.insert(sum.category.clone());
         }
     }
 
@@ -803,13 +842,14 @@ fn build_budget_items(
     allowances: &HashMap<String, Decimal>,
     hidden_categories: &[String],
     ignored_categories: &[String],
+    folded_headers: &[String],
     schedules: &[ScheduledTransaction],
     targets: &[CategoryTarget],
 ) -> Vec<BudgetItem> {
     let category_map = calculate_monthly_totals(transactions, month, archived);
     let mut sums = create_category_sums(category_map, month, allowances, schedules, targets);
     sort_category_sums(&mut sums, category_order);
-    build_items_from_sums(sums, category_order, hidden_categories, ignored_categories)
+    build_items_from_sums(sums, category_order, hidden_categories, ignored_categories, folded_headers)
 }
 
 fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
@@ -990,11 +1030,14 @@ impl super::Component for BudgetView {
         .height(1);
 
         let ignored_categories = &self.ignored_categories;
+        let folded_headers = &self.folded_headers;
         let rows: Vec<Row> = self.items.iter().map(|item| {
             match item {
                 BudgetItem::Header(name) => {
+                    let is_folded = folded_headers.contains(name);
+                    let indicator = if is_folded { "▶" } else { "▼" };
                     Row::new(vec![
-                        Cell::from(format!("= {} =", name)).style(Style::new().bold().fg(Color::Yellow)),
+                        Cell::from(format!("{} {} ", indicator, name)).style(Style::new().bold().fg(Color::Yellow)),
                         Cell::from(""),
                         Cell::from(""),
                         Cell::from(""),
@@ -1049,7 +1092,7 @@ fn calculate_category_sums(
     archived: &[String],
     category_order: &[String],
 ) -> Vec<CategorySum> {
-    build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[], &[], &[], &[])
+    build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[], &[], &[], &[], &[])
         .into_iter()
         .filter_map(|item| match item {
             BudgetItem::Category(sum) => Some(sum),
@@ -1210,7 +1253,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
-        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         assert!(budget.months.contains(&"2025-01".to_string()));
         assert!(budget.months.contains(&"2025-02".to_string()));
@@ -1227,7 +1270,7 @@ mod tests {
             create_test_transaction("Checking", "2025-03-15", "Food", dec!(-20)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         let start_idx = budget.selected_month_idx;
         let start_month = budget.selected_month().to_string();
@@ -1251,7 +1294,7 @@ mod tests {
             create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         let current_month_idx = budget.months.iter().position(|m| m == &budget.current_month).unwrap();
 
         budget.next_month(&transactions, &[]);
@@ -1271,7 +1314,7 @@ mod tests {
             create_test_transaction("Checking", "2025-03-15", "Food", dec!(-40)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         let jan_idx = budget.months.iter().position(|m| m == "2025-01").unwrap();
 
         budget.go_to_month("2025-01", &transactions, &[]);
@@ -1285,7 +1328,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         let original_idx = budget.selected_month_idx;
 
         budget.go_to_month("1999-01", &transactions, &[]);
@@ -1294,7 +1337,7 @@ mod tests {
 
     #[test]
     fn test_ensure_selected_visible_scrolls_left() {
-        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         budget.month_scroll_offset = 5;
         budget.selected_month_idx = 2;
         budget.ensure_selected_visible(8);
@@ -1303,7 +1346,7 @@ mod tests {
 
     #[test]
     fn test_ensure_selected_visible_scrolls_right() {
-        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         budget.month_scroll_offset = 0;
         budget.selected_month_idx = 10;
         budget.ensure_selected_visible(8);
@@ -1312,7 +1355,7 @@ mod tests {
 
     #[test]
     fn test_ensure_selected_visible_no_scroll_needed() {
-        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         budget.month_scroll_offset = 2;
         budget.selected_month_idx = 5;
         budget.ensure_selected_visible(8);
@@ -1321,7 +1364,7 @@ mod tests {
 
     #[test]
     fn test_ensure_selected_visible_zero_max() {
-        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         budget.month_scroll_offset = 5;
         budget.selected_month_idx = 2;
         budget.ensure_selected_visible(0);
@@ -1336,7 +1379,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-20)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         assert_eq!(budget.table_state.selected(), Some(0));
 
@@ -1365,7 +1408,7 @@ mod tests {
             .map(|i| create_test_transaction("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
             .collect();
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         assert_eq!(budget.table_state.selected(), Some(0));
 
@@ -1385,7 +1428,7 @@ mod tests {
             .map(|i| create_test_transaction("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
             .collect();
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         budget.table_state.select(Some(15));
 
         budget.page_up(5);
@@ -1397,7 +1440,7 @@ mod tests {
 
     #[test]
     fn test_budget_view_page_navigation_empty() {
-        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.page_down(5);
         assert_eq!(budget.table_state.selected(), None);
@@ -1408,7 +1451,7 @@ mod tests {
 
     #[test]
     fn test_budget_view_empty_transactions() {
-        let budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         assert!(budget.months.len() >= 12);
         assert!(budget.months.contains(&budget.current_month));
@@ -1834,7 +1877,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
         assert!(budget.targets.is_empty());
 
         let targets = vec![CategoryTarget {
@@ -1858,7 +1901,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         let targets = vec![CategoryTarget {
             id: "target-Food".into(),
@@ -1883,7 +1926,7 @@ mod tests {
         let transactions = vec![
             create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         let is_ignored = budget.toggle_ignored("Food", &transactions, &[]);
 
@@ -1896,7 +1939,7 @@ mod tests {
         let transactions = vec![
             create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec!["Food".to_string()], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec!["Food".to_string()], vec![], vec![], vec![]);
 
         let is_ignored = budget.toggle_ignored("Food", &transactions, &[]);
 
@@ -1930,7 +1973,7 @@ mod tests {
             create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let ignored = vec!["Food".to_string()];
-        let items = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &[], &[]);
+        let items = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &[], &[], &[]);
 
         let header_idx = items.iter().position(|item| matches!(item, BudgetItem::Header(name) if name == "Ignored"));
         assert!(header_idx.is_some(), "Should have Ignored header");
@@ -1964,7 +2007,7 @@ mod tests {
     #[test]
     fn test_add_category_inserts_at_selection() {
         let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.table_state.select(Some(0));
         budget.add_category("NewCategory".into(), &transactions, &[]);
@@ -1975,7 +2018,7 @@ mod tests {
     #[test]
     fn test_add_category_skips_duplicate() {
         let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.add_category("Existing".into(), &transactions, &[]);
         let count_before = budget.category_order.iter().filter(|c| *c == "Existing").count();
@@ -1989,12 +2032,94 @@ mod tests {
     #[test]
     fn test_add_header_vs_add_category() {
         let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.add_header("MyHeader".into(), &transactions, &[]);
         budget.add_category("MyCategory".into(), &transactions, &[]);
 
         assert!(budget.category_order.contains(&"=MyHeader".to_string()));
         assert!(budget.category_order.contains(&"MyCategory".to_string()));
+    }
+
+    #[test]
+    fn test_toggle_fold_adds_header() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
+
+        let is_folded = budget.toggle_fold("MyHeader", &transactions, &[]);
+
+        assert!(is_folded);
+        assert!(budget.folded_headers.contains(&"MyHeader".to_string()));
+    }
+
+    #[test]
+    fn test_toggle_fold_removes_header() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec!["MyHeader".to_string()], vec![], vec![]);
+
+        let is_folded = budget.toggle_fold("MyHeader", &transactions, &[]);
+
+        assert!(!is_folded);
+        assert!(!budget.folded_headers.contains(&"MyHeader".to_string()));
+    }
+
+    #[test]
+    fn test_folded_header_hides_categories() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+            "Food".to_string(),
+            "Transport".to_string(),
+        ];
+        let folded = vec!["Expenses".to_string()];
+
+        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
+    }
+
+    #[test]
+    fn test_unfolded_header_shows_categories() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+            "Food".to_string(),
+            "Transport".to_string(),
+        ];
+        let folded: Vec<String> = vec![];
+
+        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
+    }
+
+    #[test]
+    fn test_delete_header_cleans_up_folded_state() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let category_order = vec!["=Expenses".to_string(), "Food".to_string()];
+        let folded = vec!["Expenses".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], folded, vec![], vec![]);
+
+        budget.table_state.select(Some(0));
+        let deleted = budget.delete_header(&transactions, &[]);
+
+        assert_eq!(deleted, Some("Expenses".to_string()));
+        assert!(!budget.folded_headers.contains(&"Expenses".to_string()));
     }
 }

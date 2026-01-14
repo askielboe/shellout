@@ -46,7 +46,7 @@ impl App {
             Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
             | Action::SetAllowance(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
-            | Action::ToggleCategoryPanel | Action::GoToCurrentMonth => {
+            | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
             }
 
@@ -306,9 +306,10 @@ impl App {
             }
             Action::DeleteHeader => {
                 if let Some(ref mut budget) = self.budget_view {
-                    if budget.delete_header(&self.all_transactions, &self.archived_account_names) {
+                    if let Some(deleted_header) = budget.delete_header(&self.all_transactions, &self.archived_account_names) {
                         self.category_order = budget.category_order.clone();
                         self.save_category_order()?;
+                        self.save_folded_header(&deleted_header, false)?;
                     }
                 }
             }
@@ -401,6 +402,14 @@ impl App {
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budget_allowances();
                         self.category_panel_scroll = 0;
+                    }
+                }
+            }
+            Action::ToggleFold => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if let Some(header) = budget.selected_header().map(|s| s.to_string()) {
+                        let is_now_folded = budget.toggle_fold(&header, &self.all_transactions, &self.archived_account_names);
+                        self.save_folded_header(&header, is_now_folded)?;
                     }
                 }
             }

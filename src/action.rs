@@ -33,6 +33,7 @@ pub enum Action {
     ToggleHidden,
     ToggleIgnored,
     ToggleCategoryPanel,
+    ToggleFold,
 
     OpenScheduleEditor,
     EditSchedule,

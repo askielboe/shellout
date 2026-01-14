@@ -213,7 +213,17 @@ impl App {
             KeyCode::Char('I') => Action::ToggleIgnored,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Char('/') => Action::OpenCategorySearch,
-            KeyCode::Enter => Action::ToggleCategoryPanel,
+            KeyCode::Enter => {
+                if let Some(ref budget) = self.budget_view {
+                    if budget.selected_header().is_some() {
+                        Action::ToggleFold
+                    } else {
+                        Action::ToggleCategoryPanel
+                    }
+                } else {
+                    Action::Noop
+                }
+            }
             _ => Action::Noop,
         }
     }

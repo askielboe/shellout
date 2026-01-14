@@ -89,7 +89,7 @@ impl HelpModal {
         add_key(&mut lines, "x", "Delete selected header");
         add_key(&mut lines, "H", "Toggle category hidden");
         add_key(&mut lines, "I", "Toggle category ignored");
-        add_key(&mut lines, "Enter", "Show category details panel");
+        add_key(&mut lines, "Enter", "Fold/unfold header or show details");
 
         add_header(&mut lines, "Schedule View");
         add_key(&mut lines, "j/k", "Navigate up/down");
@@ -193,7 +193,7 @@ mod tests {
     }
 
     fn dummy_state() -> AppState {
-        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
+        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
     }
 
     #[test]

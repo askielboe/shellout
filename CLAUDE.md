@@ -73,7 +73,7 @@ src/
 | `N` | Add new header at current position |
 | `x` | Delete selected header |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
-| `Enter` | Show category details panel |
+| `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
 | `Esc` | Close panel/unfocus details |

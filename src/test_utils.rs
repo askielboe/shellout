@@ -28,6 +28,7 @@ pub fn test_state() -> AppState {
         vec![],
         vec![],
         vec![],
+        vec![],
         PathBuf::new(),
     )
 }

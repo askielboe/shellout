@@ -137,6 +137,12 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "ALTER TABLE transactions ADD COLUMN next_month INTEGER NOT NULL DEFAULT 0",
         [],
     );
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS folded_headers (
+            header_name TEXT PRIMARY KEY
+        )",
+        [],
+    )?;
     Ok(())
 }
 
@@ -553,6 +559,29 @@ pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
     conn.execute(
         "DELETE FROM category_targets WHERE id = ?1",
         params![id],
+    )?;
+    Ok(())
+}
+
+pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT header_name FROM folded_headers")?;
+    let folded = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(folded)
+}
+
+pub fn fold_header(conn: &Connection, header: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO folded_headers (header_name) VALUES (?1)",
+        params![header],
+    )?;
+    Ok(())
+}
+
+pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM folded_headers WHERE header_name = ?1",
+        params![header],
     )?;
     Ok(())
 }

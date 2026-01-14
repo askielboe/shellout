@@ -17,6 +17,7 @@ pub struct AppState {
     pub category_order: Vec<String>,
     pub hidden_categories: Vec<String>,
     pub ignored_categories: Vec<String>,
+    pub folded_headers: Vec<String>,
 
     pub allowances: HashMap<String, Decimal>,
 
@@ -32,6 +33,7 @@ impl AppState {
         category_order: Vec<String>,
         hidden_categories: Vec<String>,
         ignored_categories: Vec<String>,
+        folded_headers: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         db_path: PathBuf,
     ) -> Self {
@@ -46,6 +48,7 @@ impl AppState {
             category_order,
             hidden_categories,
             ignored_categories,
+            folded_headers,
             allowances: HashMap::new(),
             db_path,
         }
