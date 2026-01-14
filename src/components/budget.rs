@@ -613,7 +613,8 @@ fn calculate_scheduled_savings_needed(
         .filter(|s| s.category == category)
         .filter(|s| {
             let schedule_month = s.next_date.get(0..7).unwrap_or("");
-            schedule_month > current_month
+            let months_remaining = months_between(current_month, schedule_month);
+            months_remaining > 1
         })
         .collect();
 
@@ -1736,6 +1737,44 @@ mod tests {
         assert_eq!(
             calculate_scheduled_savings_needed(&schedules, "Housing", "2025-01", dec!(0)),
             dec!(0)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_one_month_away_excluded() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Rent".into(),
+            category: "Housing".into(),
+            amount: dec!(-1000),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Monthly(1),
+            next_date: "2025-02-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Housing", "2025-01", dec!(0)),
+            dec!(0)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_two_months_away_included() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Insurance".into(),
+            category: "Bills".into(),
+            amount: dec!(-600),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Quarterly,
+            next_date: "2025-03-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Bills", "2025-01", dec!(0)),
+            dec!(300)
         );
     }
 
