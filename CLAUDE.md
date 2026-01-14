@@ -39,8 +39,9 @@ src/
 |-----|--------|
 | `j/k` | Navigate up/down (filters immediately in account panel) |
 | `J/K` | Move account up/down in list (persisted) |
-| `d/u` | Half-page down/up |
+| `Ctrl+d/u` | Half-page down/up |
 | `g/G` | Home/End |
+| `z` | Center view on selected row |
 | `/` | Search transactions (fuzzy search by payee/category) |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
@@ -58,6 +59,7 @@ src/
 | `j/k` | Navigate up/down categories |
 | `J/K` | Move category/header up/down in list (persisted) |
 | `h/l` | Navigate left/right between months |
+| `z` | Center view on selected row |
 | `b` | Set monthly allowance for category |
 | `t` | Set savings target for category |
 | `n` | Add new header at current position |
@@ -65,6 +67,18 @@ src/
 | `Enter` | Show category details panel |
 | `Ctrl+e` | Toggle account panel |
 | `Esc` | Close panel |
+| `q` | Quit |
+
+### Schedule View
+| Key | Action |
+|-----|--------|
+| `j/k` | Navigate up/down |
+| `z` | Center view on selected row |
+| `n` | Add new scheduled transaction |
+| `e` | Edit selected schedule |
+| `x` | Delete selected schedule |
+| `m` | Match transaction to schedule |
+| `Ctrl+e` | Toggle account panel |
 | `q` | Quit |
 
 ## Import Format
@@ -131,7 +145,7 @@ Status indicators:
 
 ## Testing
 
-Unit tests cover core business logic (265 tests):
+Unit tests cover core business logic (278 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation

@@ -1,5 +1,5 @@
 use color_eyre::Result;
-use crossterm::event::{self, KeyCode};
+use crossterm::event::{self, KeyCode, KeyModifiers};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -105,20 +105,40 @@ impl App {
                 self.transactions_view.navigate_up();
                 Action::Noop
             }
-            KeyCode::Char('d') | KeyCode::PageDown => {
+            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.transactions_view.page_down(10);
                 Action::Noop
             }
-            KeyCode::Char('u') | KeyCode::PageUp => {
+            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.transactions_view.page_up(10);
                 Action::Noop
             }
-            KeyCode::Char('g') | KeyCode::Home => {
+            KeyCode::PageDown => {
+                self.transactions_view.page_down(10);
+                Action::Noop
+            }
+            KeyCode::PageUp => {
+                self.transactions_view.page_up(10);
+                Action::Noop
+            }
+            KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
                 self.transactions_view.home();
                 Action::Noop
             }
-            KeyCode::Char('G') | KeyCode::End => {
+            KeyCode::Home => {
+                self.transactions_view.home();
+                Action::Noop
+            }
+            KeyCode::Char('G') => {
                 self.transactions_view.end();
+                Action::Noop
+            }
+            KeyCode::End => {
+                self.transactions_view.end();
+                Action::Noop
+            }
+            KeyCode::Char('z') => {
+                self.transactions_view.center();
                 Action::Noop
             }
             KeyCode::Char('c') => Action::OpenCategoryPicker,
@@ -143,6 +163,12 @@ impl App {
                     budget.previous();
                 }
                 self.category_panel_scroll = 0;
+                Action::Noop
+            }
+            KeyCode::Char('z') => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.center();
+                }
                 Action::Noop
             }
             KeyCode::Char('J') => Action::MoveDown,
@@ -171,9 +197,15 @@ impl App {
                 }
                 Action::Noop
             }
+            KeyCode::Char('z') => {
+                if let Some(ref mut schedule) = self.schedule_view {
+                    schedule.center();
+                }
+                Action::Noop
+            }
             KeyCode::Char('n') => Action::OpenScheduleEditor,
             KeyCode::Char('e') => Action::EditSchedule,
-            KeyCode::Char('d') | KeyCode::Char('x') => Action::DeleteSchedule,
+            KeyCode::Char('x') => Action::DeleteSchedule,
             KeyCode::Char('m') => Action::OpenTransactionMatcher,
             _ => Action::Noop,
         }

@@ -56,6 +56,10 @@ impl TransactionsView {
     pub fn select(&mut self, index: usize) {
         self.nav.select(Some(index));
     }
+
+    pub fn center(&mut self) {
+        self.nav.center(20);
+    }
 }
 
 impl super::Component for TransactionsView {

@@ -76,6 +76,10 @@ impl ScheduleView {
         self.nav.update_len(self.schedules.len());
         self.nav.select(Some(insert_pos));
     }
+
+    pub fn center(&mut self) {
+        self.nav.center(20);
+    }
 }
 
 impl super::Component for ScheduleView {

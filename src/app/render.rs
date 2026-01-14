@@ -161,13 +161,13 @@ impl App {
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " j/k: navigate | /: search | Space: clear | R: reconcile | c: category | Ctrl+e: accounts | q: quit"
+                    " j/k: navigate | Ctrl+d/u: scroll | z: center | /: search | Space: clear | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " j/k: navigate | h/l: month | Enter: details | b: allowance | t: target | n: header | Ctrl+e: accounts | q: quit"
+                    " j/k: navigate | z: center | h/l: month | Enter: details | b: allowance | t: target | n: header | q: quit"
                 }
                 ViewMode::Schedule => {
-                    " j/k: navigate | n: new | e: edit | d: delete | m: match | Ctrl+e: accounts | q: quit"
+                    " j/k: navigate | z: center | n: new | e: edit | x: delete | m: match | q: quit"
                 }
             }
         };

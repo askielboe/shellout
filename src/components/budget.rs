@@ -11,6 +11,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
+use crate::navigation::{adjust_table_offset, DEFAULT_VIEWPORT};
 use crate::state::AppState;
 use crate::utils::truncate;
 
@@ -257,6 +258,7 @@ let month = self.selected_month().to_string();
         };
         self.table_state.select(Some(i));
         self.scroll_state = self.scroll_state.position(i);
+        self.adjust_scroll(i);
     }
 
     pub fn previous(&mut self) {
@@ -269,6 +271,11 @@ let month = self.selected_month().to_string();
         };
         self.table_state.select(Some(i));
         self.scroll_state = self.scroll_state.position(i);
+        self.adjust_scroll(i);
+    }
+
+    fn adjust_scroll(&mut self, new_selection: usize) {
+        adjust_table_offset(&mut self.table_state, new_selection);
     }
 
     fn order_key_for_item(&self, item: &BudgetItem) -> String {
@@ -411,6 +418,14 @@ let month = self.selected_month().to_string();
             self.hidden_categories.push(category);
             self.update_items(transactions, archived);
             true
+        }
+    }
+
+    pub fn center(&mut self) {
+        if let Some(selected) = self.table_state.selected() {
+            let half = DEFAULT_VIEWPORT / 2;
+            let offset = selected.saturating_sub(half);
+            *self.table_state.offset_mut() = offset;
         }
     }
 }
