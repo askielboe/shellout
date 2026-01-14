@@ -215,6 +215,22 @@ impl Transaction {
     pub fn display_date(&self) -> &str {
         self.date.split('T').next().unwrap_or(&self.date)
     }
+
+    pub fn effective_month(&self) -> String {
+        let base_month = self.date.get(0..7).unwrap_or("").to_string();
+        if self.next_month {
+            let parts: Vec<&str> = base_month.split('-').collect();
+            if parts.len() >= 2 {
+                if let (Some(year), Some(month)) = (parts[0].parse::<i32>().ok(), parts[1].parse::<u32>().ok()) {
+                    let (new_year, new_month) = if month >= 12 { (year + 1, 1) } else { (year, month + 1) };
+                    return format!("{}-{:02}", new_year, new_month);
+                }
+            }
+            base_month
+        } else {
+            base_month
+        }
+    }
 }
 
 impl JsonTransaction {

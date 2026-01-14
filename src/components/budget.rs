@@ -89,19 +89,6 @@ fn increment_month(year: i32, month: u32) -> (i32, u32) {
     }
 }
 
-fn effective_month(transaction: &Transaction) -> String {
-    let base_month = extract_month(&transaction.date);
-    if transaction.next_month {
-        let Some((year, month)) = parse_month(&base_month) else {
-            return base_month;
-        };
-        let (new_year, new_month) = increment_month(year, month);
-        format!("{}-{:02}", new_year, new_month)
-    } else {
-        base_month
-    }
-}
-
 fn parse_month(m: &str) -> Option<(i32, u32)> {
     let parts: Vec<&str> = m.split('-').collect();
     if parts.len() >= 2 {
@@ -146,7 +133,7 @@ fn calculate_month_stats(
         if archived.contains(&t.account_name) {
             continue;
         }
-        if effective_month(t) != month {
+        if t.effective_month() != month {
             continue;
         }
         transaction_count += 1;
@@ -631,7 +618,7 @@ fn calculate_monthly_totals(
     }
 
     for t in transactions {
-        if archived.contains(&t.account_name) || effective_month(t) != month {
+        if archived.contains(&t.account_name) || t.effective_month() != month {
             continue;
         }
         let category = t.display_category().to_string();
@@ -1006,21 +993,21 @@ mod tests {
     #[test]
     fn test_effective_month_without_next_month_flag() {
         let t = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(1000));
-        assert_eq!(effective_month(&t), "2025-01");
+        assert_eq!(t.effective_month(), "2025-01");
     }
 
     #[test]
     fn test_effective_month_with_next_month_flag() {
         let mut t = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(1000));
         t.next_month = true;
-        assert_eq!(effective_month(&t), "2025-02");
+        assert_eq!(t.effective_month(), "2025-02");
     }
 
     #[test]
     fn test_effective_month_year_rollover() {
         let mut t = create_test_transaction("Checking", "2025-12-31", "Salary", dec!(1000));
         t.next_month = true;
-        assert_eq!(effective_month(&t), "2026-01");
+        assert_eq!(t.effective_month(), "2026-01");
     }
 
     #[test]

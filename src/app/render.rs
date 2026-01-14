@@ -106,7 +106,7 @@ impl App {
             .filter(|t| {
                 !self.archived_account_names.contains(&t.account_name)
                     && t.display_category() == category
-                    && t.date.get(0..7).unwrap_or("") == month
+                    && t.effective_month() == month
             })
             .collect();
 
