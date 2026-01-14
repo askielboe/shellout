@@ -52,6 +52,7 @@ src/
 | `m` | Toggle next month budget (→) |
 | `R` | Start reconciliation for current account |
 | `q` | Quit |
+| `?` | Show keybindings help |
 | `Esc` | Close panel/picker |
 
 ### Budget View

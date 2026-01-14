@@ -25,6 +25,7 @@ impl App {
             ActiveModal::Reconciliation(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
         };
@@ -61,6 +62,7 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
             KeyCode::Char('h') | KeyCode::Left => Action::NavigateLeft,
             KeyCode::Char('l') | KeyCode::Right => Action::NavigateRight,
+            KeyCode::Char('?') => Action::OpenHelp,
             _ => {
                 if self.focus == Focus::Accounts {
                     self.handle_account_panel_key(key)

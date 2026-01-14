@@ -39,6 +39,7 @@ pub enum Action {
 
     OpenTransactionSearch,
     JumpToTransaction(usize),
+    OpenHelp,
 
     ApplyCategory(String),
     SetAllowance(String, rust_decimal::Decimal),

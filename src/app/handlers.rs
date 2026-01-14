@@ -11,7 +11,7 @@ use crate::db::{
     unarchive_account, update_schedule_next_date, update_user_category,
 };
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, ReconciliationModal,
+    AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, HelpModal, ReconciliationModal,
     ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
@@ -55,6 +55,10 @@ impl App {
 
             Action::OpenTransactionSearch | Action::JumpToTransaction(_) => {
                 self.handle_search_action(action)?;
+            }
+
+            Action::OpenHelp => {
+                self.active_modal = ActiveModal::Help(HelpModal::new());
             }
         }
         Ok(false)
