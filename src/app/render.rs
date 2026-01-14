@@ -37,11 +37,13 @@ impl App {
         }
     }
 
-    pub(crate) fn render_category_detail(&self, frame: &mut Frame, area: Rect) {
+    pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
         let Some(ref budget) = self.budget_view else { return };
         let Some(category) = budget.selected_category() else { return };
+        let category = category.to_string();
+        let month = budget.selected_month().to_string();
 
-        let stats = calculate_category_stats(&self.all_transactions, category, &self.archived_account_names);
+        let stats = calculate_category_stats(&self.all_transactions, &category, &self.archived_account_names);
 
         let layout = Layout::vertical([
             Constraint::Length(7),
@@ -49,9 +51,9 @@ impl App {
             Constraint::Min(5),
         ]).split(area);
 
-        self.render_category_stats(frame, layout[0], category, &stats);
+        self.render_category_stats(frame, layout[0], &category, &stats);
         self.render_category_sparkline(frame, layout[1], &stats);
-        self.render_category_transactions(frame, layout[2], category, budget.selected_month());
+        self.render_category_transactions(frame, layout[2], &month);
     }
 
     fn render_category_stats(&self, frame: &mut Frame, area: Rect, category: &str, stats: &crate::utils::CategoryStats) {
@@ -100,19 +102,13 @@ impl App {
         frame.render_widget(sparkline, area);
     }
 
-    fn render_category_transactions(&self, frame: &mut Frame, area: Rect, category: &str, month: &str) {
-        let transactions: Vec<_> = self.all_transactions
-            .iter()
-            .filter(|t| {
-                !self.archived_account_names.contains(&t.account_name)
-                    && t.display_category() == category
-                    && t.effective_month() == month
-            })
-            .collect();
+    fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
+        let focused = self.focus == Focus::CategoryPanel;
+        let border_color = if focused { Color::Yellow } else { Color::Cyan };
 
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
+            .border_style(Style::new().fg(border_color))
             .title(format!(" Transactions ({}) ", month))
             .title_style(Style::new().bold());
 
@@ -120,24 +116,44 @@ impl App {
         frame.render_widget(block, area);
 
         let visible_height = inner.height as usize;
-        let scroll = self.category_panel_scroll.min(transactions.len().saturating_sub(visible_height));
+        let transaction_count = self.category_panel_transactions().len();
 
+        if focused && visible_height > 0 {
+            if self.category_panel_selected < self.category_panel_scroll {
+                self.category_panel_scroll = self.category_panel_selected;
+            } else if self.category_panel_selected >= self.category_panel_scroll + visible_height {
+                self.category_panel_scroll = self.category_panel_selected - visible_height + 1;
+            }
+        }
+
+        let scroll = self.category_panel_scroll.min(transaction_count.saturating_sub(visible_height));
+
+        let transactions = self.category_panel_transactions();
         let items: Vec<ListItem> = transactions
             .iter()
+            .enumerate()
             .skip(scroll)
             .take(visible_height)
-            .map(|t| {
+            .map(|(idx, t)| {
                 let date = t.date.get(0..10).unwrap_or(&t.date);
                 let amount_style = if t.amount < Decimal::ZERO {
                     Style::new().fg(Color::Red)
                 } else {
                     Style::new().fg(Color::Green)
                 };
-                ListItem::new(Line::from(vec![
+
+                let is_selected = focused && idx == self.category_panel_selected;
+                let line = Line::from(vec![
                     Span::raw(format!("{} ", date)),
                     Span::styled(format!("{:>8.2} ", t.amount), amount_style),
                     Span::raw(truncate(&t.description, 20)),
-                ]))
+                ]);
+
+                if is_selected {
+                    ListItem::new(line).style(Style::new().bg(Color::DarkGray))
+                } else {
+                    ListItem::new(line)
+                }
             })
             .collect();
 

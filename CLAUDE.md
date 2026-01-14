@@ -70,9 +70,18 @@ src/
 | `n` | Add new header at current position |
 | `x` | Delete selected header |
 | `Enter` | Show category details panel |
+| `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
-| `Esc` | Close panel |
+| `Esc` | Close panel/unfocus details |
 | `q` | Quit |
+
+### Category Details Panel (Budget View)
+| Key | Action |
+|-----|--------|
+| `j/k` | Navigate up/down transactions |
+| `c` | Change category of selected transaction |
+| `h` | Return focus to budget categories |
+| `Esc` | Return focus to budget categories |
 
 ### Schedule View
 | Key | Action |
@@ -157,11 +166,12 @@ Status indicators:
 
 ## Testing
 
-Unit tests cover core business logic (287 tests):
+Unit tests cover core business logic (329 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
 - **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
+- **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 
 Tests do not cover TUI rendering or database operations.

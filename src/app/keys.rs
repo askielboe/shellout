@@ -68,6 +68,8 @@ impl App {
             _ => {
                 if self.focus == Focus::Accounts {
                     self.handle_account_panel_key(key)
+                } else if self.focus == Focus::CategoryPanel {
+                    self.handle_category_panel_key(key)
                 } else {
                     match self.view_mode {
                         ViewMode::Transactions => self.handle_transactions_key(key),
@@ -161,6 +163,7 @@ impl App {
                     budget.next();
                 }
                 self.category_panel_scroll = 0;
+                self.category_panel_selected = 0;
                 Action::Noop
             }
             KeyCode::Char('k') | KeyCode::Up => {
@@ -168,6 +171,7 @@ impl App {
                     budget.previous();
                 }
                 self.category_panel_scroll = 0;
+                self.category_panel_selected = 0;
                 Action::Noop
             }
             KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -175,6 +179,7 @@ impl App {
                     budget.page_down(10);
                 }
                 self.category_panel_scroll = 0;
+                self.category_panel_selected = 0;
                 Action::Noop
             }
             KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -182,6 +187,7 @@ impl App {
                     budget.page_up(10);
                 }
                 self.category_panel_scroll = 0;
+                self.category_panel_selected = 0;
                 Action::Noop
             }
             KeyCode::Char('z') => {
@@ -199,6 +205,21 @@ impl App {
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Enter => Action::ToggleCategoryPanel,
+            _ => Action::Noop,
+        }
+    }
+
+    fn handle_category_panel_key(&mut self, key: event::KeyEvent) -> Action {
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.category_panel_navigate_down();
+                Action::Noop
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.category_panel_navigate_up();
+                Action::Noop
+            }
+            KeyCode::Char('c') => Action::OpenCategoryPicker,
             _ => Action::Noop,
         }
     }

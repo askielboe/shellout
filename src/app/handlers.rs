@@ -69,7 +69,9 @@ impl App {
         match action {
             Action::TogglePanel => self.toggle_panel(),
             Action::ClosePanel => {
-                if self.category_panel_open {
+                if self.focus == Focus::CategoryPanel {
+                    self.focus = Focus::Main;
+                } else if self.category_panel_open {
                     self.category_panel_open = false;
                 } else if self.panel_open {
                     self.panel_open = false;
@@ -80,6 +82,7 @@ impl App {
                 self.focus = match self.focus {
                     Focus::Accounts => Focus::Main,
                     Focus::Main => Focus::Accounts,
+                    Focus::CategoryPanel => Focus::Main,
                 };
             }
             Action::SelectItem => {
@@ -92,6 +95,7 @@ impl App {
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budget_allowances();
                         self.category_panel_scroll = 0;
+                        self.category_panel_selected = 0;
                     }
                 }
             }
@@ -102,11 +106,14 @@ impl App {
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budget_allowances();
                         self.category_panel_scroll = 0;
+                        self.category_panel_selected = 0;
                     }
                 }
             }
             Action::FocusLeft => {
-                if self.focus == Focus::Main {
+                if self.focus == Focus::CategoryPanel {
+                    self.focus = Focus::Main;
+                } else if self.focus == Focus::Main {
                     if !self.panel_open {
                         self.panel_open = true;
                     }
@@ -116,6 +123,12 @@ impl App {
             Action::FocusRight => {
                 if self.focus == Focus::Accounts {
                     self.focus = Focus::Main;
+                } else if self.focus == Focus::Main
+                    && self.view_mode == ViewMode::Budget
+                    && self.category_panel_open
+                {
+                    self.focus = Focus::CategoryPanel;
+                    self.category_panel_selected = 0;
                 }
             }
             Action::MoveDown => {
@@ -179,12 +192,23 @@ impl App {
                 self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(categories));
             }
             Action::ApplyCategory(category) => {
-                if let Some(transaction) = self.selected_transaction() {
-                    let conn = Connection::open(&self.db_path)?;
-                    update_user_category(&conn, &transaction.id, &category)?;
-                }
-                if let Some(transaction) = self.selected_transaction_mut() {
-                    transaction.user_category = Some(category);
+                if self.focus == Focus::CategoryPanel {
+                    if let Some(transaction) = self.category_panel_selected_transaction() {
+                        let id = transaction.id.clone();
+                        let conn = Connection::open(&self.db_path)?;
+                        update_user_category(&conn, &id, &category)?;
+                    }
+                    if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+                        transaction.user_category = Some(category);
+                    }
+                } else {
+                    if let Some(transaction) = self.selected_transaction() {
+                        let conn = Connection::open(&self.db_path)?;
+                        update_user_category(&conn, &transaction.id, &category)?;
+                    }
+                    if let Some(transaction) = self.selected_transaction_mut() {
+                        transaction.user_category = Some(category);
+                    }
                 }
                 self.active_modal = ActiveModal::None;
             }

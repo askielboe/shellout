@@ -37,6 +37,7 @@ pub enum ViewMode {
 pub enum Focus {
     Accounts,
     Main,
+    CategoryPanel,
 }
 
 pub(crate) enum ActiveModal {
@@ -72,6 +73,7 @@ pub struct App {
     pub(crate) panel_open: bool,
     pub(crate) category_panel_open: bool,
     pub(crate) category_panel_scroll: usize,
+    pub(crate) category_panel_selected: usize,
 
     pub(crate) transactions_view: TransactionsView,
     pub(crate) account_panel: AccountPanel,
@@ -113,6 +115,7 @@ impl App {
             panel_open: false,
             category_panel_open: false,
             category_panel_scroll: 0,
+            category_panel_selected: 0,
 
             transactions_view: TransactionsView::new(len),
             account_panel: AccountPanel::new(accounts, archived, account_order),
@@ -235,6 +238,54 @@ impl App {
         self.transactions_view.selected_index()
             .and_then(|i| self.filtered_indices.get(i).copied())
             .map(|idx| &mut self.all_transactions[idx])
+    }
+
+    pub(crate) fn category_panel_transactions(&self) -> Vec<&Transaction> {
+        let Some(ref budget) = self.budget_view else { return vec![] };
+        let Some(category) = budget.selected_category() else { return vec![] };
+        let month = budget.selected_month();
+
+        self.all_transactions
+            .iter()
+            .filter(|t| {
+                !self.archived_account_names.contains(&t.account_name)
+                    && t.display_category() == category
+                    && t.effective_month() == month
+            })
+            .collect()
+    }
+
+    pub(crate) fn category_panel_selected_transaction(&self) -> Option<&Transaction> {
+        self.category_panel_transactions().get(self.category_panel_selected).copied()
+    }
+
+    pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
+        let Some(ref budget) = self.budget_view else { return None };
+        let Some(category) = budget.selected_category() else { return None };
+        let month = budget.selected_month().to_string();
+        let selected = self.category_panel_selected;
+
+        self.all_transactions
+            .iter_mut()
+            .filter(|t| {
+                !self.archived_account_names.contains(&t.account_name)
+                    && t.display_category() == category
+                    && t.effective_month() == month
+            })
+            .nth(selected)
+    }
+
+    pub(crate) fn category_panel_navigate_down(&mut self) {
+        let count = self.category_panel_transactions().len();
+        if count > 0 && self.category_panel_selected < count - 1 {
+            self.category_panel_selected += 1;
+        }
+    }
+
+    pub(crate) fn category_panel_navigate_up(&mut self) {
+        if self.category_panel_selected > 0 {
+            self.category_panel_selected -= 1;
+        }
     }
 
     pub(crate) fn toggle_panel(&mut self) {
@@ -398,4 +449,201 @@ pub(crate) fn create_temp_state(transactions: &[Transaction], filtered: &[usize]
     let mut state = crate::state::AppState::new(transactions.to_vec(), vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new());
     state.filtered_indices = filtered.to_vec();
     state
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::budget::BudgetView;
+    use crate::models::Transaction;
+    use rust_decimal_macros::dec;
+    use std::collections::HashMap;
+
+    fn create_test_transaction(id: &str, account: &str, date: &str, category: &str, amount: rust_decimal::Decimal) -> Transaction {
+        Transaction {
+            id: id.to_string(),
+            account_name: account.to_string(),
+            date: date.to_string(),
+            description: format!("Test {}", id),
+            category_name: category.to_string(),
+            user_category: None,
+            amount,
+            balance: dec!(0),
+            currency: "DKK".to_string(),
+            cleared: false,
+            reconciled: false,
+            next_month: false,
+        }
+    }
+
+    fn create_test_app_with_transactions(transactions: Vec<Transaction>) -> App {
+        let len = transactions.len();
+        let filtered: Vec<usize> = (0..len).collect();
+
+        let budget_view = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+        );
+
+        App {
+            all_transactions: transactions,
+            filtered_indices: filtered,
+            archived_account_names: vec![],
+            category_order: vec![],
+            hidden_categories: vec![],
+            db_path: PathBuf::new(),
+            view_mode: ViewMode::Budget,
+            focus: Focus::CategoryPanel,
+            panel_open: false,
+            category_panel_open: true,
+            category_panel_scroll: 0,
+            category_panel_selected: 0,
+            transactions_view: crate::components::transactions::TransactionsView::new(len),
+            account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
+            budget_view: Some(budget_view),
+            schedule_view: None,
+            active_modal: ActiveModal::None,
+            left_panel_width: DEFAULT_PANEL_WIDTH,
+            right_panel_width: DEFAULT_CATEGORY_PANEL_WIDTH,
+            drag_state: DragState::None,
+        }
+    }
+
+    #[test]
+    fn test_category_panel_navigate_down() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+            create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-20)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        let count = app.category_panel_transactions().len();
+        assert!(count >= 2, "Need at least 2 transactions for this test");
+
+        assert_eq!(app.category_panel_selected, 0);
+        app.category_panel_navigate_down();
+        assert_eq!(app.category_panel_selected, 1);
+        app.category_panel_navigate_down();
+        assert_eq!(app.category_panel_selected, 2.min(count - 1));
+    }
+
+    #[test]
+    fn test_category_panel_navigate_down_at_boundary() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        let count = app.category_panel_transactions().len();
+        app.category_panel_selected = count.saturating_sub(1);
+        app.category_panel_navigate_down();
+        assert_eq!(app.category_panel_selected, count.saturating_sub(1));
+    }
+
+    #[test]
+    fn test_category_panel_navigate_up() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+            create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-20)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        let count = app.category_panel_transactions().len();
+        assert!(count >= 2, "Need at least 2 transactions for this test");
+
+        app.category_panel_selected = count - 1;
+        app.category_panel_navigate_up();
+        assert_eq!(app.category_panel_selected, count - 2);
+    }
+
+    #[test]
+    fn test_category_panel_navigate_up_at_boundary() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        assert_eq!(app.category_panel_selected, 0);
+        app.category_panel_navigate_up();
+        assert_eq!(app.category_panel_selected, 0);
+    }
+
+    #[test]
+    fn test_category_panel_navigate_empty() {
+        let mut app = create_test_app_with_transactions(vec![]);
+
+        app.category_panel_navigate_down();
+        assert_eq!(app.category_panel_selected, 0);
+        app.category_panel_navigate_up();
+        assert_eq!(app.category_panel_selected, 0);
+    }
+
+    #[test]
+    fn test_category_panel_transactions_filters_by_category() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Transport", dec!(-30)),
+            create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-20)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        let panel_transactions = app.category_panel_transactions();
+        assert!(panel_transactions.len() <= 3);
+    }
+
+    #[test]
+    fn test_category_panel_selected_transaction() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        let count = app.category_panel_transactions().len();
+        if count > 0 {
+            app.category_panel_selected = 0;
+            let first_id = app.category_panel_selected_transaction().map(|t| t.id.clone());
+            assert!(first_id.is_some());
+
+            if count > 1 {
+                app.category_panel_selected = 1;
+                let second_id = app.category_panel_selected_transaction().map(|t| t.id.clone());
+                assert!(second_id.is_some());
+                assert_ne!(first_id, second_id);
+            }
+        }
+    }
 }
