@@ -95,7 +95,7 @@ impl Recurrence {
             Recurrence::Once => "Once".into(),
             Recurrence::Weekly => "Weekly".into(),
             Recurrence::Biweekly => "Every 2 weeks".into(),
-            Recurrence::Monthly(day) => format!("Monthly ({})", day),
+            Recurrence::Monthly(_) => "Monthly".into(),
             Recurrence::MonthlyLast => "Monthly (last)".into(),
             Recurrence::Bimonthly => "Every 2 months".into(),
             Recurrence::Quarterly => "Every 3 months".into(),
@@ -148,20 +148,17 @@ impl Recurrence {
     }
 
     pub fn all_options() -> Vec<Recurrence> {
-        let mut options = vec![
+        vec![
             Recurrence::Once,
             Recurrence::Weekly,
             Recurrence::Biweekly,
+            Recurrence::Monthly(1),
             Recurrence::MonthlyLast,
             Recurrence::Bimonthly,
             Recurrence::Quarterly,
             Recurrence::Semiannual,
             Recurrence::Yearly,
-        ];
-        for day in 1..=28 {
-            options.insert(3, Recurrence::Monthly(29 - day));
-        }
-        options
+        ]
     }
 }
 
@@ -510,7 +507,7 @@ mod tests {
         assert_eq!(Recurrence::Once.display(), "Once");
         assert_eq!(Recurrence::Weekly.display(), "Weekly");
         assert_eq!(Recurrence::Biweekly.display(), "Every 2 weeks");
-        assert_eq!(Recurrence::Monthly(15).display(), "Monthly (15)");
+        assert_eq!(Recurrence::Monthly(15).display(), "Monthly");
         assert_eq!(Recurrence::MonthlyLast.display(), "Monthly (last)");
         assert_eq!(Recurrence::Bimonthly.display(), "Every 2 months");
         assert_eq!(Recurrence::Quarterly.display(), "Every 3 months");

@@ -161,11 +161,10 @@ impl ScheduleEditorModal {
     }
 
     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
+        use chrono::Datelike;
         let amount: Decimal = self.amount.parse().ok()?;
-        let next_date = chrono::NaiveDate::parse_from_str(&self.next_date, "%Y-%m-%d")
-            .ok()?
-            .format("%Y-%m-%d")
-            .to_string();
+        let parsed_date = chrono::NaiveDate::parse_from_str(&self.next_date, "%Y-%m-%d").ok()?;
+        let next_date = parsed_date.format("%Y-%m-%d").to_string();
         let id = self.id.clone().unwrap_or_else(|| {
             use std::collections::hash_map::DefaultHasher;
             use std::hash::{Hash, Hasher};
@@ -177,13 +176,18 @@ impl ScheduleEditorModal {
             format!("sched_{:016x}", hasher.finish())
         });
 
+        let recurrence = match self.recurrence {
+            Recurrence::Monthly(_) => Recurrence::Monthly(parsed_date.day() as u8),
+            other => other,
+        };
+
         Some(ScheduledTransaction {
             id,
             description: self.description.clone(),
             category: self.category.clone(),
             amount,
             currency: self.currency.clone(),
-            recurrence: self.recurrence,
+            recurrence,
             next_date,
             created_at: chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
         })
@@ -672,6 +676,18 @@ mod tests {
         assert_eq!(s.category, "Housing");
         assert_eq!(s.amount.to_string(), "1000.00");
         assert!(matches!(s.recurrence, Recurrence::Monthly(_)));
+    }
+
+    #[test]
+    fn test_to_scheduled_transaction_monthly_uses_next_date_day() {
+        let mut modal = ScheduleEditorModal::new(vec![]);
+        modal.description = "Rent".into();
+        modal.amount = "1000.00".into();
+        modal.next_date = "2025-01-20".into();
+        modal.recurrence = Recurrence::Monthly(1);
+
+        let schedule = modal.to_scheduled_transaction().unwrap();
+        assert!(matches!(schedule.recurrence, Recurrence::Monthly(20)));
     }
 
     #[test]
