@@ -268,6 +268,10 @@ impl BudgetView {
         }
     }
 
+    pub fn refresh(&mut self, transactions: &[Transaction], archived: &[String]) {
+        self.update_items(transactions, archived);
+    }
+
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
         self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.ignored_categories, &self.schedules, &self.targets);

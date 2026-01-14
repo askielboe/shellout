@@ -215,6 +215,9 @@ impl App {
                     if let Some(transaction) = self.category_panel_selected_transaction_mut() {
                         transaction.user_category = Some(category);
                     }
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.refresh(&self.all_transactions, &self.archived_account_names);
+                    }
                 } else {
                     if let Some(transaction) = self.selected_transaction() {
                         let conn = Connection::open(&self.db_path)?;

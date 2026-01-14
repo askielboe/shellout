@@ -663,4 +663,33 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_budget_refresh_after_category_change() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+        }
+
+        let food_spending_before = app.budget_view.as_ref()
+            .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
+            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.spending, _ => dec!(0) });
+        assert_eq!(food_spending_before, Some(dec!(80)));
+
+        app.all_transactions[0].user_category = Some("Transport".to_string());
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.refresh(&app.all_transactions, &app.archived_account_names);
+        }
+
+        let food_spending_after = app.budget_view.as_ref()
+            .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
+            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.spending, _ => dec!(0) });
+        assert_eq!(food_spending_after, Some(dec!(30)));
+    }
 }
