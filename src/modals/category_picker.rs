@@ -238,7 +238,7 @@ impl Modal for CategoryPickerModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " Type to search | ↑/↓: select | Enter: apply | Esc: cancel"
+        " Type to search | Enter: apply | Esc: cancel"
     }
 }
 

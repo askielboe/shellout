@@ -204,7 +204,7 @@ impl Modal for TransactionSearchModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " Type to search | ↑/↓: select | Enter: jump | Esc: cancel"
+        " Type to search | Enter: jump | Esc: cancel"
     }
 }
 

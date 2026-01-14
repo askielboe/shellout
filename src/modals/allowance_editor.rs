@@ -193,7 +193,7 @@ impl Modal for AllowanceEditorModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " j/k: select | Enter: apply | Type: manual | Esc: cancel"
+        " Enter: apply | Type: manual | Esc: cancel"
     }
 }
 

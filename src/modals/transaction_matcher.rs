@@ -121,7 +121,7 @@ impl Modal for TransactionMatcherModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " ↑/↓: select | Enter: match | Esc: cancel"
+        " Enter: match | Esc: cancel"
     }
 }
 

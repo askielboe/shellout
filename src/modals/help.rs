@@ -179,7 +179,7 @@ impl Modal for HelpModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " j/k: scroll | g/G: top/bottom | Esc/q/?: close"
+        " Esc/q/?: close"
     }
 }
 

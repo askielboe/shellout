@@ -254,19 +254,19 @@ impl App {
                 ActiveModal::TransactionSearch(m) => m.help_text(),
                 ActiveModal::CategorySearch(m) => m.help_text(),
                 ActiveModal::Help(m) => m.help_text(),
-                ActiveModal::AccountPicker(_) => " Type to search | ↑/↓: select | Enter: reconcile | Esc: cancel",
+                ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
             }
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " Ctrl+d/u: scroll | /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
+                    " /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " j/k: navigate | /: search | ←/→: month | Enter: details | b: allowance | t: target | n: category | N: header | q: quit"
+                    " /: search | Enter: details | b: allowance | t: target | n: category | N: header | q: quit"
                 }
                 ViewMode::Schedule => {
-                    " j/k: navigate | z: center | n: new | e: edit | x: delete | m: match | q: quit"
+                    " n: new | e: edit | x: delete | m: match | q: quit"
                 }
             }
         };
