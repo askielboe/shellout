@@ -12,7 +12,7 @@ use rust_decimal::Decimal;
 use rusqlite::Connection;
 
 use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView};
-use crate::db::{load_budget_allowances, load_category_targets, save_category_order, hide_category, unhide_category};
+use crate::db::{load_budget_allowances, load_category_targets, save_category_order, hide_category, unhide_category, ignore_category, unignore_category};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, HelpModal,
@@ -66,6 +66,7 @@ pub struct App {
     pub(crate) archived_account_names: Vec<String>,
     pub(crate) category_order: Vec<String>,
     pub(crate) hidden_categories: Vec<String>,
+    pub(crate) ignored_categories: Vec<String>,
     pub(crate) db_path: PathBuf,
 
     pub(crate) view_mode: ViewMode,
@@ -95,6 +96,7 @@ impl App {
         account_order: Vec<String>,
         category_order: Vec<String>,
         hidden_categories: Vec<String>,
+        ignored_categories: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         db_path: PathBuf,
     ) -> Self {
@@ -108,6 +110,7 @@ impl App {
             archived_account_names: archived_names,
             category_order,
             hidden_categories,
+            ignored_categories,
             db_path,
 
             view_mode: ViewMode::Transactions,
@@ -153,6 +156,7 @@ impl App {
                 self.category_order.clone(),
                 allowances,
                 self.hidden_categories.clone(),
+                self.ignored_categories.clone(),
                 schedules,
                 targets,
             ));
@@ -224,6 +228,16 @@ impl App {
             hide_category(&conn, category)?;
         } else {
             unhide_category(&conn, category)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn save_ignored_category(&self, category: &str, ignored: bool) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        if ignored {
+            ignore_category(&conn, category)?;
+        } else {
+            unignore_category(&conn, category)?;
         }
         Ok(())
     }
@@ -442,11 +456,11 @@ impl App {
 }
 
 pub(crate) fn dummy_state() -> crate::state::AppState {
-    crate::state::AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new())
+    crate::state::AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new())
 }
 
 pub(crate) fn create_temp_state(transactions: &[Transaction], filtered: &[usize]) -> crate::state::AppState {
-    let mut state = crate::state::AppState::new(transactions.to_vec(), vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new());
+    let mut state = crate::state::AppState::new(transactions.to_vec(), vec![], vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new());
     state.filtered_indices = filtered.to_vec();
     state
 }

@@ -203,6 +203,7 @@ impl App {
             KeyCode::Char('b') => Action::OpenAllowanceEditor,
             KeyCode::Char('t') => Action::OpenTargetEditor,
             KeyCode::Char('H') => Action::ToggleHidden,
+            KeyCode::Char('i') => Action::ToggleIgnored,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Enter => Action::ToggleCategoryPanel,
             _ => Action::Noop,

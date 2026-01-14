@@ -20,7 +20,7 @@ use rusqlite::Connection;
 use app::App;
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
-    load_archived_accounts, load_category_order, load_hidden_categories,
+    load_archived_accounts, load_category_order, load_hidden_categories, load_ignored_categories,
     load_scheduled_transactions, load_transactions,
 };
 
@@ -59,6 +59,7 @@ fn main() -> Result<()> {
             let account_order = load_account_order(&conn)?;
             let category_order = load_category_order(&conn)?;
             let hidden_categories = load_hidden_categories(&conn)?;
+            let ignored_categories = load_ignored_categories(&conn)?;
             let schedules = load_scheduled_transactions(&conn)?;
             drop(conn);
 
@@ -75,6 +76,7 @@ fn main() -> Result<()> {
                 account_order,
                 category_order,
                 hidden_categories,
+                ignored_categories,
                 schedules,
                 db_path,
             );

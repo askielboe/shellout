@@ -44,8 +44,8 @@ impl App {
 
             Action::OpenHeaderEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
             | Action::SetAllowance(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
-            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleCategoryPanel
-            | Action::GoToCurrentMonth => {
+            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
+            | Action::ToggleCategoryPanel | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
             }
 
@@ -356,6 +356,15 @@ impl App {
                         let is_now_hidden = budget.toggle_hidden(&category, &self.all_transactions, &self.archived_account_names);
                         self.hidden_categories = budget.hidden_categories.clone();
                         self.save_hidden_category(&category, is_now_hidden)?;
+                    }
+                }
+            }
+            Action::ToggleIgnored => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                        let is_now_ignored = budget.toggle_ignored(&category, &self.all_transactions, &self.archived_account_names);
+                        self.ignored_categories = budget.ignored_categories.clone();
+                        self.save_ignored_category(&category, is_now_ignored)?;
                     }
                 }
             }

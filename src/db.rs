@@ -83,6 +83,12 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         [],
     )?;
     conn.execute(
+        "CREATE TABLE IF NOT EXISTS ignored_categories (
+            category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )?;
+    conn.execute(
         "CREATE TABLE IF NOT EXISTS scheduled_transactions (
             id TEXT PRIMARY KEY,
             description TEXT NOT NULL,
@@ -323,6 +329,30 @@ pub fn hide_category(conn: &Connection, category: &str) -> Result<()> {
 pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
     conn.execute(
         "DELETE FROM hidden_categories WHERE category_name = ?1",
+        params![category],
+    )?;
+    Ok(())
+}
+
+
+pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT category_name FROM ignored_categories")?;
+    let ignored = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(ignored)
+}
+
+pub fn ignore_category(conn: &Connection, category: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO ignored_categories (category_name) VALUES (?1)",
+        params![category],
+    )?;
+    Ok(())
+}
+
+pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM ignored_categories WHERE category_name = ?1",
         params![category],
     )?;
     Ok(())

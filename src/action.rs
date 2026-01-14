@@ -30,6 +30,7 @@ pub enum Action {
     DeleteHeader,
     OpenAllowanceEditor,
     ToggleHidden,
+    ToggleIgnored,
     ToggleCategoryPanel,
 
     OpenScheduleEditor,
