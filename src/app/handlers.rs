@@ -507,6 +507,7 @@ impl App {
                 schedule_view.add(schedule);
             }
         }
+        self.detect_recurring_suggestions();
         Ok(())
     }
 
