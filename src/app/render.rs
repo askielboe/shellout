@@ -43,17 +43,30 @@ impl App {
         let category = category.to_string();
         let month = budget.selected_month().to_string();
 
+        let next_schedule = budget.schedules.iter()
+            .filter(|s| s.category == category)
+            .min_by(|a, b| a.next_date.cmp(&b.next_date))
+            .cloned();
+
+        let target = budget.targets.iter()
+            .find(|t| t.category_name == category)
+            .cloned();
+
         let stats = calculate_category_stats(&self.all_transactions, &category, &self.archived_account_names);
 
         let layout = Layout::vertical([
             Constraint::Length(7),
             Constraint::Length(5),
+            Constraint::Length(4),
+            Constraint::Length(4),
             Constraint::Min(5),
         ]).split(area);
 
         self.render_category_stats(frame, layout[0], &category, &stats);
         self.render_category_sparkline(frame, layout[1], &stats);
-        self.render_category_transactions(frame, layout[2], &month);
+        self.render_category_schedule(frame, layout[2], next_schedule.as_ref());
+        self.render_category_target(frame, layout[3], target.as_ref());
+        self.render_category_transactions(frame, layout[4], &month);
     }
 
     fn render_category_stats(&self, frame: &mut Frame, area: Rect, category: &str, stats: &crate::utils::CategoryStats) {
@@ -100,6 +113,74 @@ impl App {
             .style(Style::default().fg(Color::Red));
 
         frame.render_widget(sparkline, area);
+    }
+
+    fn render_category_schedule(&self, frame: &mut Frame, area: Rect, schedule: Option<&crate::models::ScheduledTransaction>) {
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Next Scheduled ")
+            .title_style(Style::new().bold());
+
+        let text = if let Some(s) = schedule {
+            let amount_style = if s.amount < Decimal::ZERO {
+                Style::new().fg(Color::Red)
+            } else {
+                Style::new().fg(Color::Green)
+            };
+            vec![
+                Line::from(vec![
+                    Span::raw(format!(" {}  ", s.next_date)),
+                    Span::styled(format!("{:>8.2}", s.amount), amount_style),
+                ]),
+                Line::from(format!(" {}", truncate(&s.description, 30))),
+            ]
+        } else {
+            vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
+        };
+
+        frame.render_widget(Paragraph::new(text).block(block), area);
+    }
+
+    fn render_category_target(&self, frame: &mut Frame, area: Rect, target: Option<&crate::models::CategoryTarget>) {
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Target ")
+            .title_style(Style::new().bold());
+
+        let text = if let Some(t) = target {
+            let progress = if t.target_amount > Decimal::ZERO {
+                (t.saved_amount / t.target_amount * Decimal::from(100)).round()
+            } else {
+                Decimal::ZERO
+            };
+            let progress_pct = progress.to_i32().unwrap_or(0).min(100).max(0) as usize;
+            let bar_width = 20;
+            let filled = (progress_pct * bar_width) / 100;
+            let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));
+            
+            let progress_style = if progress_pct >= 100 {
+                Style::new().fg(Color::Green)
+            } else if progress_pct >= 50 {
+                Style::new().fg(Color::Yellow)
+            } else {
+                Style::new().fg(Color::Red)
+            };
+
+            vec![
+                Line::from(format!(" {} of {} by {}", t.saved_amount, t.target_amount, t.target_date)),
+                Line::from(vec![
+                    Span::raw(" "),
+                    Span::styled(bar, progress_style),
+                    Span::raw(format!(" {}%", progress_pct)),
+                ]),
+            ]
+        } else {
+            vec![Line::from(" No target set".fg(Color::DarkGray))]
+        };
+
+        frame.render_widget(Paragraph::new(text).block(block), area);
     }
 
     fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
