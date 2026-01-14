@@ -221,6 +221,13 @@ impl App {
                 Action::Noop
             }
             KeyCode::Char('c') => Action::OpenCategoryPicker,
+            KeyCode::Enter => {
+                if let Some(t) = self.category_panel_selected_transaction() {
+                    Action::NavigateToTransaction(t.id.clone())
+                } else {
+                    Action::Noop
+                }
+            }
             _ => Action::Noop,
         }
     }

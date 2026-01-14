@@ -117,6 +117,23 @@ impl AccountPanel {
         }
     }
 
+    pub fn select_account_by_name(&mut self, name: &str) -> bool {
+        for (i, row) in self.rows.iter().enumerate() {
+            match row {
+                AccountRow::Active(idx) if self.active_accounts[*idx].name == name => {
+                    self.list_state.select(Some(i));
+                    return true;
+                }
+                AccountRow::Archived(idx) if self.archived_accounts[*idx].name == name => {
+                    self.list_state.select(Some(i));
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     pub fn is_budget_selected(&self) -> bool {
         matches!(self.selected_row(), Some(AccountRow::Budget))
     }
@@ -342,6 +359,30 @@ mod tests {
 
         panel.next();
         assert_eq!(panel.selected_account(), Some("Savings"));
+    }
+
+    #[test]
+    fn test_select_account_by_name() {
+        let accounts = vec![make_account("Checking"), make_account("Savings")];
+        let mut panel = AccountPanel::new(accounts, vec![], vec![]);
+
+        assert!(panel.select_account_by_name("Savings"));
+        assert_eq!(panel.selected_account(), Some("Savings"));
+
+        assert!(panel.select_account_by_name("Checking"));
+        assert_eq!(panel.selected_account(), Some("Checking"));
+
+        assert!(!panel.select_account_by_name("NonExistent"));
+        assert_eq!(panel.selected_account(), Some("Checking"));
+    }
+
+    #[test]
+    fn test_select_account_by_name_archived() {
+        let accounts = vec![make_account("Active"), make_account("Archived")];
+        let mut panel = AccountPanel::new(accounts, vec!["Archived".to_string()], vec![]);
+
+        assert!(panel.select_account_by_name("Archived"));
+        assert_eq!(panel.selected_account(), Some("Archived"));
     }
 
     #[test]

@@ -43,6 +43,7 @@ pub enum Action {
 
     OpenTransactionSearch,
     JumpToTransaction(usize),
+    NavigateToTransaction(String),
     OpenHelp,
 
     ApplyCategory(String),

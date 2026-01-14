@@ -502,6 +502,7 @@ mod tests {
             vec![],
             vec![],
             vec![],
+            vec![],
         );
 
         App {
@@ -510,6 +511,7 @@ mod tests {
             archived_account_names: vec![],
             category_order: vec![],
             hidden_categories: vec![],
+            ignored_categories: vec![],
             db_path: PathBuf::new(),
             view_mode: ViewMode::Budget,
             focus: Focus::CategoryPanel,

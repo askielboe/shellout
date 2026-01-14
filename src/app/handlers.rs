@@ -54,7 +54,8 @@ impl App {
                 self.handle_schedule_action(action)?;
             }
 
-            Action::OpenTransactionSearch | Action::JumpToTransaction(_) => {
+            Action::OpenTransactionSearch | Action::JumpToTransaction(_)
+            | Action::NavigateToTransaction(_) => {
                 self.handle_search_action(action)?;
             }
 
@@ -512,6 +513,20 @@ impl App {
             Action::JumpToTransaction(idx) => {
                 self.transactions_view.select(idx);
                 self.active_modal = ActiveModal::None;
+            }
+            Action::NavigateToTransaction(id) => {
+                if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
+                    let account_name = t.account_name.clone();
+                    self.account_panel.select_account_by_name(&account_name);
+                    self.update_filter();
+                    if let Some(idx) = self.filtered_indices.iter().position(|&i| {
+                        self.all_transactions.get(i).map_or(false, |t| t.id == id)
+                    }) {
+                        self.transactions_view.select(idx);
+                    }
+                    self.category_panel_open = false;
+                    self.focus = Focus::Main;
+                }
             }
             _ => {}
         }

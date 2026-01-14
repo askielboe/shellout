@@ -82,6 +82,7 @@ src/
 |-----|--------|
 | `j/k` | Navigate up/down transactions |
 | `c` | Change category of selected transaction |
+| `Enter` | Navigate to transaction in account view |
 | `h` | Return focus to budget categories |
 | `Esc` | Return focus to budget categories |
 
