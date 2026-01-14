@@ -57,7 +57,11 @@ impl App {
                 self.active_modal = ActiveModal::None;
                 Ok(false)
             }
-            ModalResult::Action(action) => self.handle_action(action),
+            ModalResult::Action(action) => {
+                let result = self.handle_action(action);
+                self.active_modal = ActiveModal::None;
+                result
+            }
             ModalResult::Continue => Ok(false),
         }
     }

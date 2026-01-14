@@ -242,7 +242,6 @@ impl App {
                         transaction.user_category = Some(category);
                     }
                 }
-                self.active_modal = ActiveModal::None;
             }
             Action::ApplyCategoryBulk(category) => {
                 let selected_indices = self.get_selected_all_indices();
@@ -372,7 +371,6 @@ impl App {
                         }
                     }
                 }
-                self.active_modal = ActiveModal::None;
             }
             _ => {}
         }
@@ -436,7 +434,6 @@ impl App {
                     budget.set_allowance(&category, amount);
                     self.with_db(|conn| save_budget_allowance(conn, &category, &month, amount))?;
                 }
-                self.active_modal = ActiveModal::None;
             }
             Action::OpenTargetEditor => {
                 if let Some(ref budget) = self.budget_view {
@@ -461,13 +458,11 @@ impl App {
                 };
                 self.with_db(|conn| save_category_target(conn, &target))?;
                 self.reload_targets();
-                self.active_modal = ActiveModal::None;
             }
             Action::DeleteTarget(category) => {
                 let id = format!("target-{}", category);
                 self.with_db(|conn| delete_category_target(conn, &id))?;
                 self.reload_targets();
-                self.active_modal = ActiveModal::None;
             }
             Action::ToggleHidden => {
                 if let Some(ref mut budget) = self.budget_view {
@@ -534,7 +529,6 @@ impl App {
             }
             Action::SaveSchedule => {
                 self.save_schedule()?;
-                self.active_modal = ActiveModal::None;
             }
             Action::ConfirmDeleteSchedule => {
                 if let Some(ref schedule_view) = self.schedule_view {
@@ -567,7 +561,6 @@ impl App {
             }
             Action::MatchTransaction(schedule_id, transaction_id) => {
                 self.match_transaction(&schedule_id, &transaction_id)?;
-                self.active_modal = ActiveModal::None;
             }
             Action::OpenScheduleEditorFromSuggestion => {
                 if let Some(ref schedule_view) = self.schedule_view {
@@ -655,7 +648,6 @@ impl App {
             }
             Action::JumpToTransaction(idx) => {
                 self.transactions_view.select(idx);
-                self.active_modal = ActiveModal::None;
             }
             Action::NavigateToTransaction(id) => {
                 if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
@@ -684,7 +676,6 @@ impl App {
                 }
                 self.category_panel_scroll = 0;
                 self.category_panel_selected = 0;
-                self.active_modal = ActiveModal::None;
             }
             _ => {}
         }

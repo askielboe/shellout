@@ -24,7 +24,7 @@ impl ConfirmModal {
             title,
             message,
             confirm_action,
-            selected: 0,
+            selected: 1,
         }
     }
 }
@@ -175,13 +175,13 @@ mod tests {
     #[test]
     fn test_tab_switches_selection() {
         let mut modal = create_test_modal();
-        assert_eq!(modal.selected, 0);
-
-        modal.handle_key(key(KeyCode::Tab), &test_state());
         assert_eq!(modal.selected, 1);
 
         modal.handle_key(key(KeyCode::Tab), &test_state());
         assert_eq!(modal.selected, 0);
+
+        modal.handle_key(key(KeyCode::Tab), &test_state());
+        assert_eq!(modal.selected, 1);
     }
 
     #[test]
