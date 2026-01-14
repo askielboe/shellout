@@ -228,7 +228,10 @@ impl ScheduleEditorModal {
                 ModalResult::Continue
             }
             ScheduleField::Category => {
-                self.category = self.category_picker.input_or_selected().to_string();
+                let selected = self.category_picker.input_or_selected().to_string();
+                self.category_picker.input.text = selected.clone();
+                self.category_picker.update_filter();
+                self.category = selected;
                 self.next_field();
                 ModalResult::Continue
             }
@@ -669,5 +672,34 @@ mod tests {
         modal.cursor_pos = 2;
         modal.handle_key(key(KeyCode::Right), &test_state());
         assert_eq!(modal.cursor_pos, 2);
+    }
+
+    #[test]
+    fn test_enter_on_category_fills_selected() {
+        let mut modal = ScheduleEditorModal::new(vec!["Food".into(), "Transport".into()]);
+        modal.field_focus = ScheduleField::Category;
+        modal.category_picker.input.text = "fo".into();
+        modal.category_picker.update_filter();
+        modal.category_picker.list_state.select(Some(0));
+
+        modal.handle_key(key(KeyCode::Enter), &test_state());
+
+        assert_eq!(modal.category, "Food");
+        assert_eq!(modal.category_picker.input.text, "Food");
+        assert_eq!(modal.field_focus, ScheduleField::Amount);
+    }
+
+    #[test]
+    fn test_enter_on_category_keeps_custom_input() {
+        let mut modal = ScheduleEditorModal::new(vec!["Food".into(), "Transport".into()]);
+        modal.field_focus = ScheduleField::Category;
+        modal.category_picker.input.text = "Custom Category".into();
+        modal.category_picker.update_filter();
+
+        modal.handle_key(key(KeyCode::Enter), &test_state());
+
+        assert_eq!(modal.category, "Custom Category");
+        assert_eq!(modal.category_picker.input.text, "Custom Category");
+        assert_eq!(modal.field_focus, ScheduleField::Amount);
     }
 }
