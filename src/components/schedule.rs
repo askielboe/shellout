@@ -308,6 +308,12 @@ impl ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
+        let max_category_width = self.suggestions.iter()
+            .map(|s| s.category.len())
+            .max()
+            .unwrap_or(8)
+            .max(8) as u16;
+
         let rows: Vec<Row> = self.suggestions.iter().map(|s| {
             let amount_style = if s.mean_amount < Decimal::ZERO {
                 Style::new().fg(Color::Red)
@@ -326,7 +332,7 @@ impl ScheduleView {
 
             Row::new(vec![
                 Cell::from(truncate(&s.description, 25)),
-                Cell::from(truncate(&s.category, 15)),
+                Cell::from(s.category.clone()),
                 Cell::from(s.variance_display()).style(amount_style),
                 Cell::from(s.recurrence_display()),
                 Cell::from(truncate(&s.next_date, 10)),
@@ -336,7 +342,7 @@ impl ScheduleView {
 
         let widths = [
             Constraint::Min(15),
-            Constraint::Length(17),
+            Constraint::Length(max_category_width + 2),
             Constraint::Length(15),
             Constraint::Length(16),
             Constraint::Length(12),
