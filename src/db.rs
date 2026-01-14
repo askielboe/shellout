@@ -20,6 +20,23 @@ fn make_placeholders(count: usize) -> String {
     std::iter::repeat("?").take(count).collect::<Vec<_>>().join(", ")
 }
 
+fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
+    Ok(Transaction {
+        id: row.get(0)?,
+        account_name: row.get(1)?,
+        date: row.get(2)?,
+        description: row.get(3)?,
+        category_name: row.get(4)?,
+        user_category: row.get(5)?,
+        amount: decimal_from_db(row.get(6)?),
+        balance: decimal_from_db(row.get(7)?),
+        currency: row.get(8)?,
+        cleared: row.get::<_, i32>(9)? != 0,
+        reconciled: row.get::<_, i32>(10)? != 0,
+        next_month: row.get::<_, i32>(11)? != 0,
+    })
+}
+
 pub fn get_db_path() -> Result<PathBuf> {
     let proj_dirs = ProjectDirs::from("", "", "shellout")
         .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
@@ -227,23 +244,8 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
          FROM transactions ORDER BY date DESC, id DESC"
     )?;
 
-    let transactions = stmt.query_map([], |row| {
-        Ok(Transaction {
-            id: row.get(0)?,
-            account_name: row.get(1)?,
-            date: row.get(2)?,
-            description: row.get(3)?,
-            category_name: row.get(4)?,
-            user_category: row.get(5)?,
-            amount: decimal_from_db(row.get(6)?),
-            balance: decimal_from_db(row.get(7)?),
-            currency: row.get(8)?,
-            cleared: row.get::<_, i32>(9)? != 0,
-            reconciled: row.get::<_, i32>(10)? != 0,
-            next_month: row.get::<_, i32>(11)? != 0,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let transactions = stmt.query_map([], row_to_transaction)?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(transactions)
 }
@@ -518,23 +520,8 @@ pub fn get_candidate_transactions(
          LIMIT 50"
     )?;
 
-    let transactions = stmt.query_map(params![schedule.id, min_amount, max_amount, schedule.next_date], |row| {
-        Ok(Transaction {
-            id: row.get(0)?,
-            account_name: row.get(1)?,
-            date: row.get(2)?,
-            description: row.get(3)?,
-            category_name: row.get(4)?,
-            user_category: row.get(5)?,
-            amount: decimal_from_db(row.get(6)?),
-            balance: decimal_from_db(row.get(7)?),
-            currency: row.get(8)?,
-            cleared: row.get::<_, i32>(9)? != 0,
-            reconciled: row.get::<_, i32>(10)? != 0,
-            next_month: row.get::<_, i32>(11)? != 0,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let transactions = stmt.query_map(params![schedule.id, min_amount, max_amount, schedule.next_date], row_to_transaction)?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(transactions)
 }
