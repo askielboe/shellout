@@ -130,6 +130,7 @@ impl App {
     pub(crate) fn update_filter(&mut self) {
         if self.account_panel.is_budget_selected() {
             self.view_mode = ViewMode::Budget;
+            let previous_month = self.budget_view.as_ref().map(|bv| bv.selected_month().to_string());
             let months: Vec<String> = self.all_transactions
                 .iter()
                 .filter(|t| !self.archived_account_names.contains(&t.account_name))
@@ -152,6 +153,11 @@ impl App {
                 schedules,
                 targets,
             ));
+            if let Some(ref prev_month) = previous_month {
+                if let Some(ref mut bv) = self.budget_view {
+                    bv.go_to_month(prev_month, &self.all_transactions, &self.archived_account_names);
+                }
+            }
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
             self.budget_view = None;

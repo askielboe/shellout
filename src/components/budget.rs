@@ -256,8 +256,14 @@ impl BudgetView {
     }
 
     pub fn go_to_current_month(&mut self, transactions: &[Transaction], archived: &[String]) {
-        if let Some(idx) = self.months.iter().position(|m| m == &self.current_month) {
+        let month = self.current_month.clone();
+        self.go_to_month(&month, transactions, archived);
+    }
+
+    pub fn go_to_month(&mut self, month: &str, transactions: &[Transaction], archived: &[String]) {
+        if let Some(idx) = self.months.iter().position(|m| m == month) {
             self.selected_month_idx = idx;
+            self.month_scroll_offset = idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
             self.update_items(transactions, archived);
         }
     }
@@ -1068,6 +1074,35 @@ mod tests {
         budget.go_to_current_month(&transactions, &[]);
         assert_eq!(budget.selected_month_idx, current_month_idx);
         assert_eq!(budget.selected_month(), budget.current_month);
+    }
+
+    #[test]
+    fn test_go_to_month() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+            create_test_transaction("Checking", "2025-03-15", "Food", dec!(-40)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        let jan_idx = budget.months.iter().position(|m| m == "2025-01").unwrap();
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+        assert_eq!(budget.selected_month_idx, jan_idx);
+        assert_eq!(budget.selected_month(), "2025-01");
+    }
+
+    #[test]
+    fn test_go_to_month_nonexistent() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        let original_idx = budget.selected_month_idx;
+
+        budget.go_to_month("1999-01", &transactions, &[]);
+        assert_eq!(budget.selected_month_idx, original_idx);
     }
 
     #[test]
