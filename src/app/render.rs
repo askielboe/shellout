@@ -162,7 +162,7 @@ impl App {
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " j/k: navigate | Ctrl+d/u: scroll | z: center | /: search | Space: clear | R: reconcile | c: category | q: quit"
+                    " Ctrl+d/u: scroll | /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
                     " j/k: navigate | z: center | h/l: month | Enter: details | b: allowance | t: target | n: header | q: quit"
