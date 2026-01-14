@@ -130,12 +130,16 @@ impl ScheduleEditorModal {
 
     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
         let amount: Decimal = self.amount.parse().ok()?;
+        let next_date = chrono::NaiveDate::parse_from_str(&self.next_date, "%Y-%m-%d")
+            .ok()?
+            .format("%Y-%m-%d")
+            .to_string();
         let id = self.id.clone().unwrap_or_else(|| {
             use std::collections::hash_map::DefaultHasher;
             use std::hash::{Hash, Hasher};
             let mut hasher = DefaultHasher::new();
             self.description.hash(&mut hasher);
-            self.next_date.hash(&mut hasher);
+            next_date.hash(&mut hasher);
             amount.to_string().hash(&mut hasher);
             chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0).hash(&mut hasher);
             format!("sched_{:016x}", hasher.finish())
@@ -148,7 +152,7 @@ impl ScheduleEditorModal {
             amount,
             currency: self.currency.clone(),
             recurrence: self.recurrence,
-            next_date: self.next_date.clone(),
+            next_date,
             created_at: chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
         })
     }
@@ -645,6 +649,28 @@ mod tests {
         modal.amount = "invalid".into();
 
         assert!(modal.to_scheduled_transaction().is_none());
+    }
+
+    #[test]
+    fn test_to_scheduled_transaction_invalid_date() {
+        let mut modal = ScheduleEditorModal::new(vec![]);
+        modal.description = "Rent".into();
+        modal.amount = "1000.00".into();
+        modal.next_date = "invalid".into();
+
+        assert!(modal.to_scheduled_transaction().is_none());
+    }
+
+    #[test]
+    fn test_to_scheduled_transaction_normalizes_date() {
+        let mut modal = ScheduleEditorModal::new(vec![]);
+        modal.description = "Rent".into();
+        modal.category = "Housing".into();
+        modal.amount = "1000.00".into();
+        modal.next_date = "2026-6-1".into();
+
+        let schedule = modal.to_scheduled_transaction().unwrap();
+        assert_eq!(schedule.next_date, "2026-06-01");
     }
 
     #[test]
