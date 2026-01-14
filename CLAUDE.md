@@ -60,6 +60,7 @@ src/
 |-----|--------|
 | `j/k` | Navigate up/down categories |
 | `J/K` | Move category/header up/down in list (persisted) |
+| `Ctrl+d/u` | Half-page down/up |
 | `h/l` | Navigate left/right between months |
 | `.` | Go to current month |
 | `z` | Center view on selected row |

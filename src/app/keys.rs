@@ -168,6 +168,20 @@ impl App {
                 self.category_panel_scroll = 0;
                 Action::Noop
             }
+            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.page_down(10);
+                }
+                self.category_panel_scroll = 0;
+                Action::Noop
+            }
+            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.page_up(10);
+                }
+                self.category_panel_scroll = 0;
+                Action::Noop
+            }
             KeyCode::Char('z') => {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.center();

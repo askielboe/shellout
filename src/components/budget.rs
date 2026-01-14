@@ -318,6 +318,36 @@ let month = self.selected_month().to_string();
         self.adjust_scroll(i);
     }
 
+    pub fn page_down(&mut self, page_size: usize) {
+        if self.items.is_empty() {
+            return;
+        }
+        let current_offset = self.table_state.offset();
+        let i = match self.table_state.selected() {
+            Some(i) => (i + page_size).min(self.items.len() - 1),
+            None => 0,
+        };
+        self.table_state.select(Some(i));
+        self.scroll_state = self.scroll_state.position(i);
+        let new_offset = (current_offset + page_size).min(self.items.len().saturating_sub(1));
+        *self.table_state.offset_mut() = new_offset;
+    }
+
+    pub fn page_up(&mut self, page_size: usize) {
+        if self.items.is_empty() {
+            return;
+        }
+        let current_offset = self.table_state.offset();
+        let i = match self.table_state.selected() {
+            Some(i) => i.saturating_sub(page_size),
+            None => 0,
+        };
+        self.table_state.select(Some(i));
+        self.scroll_state = self.scroll_state.position(i);
+        let new_offset = current_offset.saturating_sub(page_size);
+        *self.table_state.offset_mut() = new_offset;
+    }
+
     fn adjust_scroll(&mut self, new_selection: usize) {
         adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
     }
@@ -1170,6 +1200,53 @@ mod tests {
 
         budget.previous();
         assert_eq!(budget.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_budget_view_page_down() {
+        let transactions: Vec<Transaction> = (0..20)
+            .map(|i| create_test_transaction("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
+            .collect();
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+
+        assert_eq!(budget.table_state.selected(), Some(0));
+
+        budget.page_down(5);
+        assert_eq!(budget.table_state.selected(), Some(5));
+
+        budget.page_down(5);
+        assert_eq!(budget.table_state.selected(), Some(10));
+
+        budget.page_down(15);
+        assert_eq!(budget.table_state.selected(), Some(19));
+    }
+
+    #[test]
+    fn test_budget_view_page_up() {
+        let transactions: Vec<Transaction> = (0..20)
+            .map(|i| create_test_transaction("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
+            .collect();
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        budget.table_state.select(Some(15));
+
+        budget.page_up(5);
+        assert_eq!(budget.table_state.selected(), Some(10));
+
+        budget.page_up(15);
+        assert_eq!(budget.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_budget_view_page_navigation_empty() {
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+
+        budget.page_down(5);
+        assert_eq!(budget.table_state.selected(), None);
+
+        budget.page_up(5);
+        assert_eq!(budget.table_state.selected(), None);
     }
 
     #[test]
