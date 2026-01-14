@@ -2,6 +2,7 @@ use color_eyre::Result;
 use rusqlite::Connection;
 
 use crate::action::Action;
+use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, load_categories, load_scheduled_transactions,
@@ -81,6 +82,7 @@ impl App {
                 if let ViewMode::Budget = self.view_mode {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                        budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budget_allowances();
                         self.category_panel_scroll = 0;
                     }
@@ -90,6 +92,7 @@ impl App {
                 if let ViewMode::Budget = self.view_mode {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.next_month(&self.all_transactions, &self.archived_account_names);
+                        budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budget_allowances();
                         self.category_panel_scroll = 0;
                     }

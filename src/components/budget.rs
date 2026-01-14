@@ -17,6 +17,7 @@ use crate::utils::truncate;
 
 const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
+pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum AssignmentStatus {
@@ -186,9 +187,9 @@ impl BudgetView {
         let future_months = generate_future_months(&latest_month, 12);
         months.extend(future_months);
         months.dedup();
-        months.reverse();
 
         let selected_month_idx = months.iter().position(|m| m == &cur_month).unwrap_or(0);
+        let month_scroll_offset = selected_month_idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
         let selected_month = months.get(selected_month_idx).map(|s| s.as_str()).unwrap_or("");
         let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances, &hidden_categories, &schedules, &targets);
 
@@ -204,7 +205,7 @@ impl BudgetView {
             months,
             current_month: cur_month,
             selected_month_idx,
-            month_scroll_offset: 0,
+            month_scroll_offset,
             category_order,
             hidden_categories,
             items,
@@ -245,6 +246,17 @@ let month = self.selected_month().to_string();
             self.table_state.select(Some(selected.min(self.items.len() - 1)));
         } else {
             self.table_state.select(None);
+        }
+    }
+
+    pub fn ensure_selected_visible(&mut self, max_visible: usize) {
+        if max_visible == 0 {
+            return;
+        }
+        if self.selected_month_idx < self.month_scroll_offset {
+            self.month_scroll_offset = self.selected_month_idx;
+        } else if self.selected_month_idx >= self.month_scroll_offset + max_visible {
+            self.month_scroll_offset = self.selected_month_idx.saturating_sub(max_visible - 1);
         }
     }
 
@@ -965,6 +977,42 @@ mod tests {
         if start_idx > 0 {
             assert_eq!(budget.selected_month_idx, start_idx - 1);
         }
+    }
+
+    #[test]
+    fn test_ensure_selected_visible_scrolls_left() {
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        budget.month_scroll_offset = 5;
+        budget.selected_month_idx = 2;
+        budget.ensure_selected_visible(8);
+        assert_eq!(budget.month_scroll_offset, 2);
+    }
+
+    #[test]
+    fn test_ensure_selected_visible_scrolls_right() {
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        budget.month_scroll_offset = 0;
+        budget.selected_month_idx = 10;
+        budget.ensure_selected_visible(8);
+        assert_eq!(budget.month_scroll_offset, 3);
+    }
+
+    #[test]
+    fn test_ensure_selected_visible_no_scroll_needed() {
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        budget.month_scroll_offset = 2;
+        budget.selected_month_idx = 5;
+        budget.ensure_selected_visible(8);
+        assert_eq!(budget.month_scroll_offset, 2);
+    }
+
+    #[test]
+    fn test_ensure_selected_visible_zero_max() {
+        let mut budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        budget.month_scroll_offset = 5;
+        budget.selected_month_idx = 2;
+        budget.ensure_selected_visible(0);
+        assert_eq!(budget.month_scroll_offset, 5);
     }
 
     #[test]

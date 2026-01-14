@@ -103,7 +103,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 ## Budget View
 
 - Select "Budget" from the account panel to view spending by category and month
-- Shows all months with transaction data, sorted newest first
+- Shows all months with transaction data (past on left, future on right), centered on current month
 - Categories display income and spending separately, plus net amount
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
