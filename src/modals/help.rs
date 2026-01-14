@@ -3,13 +3,13 @@ use ratatui::{
     layout::Rect,
     style::{Color, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
+    widgets::{Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
     Frame,
 };
 
 use crate::state::AppState;
 
-use super::{Modal, ModalResult};
+use super::{render_popup_frame, Modal, ModalResult};
 
 pub struct HelpModal {
     scroll: usize,
@@ -134,26 +134,7 @@ impl Modal for HelpModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let popup_width = 50.min(area.width.saturating_sub(4));
-        let popup_height = area.height.saturating_sub(4).min(35);
-
-        let popup_area = Rect {
-            x: (area.width - popup_width) / 2,
-            y: (area.height - popup_height) / 2,
-            width: popup_width,
-            height: popup_height,
-        };
-
-        frame.render_widget(Clear, popup_area);
-
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(" Keybindings ")
-            .title_style(Style::new().bold());
-
-        let inner = block.inner(popup_area);
-        frame.render_widget(block, popup_area);
+        let inner = render_popup_frame(frame, area, 50, 35, " Keybindings ", Color::Cyan);
 
         let lines = Self::build_help_lines();
         let content_height = lines.len();

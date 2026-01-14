@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::Rect,
     style::{Color, Style, Stylize},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::Paragraph,
     Frame,
 };
 
@@ -10,7 +10,7 @@ use crate::action::Action;
 use crate::input::TextInput;
 use crate::state::AppState;
 
-use super::{Modal, ModalResult};
+use super::{render_popup_frame, Modal, ModalResult};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TextEditorKind {
@@ -65,26 +65,7 @@ impl Modal for TextEditorModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let popup_width = 40.min(area.width.saturating_sub(4));
-        let popup_height = 5;
-
-        let popup_area = Rect {
-            x: (area.width - popup_width) / 2,
-            y: (area.height - popup_height) / 2,
-            width: popup_width,
-            height: popup_height,
-        };
-
-        frame.render_widget(Clear, popup_area);
-
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(self.title())
-            .title_style(Style::new().bold());
-
-        let inner = block.inner(popup_area);
-        frame.render_widget(block, popup_area);
+        let inner = render_popup_frame(frame, area, 40, 5, self.title(), Color::Cyan);
 
         let (text, style) = match self.kind {
             TextEditorKind::Header => (

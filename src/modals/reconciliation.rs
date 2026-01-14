@@ -3,7 +3,7 @@ use ratatui::{
     layout::Rect,
     style::{Color, Style, Stylize},
     text::Line,
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::Paragraph,
     Frame,
 };
 use rust_decimal::Decimal;
@@ -12,7 +12,7 @@ use crate::action::Action;
 use crate::state::AppState;
 use crate::utils::truncate;
 
-use super::{Modal, ModalResult};
+use super::{render_popup_frame, Modal, ModalResult};
 
 pub struct ReconciliationModal {
     pub account_name: String,
@@ -59,26 +59,8 @@ impl Modal for ReconciliationModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let popup_width = 50.min(area.width.saturating_sub(4));
-        let popup_height = 12;
-
-        let popup_area = Rect {
-            x: (area.width - popup_width) / 2,
-            y: (area.height - popup_height) / 2,
-            width: popup_width,
-            height: popup_height,
-        };
-
-        frame.render_widget(Clear, popup_area);
-
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(format!(" Reconcile: {} ", truncate(&self.account_name, 25)))
-            .title_style(Style::new().bold());
-
-        let inner = block.inner(popup_area);
-        frame.render_widget(block, popup_area);
+        let title = format!(" Reconcile: {} ", truncate(&self.account_name, 25));
+        let inner = render_popup_frame(frame, area, 50, 12, &title, Color::Cyan);
 
         let expected_balance = self.reconciled_balance + self.cleared_balance;
         let statement_balance: Decimal = self.input.parse().unwrap_or(Decimal::ZERO);

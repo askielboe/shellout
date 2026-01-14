@@ -1,15 +1,15 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, Borders, Clear, Paragraph},
+    style::{Color, Modifier, Style},
+    widgets::Paragraph,
     Frame,
 };
 
 use crate::action::Action;
 use crate::state::AppState;
 
-use super::{Modal, ModalResult};
+use super::{render_popup_frame, Modal, ModalResult};
 
 pub struct ConfirmModal {
     pub title: String,
@@ -60,26 +60,8 @@ impl Modal for ConfirmModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let popup_width = 40.min(area.width.saturating_sub(4));
-        let popup_height = 7.min(area.height.saturating_sub(4));
-
-        let popup_area = Rect {
-            x: (area.width - popup_width) / 2,
-            y: (area.height - popup_height) / 2,
-            width: popup_width,
-            height: popup_height,
-        };
-
-        frame.render_widget(Clear, popup_area);
-
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Yellow))
-            .title(format!(" {} ", self.title))
-            .title_style(Style::new().bold());
-
-        let inner = block.inner(popup_area);
-        frame.render_widget(block, popup_area);
+        let title = format!(" {} ", self.title);
+        let inner = render_popup_frame(frame, area, 40, 7, &title, Color::Yellow);
 
         let message_area = Rect {
             x: inner.x,

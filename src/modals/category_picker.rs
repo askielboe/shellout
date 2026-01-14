@@ -1,9 +1,9 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style, Stylize},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph},
+    widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
     Frame,
 };
 
@@ -14,7 +14,7 @@ use crate::picker::fuzzy_score;
 use crate::state::AppState;
 use crate::suggestion::CategorySuggester;
 
-use super::{Modal, ModalResult};
+use super::{render_popup_frame, Modal, ModalResult};
 
 pub struct CategoryPickerModal {
     input: TextInput,
@@ -186,31 +186,12 @@ impl Modal for CategoryPickerModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let popup_width = 50.min(area.width.saturating_sub(4));
-        let popup_height = 15.min(area.height.saturating_sub(4));
-
-        let popup_area = Rect {
-            x: (area.width - popup_width) / 2,
-            y: (area.height - popup_height) / 2,
-            width: popup_width,
-            height: popup_height,
-        };
-
-        frame.render_widget(Clear, popup_area);
-
         let title = if self.bulk {
             " Set Category (bulk) "
         } else {
             " Set Category "
         };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(title)
-            .title_style(Style::new().bold().fg(Color::Cyan));
-
-        let inner = block.inner(popup_area);
-        frame.render_widget(block, popup_area);
+        let inner = render_popup_frame(frame, area, 50, 15, title, Color::Cyan);
 
         let layout =
             Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
@@ -243,7 +224,7 @@ impl Modal for CategoryPickerModal {
         let items: Vec<ListItem> = self
             .filtered
             .iter()
-            .take(popup_height.saturating_sub(5) as usize)
+            .take(inner.height.saturating_sub(4) as usize)
             .map(|cat| ListItem::new(Line::from(cat.as_str())))
             .collect();
 

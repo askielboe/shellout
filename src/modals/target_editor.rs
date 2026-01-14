@@ -1,8 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, Borders, Clear, Paragraph},
+    style::{Color, Modifier, Style},
+    widgets::Paragraph,
     Frame,
 };
 use rust_decimal::Decimal;
@@ -12,7 +12,7 @@ use crate::state::AppState;
 use crate::test_utils::is_valid_month;
 use crate::utils::{display_width, truncate};
 
-use super::{Modal, ModalResult};
+use super::{render_popup_frame, Modal, ModalResult};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Field {
@@ -110,32 +110,13 @@ impl Modal for TargetEditorModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let popup_width = 40.min(area.width.saturating_sub(4));
-        let popup_height = 8.min(area.height.saturating_sub(4));
-
-        let popup_area = Rect {
-            x: (area.width - popup_width) / 2,
-            y: (area.height - popup_height) / 2,
-            width: popup_width,
-            height: popup_height,
-        };
-
-        frame.render_widget(Clear, popup_area);
-
         let display_name = if self.category.is_empty() {
             "Uncategorized"
         } else {
             &self.category
         };
-
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(format!(" Target: {} ", truncate(display_name, 20)))
-            .title_style(Style::new().bold());
-
-        let inner = block.inner(popup_area);
-        frame.render_widget(block, popup_area);
+        let title = format!(" Target: {} ", truncate(display_name, 20));
+        let inner = render_popup_frame(frame, area, 40, 8, &title, Color::Cyan);
 
         let fields = [
             ("Amount:", &self.amount_input, Field::Amount),
