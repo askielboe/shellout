@@ -48,6 +48,8 @@ pub struct Account {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Recurrence {
     Once,
+    Weekly,
+    Biweekly,
     Monthly(u8),
     MonthlyLast,
     Bimonthly,
@@ -60,6 +62,8 @@ impl Recurrence {
     pub fn to_db_string(&self) -> String {
         match self {
             Recurrence::Once => "once".into(),
+            Recurrence::Weekly => "weekly".into(),
+            Recurrence::Biweekly => "biweekly".into(),
             Recurrence::Monthly(day) => format!("monthly_{}", day),
             Recurrence::MonthlyLast => "monthly_last".into(),
             Recurrence::Bimonthly => "bimonthly".into(),
@@ -72,6 +76,8 @@ impl Recurrence {
     pub fn from_db_string(s: &str) -> Option<Self> {
         match s {
             "once" => Some(Recurrence::Once),
+            "weekly" => Some(Recurrence::Weekly),
+            "biweekly" => Some(Recurrence::Biweekly),
             "monthly_last" => Some(Recurrence::MonthlyLast),
             "bimonthly" => Some(Recurrence::Bimonthly),
             "quarterly" => Some(Recurrence::Quarterly),
@@ -87,6 +93,8 @@ impl Recurrence {
     pub fn display(&self) -> String {
         match self {
             Recurrence::Once => "Once".into(),
+            Recurrence::Weekly => "Weekly".into(),
+            Recurrence::Biweekly => "Every 2 weeks".into(),
             Recurrence::Monthly(day) => format!("Monthly ({})", day),
             Recurrence::MonthlyLast => "Monthly (last)".into(),
             Recurrence::Bimonthly => "Every 2 months".into(),
@@ -103,6 +111,14 @@ impl Recurrence {
 
         match self {
             Recurrence::Once => None,
+            Recurrence::Weekly => {
+                let next = date + chrono::Duration::days(7);
+                Some(next.format("%Y-%m-%d").to_string())
+            }
+            Recurrence::Biweekly => {
+                let next = date + chrono::Duration::days(14);
+                Some(next.format("%Y-%m-%d").to_string())
+            }
             Recurrence::Monthly(day) => {
                 let (mut year, mut month) = (date.year(), date.month());
                 month += 1;
@@ -134,6 +150,8 @@ impl Recurrence {
     pub fn all_options() -> Vec<Recurrence> {
         let mut options = vec![
             Recurrence::Once,
+            Recurrence::Weekly,
+            Recurrence::Biweekly,
             Recurrence::MonthlyLast,
             Recurrence::Bimonthly,
             Recurrence::Quarterly,
@@ -141,7 +159,7 @@ impl Recurrence {
             Recurrence::Yearly,
         ];
         for day in 1..=28 {
-            options.insert(1, Recurrence::Monthly(29 - day));
+            options.insert(3, Recurrence::Monthly(29 - day));
         }
         options
     }
@@ -449,8 +467,22 @@ mod tests {
     }
 
     #[test]
+    fn test_recurrence_weekly() {
+        let result = Recurrence::Weekly.calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2025-01-22".to_string()));
+    }
+
+    #[test]
+    fn test_recurrence_biweekly() {
+        let result = Recurrence::Biweekly.calculate_next_date("2025-01-15");
+        assert_eq!(result, Some("2025-01-29".to_string()));
+    }
+
+    #[test]
     fn test_recurrence_to_db_string() {
         assert_eq!(Recurrence::Once.to_db_string(), "once");
+        assert_eq!(Recurrence::Weekly.to_db_string(), "weekly");
+        assert_eq!(Recurrence::Biweekly.to_db_string(), "biweekly");
         assert_eq!(Recurrence::Monthly(15).to_db_string(), "monthly_15");
         assert_eq!(Recurrence::MonthlyLast.to_db_string(), "monthly_last");
         assert_eq!(Recurrence::Bimonthly.to_db_string(), "bimonthly");
@@ -462,6 +494,8 @@ mod tests {
     #[test]
     fn test_recurrence_from_db_string() {
         assert_eq!(Recurrence::from_db_string("once"), Some(Recurrence::Once));
+        assert_eq!(Recurrence::from_db_string("weekly"), Some(Recurrence::Weekly));
+        assert_eq!(Recurrence::from_db_string("biweekly"), Some(Recurrence::Biweekly));
         assert_eq!(Recurrence::from_db_string("monthly_15"), Some(Recurrence::Monthly(15)));
         assert_eq!(Recurrence::from_db_string("monthly_last"), Some(Recurrence::MonthlyLast));
         assert_eq!(Recurrence::from_db_string("bimonthly"), Some(Recurrence::Bimonthly));
@@ -474,6 +508,8 @@ mod tests {
     #[test]
     fn test_recurrence_display() {
         assert_eq!(Recurrence::Once.display(), "Once");
+        assert_eq!(Recurrence::Weekly.display(), "Weekly");
+        assert_eq!(Recurrence::Biweekly.display(), "Every 2 weeks");
         assert_eq!(Recurrence::Monthly(15).display(), "Monthly (15)");
         assert_eq!(Recurrence::MonthlyLast.display(), "Monthly (last)");
         assert_eq!(Recurrence::Bimonthly.display(), "Every 2 months");

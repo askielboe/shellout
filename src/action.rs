@@ -36,9 +36,11 @@ pub enum Action {
     ToggleFold,
 
     OpenScheduleEditor,
+    OpenScheduleEditorFromSuggestion,
     EditSchedule,
     DeleteSchedule,
     OpenTransactionMatcher,
+    IgnoreRecurringSuggestion(String),
 
     OpenTargetEditor,
     GoToCurrentMonth,

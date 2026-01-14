@@ -5,10 +5,10 @@ use crate::action::Action;
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
-    get_cleared_balance, get_reconciled_balance, load_categories, load_scheduled_transactions,
-    reconcile_account, save_account_order, save_budget_allowance, save_category_target,
-    save_schedule_match, save_scheduled_transaction, set_transaction_cleared, set_transaction_next_month,
-    unarchive_account, update_schedule_next_date, update_user_category,
+    get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
+    load_scheduled_transactions, reconcile_account, save_account_order, save_budget_allowance,
+    save_category_target, save_schedule_match, save_scheduled_transaction, set_transaction_cleared,
+    set_transaction_next_month, unarchive_account, update_schedule_next_date, update_user_category,
 };
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HelpModal, ReconciliationModal,
@@ -50,8 +50,10 @@ impl App {
                 self.handle_budget_action(action)?;
             }
 
-            Action::OpenScheduleEditor | Action::EditSchedule | Action::SaveSchedule
-            | Action::DeleteSchedule | Action::OpenTransactionMatcher | Action::MatchTransaction(_, _) => {
+            Action::OpenScheduleEditor | Action::OpenScheduleEditorFromSuggestion
+            | Action::EditSchedule | Action::SaveSchedule
+            | Action::DeleteSchedule | Action::OpenTransactionMatcher | Action::MatchTransaction(_, _)
+            | Action::IgnoreRecurringSuggestion(_) => {
                 self.handle_schedule_action(action)?;
             }
 
@@ -459,6 +461,22 @@ impl App {
             Action::MatchTransaction(schedule_id, transaction_id) => {
                 self.match_transaction(&schedule_id, &transaction_id)?;
                 self.active_modal = ActiveModal::None;
+            }
+            Action::OpenScheduleEditorFromSuggestion => {
+                if let Some(ref schedule_view) = self.schedule_view {
+                    if let Some(suggestion) = schedule_view.selected_suggestion() {
+                        let categories = self.load_categories_or_empty();
+                        self.active_modal = ActiveModal::ScheduleEditor(
+                            ScheduleEditorModal::from_suggestion(suggestion, categories),
+                        );
+                    }
+                }
+            }
+            Action::IgnoreRecurringSuggestion(suggestion_id) => {
+                self.with_db(|conn| ignore_recurring_suggestion(conn, &suggestion_id))?;
+                if let Some(ref mut schedule_view) = self.schedule_view {
+                    schedule_view.ignore_selected_suggestion();
+                }
             }
             _ => {}
         }

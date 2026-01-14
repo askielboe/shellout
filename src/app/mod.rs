@@ -12,8 +12,9 @@ use rust_decimal::Decimal;
 use rusqlite::Connection;
 
 use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView};
-use crate::db::{load_budget_allowances, load_category_targets, save_category_order, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
+use crate::db::{load_budget_allowances, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
+use crate::recurring::RecurringDetector;
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HelpModal,
     ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TextEditorModal,
@@ -107,7 +108,7 @@ impl App {
         let filtered: Vec<usize> = (0..len).collect();
         let archived_names = archived.clone();
 
-        Self {
+        let mut s = Self {
             all_transactions: transactions,
             filtered_indices: filtered,
             archived_account_names: archived_names,
@@ -134,6 +135,36 @@ impl App {
             left_panel_width: DEFAULT_PANEL_WIDTH,
             right_panel_width: DEFAULT_CATEGORY_PANEL_WIDTH,
             drag_state: DragState::None,
+        };
+
+        s.detect_recurring_suggestions();
+        s
+    }
+
+    fn detect_recurring_suggestions(&mut self) {
+        let Ok(conn) = Connection::open(&self.db_path) else {
+            return;
+        };
+
+        let schedules = if let Some(ref sv) = self.schedule_view {
+            sv.schedules.clone()
+        } else {
+            return;
+        };
+
+        let matched_ids = load_matched_transaction_ids(&conn).unwrap_or_default();
+        let ignored_ids = load_ignored_recurring_suggestions(&conn).unwrap_or_default();
+
+        let detector = RecurringDetector::new(
+            &self.all_transactions,
+            matched_ids,
+            &schedules,
+            ignored_ids,
+        );
+        let suggestions = detector.detect();
+
+        if let Some(ref mut schedule_view) = self.schedule_view {
+            schedule_view.set_suggestions(suggestions);
         }
     }
 

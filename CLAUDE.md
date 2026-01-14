@@ -20,6 +20,7 @@ src/
   db.rs         # SQLite operations (init, import, load, update)
   picker.rs     # CategoryPicker with fuzzy search
   suggestion.rs # Category suggestion scoring (payee, account, amount, recency)
+  recurring.rs  # Recurring transaction detection and pattern matching
   budget.rs     # BudgetView, category sums, month calculations
   app.rs        # TUI App, rendering, event handling, account panel
 ```
@@ -91,12 +92,14 @@ src/
 ### Schedule View
 | Key | Action |
 |-----|--------|
-| `j/k` | Navigate up/down |
+| `j/k` | Navigate up/down (between schedules and suggestions) |
 | `z` | Center view on selected row |
 | `n` | Add new scheduled transaction |
 | `e` | Edit selected schedule |
 | `x` | Delete selected schedule |
 | `m` | Match transaction to schedule |
+| `Enter` | Create schedule from suggestion (in suggestions section) |
+| `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
 | `q` | Quit |
 
@@ -190,14 +193,25 @@ When pressing `c` to categorize a transaction, the picker shows smart suggestion
 
 The suggester uses fuzzy matching (nucleo-matcher) to find similar payees, making it effective even when payee names vary slightly (e.g., "NETTO STORE 123" matches "Netto").
 
+## Recurring Transaction Detection
+
+The Schedule view automatically detects recurring transactions from your history and shows them as suggestions. Detection criteria:
+- Minimum 3 occurrences of the same payee within the past 12 months
+- Supported patterns: Weekly, Bi-weekly, Monthly, Quarterly, Yearly
+- Date tolerance: ±2-15 days depending on interval
+- Shows confidence score based on interval regularity, amount consistency, and recency
+
+Suggestions appear in a separate section below scheduled transactions. Use `j/k` to navigate between sections, `Enter` to create a schedule from a suggestion, or `I` to ignore it.
+
 ## Testing
 
-Unit tests cover core business logic (342 tests):
+Unit tests cover core business logic (410 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
 - **suggestion.rs**: Category suggestion scoring, payee matching, reranking with search
 - **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
+- **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 

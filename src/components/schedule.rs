@@ -1,5 +1,5 @@
 use ratatui::{
-    layout::{Constraint, Rect},
+    layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
     Frame,
@@ -8,12 +8,22 @@ use rust_decimal::Decimal;
 
 use crate::models::ScheduledTransaction;
 use crate::navigation::TableNavigator;
+use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
 use crate::utils::truncate;
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ScheduleSection {
+    Schedules,
+    Suggestions,
+}
+
 pub struct ScheduleView {
     pub schedules: Vec<ScheduledTransaction>,
+    pub suggestions: Vec<RecurringSuggestion>,
     nav: TableNavigator,
+    suggestions_nav: TableNavigator,
+    pub section: ScheduleSection,
 }
 
 impl ScheduleView {
@@ -21,23 +31,78 @@ impl ScheduleView {
         let len = schedules.len();
         Self {
             schedules,
+            suggestions: Vec::new(),
             nav: TableNavigator::new(len),
+            suggestions_nav: TableNavigator::new(0),
+            section: ScheduleSection::Schedules,
+        }
+    }
+
+    pub fn set_suggestions(&mut self, suggestions: Vec<RecurringSuggestion>) {
+        self.suggestions = suggestions;
+        self.suggestions_nav.update_len(self.suggestions.len());
+        if !self.suggestions.is_empty() && self.suggestions_nav.selected().is_none() {
+            self.suggestions_nav.select(Some(0));
         }
     }
 
     pub fn next(&mut self) {
-        self.nav.next();
+        match self.section {
+            ScheduleSection::Schedules => {
+                if let Some(selected) = self.nav.selected() {
+                    if selected >= self.schedules.len().saturating_sub(1) && !self.suggestions.is_empty() {
+                        self.section = ScheduleSection::Suggestions;
+                        self.suggestions_nav.select(Some(0));
+                        return;
+                    }
+                }
+                self.nav.next();
+            }
+            ScheduleSection::Suggestions => {
+                self.suggestions_nav.next();
+            }
+        }
     }
 
     pub fn previous(&mut self) {
-        self.nav.previous();
+        match self.section {
+            ScheduleSection::Schedules => {
+                self.nav.previous();
+            }
+            ScheduleSection::Suggestions => {
+                if let Some(selected) = self.suggestions_nav.selected() {
+                    if selected == 0 && !self.schedules.is_empty() {
+                        self.section = ScheduleSection::Schedules;
+                        self.nav.select(Some(self.schedules.len().saturating_sub(1)));
+                        return;
+                    }
+                }
+                self.suggestions_nav.previous();
+            }
+        }
     }
 
     pub fn selected(&self) -> Option<&ScheduledTransaction> {
-        self.nav.selected().and_then(|i| self.schedules.get(i))
+        if self.section == ScheduleSection::Schedules {
+            self.nav.selected().and_then(|i| self.schedules.get(i))
+        } else {
+            None
+        }
+    }
+
+    pub fn selected_suggestion(&self) -> Option<&RecurringSuggestion> {
+        if self.section == ScheduleSection::Suggestions {
+            self.suggestions_nav.selected().and_then(|i| self.suggestions.get(i))
+        } else {
+            None
+        }
     }
 
     pub fn delete_selected(&mut self) -> Option<String> {
+        if self.section != ScheduleSection::Schedules {
+            return None;
+        }
+
         let selected = self.nav.selected()?;
         if selected >= self.schedules.len() {
             return None;
@@ -50,6 +115,33 @@ impl ScheduleView {
         if !self.schedules.is_empty() {
             let new_selection = selected.min(len - 1);
             self.nav.select(Some(new_selection));
+        }
+
+        Some(removed.id)
+    }
+
+    pub fn ignore_selected_suggestion(&mut self) -> Option<String> {
+        if self.section != ScheduleSection::Suggestions {
+            return None;
+        }
+
+        let selected = self.suggestions_nav.selected()?;
+        if selected >= self.suggestions.len() {
+            return None;
+        }
+
+        let removed = self.suggestions.remove(selected);
+        let len = self.suggestions.len();
+        self.suggestions_nav.update_len(len);
+
+        if self.suggestions.is_empty() {
+            self.section = ScheduleSection::Schedules;
+            if !self.schedules.is_empty() {
+                self.nav.select(Some(self.schedules.len().saturating_sub(1)));
+            }
+        } else {
+            let new_selection = selected.min(len - 1);
+            self.suggestions_nav.select(Some(new_selection));
         }
 
         Some(removed.id)
@@ -75,19 +167,41 @@ impl ScheduleView {
         self.schedules.insert(insert_pos, schedule);
         self.nav.update_len(self.schedules.len());
         self.nav.select(Some(insert_pos));
+        self.section = ScheduleSection::Schedules;
     }
 
     pub fn center(&mut self) {
-        self.nav.center(20);
+        match self.section {
+            ScheduleSection::Schedules => self.nav.center(20),
+            ScheduleSection::Suggestions => self.suggestions_nav.center(20),
+        }
     }
 }
 
 impl super::Component for ScheduleView {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
-        let viewport_height = area.height.saturating_sub(3) as usize;
+        let has_suggestions = !self.suggestions.is_empty();
+        let suggestions_height = if has_suggestions {
+            (self.suggestions.len() as u16 + 3).min(area.height / 3).max(5)
+        } else {
+            0
+        };
+
+        let layout = if has_suggestions {
+            Layout::vertical([
+                Constraint::Min(5),
+                Constraint::Length(suggestions_height),
+            ])
+            .split(area)
+        } else {
+            Layout::vertical([Constraint::Min(5)]).split(area)
+        };
+
+        let schedule_area = layout[0];
+        let viewport_height = schedule_area.height.saturating_sub(3) as usize;
         self.nav.set_viewport_height(viewport_height);
 
-        let border_style = if focused {
+        let border_style = if focused && self.section == ScheduleSection::Schedules {
             Style::new()
         } else {
             Style::new().fg(Color::DarkGray)
@@ -150,7 +264,100 @@ impl super::Component for ScheduleView {
                     .title_style(Style::new().bold()),
             );
 
-        frame.render_stateful_widget(table, area, &mut self.nav.table_state);
+        frame.render_stateful_widget(table, schedule_area, &mut self.nav.table_state);
+
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .begin_symbol(Some("↑"))
+            .end_symbol(Some("↓"));
+
+        let scrollbar_area = Rect {
+            x: schedule_area.right().saturating_sub(1),
+            y: schedule_area.y + 1,
+            width: 1,
+            height: schedule_area.height.saturating_sub(2),
+        };
+
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state);
+
+        if has_suggestions {
+            let suggestions_area = layout[1];
+            self.render_suggestions(frame, suggestions_area, focused);
+        }
+    }
+}
+
+impl ScheduleView {
+    fn render_suggestions(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
+        let viewport_height = area.height.saturating_sub(3) as usize;
+        self.suggestions_nav.set_viewport_height(viewport_height);
+
+        let border_style = if focused && self.section == ScheduleSection::Suggestions {
+            Style::new()
+        } else {
+            Style::new().fg(Color::DarkGray)
+        };
+
+        let header = Row::new(vec![
+            Cell::from("Payee"),
+            Cell::from("Category"),
+            Cell::from("Amount"),
+            Cell::from("Recurrence"),
+            Cell::from("Next"),
+            Cell::from("Conf"),
+        ])
+        .style(Style::new().bold().fg(Color::Yellow))
+        .height(1);
+
+        let rows: Vec<Row> = self.suggestions.iter().map(|s| {
+            let amount_style = if s.mean_amount < Decimal::ZERO {
+                Style::new().fg(Color::Red)
+            } else {
+                Style::new().fg(Color::Green)
+            };
+
+            let conf = s.confidence / 10;
+            let conf_style = if conf >= 80 {
+                Style::new().fg(Color::Green)
+            } else if conf >= 50 {
+                Style::new().fg(Color::Yellow)
+            } else {
+                Style::new().fg(Color::Red)
+            };
+
+            Row::new(vec![
+                Cell::from(truncate(&s.description, 25)),
+                Cell::from(truncate(&s.category, 15)),
+                Cell::from(s.variance_display()).style(amount_style),
+                Cell::from(s.recurrence_display()),
+                Cell::from(truncate(&s.next_date, 10)),
+                Cell::from(s.confidence_display()).style(conf_style),
+            ])
+        }).collect();
+
+        let widths = [
+            Constraint::Min(15),
+            Constraint::Length(17),
+            Constraint::Length(15),
+            Constraint::Length(16),
+            Constraint::Length(12),
+            Constraint::Length(6),
+        ];
+
+        let count = self.suggestions.len();
+        let title = format!(" Suggested Recurring ({}) ", count);
+
+        let table = Table::new(rows, widths)
+            .header(header)
+            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(border_style)
+                    .title(title)
+                    .title_style(Style::new().bold()),
+            );
+
+        frame.render_stateful_widget(table, area, &mut self.suggestions_nav.table_state);
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
@@ -163,7 +370,7 @@ impl super::Component for ScheduleView {
             height: area.height.saturating_sub(2),
         };
 
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state);
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.suggestions_nav.scroll_state);
     }
 }
 

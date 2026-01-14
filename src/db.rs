@@ -143,6 +143,13 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS ignored_recurring_suggestions (
+            suggestion_id TEXT PRIMARY KEY,
+            ignored_at TEXT NOT NULL
+        )",
+        [],
+    )?;
     Ok(())
 }
 
@@ -582,6 +589,37 @@ pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
     conn.execute(
         "DELETE FROM folded_headers WHERE header_name = ?1",
         params![header],
+    )?;
+    Ok(())
+}
+
+pub fn load_matched_transaction_ids(conn: &Connection) -> Result<std::collections::HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT transaction_id FROM schedule_matches")?;
+    let ids = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<std::collections::HashSet<String>, _>>()?;
+    Ok(ids)
+}
+
+pub fn load_ignored_recurring_suggestions(conn: &Connection) -> Result<std::collections::HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT suggestion_id FROM ignored_recurring_suggestions")?;
+    let ids = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<std::collections::HashSet<String>, _>>()?;
+    Ok(ids)
+}
+
+pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
+    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    conn.execute(
+        "INSERT OR IGNORE INTO ignored_recurring_suggestions (suggestion_id, ignored_at) VALUES (?1, ?2)",
+        params![suggestion_id, now],
+    )?;
+    Ok(())
+}
+
+pub fn unignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM ignored_recurring_suggestions WHERE suggestion_id = ?1",
+        params![suggestion_id],
     )?;
     Ok(())
 }

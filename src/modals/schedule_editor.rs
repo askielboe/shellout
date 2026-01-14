@@ -11,6 +11,7 @@ use rust_decimal::Decimal;
 use crate::action::Action;
 use crate::models::{Recurrence, ScheduledTransaction};
 use crate::picker::CategoryPicker;
+use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
 use crate::utils::display_width_up_to;
 
@@ -77,6 +78,32 @@ impl ScheduleEditorModal {
             currency: schedule.currency.clone(),
             recurrence: schedule.recurrence,
             next_date: schedule.next_date.clone(),
+            field_focus: ScheduleField::Description,
+            recurrence_picker_open: false,
+            recurrence_index,
+            category_picker,
+            cursor_pos: 0,
+        }
+    }
+
+    pub fn from_suggestion(suggestion: &RecurringSuggestion, categories: Vec<String>) -> Self {
+        let recurrence_options = Recurrence::all_options();
+        let recurrence_index = recurrence_options.iter()
+            .position(|r| r == &suggestion.recurrence)
+            .unwrap_or(0);
+
+        let mut category_picker = CategoryPicker::new(categories);
+        category_picker.input.text = suggestion.category.clone();
+        category_picker.update_filter();
+
+        Self {
+            id: None,
+            description: suggestion.description.clone(),
+            category: suggestion.category.clone(),
+            amount: format!("{:.2}", suggestion.mean_amount),
+            currency: "DKK".to_string(),
+            recurrence: suggestion.recurrence,
+            next_date: suggestion.next_date.clone(),
             field_focus: ScheduleField::Description,
             recurrence_picker_open: false,
             recurrence_index,

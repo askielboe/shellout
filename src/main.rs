@@ -7,6 +7,7 @@ mod modals;
 mod models;
 mod navigation;
 mod picker;
+mod recurring;
 mod state;
 mod suggestion;
 mod test_utils;

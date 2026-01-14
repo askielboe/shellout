@@ -251,6 +251,8 @@ impl App {
     }
 
     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
+        use crate::components::schedule::ScheduleSection;
+
         match key.code {
             KeyCode::Char('j') | KeyCode::Down => {
                 if let Some(ref mut schedule) = self.schedule_view {
@@ -274,6 +276,27 @@ impl App {
             KeyCode::Char('e') => Action::EditSchedule,
             KeyCode::Char('x') => Action::DeleteSchedule,
             KeyCode::Char('m') => Action::OpenTransactionMatcher,
+            KeyCode::Enter => {
+                if let Some(ref schedule) = self.schedule_view {
+                    if schedule.section == ScheduleSection::Suggestions {
+                        Action::OpenScheduleEditorFromSuggestion
+                    } else {
+                        Action::Noop
+                    }
+                } else {
+                    Action::Noop
+                }
+            }
+            KeyCode::Char('I') => {
+                if let Some(ref schedule) = self.schedule_view {
+                    if schedule.section == ScheduleSection::Suggestions {
+                        if let Some(suggestion) = schedule.selected_suggestion() {
+                            return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
+                        }
+                    }
+                }
+                Action::Noop
+            }
             _ => Action::Noop,
         }
     }
