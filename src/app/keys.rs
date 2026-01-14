@@ -63,6 +63,15 @@ impl App {
     }
 
     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
+        if key.code == KeyCode::Esc
+            && self.view_mode == ViewMode::Transactions
+            && self.focus == Focus::Main
+            && self.transactions_view.is_visual_mode()
+        {
+            self.transactions_view.exit_visual_mode();
+            return Action::Noop;
+        }
+
         match key.code {
             KeyCode::Char('q') => Action::Quit,
             KeyCode::Esc => Action::ClosePanel,
@@ -109,7 +118,17 @@ impl App {
     }
 
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
+        let is_visual = self.transactions_view.is_visual_mode();
+
         match key.code {
+            KeyCode::Char('v') => {
+                if is_visual {
+                    self.transactions_view.exit_visual_mode();
+                } else {
+                    self.transactions_view.enter_visual_mode();
+                }
+                Action::Noop
+            }
             KeyCode::Char('j') | KeyCode::Down => {
                 self.transactions_view.navigate_down();
                 Action::Noop
@@ -154,9 +173,27 @@ impl App {
                 self.transactions_view.center();
                 Action::Noop
             }
-            KeyCode::Char('c') => Action::OpenCategoryPicker,
-            KeyCode::Char(' ') => Action::ToggleCleared,
-            KeyCode::Char('m') => Action::ToggleNextMonth,
+            KeyCode::Char('c') => {
+                if is_visual {
+                    Action::OpenCategoryPickerBulk
+                } else {
+                    Action::OpenCategoryPicker
+                }
+            }
+            KeyCode::Char(' ') => {
+                if is_visual {
+                    Action::ToggleClearedBulk
+                } else {
+                    Action::ToggleCleared
+                }
+            }
+            KeyCode::Char('m') => {
+                if is_visual {
+                    Action::ToggleNextMonthBulk
+                } else {
+                    Action::ToggleNextMonth
+                }
+            }
             KeyCode::Char('R') => Action::OpenReconciliation,
             KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
             KeyCode::Char('H') => Action::ToggleHideCleared,

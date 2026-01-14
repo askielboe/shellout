@@ -16,6 +16,10 @@ fn decimal_to_db(value: Decimal) -> f64 {
     value.to_f64().unwrap_or(0.0)
 }
 
+fn make_placeholders(count: usize) -> String {
+    std::iter::repeat("?").take(count).collect::<Vec<_>>().join(", ")
+}
+
 pub fn get_db_path() -> Result<PathBuf> {
     let proj_dirs = ProjectDirs::from("", "", "shellout")
         .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
@@ -262,6 +266,20 @@ pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &
         "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
         params![category, transaction_id],
     )?;
+    Ok(())
+}
+
+pub fn update_user_category_bulk(conn: &Connection, ids: &[&str], category: &str) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let sql = format!(
+        "UPDATE transactions SET user_category = ?1 WHERE id IN ({})",
+        make_placeholders(ids.len())
+    );
+    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&category];
+    params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+    conn.execute(&sql, rusqlite::params_from_iter(params))?;
     Ok(())
 }
 
@@ -529,11 +547,41 @@ pub fn set_transaction_cleared(conn: &Connection, transaction_id: &str, cleared:
     Ok(())
 }
 
+pub fn set_transactions_cleared_bulk(conn: &Connection, ids: &[&str], cleared: bool) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let sql = format!(
+        "UPDATE transactions SET cleared = ?1 WHERE id IN ({}) AND reconciled = 0",
+        make_placeholders(ids.len())
+    );
+    let cleared_val = cleared as i32;
+    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&cleared_val];
+    params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+    conn.execute(&sql, rusqlite::params_from_iter(params))?;
+    Ok(())
+}
+
 pub fn set_transaction_next_month(conn: &Connection, transaction_id: &str, next_month: bool) -> Result<()> {
     conn.execute(
         "UPDATE transactions SET next_month = ?1 WHERE id = ?2",
         params![next_month as i32, transaction_id],
     )?;
+    Ok(())
+}
+
+pub fn set_transactions_next_month_bulk(conn: &Connection, ids: &[&str], next_month: bool) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let sql = format!(
+        "UPDATE transactions SET next_month = ?1 WHERE id IN ({})",
+        make_placeholders(ids.len())
+    );
+    let next_month_val = next_month as i32;
+    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&next_month_val];
+    params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+    conn.execute(&sql, rusqlite::params_from_iter(params))?;
     Ok(())
 }
 
@@ -651,5 +699,137 @@ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Re
         params![suggestion_id, now],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup_test_db() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        init_db(&conn).unwrap();
+        conn
+    }
+
+    fn insert_test_transaction(conn: &Connection, id: &str, category: Option<&str>) {
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES (?1, 'Test', '2024-01-01', 'Test', 'Original', ?2, 0, 0, 'USD', 0, 0, 0)",
+            params![id, category],
+        ).unwrap();
+    }
+
+    #[test]
+    fn test_make_placeholders_single() {
+        assert_eq!(make_placeholders(1), "?");
+    }
+
+    #[test]
+    fn test_make_placeholders_multiple() {
+        assert_eq!(make_placeholders(3), "?, ?, ?");
+    }
+
+    #[test]
+    fn test_make_placeholders_zero() {
+        assert_eq!(make_placeholders(0), "");
+    }
+
+    #[test]
+    fn test_update_user_category_bulk_empty() {
+        let conn = setup_test_db();
+        let result = update_user_category_bulk(&conn, &[], "Food");
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_update_user_category_bulk_updates_multiple() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        insert_test_transaction(&conn, "t2", None);
+        insert_test_transaction(&conn, "t3", None);
+
+        update_user_category_bulk(&conn, &["t1", "t3"], "Food").unwrap();
+
+        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+        let cat3: Option<String> = stmt.query_row(["t3"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, Some("Food".to_string()));
+        assert_eq!(cat2, None);
+        assert_eq!(cat3, Some("Food".to_string()));
+    }
+
+    #[test]
+    fn test_set_transactions_cleared_bulk_empty() {
+        let conn = setup_test_db();
+        let result = set_transactions_cleared_bulk(&conn, &[], true);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_set_transactions_cleared_bulk_updates_multiple() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        insert_test_transaction(&conn, "t2", None);
+
+        set_transactions_cleared_bulk(&conn, &["t1", "t2"], true).unwrap();
+
+        let mut stmt = conn.prepare("SELECT cleared FROM transactions WHERE id = ?1").unwrap();
+        let c1: i32 = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let c2: i32 = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(c1, 1);
+        assert_eq!(c2, 1);
+    }
+
+    #[test]
+    fn test_set_transactions_cleared_bulk_skips_reconciled() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        conn.execute("UPDATE transactions SET reconciled = 1 WHERE id = 't1'", []).unwrap();
+
+        set_transactions_cleared_bulk(&conn, &["t1"], true).unwrap();
+
+        let mut stmt = conn.prepare("SELECT cleared FROM transactions WHERE id = 't1'").unwrap();
+        let cleared: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(cleared, 0);
+    }
+
+    #[test]
+    fn test_set_transactions_next_month_bulk_empty() {
+        let conn = setup_test_db();
+        let result = set_transactions_next_month_bulk(&conn, &[], true);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_set_transactions_next_month_bulk_updates_multiple() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        insert_test_transaction(&conn, "t2", None);
+
+        set_transactions_next_month_bulk(&conn, &["t1", "t2"], true).unwrap();
+
+        let mut stmt = conn.prepare("SELECT next_month FROM transactions WHERE id = ?1").unwrap();
+        let n1: i32 = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let n2: i32 = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(n1, 1);
+        assert_eq!(n2, 1);
+    }
+
+    #[test]
+    fn test_set_transactions_next_month_bulk_can_unset() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        conn.execute("UPDATE transactions SET next_month = 1 WHERE id = 't1'", []).unwrap();
+
+        set_transactions_next_month_bulk(&conn, &["t1"], false).unwrap();
+
+        let mut stmt = conn.prepare("SELECT next_month FROM transactions WHERE id = 't1'").unwrap();
+        let next_month: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(next_month, 0);
+    }
 }
 

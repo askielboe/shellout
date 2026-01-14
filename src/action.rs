@@ -19,8 +19,11 @@ pub enum Action {
     SelectItem,
 
     OpenCategoryPicker,
+    OpenCategoryPickerBulk,
     ToggleCleared,
+    ToggleClearedBulk,
     ToggleNextMonth,
+    ToggleNextMonthBulk,
     OpenReconciliation,
     FinishReconciliation,
 
@@ -57,6 +60,7 @@ pub enum Action {
     OpenHelp,
 
     ApplyCategory(String),
+    ApplyCategoryBulk(String),
     SetAllowance(String, rust_decimal::Decimal),
     SetTarget(String, rust_decimal::Decimal, String),
     DeleteTarget(String),

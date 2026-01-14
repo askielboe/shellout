@@ -8,7 +8,8 @@ use crate::db::{
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
     load_scheduled_transactions, reconcile_account, save_account_order, save_budget_allowance,
     save_category_target, save_schedule_match, save_scheduled_transaction, set_transaction_cleared,
-    set_transaction_next_month, unarchive_account, update_schedule_next_date, update_user_category,
+    set_transaction_next_month, set_transactions_cleared_bulk, set_transactions_next_month_bulk,
+    unarchive_account, update_schedule_next_date, update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
@@ -34,8 +35,9 @@ impl App {
 
             Action::ToggleArchive => self.handle_archive_action()?,
 
-            Action::OpenCategoryPicker | Action::ApplyCategory(_) | Action::ToggleCleared
-            | Action::ToggleNextMonth | Action::ToggleHideCleared => {
+            Action::OpenCategoryPicker | Action::OpenCategoryPickerBulk | Action::ApplyCategory(_)
+            | Action::ApplyCategoryBulk(_) | Action::ToggleCleared | Action::ToggleClearedBulk
+            | Action::ToggleNextMonth | Action::ToggleNextMonthBulk | Action::ToggleHideCleared => {
                 self.handle_category_action(action)?;
             }
 
@@ -208,6 +210,16 @@ impl App {
                     &self.all_transactions,
                 ));
             }
+            Action::OpenCategoryPickerBulk => {
+                let conn = Connection::open(&self.db_path)?;
+                let categories = load_categories(&conn)?;
+                let first_tx = self.selected_transaction();
+                self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new_bulk(
+                    categories,
+                    first_tx,
+                    &self.all_transactions,
+                ));
+            }
             Action::ApplyCategory(category) => {
                 if self.focus == Focus::CategoryPanel {
                     if let Some(transaction) = self.category_panel_selected_transaction() {
@@ -232,6 +244,23 @@ impl App {
                 }
                 self.active_modal = ActiveModal::None;
             }
+            Action::ApplyCategoryBulk(category) => {
+                let selected_indices = self.get_selected_all_indices();
+                if !selected_indices.is_empty() {
+                    let ids: Vec<String> = selected_indices
+                        .iter()
+                        .map(|&idx| self.all_transactions[idx].id.clone())
+                        .collect();
+                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+                    let conn = Connection::open(&self.db_path)?;
+                    update_user_category_bulk(&conn, &id_refs, &category)?;
+                    for &idx in &selected_indices {
+                        self.all_transactions[idx].user_category = Some(category.clone());
+                    }
+                }
+                self.transactions_view.exit_visual_mode();
+                self.active_modal = ActiveModal::None;
+            }
             Action::ToggleCleared => {
                 if let Some(transaction) = self.selected_transaction() {
                     if !transaction.reconciled {
@@ -246,6 +275,31 @@ impl App {
                     }
                 }
             }
+            Action::ToggleClearedBulk => {
+                let selected_indices = self.get_selected_all_indices();
+                let any_uncleared = selected_indices
+                    .iter()
+                    .any(|&idx| !self.all_transactions[idx].cleared && !self.all_transactions[idx].reconciled);
+                let new_cleared = any_uncleared;
+
+                let ids: Vec<String> = selected_indices
+                    .iter()
+                    .filter(|&&idx| !self.all_transactions[idx].reconciled)
+                    .map(|&idx| self.all_transactions[idx].id.clone())
+                    .collect();
+
+                if !ids.is_empty() {
+                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+                    let conn = Connection::open(&self.db_path)?;
+                    set_transactions_cleared_bulk(&conn, &id_refs, new_cleared)?;
+                    for &idx in &selected_indices {
+                        if !self.all_transactions[idx].reconciled {
+                            self.all_transactions[idx].cleared = new_cleared;
+                        }
+                    }
+                }
+                self.transactions_view.exit_visual_mode();
+            }
             Action::ToggleNextMonth => {
                 if let Some(transaction) = self.selected_transaction() {
                     let new_next_month = !transaction.next_month;
@@ -255,6 +309,28 @@ impl App {
                 if let Some(transaction) = self.selected_transaction_mut() {
                     transaction.next_month = !transaction.next_month;
                 }
+            }
+            Action::ToggleNextMonthBulk => {
+                let selected_indices = self.get_selected_all_indices();
+                let any_not_next = selected_indices
+                    .iter()
+                    .any(|&idx| !self.all_transactions[idx].next_month);
+                let new_next_month = any_not_next;
+
+                let ids: Vec<String> = selected_indices
+                    .iter()
+                    .map(|&idx| self.all_transactions[idx].id.clone())
+                    .collect();
+
+                if !ids.is_empty() {
+                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+                    let conn = Connection::open(&self.db_path)?;
+                    set_transactions_next_month_bulk(&conn, &id_refs, new_next_month)?;
+                    for &idx in &selected_indices {
+                        self.all_transactions[idx].next_month = new_next_month;
+                    }
+                }
+                self.transactions_view.exit_visual_mode();
             }
             Action::ToggleHideCleared => {
                 self.hide_cleared = !self.hide_cleared;

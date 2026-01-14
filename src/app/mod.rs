@@ -305,6 +305,16 @@ impl App {
             .map(|idx| &mut self.all_transactions[idx])
     }
 
+    pub(crate) fn get_selected_all_indices(&self) -> Vec<usize> {
+        if let Some((start, end)) = self.transactions_view.selected_range() {
+            (start..=end)
+                .filter_map(|i| self.filtered_indices.get(i).copied())
+                .collect()
+        } else {
+            vec![]
+        }
+    }
+
     pub(crate) fn category_panel_transactions(&self) -> Vec<&Transaction> {
         let Some(ref budget) = self.budget_view else { return vec![] };
         let Some(category) = budget.selected_category() else { return vec![] };

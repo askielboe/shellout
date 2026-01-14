@@ -22,6 +22,7 @@ pub struct CategoryPickerModal {
     filtered: Vec<String>,
     list_state: ListState,
     all_categories: Vec<String>,
+    bulk: bool,
 }
 
 impl CategoryPickerModal {
@@ -49,7 +50,18 @@ impl CategoryPickerModal {
             filtered,
             list_state,
             all_categories: categories,
+            bulk: false,
         }
+    }
+
+    pub fn new_bulk(
+        categories: Vec<String>,
+        first_transaction: Option<&Transaction>,
+        all_transactions: &[Transaction],
+    ) -> Self {
+        let mut modal = Self::new(categories, first_transaction, all_transactions);
+        modal.bulk = true;
+        modal
     }
 
     fn merge_categories(sorted: Vec<String>, all: &[String]) -> Vec<String> {
@@ -150,7 +162,11 @@ impl Modal for CategoryPickerModal {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
                 let category = self.result_category();
-                ModalResult::Action(Action::ApplyCategory(category))
+                if self.bulk {
+                    ModalResult::Action(Action::ApplyCategoryBulk(category))
+                } else {
+                    ModalResult::Action(Action::ApplyCategory(category))
+                }
             }
             KeyCode::Down | KeyCode::Tab => {
                 self.next();
@@ -182,10 +198,15 @@ impl Modal for CategoryPickerModal {
 
         frame.render_widget(Clear, popup_area);
 
+        let title = if self.bulk {
+            " Set Category (bulk) "
+        } else {
+            " Set Category "
+        };
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
-            .title(" Set Category ")
+            .title(title)
             .title_style(Style::new().bold().fg(Color::Cyan));
 
         let inner = block.inner(popup_area);
@@ -458,5 +479,28 @@ mod tests {
         modal.update_filter();
 
         assert_eq!(modal.filtered[0], "Transport");
+    }
+
+    #[test]
+    fn test_bulk_mode_returns_bulk_action() {
+        let mut modal = CategoryPickerModal::new_bulk(vec!["Food".into()], None, &[]);
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+
+        match result {
+            ModalResult::Action(Action::ApplyCategoryBulk(cat)) => assert_eq!(cat, "Food"),
+            _ => panic!("Expected ApplyCategoryBulk action"),
+        }
+    }
+
+    #[test]
+    fn test_bulk_mode_flag_set() {
+        let modal = CategoryPickerModal::new_bulk(vec!["Food".into()], None, &[]);
+        assert!(modal.bulk);
+    }
+
+    #[test]
+    fn test_normal_mode_flag_not_set() {
+        let modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        assert!(!modal.bulk);
     }
 }

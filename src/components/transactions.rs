@@ -10,14 +10,23 @@ use crate::navigation::TableNavigator;
 use crate::state::AppState;
 use crate::utils::truncate;
 
+#[derive(Clone, Copy, PartialEq, Default)]
+pub enum SelectionMode {
+    #[default]
+    Normal,
+    Visual { anchor: usize },
+}
+
 pub struct TransactionsView {
     nav: TableNavigator,
+    selection_mode: SelectionMode,
 }
 
 impl TransactionsView {
     pub fn new(count: usize) -> Self {
         Self {
             nav: TableNavigator::new(count),
+            selection_mode: SelectionMode::Normal,
         }
     }
 
@@ -27,6 +36,30 @@ impl TransactionsView {
 
     pub fn update_count(&mut self, count: usize) {
         self.nav.update_len(count);
+        self.selection_mode = SelectionMode::Normal;
+    }
+
+    pub fn enter_visual_mode(&mut self) {
+        if let Some(idx) = self.nav.selected() {
+            self.selection_mode = SelectionMode::Visual { anchor: idx };
+        }
+    }
+
+    pub fn exit_visual_mode(&mut self) {
+        self.selection_mode = SelectionMode::Normal;
+    }
+
+    pub fn is_visual_mode(&self) -> bool {
+        matches!(self.selection_mode, SelectionMode::Visual { .. })
+    }
+
+    pub fn selected_range(&self) -> Option<(usize, usize)> {
+        match self.selection_mode {
+            SelectionMode::Normal => self.nav.selected().map(|i| (i, i)),
+            SelectionMode::Visual { anchor } => self.nav.selected().map(|cursor| {
+                (anchor.min(cursor), anchor.max(cursor))
+            }),
+        }
     }
 
     pub fn navigate_down(&mut self) {
@@ -86,7 +119,9 @@ impl super::Component for TransactionsView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let rows: Vec<Row> = state.visible_transactions().map(|t| {
+        let selection_range = self.selected_range();
+
+        let rows: Vec<Row> = state.visible_transactions().enumerate().map(|(idx, t)| {
             let date = t.date.split('T').next().unwrap_or(&t.date);
             let amount_style = if t.amount < Decimal::ZERO {
                 Style::new().fg(Color::Red)
@@ -108,7 +143,7 @@ impl super::Component for TransactionsView {
                 Cell::from(" ")
             };
 
-            Row::new(vec![
+            let row = Row::new(vec![
                 status_cell,
                 next_month_cell,
                 Cell::from(date.to_string()),
@@ -117,7 +152,17 @@ impl super::Component for TransactionsView {
                 Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style),
                 Cell::from(format!("{:>12.2}", t.balance)),
                 Cell::from(truncate(&t.account_name, 20)),
-            ])
+            ]);
+
+            if let Some((start, end)) = selection_range {
+                if self.is_visual_mode() && idx >= start && idx <= end && Some(idx) != self.nav.selected() {
+                    row.style(Style::new().bg(Color::DarkGray))
+                } else {
+                    row
+                }
+            } else {
+                row
+            }
         }).collect();
 
         let widths = [
@@ -131,7 +176,15 @@ impl super::Component for TransactionsView {
             Constraint::Length(22),
         ];
 
-        let title = format!(" Transactions ({}) ", state.filtered_indices.len());
+        let title = if let Some((start, end)) = selection_range {
+            if self.is_visual_mode() {
+                format!(" Transactions ({} selected) ", end - start + 1)
+            } else {
+                format!(" Transactions ({}) ", state.filtered_indices.len())
+            }
+        } else {
+            format!(" Transactions ({}) ", state.filtered_indices.len())
+        };
 
         let table = Table::new(rows, widths)
             .header(header)
@@ -259,5 +312,65 @@ mod tests {
 
         view.update_count(20);
         assert_eq!(view.selected_index(), Some(2));
+    }
+
+    #[test]
+    fn test_visual_mode_enter_exit() {
+        let mut view = TransactionsView::new(10);
+        assert!(!view.is_visual_mode());
+
+        view.enter_visual_mode();
+        assert!(view.is_visual_mode());
+
+        view.exit_visual_mode();
+        assert!(!view.is_visual_mode());
+    }
+
+    #[test]
+    fn test_visual_mode_selected_range() {
+        let mut view = TransactionsView::new(10);
+
+        assert_eq!(view.selected_range(), Some((0, 0)));
+
+        view.enter_visual_mode();
+        assert_eq!(view.selected_range(), Some((0, 0)));
+
+        view.navigate_down();
+        view.navigate_down();
+        assert_eq!(view.selected_range(), Some((0, 2)));
+
+        view.exit_visual_mode();
+        assert_eq!(view.selected_range(), Some((2, 2)));
+    }
+
+    #[test]
+    fn test_visual_mode_anchor_below_cursor() {
+        let mut view = TransactionsView::new(10);
+        view.navigate_down();
+        view.navigate_down();
+        view.navigate_down();
+        view.enter_visual_mode();
+
+        view.navigate_up();
+        view.navigate_up();
+        assert_eq!(view.selected_range(), Some((1, 3)));
+    }
+
+    #[test]
+    fn test_update_count_exits_visual_mode() {
+        let mut view = TransactionsView::new(10);
+        view.enter_visual_mode();
+        assert!(view.is_visual_mode());
+
+        view.update_count(5);
+        assert!(!view.is_visual_mode());
+    }
+
+    #[test]
+    fn test_visual_mode_empty_list() {
+        let mut view = TransactionsView::new(0);
+        view.enter_visual_mode();
+        assert!(!view.is_visual_mode());
+        assert_eq!(view.selected_range(), None);
     }
 }
