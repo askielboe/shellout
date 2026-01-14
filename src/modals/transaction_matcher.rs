@@ -109,32 +109,20 @@ impl Modal for TransactionMatcherModal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{key, test_state};
+    use crate::test_utils::{key, test_state, TestTransaction};
     use rust_decimal_macros::dec;
 
-    fn make_transaction(id: &str, desc: &str, amount: Decimal) -> Transaction {
-        Transaction {
-            id: id.into(),
-            account_name: "Test".into(),
-            date: "2025-01-15".into(),
-            description: desc.into(),
-            category_name: String::new(),
-            user_category: None,
-            amount,
-            balance: Decimal::ZERO,
-            currency: "DKK".into(),
-            cleared: false,
-            reconciled: false,
-            next_month: false,
-        }
+    fn tx(id: &str, desc: &str, amount: Decimal) -> Transaction {
+        TestTransaction::new()
+            .id(id)
+            .description(desc)
+            .amount(amount)
+            .build()
     }
 
     #[test]
     fn test_new_with_candidates() {
-        let candidates = vec![
-            make_transaction("1", "Test 1", dec!(-100)),
-            make_transaction("2", "Test 2", dec!(-200)),
-        ];
+        let candidates = vec![tx("1", "Test 1", dec!(-100)), tx("2", "Test 2", dec!(-200))];
         let modal = TransactionMatcherModal::new("sched_1".into(), candidates);
 
         assert_eq!(modal.schedule_id, "sched_1");
@@ -159,9 +147,9 @@ mod tests {
     #[test]
     fn test_navigation_down() {
         let candidates = vec![
-            make_transaction("1", "Test 1", dec!(-100)),
-            make_transaction("2", "Test 2", dec!(-200)),
-            make_transaction("3", "Test 3", dec!(-300)),
+            tx("1", "Test 1", dec!(-100)),
+            tx("2", "Test 2", dec!(-200)),
+            tx("3", "Test 3", dec!(-300)),
         ];
         let mut modal = TransactionMatcherModal::new("sched_1".into(), candidates);
 
@@ -177,10 +165,7 @@ mod tests {
 
     #[test]
     fn test_navigation_up() {
-        let candidates = vec![
-            make_transaction("1", "Test 1", dec!(-100)),
-            make_transaction("2", "Test 2", dec!(-200)),
-        ];
+        let candidates = vec![tx("1", "Test 1", dec!(-100)), tx("2", "Test 2", dec!(-200))];
         let mut modal = TransactionMatcherModal::new("sched_1".into(), candidates);
         modal.list_state.select(Some(1));
 
@@ -193,9 +178,7 @@ mod tests {
 
     #[test]
     fn test_enter_matches_transaction() {
-        let candidates = vec![
-            make_transaction("tx_123", "Test", dec!(-100)),
-        ];
+        let candidates = vec![tx("tx_123", "Test", dec!(-100))];
         let mut modal = TransactionMatcherModal::new("sched_456".into(), candidates);
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -217,7 +200,7 @@ mod tests {
 
     #[test]
     fn test_enter_with_no_selection() {
-        let candidates = vec![make_transaction("1", "Test", dec!(-100))];
+        let candidates = vec![tx("1", "Test", dec!(-100))];
         let mut modal = TransactionMatcherModal::new("sched_1".into(), candidates);
         modal.list_state.select(None);
 

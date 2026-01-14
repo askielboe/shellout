@@ -247,24 +247,16 @@ impl Modal for CategoryPickerModal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{key, test_state};
+    use crate::test_utils::{key, test_state, TestTransaction};
     use rust_decimal_macros::dec;
 
-    fn make_tx(desc: &str, category: &str) -> Transaction {
-        Transaction {
-            id: "1".into(),
-            account_name: "Checking".into(),
-            date: "2024-01-15".into(),
-            description: desc.into(),
-            category_name: category.into(),
-            user_category: None,
-            amount: dec!(-100),
-            balance: dec!(0),
-            currency: "DKK".into(),
-            cleared: false,
-            reconciled: false,
-            next_month: false,
-        }
+    fn tx(desc: &str, category: &str) -> Transaction {
+        TestTransaction::new()
+            .description(desc)
+            .category(category)
+            .account("Checking")
+            .amount(dec!(-100))
+            .build()
     }
 
     #[test]
@@ -388,8 +380,8 @@ mod tests {
 
     #[test]
     fn test_suggestion_shows_as_placeholder() {
-        let current = make_tx("Netto", "");
-        let history = vec![make_tx("Netto", "Groceries")];
+        let current = tx("Netto", "");
+        let history = vec![tx("Netto", "Groceries")];
 
         let modal = CategoryPickerModal::new(vec!["Groceries".into()], Some(&current), &history);
 
@@ -398,8 +390,8 @@ mod tests {
 
     #[test]
     fn test_enter_accepts_suggestion() {
-        let current = make_tx("Netto", "");
-        let history = vec![make_tx("Netto", "Groceries")];
+        let current = tx("Netto", "");
+        let history = vec![tx("Netto", "Groceries")];
 
         let mut modal =
             CategoryPickerModal::new(vec!["Groceries".into()], Some(&current), &history);
@@ -413,10 +405,10 @@ mod tests {
 
     #[test]
     fn test_suggestion_ordered_first() {
-        let current = make_tx("Netto", "");
+        let current = tx("Netto", "");
         let history = vec![
-            make_tx("Netto", "Groceries"),
-            make_tx("Shell", "Transport"),
+            tx("Netto", "Groceries"),
+            tx("Shell", "Transport"),
         ];
 
         let modal = CategoryPickerModal::new(
@@ -430,8 +422,8 @@ mod tests {
 
     #[test]
     fn test_typing_clears_placeholder() {
-        let current = make_tx("Netto", "");
-        let history = vec![make_tx("Netto", "Groceries")];
+        let current = tx("Netto", "");
+        let history = vec![tx("Netto", "Groceries")];
 
         let mut modal =
             CategoryPickerModal::new(vec!["Groceries".into()], Some(&current), &history);
@@ -442,10 +434,10 @@ mod tests {
 
     #[test]
     fn test_search_reranks_suggestions() {
-        let current = make_tx("Store", "");
+        let current = tx("Store", "");
         let history = vec![
-            make_tx("Store", "Groceries"),
-            make_tx("Gas", "Transport"),
+            tx("Store", "Groceries"),
+            tx("Gas", "Transport"),
         ];
 
         let mut modal = CategoryPickerModal::new(

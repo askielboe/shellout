@@ -192,23 +192,18 @@ impl Modal for TransactionSearchModal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_utils::TestTransaction;
     use rust_decimal::Decimal;
 
-    fn make_transaction(id: &str, desc: &str, category: Option<&str>) -> Transaction {
-        Transaction {
-            id: id.to_string(),
-            account_name: "Test".to_string(),
-            date: "2024-01-15".to_string(),
-            description: desc.to_string(),
-            category_name: category.unwrap_or("").to_string(),
-            user_category: None,
-            amount: Decimal::new(-1000, 2),
-            balance: Decimal::ZERO,
-            currency: "DKK".to_string(),
-            cleared: false,
-            reconciled: false,
-            next_month: false,
+    fn tx(id: &str, desc: &str, category: Option<&str>) -> Transaction {
+        let mut b = TestTransaction::new()
+            .id(id)
+            .description(desc)
+            .amount(Decimal::new(-1000, 2));
+        if let Some(cat) = category {
+            b = b.category(cat);
         }
+        b.build()
     }
 
     #[test]
@@ -221,8 +216,8 @@ mod tests {
     #[test]
     fn test_new_with_transactions() {
         let txns = vec![
-            (0, make_transaction("1", "Groceries", Some("Food"))),
-            (1, make_transaction("2", "Gas Station", Some("Transport"))),
+            (0, tx("1", "Groceries", Some("Food"))),
+            (1, tx("2", "Gas Station", Some("Transport"))),
         ];
         let modal = TransactionSearchModal::new(txns);
         assert_eq!(modal.filtered.len(), 2);
@@ -232,9 +227,9 @@ mod tests {
     #[test]
     fn test_filter_by_description() {
         let txns = vec![
-            (0, make_transaction("1", "Groceries", Some("Food"))),
-            (1, make_transaction("2", "Gas Station", Some("Transport"))),
-            (2, make_transaction("3", "Grocery Store", Some("Food"))),
+            (0, tx("1", "Groceries", Some("Food"))),
+            (1, tx("2", "Gas Station", Some("Transport"))),
+            (2, tx("3", "Grocery Store", Some("Food"))),
         ];
         let mut modal = TransactionSearchModal::new(txns);
         modal.input.text = "groc".to_string();
@@ -247,8 +242,8 @@ mod tests {
     #[test]
     fn test_filter_by_category() {
         let txns = vec![
-            (0, make_transaction("1", "Groceries", Some("Food"))),
-            (1, make_transaction("2", "Gas Station", Some("Transport"))),
+            (0, tx("1", "Groceries", Some("Food"))),
+            (1, tx("2", "Gas Station", Some("Transport"))),
         ];
         let mut modal = TransactionSearchModal::new(txns);
         modal.input.text = "trans".to_string();
@@ -260,9 +255,9 @@ mod tests {
     #[test]
     fn test_navigation() {
         let txns = vec![
-            (0, make_transaction("1", "A", None)),
-            (1, make_transaction("2", "B", None)),
-            (2, make_transaction("3", "C", None)),
+            (0, tx("1", "A", None)),
+            (1, tx("2", "B", None)),
+            (2, tx("3", "C", None)),
         ];
         let mut modal = TransactionSearchModal::new(txns);
         assert_eq!(modal.list_state.selected(), Some(0));
@@ -279,8 +274,8 @@ mod tests {
     #[test]
     fn test_selected_returns_original_index() {
         let txns = vec![
-            (5, make_transaction("1", "A", None)),
-            (10, make_transaction("2", "B", None)),
+            (5, tx("1", "A", None)),
+            (10, tx("2", "B", None)),
         ];
         let mut modal = TransactionSearchModal::new(txns);
         assert_eq!(modal.selected_filtered_index(), Some(5));
@@ -290,7 +285,7 @@ mod tests {
 
     #[test]
     fn test_enter_returns_jump_action() {
-        let txns = vec![(7, make_transaction("1", "Test", None))];
+        let txns = vec![(7, tx("1", "Test", None))];
         let mut modal = TransactionSearchModal::new(txns);
         let result = modal.handle_key(
             KeyEvent::from(KeyCode::Enter),

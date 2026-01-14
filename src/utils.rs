@@ -119,6 +119,7 @@ pub fn calculate_category_stats(transactions: &[Transaction], category: &str, ar
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_utils::TestTransaction;
     use rust_decimal_macros::dec;
 
     #[test]
@@ -250,29 +251,22 @@ mod tests {
         assert_eq!(last_n_average(&[], 5), Decimal::ZERO);
     }
 
-    fn make_transaction(date: &str, category: &str, amount: Decimal, account: &str) -> Transaction {
-        Transaction {
-            id: format!("{}-{}-{}", date, category, amount),
-            account_name: account.to_string(),
-            date: date.to_string(),
-            description: "Test".to_string(),
-            category_name: category.to_string(),
-            user_category: None,
-            amount,
-            balance: Decimal::ZERO,
-            currency: "DKK".to_string(),
-            cleared: false,
-            reconciled: false,
-            next_month: false,
-        }
+    fn tx(date: &str, category: &str, amount: Decimal, account: &str) -> Transaction {
+        TestTransaction::new()
+            .id(format!("{}-{}-{}", date, category, amount))
+            .date(date)
+            .category(category)
+            .amount(amount)
+            .account(account)
+            .build()
     }
 
     #[test]
     fn test_category_stats_spending_dominant() {
         let transactions = vec![
-            make_transaction("2024-01-15", "Groceries", dec!(-100), "Bank"),
-            make_transaction("2024-02-15", "Groceries", dec!(-200), "Bank"),
-            make_transaction("2024-03-15", "Groceries", dec!(-150), "Bank"),
+            tx("2024-01-15", "Groceries", dec!(-100), "Bank"),
+            tx("2024-02-15", "Groceries", dec!(-200), "Bank"),
+            tx("2024-03-15", "Groceries", dec!(-150), "Bank"),
         ];
         let stats = calculate_category_stats(&transactions, "Groceries", &[]);
         assert_eq!(stats.avg_all_time, dec!(150));
@@ -282,9 +276,9 @@ mod tests {
     #[test]
     fn test_category_stats_income_dominant() {
         let transactions = vec![
-            make_transaction("2024-01-15", "Løn", dec!(30000), "Bank"),
-            make_transaction("2024-02-15", "Løn", dec!(30000), "Bank"),
-            make_transaction("2024-03-15", "Løn", dec!(33000), "Bank"),
+            tx("2024-01-15", "Løn", dec!(30000), "Bank"),
+            tx("2024-02-15", "Løn", dec!(30000), "Bank"),
+            tx("2024-03-15", "Løn", dec!(33000), "Bank"),
         ];
         let stats = calculate_category_stats(&transactions, "Løn", &[]);
         assert_eq!(stats.avg_all_time, dec!(31000));
@@ -294,8 +288,8 @@ mod tests {
     #[test]
     fn test_category_stats_excludes_archived_accounts() {
         let transactions = vec![
-            make_transaction("2024-01-15", "Løn", dec!(30000), "Bank"),
-            make_transaction("2024-02-15", "Løn", dec!(30000), "Archived"),
+            tx("2024-01-15", "Løn", dec!(30000), "Bank"),
+            tx("2024-02-15", "Løn", dec!(30000), "Archived"),
         ];
         let archived = vec!["Archived".to_string()];
         let stats = calculate_category_stats(&transactions, "Løn", &archived);
@@ -314,8 +308,8 @@ mod tests {
     #[test]
     fn test_category_stats_equal_income_and_spending() {
         let transactions = vec![
-            make_transaction("2024-01-15", "Transfer", dec!(1000), "Bank"),
-            make_transaction("2024-01-20", "Transfer", dec!(-1000), "Bank"),
+            tx("2024-01-15", "Transfer", dec!(1000), "Bank"),
+            tx("2024-01-20", "Transfer", dec!(-1000), "Bank"),
         ];
         let stats = calculate_category_stats(&transactions, "Transfer", &[]);
         assert_eq!(stats.avg_all_time, dec!(1000));

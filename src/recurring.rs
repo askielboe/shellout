@@ -454,31 +454,25 @@ impl RecurringSuggestion {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_utils::TestTransaction;
     use rust_decimal_macros::dec;
 
-    fn make_transaction(id: &str, date: &str, description: &str, amount: Decimal) -> Transaction {
-        Transaction {
-            id: id.to_string(),
-            account_name: "Test".to_string(),
-            date: date.to_string(),
-            description: description.to_string(),
-            category_name: "Subscriptions".to_string(),
-            user_category: None,
-            amount,
-            balance: Decimal::ZERO,
-            currency: "DKK".to_string(),
-            cleared: false,
-            reconciled: false,
-            next_month: false,
-        }
+    fn tx(id: &str, date: &str, description: &str, amount: Decimal) -> Transaction {
+        TestTransaction::new()
+            .id(id)
+            .date(date)
+            .description(description)
+            .amount(amount)
+            .category("Subscriptions")
+            .build()
     }
 
     #[test]
     fn test_detect_monthly_pattern() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "Netflix", dec!(-99)),
-            make_transaction("2", "2025-11-15", "Netflix", dec!(-99)),
-            make_transaction("3", "2025-12-15", "Netflix", dec!(-99)),
+            tx("1", "2025-10-15", "Netflix", dec!(-99)),
+            tx("2", "2025-11-15", "Netflix", dec!(-99)),
+            tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -492,10 +486,10 @@ mod tests {
     #[test]
     fn test_detect_weekly_pattern() {
         let txns = vec![
-            make_transaction("1", "2025-12-01", "Weekly Sub", dec!(-50)),
-            make_transaction("2", "2025-12-08", "Weekly Sub", dec!(-50)),
-            make_transaction("3", "2025-12-15", "Weekly Sub", dec!(-50)),
-            make_transaction("4", "2025-12-22", "Weekly Sub", dec!(-50)),
+            tx("1", "2025-12-01", "Weekly Sub", dec!(-50)),
+            tx("2", "2025-12-08", "Weekly Sub", dec!(-50)),
+            tx("3", "2025-12-15", "Weekly Sub", dec!(-50)),
+            tx("4", "2025-12-22", "Weekly Sub", dec!(-50)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -508,8 +502,8 @@ mod tests {
     #[test]
     fn test_minimum_occurrences() {
         let txns = vec![
-            make_transaction("1", "2025-11-15", "TwoTimer", dec!(-99)),
-            make_transaction("2", "2025-12-15", "TwoTimer", dec!(-99)),
+            tx("1", "2025-11-15", "TwoTimer", dec!(-99)),
+            tx("2", "2025-12-15", "TwoTimer", dec!(-99)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -521,9 +515,9 @@ mod tests {
     #[test]
     fn test_excludes_matched_transactions() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "Netflix", dec!(-99)),
-            make_transaction("2", "2025-11-15", "Netflix", dec!(-99)),
-            make_transaction("3", "2025-12-15", "Netflix", dec!(-99)),
+            tx("1", "2025-10-15", "Netflix", dec!(-99)),
+            tx("2", "2025-11-15", "Netflix", dec!(-99)),
+            tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
         let matched: HashSet<String> = vec!["1".to_string()].into_iter().collect();
@@ -536,9 +530,9 @@ mod tests {
     #[test]
     fn test_excludes_existing_schedules() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "Netflix", dec!(-99)),
-            make_transaction("2", "2025-11-15", "Netflix", dec!(-99)),
-            make_transaction("3", "2025-12-15", "Netflix", dec!(-99)),
+            tx("1", "2025-10-15", "Netflix", dec!(-99)),
+            tx("2", "2025-11-15", "Netflix", dec!(-99)),
+            tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
         let schedules = vec![ScheduledTransaction {
@@ -561,9 +555,9 @@ mod tests {
     #[test]
     fn test_excludes_ignored_suggestions() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "Netflix", dec!(-99)),
-            make_transaction("2", "2025-11-15", "Netflix", dec!(-99)),
-            make_transaction("3", "2025-12-15", "Netflix", dec!(-99)),
+            tx("1", "2025-10-15", "Netflix", dec!(-99)),
+            tx("2", "2025-11-15", "Netflix", dec!(-99)),
+            tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
         let ignored: HashSet<String> = vec![generate_suggestion_id("Netflix", &IntervalPattern::Monthly)]
@@ -579,9 +573,9 @@ mod tests {
     #[test]
     fn test_amount_variance_calculation() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "Variable", dec!(-100)),
-            make_transaction("2", "2025-11-15", "Variable", dec!(-105)),
-            make_transaction("3", "2025-12-15", "Variable", dec!(-95)),
+            tx("1", "2025-10-15", "Variable", dec!(-100)),
+            tx("2", "2025-11-15", "Variable", dec!(-105)),
+            tx("3", "2025-12-15", "Variable", dec!(-95)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -595,12 +589,12 @@ mod tests {
     #[test]
     fn test_confidence_sorting() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "Regular", dec!(-100)),
-            make_transaction("2", "2025-11-15", "Regular", dec!(-100)),
-            make_transaction("3", "2025-12-15", "Regular", dec!(-100)),
-            make_transaction("4", "2025-10-01", "Irregular", dec!(-50)),
-            make_transaction("5", "2025-11-05", "Irregular", dec!(-55)),
-            make_transaction("6", "2025-12-10", "Irregular", dec!(-45)),
+            tx("1", "2025-10-15", "Regular", dec!(-100)),
+            tx("2", "2025-11-15", "Regular", dec!(-100)),
+            tx("3", "2025-12-15", "Regular", dec!(-100)),
+            tx("4", "2025-10-01", "Irregular", dec!(-50)),
+            tx("5", "2025-11-05", "Irregular", dec!(-55)),
+            tx("6", "2025-12-10", "Irregular", dec!(-45)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -697,9 +691,9 @@ mod tests {
     #[test]
     fn test_fuzzy_payee_grouping() {
         let txns = vec![
-            make_transaction("1", "2025-10-15", "NETTO", dec!(-100)),
-            make_transaction("2", "2025-11-15", "NETTO", dec!(-100)),
-            make_transaction("3", "2025-12-15", "NETTO", dec!(-100)),
+            tx("1", "2025-10-15", "NETTO", dec!(-100)),
+            tx("2", "2025-11-15", "NETTO", dec!(-100)),
+            tx("3", "2025-12-15", "NETTO", dec!(-100)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -712,10 +706,10 @@ mod tests {
     #[test]
     fn test_detect_biweekly_pattern() {
         let txns = vec![
-            make_transaction("1", "2025-11-01", "Biweekly Payment", dec!(-200)),
-            make_transaction("2", "2025-11-15", "Biweekly Payment", dec!(-200)),
-            make_transaction("3", "2025-11-29", "Biweekly Payment", dec!(-200)),
-            make_transaction("4", "2025-12-13", "Biweekly Payment", dec!(-200)),
+            tx("1", "2025-11-01", "Biweekly Payment", dec!(-200)),
+            tx("2", "2025-11-15", "Biweekly Payment", dec!(-200)),
+            tx("3", "2025-11-29", "Biweekly Payment", dec!(-200)),
+            tx("4", "2025-12-13", "Biweekly Payment", dec!(-200)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -728,10 +722,10 @@ mod tests {
     #[test]
     fn test_detect_quarterly_pattern() {
         let txns = vec![
-            make_transaction("1", "2025-01-15", "Quarterly Bill", dec!(-500)),
-            make_transaction("2", "2025-04-15", "Quarterly Bill", dec!(-500)),
-            make_transaction("3", "2025-07-15", "Quarterly Bill", dec!(-500)),
-            make_transaction("4", "2025-10-15", "Quarterly Bill", dec!(-500)),
+            tx("1", "2025-01-15", "Quarterly Bill", dec!(-500)),
+            tx("2", "2025-04-15", "Quarterly Bill", dec!(-500)),
+            tx("3", "2025-07-15", "Quarterly Bill", dec!(-500)),
+            tx("4", "2025-10-15", "Quarterly Bill", dec!(-500)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -755,10 +749,10 @@ mod tests {
     #[test]
     fn test_weekly_recurrence_detected() {
         let txns = vec![
-            make_transaction("1", "2025-12-01", "Weekly", dec!(-50)),
-            make_transaction("2", "2025-12-08", "Weekly", dec!(-50)),
-            make_transaction("3", "2025-12-15", "Weekly", dec!(-50)),
-            make_transaction("4", "2025-12-22", "Weekly", dec!(-50)),
+            tx("1", "2025-12-01", "Weekly", dec!(-50)),
+            tx("2", "2025-12-08", "Weekly", dec!(-50)),
+            tx("3", "2025-12-15", "Weekly", dec!(-50)),
+            tx("4", "2025-12-22", "Weekly", dec!(-50)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
@@ -783,9 +777,9 @@ mod tests {
     #[test]
     fn test_excludes_old_transactions() {
         let txns = vec![
-            make_transaction("1", "2020-01-15", "Old Payment", dec!(-100)),
-            make_transaction("2", "2020-02-15", "Old Payment", dec!(-100)),
-            make_transaction("3", "2020-03-15", "Old Payment", dec!(-100)),
+            tx("1", "2020-01-15", "Old Payment", dec!(-100)),
+            tx("2", "2020-02-15", "Old Payment", dec!(-100)),
+            tx("3", "2020-03-15", "Old Payment", dec!(-100)),
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());

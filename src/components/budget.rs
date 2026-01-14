@@ -1135,23 +1135,16 @@ fn calculate_category_sums(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_utils::TestTransaction;
     use rust_decimal_macros::dec;
 
-    fn create_test_transaction(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction {
-        Transaction {
-            id: "test".to_string(),
-            account_name: account.to_string(),
-            date: date.to_string(),
-            description: "test".to_string(),
-            category_name: category.to_string(),
-            user_category: None,
-            amount,
-            balance: Decimal::ZERO,
-            currency: "DKK".to_string(),
-            cleared: false,
-            reconciled: false,
-            next_month: false,
-        }
+    fn tx(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction {
+        TestTransaction::new()
+            .account(account)
+            .date(date)
+            .category(category)
+            .amount(amount)
+            .build()
     }
 
     #[test]
@@ -1262,20 +1255,20 @@ mod tests {
 
     #[test]
     fn test_effective_month_without_next_month_flag() {
-        let t = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(1000));
+        let t = tx("Checking", "2025-01-31", "Salary", dec!(1000));
         assert_eq!(t.effective_month(), "2025-01");
     }
 
     #[test]
     fn test_effective_month_with_next_month_flag() {
-        let mut t = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(1000));
+        let mut t = tx("Checking", "2025-01-31", "Salary", dec!(1000));
         t.next_month = true;
         assert_eq!(t.effective_month(), "2025-02");
     }
 
     #[test]
     fn test_effective_month_year_rollover() {
-        let mut t = create_test_transaction("Checking", "2025-12-31", "Salary", dec!(1000));
+        let mut t = tx("Checking", "2025-12-31", "Salary", dec!(1000));
         t.next_month = true;
         assert_eq!(t.effective_month(), "2026-01");
     }
@@ -1283,9 +1276,9 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_income_and_spending() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-01-16", "Food", dec!(-30)),
-            create_test_transaction("Checking", "2025-01-17", "Salary", dec!(1000)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-16", "Food", dec!(-30)),
+            tx("Checking", "2025-01-17", "Salary", dec!(1000)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -1304,8 +1297,8 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_excludes_archived() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Archived", "2025-01-16", "Food", dec!(-30)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Archived", "2025-01-16", "Food", dec!(-30)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &vec!["Archived".to_string()], &[]);
@@ -1318,8 +1311,8 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_filters_by_month() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -1330,9 +1323,9 @@ mod tests {
 
     #[test]
     fn test_calculate_category_sums_respects_next_month_flag() {
-        let mut salary = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(5000));
+        let mut salary = tx("Checking", "2025-01-31", "Salary", dec!(5000));
         salary.next_month = true;
-        let expense = create_test_transaction("Checking", "2025-02-01", "Food", dec!(-100));
+        let expense = tx("Checking", "2025-02-01", "Food", dec!(-100));
         let transactions = vec![salary, expense];
 
         let jan_sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -1345,9 +1338,9 @@ mod tests {
 
     #[test]
     fn test_calculate_month_stats_respects_next_month_flag() {
-        let mut salary = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(5000));
+        let mut salary = tx("Checking", "2025-01-31", "Salary", dec!(5000));
         salary.next_month = true;
-        let expense = create_test_transaction("Checking", "2025-02-01", "Food", dec!(-100));
+        let expense = tx("Checking", "2025-02-01", "Food", dec!(-100));
         let transactions = vec![salary, expense];
         let allowances = HashMap::new();
 
@@ -1363,9 +1356,9 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_sorting() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-50)),
-            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-200)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-16", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-17", "Entertainment", dec!(-200)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -1378,8 +1371,8 @@ mod tests {
     #[test]
     fn test_budget_view_initialization() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
         let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1394,9 +1387,9 @@ mod tests {
     #[test]
     fn test_budget_view_month_navigation() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
-            create_test_transaction("Checking", "2025-03-15", "Food", dec!(-20)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-02-15", "Food", dec!(-30)),
+            tx("Checking", "2025-03-15", "Food", dec!(-20)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1419,8 +1412,8 @@ mod tests {
     #[test]
     fn test_go_to_current_month() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1438,9 +1431,9 @@ mod tests {
     #[test]
     fn test_go_to_month() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
-            create_test_transaction("Checking", "2025-03-15", "Food", dec!(-40)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-02-15", "Food", dec!(-30)),
+            tx("Checking", "2025-03-15", "Food", dec!(-40)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1454,7 +1447,7 @@ mod tests {
     #[test]
     fn test_go_to_month_nonexistent() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1503,9 +1496,9 @@ mod tests {
     #[test]
     fn test_budget_view_category_navigation() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-30)),
-            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-20)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-16", "Transport", dec!(-30)),
+            tx("Checking", "2025-01-17", "Entertainment", dec!(-20)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1534,7 +1527,7 @@ mod tests {
     #[test]
     fn test_budget_view_page_down() {
         let transactions: Vec<Transaction> = (0..20)
-            .map(|i| create_test_transaction("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
+            .map(|i| tx("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
             .collect();
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1554,7 +1547,7 @@ mod tests {
     #[test]
     fn test_budget_view_page_up() {
         let transactions: Vec<Transaction> = (0..20)
-            .map(|i| create_test_transaction("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
+            .map(|i| tx("Checking", "2025-01-15", &format!("Cat{}", i), dec!(-10)))
             .collect();
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -1592,8 +1585,8 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_shows_all_categories() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
-            create_test_transaction("Checking", "2025-02-15", "Transport", dec!(-30)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-02-15", "Transport", dec!(-30)),
         ];
 
         let sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
@@ -1609,9 +1602,9 @@ mod tests {
     #[test]
     fn test_calculate_category_sums_respects_custom_order() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-16", "Transport", dec!(-50)),
-            create_test_transaction("Checking", "2025-01-17", "Entertainment", dec!(-200)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-16", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-17", "Entertainment", dec!(-200)),
         ];
 
         let order = vec!["Transport".to_string(), "Food".to_string()];
@@ -2001,7 +1994,7 @@ mod tests {
     #[test]
     fn test_update_targets() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -2025,7 +2018,7 @@ mod tests {
     #[test]
     fn test_update_targets_recalculates_to_assign() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
@@ -2051,7 +2044,7 @@ mod tests {
     #[test]
     fn test_toggle_ignored_adds_category() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
@@ -2064,7 +2057,7 @@ mod tests {
     #[test]
     fn test_toggle_ignored_removes_category() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec!["Food".to_string()], vec![], vec![], vec![]);
 
@@ -2077,9 +2070,9 @@ mod tests {
     #[test]
     fn test_ignored_categories_excluded_from_stats() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Salary", dec!(5000)),
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Ignored Income", dec!(1000)),
+            tx("Checking", "2025-01-15", "Salary", dec!(5000)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Ignored Income", dec!(1000)),
         ];
         let mut allowances = HashMap::new();
         allowances.insert("Food".to_string(), dec!(200));
@@ -2097,8 +2090,8 @@ mod tests {
     #[test]
     fn test_total_to_assign_sums_categories() {
         let transactions = vec![
-            create_test_transaction("Checking", "2026-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2026-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2026-01-15", "Food", dec!(-100)),
+            tx("Checking", "2026-01-15", "Transport", dec!(-50)),
         ];
 
         let targets = vec![
@@ -2128,8 +2121,8 @@ mod tests {
     #[test]
     fn test_total_to_assign_excludes_ignored() {
         let transactions = vec![
-            create_test_transaction("Checking", "2026-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2026-01-15", "Ignored", dec!(-50)),
+            tx("Checking", "2026-01-15", "Food", dec!(-100)),
+            tx("Checking", "2026-01-15", "Ignored", dec!(-50)),
         ];
 
         let targets = vec![
@@ -2168,8 +2161,8 @@ mod tests {
     #[test]
     fn test_ignored_categories_appear_under_header() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let ignored = vec!["Food".to_string()];
         let items = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &[], &[], &[]);
@@ -2205,7 +2198,7 @@ mod tests {
 
     #[test]
     fn test_add_category_inserts_at_selection() {
-        let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let transactions = vec![tx("Checking", "2025-01-01", "Existing", dec!(-100))];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.table_state.select(Some(0));
@@ -2216,7 +2209,7 @@ mod tests {
 
     #[test]
     fn test_add_category_skips_duplicate() {
-        let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let transactions = vec![tx("Checking", "2025-01-01", "Existing", dec!(-100))];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.add_category("Existing".into(), &transactions, &[]);
@@ -2230,7 +2223,7 @@ mod tests {
 
     #[test]
     fn test_add_header_vs_add_category() {
-        let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let transactions = vec![tx("Checking", "2025-01-01", "Existing", dec!(-100))];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
         budget.add_header("MyHeader".into(), &transactions, &[]);
@@ -2243,7 +2236,7 @@ mod tests {
     #[test]
     fn test_auto_generated_headers_not_saved_to_category_order() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-01", "Food", dec!(-100)),
+            tx("Checking", "2025-01-01", "Food", dec!(-100)),
         ];
         let category_order = vec!["=Hidden".to_string(), "=Ignored".to_string(), "Food".to_string()];
         let hidden = vec!["Food".to_string()];
@@ -2261,7 +2254,7 @@ mod tests {
     #[test]
     fn test_toggle_fold_adds_header() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
 
@@ -2274,7 +2267,7 @@ mod tests {
     #[test]
     fn test_toggle_fold_removes_header() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec!["MyHeader".to_string()], vec![], vec![]);
 
@@ -2287,8 +2280,8 @@ mod tests {
     #[test]
     fn test_folded_header_hides_categories() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let category_order = vec![
             "=Expenses".to_string(),
@@ -2307,8 +2300,8 @@ mod tests {
     #[test]
     fn test_unfolded_header_shows_categories() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let category_order = vec![
             "=Expenses".to_string(),
@@ -2327,7 +2320,7 @@ mod tests {
     #[test]
     fn test_delete_header_cleans_up_folded_state() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
         let category_order = vec!["=Expenses".to_string(), "Food".to_string()];
         let folded = vec!["Expenses".to_string()];
@@ -2344,8 +2337,8 @@ mod tests {
     #[test]
     fn test_toggle_fold_updates_items() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let category_order = vec![
             "=Expenses".to_string(),
@@ -2373,8 +2366,8 @@ mod tests {
     #[test]
     fn test_categories_not_in_order_respect_fold() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let category_order = vec![
             "=Expenses".to_string(),
@@ -2394,8 +2387,8 @@ mod tests {
     #[test]
     fn test_categories_without_header_always_show() {
         let transactions = vec![
-            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
-            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let category_order: Vec<String> = vec![];
         let folded: Vec<String> = vec![];
