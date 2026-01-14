@@ -33,8 +33,12 @@ pub enum Action {
     DeleteSchedule,
     OpenTransactionMatcher,
 
+    OpenTargetEditor,
+
     ApplyCategory(String),
     SetAllowance(String, rust_decimal::Decimal),
+    SetTarget(String, rust_decimal::Decimal, String),
+    DeleteTarget(String),
     SaveSchedule,
     MatchTransaction(String, String),
     StartReconciliation(String),

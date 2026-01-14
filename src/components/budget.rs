@@ -302,6 +302,11 @@ impl BudgetView {
         self.update_items(transactions, archived);
     }
 
+    pub fn update_targets(&mut self, targets: Vec<CategoryTarget>, transactions: &[Transaction], archived: &[String]) {
+        self.targets = targets;
+        self.update_items(transactions, archived);
+    }
+
     pub fn toggle_hidden(&mut self, category: &str, transactions: &[Transaction], archived: &[String]) -> bool {
         let category = category.to_string();
         if let Some(pos) = self.hidden_categories.iter().position(|c| c == &category) {

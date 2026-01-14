@@ -57,8 +57,11 @@ src/
 | `j/k` | Navigate up/down categories |
 | `J/K` | Move category/header up/down in list (persisted) |
 | `h/l` | Navigate left/right between months |
+| `b` | Set monthly allowance for category |
+| `t` | Set savings target for category |
 | `n` | Add new header at current position |
 | `x` | Delete selected header |
+| `Enter` | Show category details panel |
 | `Ctrl+e` | Toggle account panel |
 | `Esc` | Close panel |
 | `q` | Quit |
@@ -90,6 +93,26 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 
+### Allowances
+
+Press `b` on a category to set a monthly allowance (budget). The "Remaining" column shows allowance minus spending. Allowances are month-specific.
+
+### Category Targets
+
+Targets let you save toward a goal over time. Press `t` on a category to set:
+- **Target Amount**: The total amount you want to save (e.g., 1200)
+- **Target Date**: When you want to reach the goal (YYYY-MM format)
+
+The "To Assign" column shows how much you need to assign each month to meet your target. The amount is calculated by dividing the remaining amount by months until the target date.
+
+Color coding:
+- Gray: No scheduled payments or targets
+- Yellow: Partial coverage (not enough assigned)
+- Blue: Scheduled payments covered, but target not met
+- Green: Fully met (both scheduled and target covered)
+
+To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
+
 ## Reconciliation
 
 Reconciliation allows you to verify your transactions match your bank statement:
@@ -107,10 +130,11 @@ Status indicators:
 
 ## Testing
 
-Unit tests cover core business logic (35 tests):
+Unit tests cover core business logic (251 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
 - **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
+- **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 
 Tests do not cover TUI rendering or database operations.

@@ -16,7 +16,7 @@ use crate::db::{load_budget_allowances, load_category_targets, save_category_ord
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal,
-    ReconciliationModal, ScheduleEditorModal, TransactionMatcherModal,
+    ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal,
 };
 use crate::picker::AccountPicker;
 
@@ -47,6 +47,7 @@ pub(crate) enum ActiveModal {
     ScheduleEditor(ScheduleEditorModal),
     TransactionMatcher(TransactionMatcherModal),
     Reconciliation(ReconciliationModal),
+    TargetEditor(TargetEditorModal),
 }
 
 enum DragState {
@@ -189,6 +190,13 @@ impl App {
             if let Some(ref mut budget) = self.budget_view {
                 budget.update_allowances(allowances, &self.all_transactions, &self.archived_account_names);
             }
+        }
+    }
+
+    pub(crate) fn reload_targets(&mut self) {
+        let targets = self.load_targets();
+        if let Some(ref mut budget) = self.budget_view {
+            budget.update_targets(targets, &self.all_transactions, &self.archived_account_names);
         }
     }
 

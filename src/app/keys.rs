@@ -23,6 +23,7 @@ impl App {
             ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Reconciliation(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
         };
@@ -147,6 +148,7 @@ impl App {
             KeyCode::Char('n') => Action::OpenHeaderEditor,
             KeyCode::Char('x') => Action::DeleteHeader,
             KeyCode::Char('b') => Action::OpenAllowanceEditor,
+            KeyCode::Char('t') => Action::OpenTargetEditor,
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Enter => Action::ToggleCategoryPanel,
             _ => Action::Noop,
