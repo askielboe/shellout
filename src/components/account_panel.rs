@@ -190,7 +190,7 @@ impl AccountPanel {
 }
 
 impl super::Component for AccountPanel {
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
             Style::new().fg(Color::Cyan)
         } else {
@@ -255,7 +255,7 @@ impl super::Component for AccountPanel {
             .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
             .highlight_symbol("> ");
 
-        frame.render_stateful_widget(list, area, &mut self.list_state.clone());
+        frame.render_stateful_widget(list, area, &mut self.list_state);
     }
 }
 

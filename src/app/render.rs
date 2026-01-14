@@ -32,7 +32,7 @@ impl App {
     }
 
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
-        if let Some(ref schedule) = self.schedule_view {
+        if let Some(ref mut schedule) = self.schedule_view {
             schedule.render(frame, area, &dummy_state(), self.focus == Focus::Main);
         }
     }

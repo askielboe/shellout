@@ -160,6 +160,7 @@ pub struct BudgetView {
     pub schedules: Vec<ScheduledTransaction>,
     pub targets: Vec<CategoryTarget>,
     pub stats: MonthStats,
+    viewport_height: usize,
 }
 
 impl BudgetView {
@@ -215,6 +216,7 @@ impl BudgetView {
             schedules,
             targets,
             stats,
+            viewport_height: DEFAULT_VIEWPORT,
         }
     }
 
@@ -287,7 +289,7 @@ let month = self.selected_month().to_string();
     }
 
     fn adjust_scroll(&mut self, new_selection: usize) {
-        adjust_table_offset(&mut self.table_state, new_selection);
+        adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
     }
 
     fn order_key_for_item(&self, item: &BudgetItem) -> String {
@@ -439,6 +441,10 @@ let month = self.selected_month().to_string();
             let offset = selected.saturating_sub(half);
             *self.table_state.offset_mut() = offset;
         }
+    }
+
+    pub fn set_viewport_height(&mut self, height: usize) {
+        self.viewport_height = height;
     }
 }
 
@@ -638,7 +644,7 @@ fn build_budget_items(
 }
 
 impl super::Component for BudgetView {
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
             Style::new()
         } else {
@@ -650,6 +656,9 @@ impl super::Component for BudgetView {
             Constraint::Length(1),
             Constraint::Min(0),
         ]).split(area);
+
+        let viewport_height = layout[2].height.saturating_sub(3) as usize;
+        self.set_viewport_height(viewport_height);
 
         let available_width = layout[0].width.saturating_sub(2).saturating_sub(10) as usize;
         let month_width = MONTH_TAB_WIDTH;
@@ -813,7 +822,7 @@ impl super::Component for BudgetView {
             .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
             .block(Block::default().borders(Borders::ALL).border_style(border_style));
 
-        frame.render_stateful_widget(table, layout[2], &mut self.table_state.clone());
+        frame.render_stateful_widget(table, layout[2], &mut self.table_state);
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
@@ -826,7 +835,7 @@ impl super::Component for BudgetView {
             height: layout[2].height.saturating_sub(2),
         };
 
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state.clone());
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
     }
 }
 

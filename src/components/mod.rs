@@ -3,7 +3,7 @@ use ratatui::{layout::Rect, Frame};
 use crate::state::AppState;
 
 pub trait Component {
-    fn render(&self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool);
+    fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool);
 }
 
 pub mod account_panel;

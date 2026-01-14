@@ -83,7 +83,10 @@ impl ScheduleView {
 }
 
 impl super::Component for ScheduleView {
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+        let viewport_height = area.height.saturating_sub(3) as usize;
+        self.nav.set_viewport_height(viewport_height);
+
         let border_style = if focused {
             Style::new()
         } else {
@@ -147,7 +150,7 @@ impl super::Component for ScheduleView {
                     .title_style(Style::new().bold()),
             );
 
-        frame.render_stateful_widget(table, area, &mut self.nav.table_state.clone());
+        frame.render_stateful_widget(table, area, &mut self.nav.table_state);
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
@@ -160,7 +163,7 @@ impl super::Component for ScheduleView {
             height: area.height.saturating_sub(2),
         };
 
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state.clone());
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state);
     }
 }
 

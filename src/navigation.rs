@@ -3,12 +3,12 @@ use ratatui::widgets::{ScrollbarState, TableState};
 pub const SCROLLOFF: usize = 3;
 pub const DEFAULT_VIEWPORT: usize = 20;
 
-pub fn adjust_table_offset(table_state: &mut TableState, new_selection: usize) {
+pub fn adjust_table_offset(table_state: &mut TableState, new_selection: usize, viewport_height: usize) {
     let offset = table_state.offset();
     if new_selection < offset + SCROLLOFF {
         *table_state.offset_mut() = new_selection.saturating_sub(SCROLLOFF);
-    } else if new_selection >= offset + DEFAULT_VIEWPORT - SCROLLOFF {
-        *table_state.offset_mut() = (new_selection + SCROLLOFF + 1).saturating_sub(DEFAULT_VIEWPORT);
+    } else if new_selection >= offset + viewport_height - SCROLLOFF {
+        *table_state.offset_mut() = (new_selection + SCROLLOFF + 1).saturating_sub(viewport_height);
     }
 }
 
@@ -16,6 +16,7 @@ pub struct TableNavigator {
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
     len: usize,
+    viewport_height: usize,
 }
 
 impl TableNavigator {
@@ -28,6 +29,7 @@ impl TableNavigator {
             table_state,
             scroll_state: ScrollbarState::new(len),
             len,
+            viewport_height: DEFAULT_VIEWPORT,
         }
     }
 
@@ -43,7 +45,7 @@ impl TableNavigator {
     }
 
     fn adjust_scroll(&mut self, new_selection: usize) {
-        adjust_table_offset(&mut self.table_state, new_selection);
+        adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
     }
 
     pub fn update_len(&mut self, len: usize) {
@@ -118,7 +120,7 @@ impl TableNavigator {
     pub fn end(&mut self) {
         if self.len > 0 {
             self.select(Some(self.len - 1));
-            *self.table_state.offset_mut() = self.len.saturating_sub(DEFAULT_VIEWPORT);
+            *self.table_state.offset_mut() = self.len.saturating_sub(self.viewport_height);
         }
     }
 
@@ -128,6 +130,10 @@ impl TableNavigator {
             let offset = selected.saturating_sub(half);
             *self.table_state.offset_mut() = offset;
         }
+    }
+
+    pub fn set_viewport_height(&mut self, height: usize) {
+        self.viewport_height = height;
     }
 }
 
@@ -258,7 +264,7 @@ mod tests {
         let mut state = TableState::default();
         state.select(Some(10));
         *state.offset_mut() = 5;
-        adjust_table_offset(&mut state, 10);
+        adjust_table_offset(&mut state, 10, DEFAULT_VIEWPORT);
         assert_eq!(state.offset(), 5);
     }
 
@@ -267,7 +273,7 @@ mod tests {
         let mut state = TableState::default();
         state.select(Some(3));
         *state.offset_mut() = 5;
-        adjust_table_offset(&mut state, 3);
+        adjust_table_offset(&mut state, 3, DEFAULT_VIEWPORT);
         assert_eq!(state.offset(), 0);
     }
 
@@ -276,7 +282,7 @@ mod tests {
         let mut state = TableState::default();
         state.select(Some(20));
         *state.offset_mut() = 0;
-        adjust_table_offset(&mut state, 20);
+        adjust_table_offset(&mut state, 20, DEFAULT_VIEWPORT);
         assert_eq!(state.offset(), 4);
     }
 
