@@ -43,7 +43,7 @@ src/
 | `Ctrl+d/u` | Half-page down/up |
 | `g/G` | Home/End |
 | `z` | Center view on selected row |
-| `/` | Search transactions (fuzzy search by payee/category) |
+| `/` or `-` | Search transactions (fuzzy search by payee/category) |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
 | `h/l` | Focus left/right panels |
