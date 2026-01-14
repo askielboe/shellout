@@ -617,6 +617,7 @@ fn calculate_scheduled_due(schedules: &[ScheduledTransaction], category: &str, m
     schedules
         .iter()
         .filter(|s| s.category == category && s.next_date.starts_with(month))
+        .filter(|s| s.amount < Decimal::ZERO)
         .map(|s| s.amount.abs())
         .sum()
 }
@@ -630,6 +631,7 @@ fn calculate_scheduled_savings_needed(
     let future_schedules: Vec<_> = schedules
         .iter()
         .filter(|s| s.category == category)
+        .filter(|s| s.amount < Decimal::ZERO)
         .filter(|s| {
             let schedule_month = s.next_date.get(0..7).unwrap_or("");
             let months_remaining = months_between(current_month, schedule_month);
@@ -1763,6 +1765,35 @@ mod tests {
     }
 
     #[test]
+    fn test_calculate_scheduled_due_excludes_income() {
+        let schedules = vec![
+            ScheduledTransaction {
+                id: "1".into(),
+                description: "Rent".into(),
+                category: "Housing".into(),
+                amount: dec!(-1000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(1),
+                next_date: "2025-01-01".into(),
+                created_at: "2025-01-01".into(),
+            },
+            ScheduledTransaction {
+                id: "2".into(),
+                description: "Salary".into(),
+                category: "Income".into(),
+                amount: dec!(5000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Monthly(25),
+                next_date: "2025-01-25".into(),
+                created_at: "2025-01-01".into(),
+            },
+        ];
+
+        assert_eq!(calculate_scheduled_due(&schedules, "Housing", "2025-01"), dec!(1000));
+        assert_eq!(calculate_scheduled_due(&schedules, "Income", "2025-01"), dec!(0));
+    }
+
+    #[test]
     fn test_calculate_scheduled_savings_needed_no_future() {
         let schedules = vec![ScheduledTransaction {
             id: "1".into(),
@@ -1856,6 +1887,25 @@ mod tests {
         assert_eq!(
             calculate_scheduled_savings_needed(&schedules, "Travel", "2025-01", dec!(2000)),
             dec!(411.76)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_excludes_income() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Bonus".into(),
+            category: "Income".into(),
+            amount: dec!(10000),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Once,
+            next_date: "2025-12-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Income", "2025-01", dec!(0)),
+            dec!(0)
         );
     }
 
