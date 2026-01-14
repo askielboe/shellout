@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use chrono::Datelike;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
@@ -77,6 +78,41 @@ fn extract_month(date: &str) -> String {
     date.get(0..7).unwrap_or("").to_string()
 }
 
+fn parse_month(m: &str) -> Option<(i32, u32)> {
+    let parts: Vec<&str> = m.split('-').collect();
+    if parts.len() >= 2 {
+        Some((parts[0].parse().ok()?, parts[1].parse().ok()?))
+    } else {
+        None
+    }
+}
+
+fn current_month() -> String {
+    let now = chrono::Local::now();
+    format!("{}-{:02}", now.year(), now.month())
+}
+
+fn generate_future_months(from_month: &str, count: usize) -> Vec<String> {
+    let Some((mut year, mut month)) = parse_month(from_month) else {
+        return vec![];
+    };
+
+    let mut result = Vec::with_capacity(count);
+    for _ in 0..count {
+        month += 1;
+        if month > 12 {
+            month = 1;
+            year += 1;
+        }
+        result.push(format!("{}-{:02}", year, month));
+    }
+    result
+}
+
+pub fn is_future_month(month: &str, current: &str) -> bool {
+    month > current
+}
+
 fn calculate_month_stats(
     transactions: &[Transaction],
     month: &str,
@@ -110,6 +146,7 @@ fn calculate_month_stats(
 
 pub struct BudgetView {
     pub months: Vec<String>,
+    pub current_month: String,
     pub selected_month_idx: usize,
     pub month_scroll_offset: usize,
     pub category_order: Vec<String>,
@@ -133,17 +170,25 @@ impl BudgetView {
         schedules: Vec<ScheduledTransaction>,
         targets: Vec<CategoryTarget>,
     ) -> Self {
+        let cur_month = current_month();
+
         let mut months: Vec<String> = transactions
             .iter()
             .filter(|t| !archived.contains(&t.account_name))
             .map(|t| extract_month(&t.date))
             .collect();
+        months.push(cur_month.clone());
         months.sort();
+        months.dedup();
+
+        let latest_month = months.last().cloned().unwrap_or_else(|| cur_month.clone());
+        let future_months = generate_future_months(&latest_month, 12);
+        months.extend(future_months);
         months.dedup();
         months.reverse();
 
-        let selected_month_idx = 0;
-        let selected_month = months.first().map(|s| s.as_str()).unwrap_or("");
+        let selected_month_idx = months.iter().position(|m| m == &cur_month).unwrap_or(0);
+        let selected_month = months.get(selected_month_idx).map(|s| s.as_str()).unwrap_or("");
         let items = build_budget_items(transactions, selected_month, archived, &category_order, &allowances, &hidden_categories, &schedules, &targets);
 
         let mut table_state = TableState::default();
@@ -156,6 +201,7 @@ impl BudgetView {
 
         Self {
             months,
+            current_month: cur_month,
             selected_month_idx,
             month_scroll_offset: 0,
             category_order,
@@ -377,20 +423,11 @@ fn calculate_scheduled_due(schedules: &[ScheduledTransaction], category: &str, m
         .sum()
 }
 
-fn months_between(from_month: &str, to_month: &str) -> i32 {
-    let parse_month = |m: &str| -> Option<(i32, i32)> {
-        let parts: Vec<&str> = m.split('-').collect();
-        if parts.len() >= 2 {
-            Some((parts[0].parse().ok()?, parts[1].parse().ok()?))
-        } else {
-            None
-        }
-    };
+fn months_between(from: &str, to: &str) -> i32 {
+    let Some((from_year, from_month)) = parse_month(from) else { return 0 };
+    let Some((to_year, to_month)) = parse_month(to) else { return 0 };
 
-    let Some((from_year, from_month)) = parse_month(from_month) else { return 0 };
-    let Some((to_year, to_month)) = parse_month(to_month) else { return 0 };
-
-    (to_year - from_year) * 12 + (to_month - from_month)
+    (to_year - from_year) * 12 + (to_month as i32 - from_month as i32)
 }
 
 fn calculate_target_needed(targets: &[CategoryTarget], category: &str, current_month: &str) -> Decimal {
@@ -607,17 +644,19 @@ impl super::Component for BudgetView {
         }
 
         for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
-            if month == selected_month {
-                spans.push(ratatui::text::Span::styled(
-                    format!(" {} ", month),
+            let is_future = is_future_month(month, &self.current_month);
+            let style = if month == selected_month {
+                if is_future {
+                    Style::new().fg(Color::Magenta).add_modifier(Modifier::REVERSED)
+                } else {
                     Style::new().fg(Color::Cyan).add_modifier(Modifier::REVERSED)
-                ));
+                }
+            } else if is_future {
+                Style::new().fg(Color::Rgb(100, 80, 120))
             } else {
-                spans.push(ratatui::text::Span::styled(
-                    format!(" {} ", month),
-                    Style::new().fg(Color::DarkGray)
-                ));
-            }
+                Style::new().fg(Color::DarkGray)
+            };
+            spans.push(ratatui::text::Span::styled(format!(" {} ", month), style));
         }
 
         if show_right_arrow {
@@ -881,9 +920,10 @@ mod tests {
 
         let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
-        assert_eq!(budget.months, vec!["2025-02", "2025-01"]);
-        assert_eq!(budget.selected_month_idx, 0);
-        assert_eq!(budget.selected_month(), "2025-02");
+        assert!(budget.months.contains(&"2025-01".to_string()));
+        assert!(budget.months.contains(&"2025-02".to_string()));
+        assert!(budget.months.len() > 2);
+        assert_eq!(budget.selected_month(), &budget.current_month);
         assert_eq!(budget.items.len(), 1);
     }
 
@@ -897,19 +937,19 @@ mod tests {
 
         let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
-        assert_eq!(budget.selected_month(), "2025-03");
+        let start_idx = budget.selected_month_idx;
+        let start_month = budget.selected_month().to_string();
 
         budget.next_month(&transactions, &[]);
-        assert_eq!(budget.selected_month(), "2025-02");
-
-        budget.next_month(&transactions, &[]);
-        assert_eq!(budget.selected_month(), "2025-01");
-
-        budget.next_month(&transactions, &[]);
-        assert_eq!(budget.selected_month(), "2025-01");
+        assert_eq!(budget.selected_month_idx, start_idx + 1);
 
         budget.previous_month(&transactions, &[]);
-        assert_eq!(budget.selected_month(), "2025-02");
+        assert_eq!(budget.selected_month(), start_month);
+
+        budget.previous_month(&transactions, &[]);
+        if start_idx > 0 {
+            assert_eq!(budget.selected_month_idx, start_idx - 1);
+        }
     }
 
     #[test]
@@ -947,8 +987,9 @@ mod tests {
     fn test_budget_view_empty_transactions() {
         let budget = BudgetView::new(&[], &[], vec![], HashMap::new(), vec![], vec![], vec![]);
 
-        assert_eq!(budget.months.len(), 0);
-        assert_eq!(budget.selected_month(), "");
+        assert!(budget.months.len() >= 12);
+        assert!(budget.months.contains(&budget.current_month));
+        assert_eq!(budget.selected_month(), &budget.current_month);
         assert_eq!(budget.items.len(), 0);
         assert_eq!(budget.table_state.selected(), None);
     }
@@ -1007,6 +1048,47 @@ mod tests {
     fn test_months_between_invalid() {
         assert_eq!(months_between("invalid", "2025-01"), 0);
         assert_eq!(months_between("2025-01", "invalid"), 0);
+    }
+
+    #[test]
+    fn test_generate_future_months() {
+        let future = generate_future_months("2025-01", 3);
+        assert_eq!(future, vec!["2025-02", "2025-03", "2025-04"]);
+    }
+
+    #[test]
+    fn test_generate_future_months_year_rollover() {
+        let future = generate_future_months("2025-11", 3);
+        assert_eq!(future, vec!["2025-12", "2026-01", "2026-02"]);
+    }
+
+    #[test]
+    fn test_generate_future_months_zero_count() {
+        let future = generate_future_months("2025-01", 0);
+        assert!(future.is_empty());
+    }
+
+    #[test]
+    fn test_generate_future_months_invalid_input() {
+        assert!(generate_future_months("", 3).is_empty());
+        assert!(generate_future_months("invalid", 3).is_empty());
+        assert!(generate_future_months("2025", 3).is_empty());
+    }
+
+    #[test]
+    fn test_parse_month() {
+        assert_eq!(parse_month("2025-01"), Some((2025, 1)));
+        assert_eq!(parse_month("2025-12"), Some((2025, 12)));
+        assert_eq!(parse_month(""), None);
+        assert_eq!(parse_month("invalid"), None);
+        assert_eq!(parse_month("2025"), None);
+    }
+
+    #[test]
+    fn test_is_future_month() {
+        assert!(is_future_month("2025-02", "2025-01"));
+        assert!(!is_future_month("2025-01", "2025-01"));
+        assert!(!is_future_month("2024-12", "2025-01"));
     }
 
     #[test]
