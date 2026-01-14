@@ -832,6 +832,9 @@ fn build_items_from_sums(
 
     for sum in sums {
         if !used_categories.contains(&sum.category) {
+            if current_header_folded {
+                continue;
+            }
             let category = sum.category.clone();
             place_item(BudgetItem::Category(sum), &category, &mut items, &mut ignored_items, &mut hidden_items);
         }
@@ -2155,5 +2158,71 @@ mod tests {
 
         assert_eq!(deleted, Some("Expenses".to_string()));
         assert!(!budget.folded_headers.contains(&"Expenses".to_string()));
+    }
+
+
+    #[test]
+    fn test_toggle_fold_updates_items() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+            "Food".to_string(),
+            "Transport".to_string(),
+        ];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![]);
+        budget.table_state.select(Some(0));
+        
+        assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
+        assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
+        
+        budget.toggle_fold("Expenses", &transactions, &[]);
+        
+        assert!(!budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
+        assert!(!budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
+        
+        budget.toggle_fold("Expenses", &transactions, &[]);
+        
+        assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
+        assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
+    }
+
+
+    #[test]
+    fn test_categories_not_in_order_respect_fold() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+        ];
+        let folded = vec!["Expenses".to_string()];
+
+        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")), 
+            "Food should be hidden when header is folded");
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")),
+            "Transport should be hidden when header is folded");
+    }
+
+
+    #[test]
+    fn test_categories_without_header_always_show() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let category_order: Vec<String> = vec![];
+        let folded: Vec<String> = vec![];
+
+        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
     }
 }
