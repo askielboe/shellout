@@ -223,7 +223,6 @@ impl App {
                         self.all_transactions[idx].user_category = Some(category.clone());
                     }
                 }
-                self.transactions_view.exit_visual_mode();
                 self.active_modal = ActiveModal::None;
             }
             Action::ToggleCleared => self.toggle_cleared_selected()?,
@@ -251,7 +250,6 @@ impl App {
                         }
                     }
                 }
-                self.transactions_view.exit_visual_mode();
             }
             Action::ToggleNextMonth => self.toggle_next_month_selected()?,
             Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
@@ -275,7 +273,6 @@ impl App {
                         self.all_transactions[idx].next_month = new_next_month;
                     }
                 }
-                self.transactions_view.exit_visual_mode();
             }
             Action::ToggleHideCleared => {
                 self.hide_cleared = !self.hide_cleared;
