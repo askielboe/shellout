@@ -214,7 +214,6 @@ mod tests {
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
-            assignment_status: Default::default(),
         }
     }
 

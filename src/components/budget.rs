@@ -20,17 +20,10 @@ const AMOUNT_COLUMN_WIDTH: u16 = 12;
 pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum AssignmentStatus {
+pub enum ToAssignUrgency {
     None,
-    Partial,
-    ScheduledMet,
-    FullyMet,
-}
-
-impl Default for AssignmentStatus {
-    fn default() -> Self {
-        Self::None
-    }
+    Future,
+    Immediate,
 }
 
 #[derive(Clone)]
@@ -56,14 +49,26 @@ pub struct CategorySum {
     pub scheduled_due: Decimal,
     pub scheduled_savings_needed: Decimal,
     pub target_needed: Decimal,
-    pub assignment_status: AssignmentStatus,
 }
 
 impl CategorySum {
+    pub fn remaining(&self) -> Decimal {
+        self.allowance.unwrap_or(Decimal::ZERO) - self.spending
+    }
+
     pub fn to_assign(&self) -> Decimal {
         let required = self.scheduled_due.max(self.scheduled_savings_needed).max(self.target_needed);
-        let remaining = self.allowance.unwrap_or(Decimal::ZERO) - self.spending;
-        (required - remaining).max(Decimal::ZERO)
+        (required - self.remaining()).max(Decimal::ZERO)
+    }
+
+    pub fn to_assign_urgency(&self) -> ToAssignUrgency {
+        if self.to_assign() <= Decimal::ZERO {
+            ToAssignUrgency::None
+        } else if self.scheduled_due > self.remaining() {
+            ToAssignUrgency::Immediate
+        } else {
+            ToAssignUrgency::Future
+        }
     }
 }
 
@@ -685,32 +690,6 @@ fn calculate_target_needed(targets: &[CategoryTarget], category: &str, current_m
     }
 }
 
-fn determine_status(
-    remaining: Decimal,
-    scheduled_due: Decimal,
-    scheduled_savings_needed: Decimal,
-    target_needed: Decimal,
-) -> AssignmentStatus {
-    let has_scheduled = scheduled_due > Decimal::ZERO || scheduled_savings_needed > Decimal::ZERO;
-    let has_target = target_needed > Decimal::ZERO;
-
-    if !has_scheduled && !has_target {
-        return AssignmentStatus::None;
-    }
-
-    let scheduled_requirement = scheduled_due.max(scheduled_savings_needed);
-    let scheduled_covered = remaining >= scheduled_requirement;
-    let target_covered = remaining >= target_needed;
-
-    if scheduled_covered && target_covered {
-        AssignmentStatus::FullyMet
-    } else if scheduled_covered && has_scheduled {
-        AssignmentStatus::ScheduledMet
-    } else {
-        AssignmentStatus::Partial
-    }
-}
-
 fn calculate_monthly_totals(
     transactions: &[Transaction],
     month: &str,
@@ -763,9 +742,6 @@ fn create_category_sums(
             let scheduled_savings_needed =
                 calculate_scheduled_savings_needed(schedules, &category, month, already_saved);
             let target_needed = calculate_target_needed(targets, &category, month);
-            let remaining = allowance.unwrap_or(Decimal::ZERO) - spending;
-            let assignment_status = determine_status(remaining, scheduled_due, scheduled_savings_needed, target_needed);
-
             CategorySum {
                 allowance,
                 category,
@@ -774,7 +750,6 @@ fn create_category_sums(
                 scheduled_due,
                 scheduled_savings_needed,
                 target_needed,
-                assignment_status,
             }
         })
         .collect()
@@ -919,7 +894,7 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
         .map(|a| format!("{:>10.2}", a))
         .unwrap_or_else(|| "         -".to_string());
 
-    let remaining = cs.allowance.unwrap_or(Decimal::ZERO) - cs.spending;
+    let remaining = cs.remaining();
 
     let remaining_cell = if is_ignored {
         let text = if cs.allowance.is_some() {
@@ -948,11 +923,10 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
             Cell::from(format!("{:>10.2}", to_assign)).style(grey_style)
         }
     } else {
-        let style = match cs.assignment_status {
-            AssignmentStatus::None => Style::new().fg(Color::DarkGray),
-            AssignmentStatus::Partial => Style::new().fg(Color::Yellow),
-            AssignmentStatus::ScheduledMet => Style::new().fg(Color::Blue),
-            AssignmentStatus::FullyMet => Style::new().fg(Color::Green),
+        let style = match cs.to_assign_urgency() {
+            ToAssignUrgency::None => Style::new().fg(Color::Green),
+            ToAssignUrgency::Immediate => Style::new().fg(Color::Red),
+            ToAssignUrgency::Future => Style::new().fg(Color::Yellow),
         };
         if to_assign == Decimal::ZERO {
             Cell::from("         -").style(style)
@@ -1057,7 +1031,7 @@ impl super::Component for BudgetView {
         let to_assign_style = if self.stats.total_to_assign > Decimal::ZERO {
             Style::new().fg(Color::Yellow)
         } else {
-            Style::new().fg(Color::DarkGray)
+            Style::new().fg(Color::Green)
         };
         let stats_spans = vec![
             ratatui::text::Span::styled(" Income: ", Style::new().fg(Color::DarkGray)),
@@ -1198,7 +1172,6 @@ mod tests {
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
-            assignment_status: AssignmentStatus::None,
         };
         assert_eq!(cs.to_assign(), dec!(70));
     }
@@ -1213,7 +1186,6 @@ mod tests {
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
-            assignment_status: AssignmentStatus::None,
         };
         assert_eq!(cs.to_assign(), dec!(150));
     }
@@ -1228,9 +1200,64 @@ mod tests {
             scheduled_due: dec!(100),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
-            assignment_status: AssignmentStatus::None,
         };
         assert_eq!(cs.to_assign(), Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_to_assign_urgency_none_when_covered() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(50),
+            allowance: Some(dec!(200)),
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+        };
+        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::None);
+    }
+
+    #[test]
+    fn test_to_assign_urgency_immediate_when_scheduled_due_exceeds_remaining() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(150),
+            allowance: Some(dec!(100)),
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+        };
+        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Immediate);
+    }
+
+    #[test]
+    fn test_to_assign_urgency_future_when_only_future_needs() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(50),
+            allowance: Some(dec!(100)),
+            scheduled_due: dec!(0),
+            scheduled_savings_needed: dec!(100),
+            target_needed: Decimal::ZERO,
+        };
+        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Future);
+    }
+
+    #[test]
+    fn test_to_assign_urgency_future_when_target_not_met() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(50),
+            allowance: Some(dec!(100)),
+            scheduled_due: dec!(0),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: dec!(100),
+        };
+        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Future);
     }
 
     #[test]
@@ -1969,46 +1996,6 @@ mod tests {
 
         let needed = calculate_target_needed(&targets, "Savings", "2025-01");
         assert_eq!(needed, dec!(700));
-    }
-
-    #[test]
-    fn test_determine_status_none() {
-        assert_eq!(
-            determine_status(dec!(0), dec!(0), dec!(0), dec!(0)),
-            AssignmentStatus::None
-        );
-    }
-
-    #[test]
-    fn test_determine_status_fully_met() {
-        assert_eq!(
-            determine_status(dec!(500), dec!(100), dec!(0), dec!(200)),
-            AssignmentStatus::FullyMet
-        );
-    }
-
-    #[test]
-    fn test_determine_status_scheduled_met_only() {
-        assert_eq!(
-            determine_status(dec!(150), dec!(100), dec!(0), dec!(200)),
-            AssignmentStatus::ScheduledMet
-        );
-    }
-
-    #[test]
-    fn test_determine_status_partial() {
-        assert_eq!(
-            determine_status(dec!(50), dec!(100), dec!(0), dec!(200)),
-            AssignmentStatus::Partial
-        );
-    }
-
-    #[test]
-    fn test_determine_status_target_only_met() {
-        assert_eq!(
-            determine_status(dec!(200), dec!(0), dec!(0), dec!(200)),
-            AssignmentStatus::FullyMet
-        );
     }
 
     #[test]

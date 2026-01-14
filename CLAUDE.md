@@ -150,10 +150,9 @@ The "To Assign" column shows how much you need to assign each month to meet your
 The column shows the maximum of these values, minus any remaining allowance already assigned.
 
 Color coding:
-- Gray: No scheduled payments or targets
-- Yellow: Partial coverage (not enough assigned)
-- Blue: Scheduled payments covered, but target not met
-- Green: Fully met (both scheduled and target covered)
+- Red: Immediate shortfall (scheduled payment due this month not covered by remaining allowance)
+- Yellow: Future shortfall (only future scheduled payments or targets not covered)
+- Green: Fully covered (no additional assignment needed)
 
 To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
 
