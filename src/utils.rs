@@ -64,12 +64,22 @@ pub fn calculate_category_stats(transactions: &[Transaction], category: &str, ar
         .collect();
 
     let all_spending: Vec<Decimal> = monthly_spending.iter().map(|(_, _, s)| *s).collect();
+    let all_income: Vec<Decimal> = monthly_spending.iter().map(|(_, i, _)| *i).collect();
+
+    let total_spending: Decimal = all_spending.iter().sum();
+    let total_income: Decimal = all_income.iter().sum();
+
+    let values_for_avg = if total_income > total_spending {
+        &all_income
+    } else {
+        &all_spending
+    };
 
     CategoryStats {
-        avg_all_time: calculate_average(&all_spending),
-        avg_12_months: last_n_average(&all_spending, 12),
-        avg_6_months: last_n_average(&all_spending, 6),
-        avg_3_months: last_n_average(&all_spending, 3),
+        avg_all_time: calculate_average(values_for_avg),
+        avg_12_months: last_n_average(values_for_avg, 12),
+        avg_6_months: last_n_average(values_for_avg, 6),
+        avg_3_months: last_n_average(values_for_avg, 3),
         monthly_data: monthly_spending,
     }
 }
@@ -134,5 +144,76 @@ mod tests {
     #[test]
     fn test_last_n_average_empty() {
         assert_eq!(last_n_average(&[], 5), Decimal::ZERO);
+    }
+
+    fn make_transaction(date: &str, category: &str, amount: Decimal, account: &str) -> Transaction {
+        Transaction {
+            id: format!("{}-{}-{}", date, category, amount),
+            account_name: account.to_string(),
+            date: date.to_string(),
+            description: "Test".to_string(),
+            category_name: category.to_string(),
+            user_category: None,
+            amount,
+            balance: Decimal::ZERO,
+            currency: "DKK".to_string(),
+            cleared: false,
+            reconciled: false,
+            next_month: false,
+        }
+    }
+
+    #[test]
+    fn test_category_stats_spending_dominant() {
+        let transactions = vec![
+            make_transaction("2024-01-15", "Groceries", dec!(-100), "Bank"),
+            make_transaction("2024-02-15", "Groceries", dec!(-200), "Bank"),
+            make_transaction("2024-03-15", "Groceries", dec!(-150), "Bank"),
+        ];
+        let stats = calculate_category_stats(&transactions, "Groceries", &[]);
+        assert_eq!(stats.avg_all_time, dec!(150));
+        assert_eq!(stats.avg_3_months, dec!(150));
+    }
+
+    #[test]
+    fn test_category_stats_income_dominant() {
+        let transactions = vec![
+            make_transaction("2024-01-15", "Løn", dec!(30000), "Bank"),
+            make_transaction("2024-02-15", "Løn", dec!(30000), "Bank"),
+            make_transaction("2024-03-15", "Løn", dec!(33000), "Bank"),
+        ];
+        let stats = calculate_category_stats(&transactions, "Løn", &[]);
+        assert_eq!(stats.avg_all_time, dec!(31000));
+        assert_eq!(stats.avg_3_months, dec!(31000));
+    }
+
+    #[test]
+    fn test_category_stats_excludes_archived_accounts() {
+        let transactions = vec![
+            make_transaction("2024-01-15", "Løn", dec!(30000), "Bank"),
+            make_transaction("2024-02-15", "Løn", dec!(30000), "Archived"),
+        ];
+        let archived = vec!["Archived".to_string()];
+        let stats = calculate_category_stats(&transactions, "Løn", &archived);
+        assert_eq!(stats.avg_all_time, dec!(30000));
+        assert_eq!(stats.monthly_data.len(), 1);
+    }
+
+    #[test]
+    fn test_category_stats_empty_transactions() {
+        let stats = calculate_category_stats(&[], "Groceries", &[]);
+        assert_eq!(stats.avg_all_time, Decimal::ZERO);
+        assert_eq!(stats.avg_12_months, Decimal::ZERO);
+        assert_eq!(stats.monthly_data.len(), 0);
+    }
+
+    #[test]
+    fn test_category_stats_equal_income_and_spending() {
+        let transactions = vec![
+            make_transaction("2024-01-15", "Transfer", dec!(1000), "Bank"),
+            make_transaction("2024-01-20", "Transfer", dec!(-1000), "Bank"),
+        ];
+        let stats = calculate_category_stats(&transactions, "Transfer", &[]);
+        assert_eq!(stats.avg_all_time, dec!(1000));
     }
 }
