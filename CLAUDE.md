@@ -72,7 +72,7 @@ src/
 | `t` | Set savings target for category |
 | `n` | Add new category at current position |
 | `N` | Add new header at current position |
-| `x` | Delete selected header |
+| `x` | Delete selected header (with confirmation) |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |
@@ -96,7 +96,7 @@ src/
 | `z` | Center view on selected row |
 | `n` | Add new scheduled transaction |
 | `e` | Edit selected schedule |
-| `x` | Delete selected schedule |
+| `x` | Delete selected schedule (with confirmation) |
 | `m` | Match transaction to schedule |
 | `Enter` | Create schedule from suggestion (in suggestions section) |
 | `I` | Ignore suggestion (in suggestions section) |

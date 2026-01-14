@@ -11,8 +11,8 @@ use crate::db::{
     set_transaction_next_month, unarchive_account, update_schedule_next_date, update_user_category,
 };
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HelpModal, ReconciliationModal,
-    ScheduleEditorModal, TargetEditorModal, TextEditorKind, TextEditorModal,
+    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
+    ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TextEditorKind, TextEditorModal,
     TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
@@ -43,7 +43,8 @@ impl App {
                 self.handle_reconciliation_action(action)?;
             }
 
-            Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
+            Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::ConfirmDeleteHeader
+            | Action::DeleteHeader | Action::OpenAllowanceEditor
             | Action::SetAllowance(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
             | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
@@ -51,7 +52,7 @@ impl App {
             }
 
             Action::OpenScheduleEditor | Action::OpenScheduleEditorFromSuggestion
-            | Action::EditSchedule | Action::SaveSchedule
+            | Action::EditSchedule | Action::SaveSchedule | Action::ConfirmDeleteSchedule
             | Action::DeleteSchedule | Action::OpenTransactionMatcher | Action::MatchTransaction(_, _)
             | Action::IgnoreRecurringSuggestion(_) => {
                 self.handle_schedule_action(action)?;
@@ -306,6 +307,17 @@ impl App {
             Action::OpenCategoryEditor => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
             }
+            Action::ConfirmDeleteHeader => {
+                if let Some(ref budget) = self.budget_view {
+                    if let Some(header) = budget.selected_header() {
+                        self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                            "Delete Header".into(),
+                            format!("Delete header \"{}\"?", header),
+                            Action::DeleteHeader,
+                        ));
+                    }
+                }
+            }
             Action::DeleteHeader => {
                 if let Some(ref mut budget) = self.budget_view {
                     if let Some(deleted_header) = budget.delete_header(&self.all_transactions, &self.archived_account_names) {
@@ -439,6 +451,17 @@ impl App {
             Action::SaveSchedule => {
                 self.save_schedule()?;
                 self.active_modal = ActiveModal::None;
+            }
+            Action::ConfirmDeleteSchedule => {
+                if let Some(ref schedule_view) = self.schedule_view {
+                    if let Some(schedule) = schedule_view.selected() {
+                        self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                            "Delete Schedule".into(),
+                            format!("Delete \"{}\"?", schedule.description),
+                            Action::DeleteSchedule,
+                        ));
+                    }
+                }
             }
             Action::DeleteSchedule => {
                 if let Some(ref mut schedule_view) = self.schedule_view {

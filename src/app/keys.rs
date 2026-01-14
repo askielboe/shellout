@@ -27,6 +27,7 @@ impl App {
             ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
         };
@@ -206,7 +207,7 @@ impl App {
             KeyCode::Char('K') => Action::MoveUp,
             KeyCode::Char('n') => Action::OpenCategoryEditor,
             KeyCode::Char('N') => Action::OpenHeaderEditor,
-            KeyCode::Char('x') => Action::DeleteHeader,
+            KeyCode::Char('x') => Action::ConfirmDeleteHeader,
             KeyCode::Char('b') => Action::OpenAllowanceEditor,
             KeyCode::Char('t') => Action::OpenTargetEditor,
             KeyCode::Char('H') => Action::ToggleHidden,
@@ -274,7 +275,7 @@ impl App {
             }
             KeyCode::Char('n') => Action::OpenScheduleEditor,
             KeyCode::Char('e') => Action::EditSchedule,
-            KeyCode::Char('x') => Action::DeleteSchedule,
+            KeyCode::Char('x') => Action::ConfirmDeleteSchedule,
             KeyCode::Char('m') => Action::OpenTransactionMatcher,
             KeyCode::Enter => {
                 if let Some(ref schedule) = self.schedule_view {

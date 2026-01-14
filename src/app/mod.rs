@@ -16,7 +16,7 @@ use crate::db::{load_budget_allowances, load_category_targets, load_ignored_recu
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HelpModal,
+    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
     ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TextEditorModal,
     TransactionMatcherModal, TransactionSearchModal,
 };
@@ -54,6 +54,7 @@ pub(crate) enum ActiveModal {
     TransactionSearch(TransactionSearchModal),
     CategorySearch(CategorySearchModal),
     Help(HelpModal),
+    Confirm(ConfirmModal),
 }
 
 enum DragState {

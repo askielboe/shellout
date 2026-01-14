@@ -254,6 +254,7 @@ impl App {
                 ActiveModal::TransactionSearch(m) => m.help_text(),
                 ActiveModal::CategorySearch(m) => m.help_text(),
                 ActiveModal::Help(m) => m.help_text(),
+                ActiveModal::Confirm(m) => m.help_text(),
                 ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
             }
@@ -285,6 +286,7 @@ impl App {
             ActiveModal::TransactionSearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Help(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::AccountPicker(picker) => {
                 render_account_picker_popup(frame, area, picker);
             }

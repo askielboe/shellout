@@ -28,6 +28,7 @@ pub enum Action {
 
     OpenHeaderEditor,
     OpenCategoryEditor,
+    ConfirmDeleteHeader,
     DeleteHeader,
     OpenAllowanceEditor,
     ToggleHidden,
@@ -38,6 +39,7 @@ pub enum Action {
     OpenScheduleEditor,
     OpenScheduleEditorFromSuggestion,
     EditSchedule,
+    ConfirmDeleteSchedule,
     DeleteSchedule,
     OpenTransactionMatcher,
     IgnoreRecurringSuggestion(String),
