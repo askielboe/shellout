@@ -9,7 +9,7 @@ use ratatui::{
 };
 
 use crate::action::Action;
-use crate::modals::{Modal, ModalResult};
+use crate::modals::{Modal, ModalResult, TextEditorKind};
 use crate::picker::AccountPicker;
 
 use super::{dummy_state, ActiveModal, App, Focus, ViewMode};
@@ -18,7 +18,7 @@ impl App {
     pub(crate) fn handle_modal_key(&mut self, key: event::KeyEvent) -> Result<bool> {
         let result = match &mut self.active_modal {
             ActiveModal::CategoryPicker(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::HeaderEditor(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::TextEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AllowanceEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
@@ -40,12 +40,17 @@ impl App {
                 self.active_modal = ActiveModal::None;
                 Ok(false)
             }
-            ModalResult::Action(Action::ApplyCategory(ref name)) if matches!(self.active_modal, ActiveModal::HeaderEditor(_)) => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names);
-                    self.category_order = budget.category_order.clone();
-                    if let Err(e) = self.save_category_order() {
-                        eprintln!("Failed to save category order: {}", e);
+            ModalResult::Action(Action::ApplyCategory(ref name)) if matches!(self.active_modal, ActiveModal::TextEditor(_)) => {
+                if let ActiveModal::TextEditor(ref editor) = self.active_modal {
+                    if let Some(ref mut budget) = self.budget_view {
+                        match editor.kind {
+                            TextEditorKind::Header => budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names),
+                            TextEditorKind::Category => budget.add_category(name.clone(), &self.all_transactions, &self.archived_account_names),
+                        }
+                        self.category_order = budget.category_order.clone();
+                        if let Err(e) = self.save_category_order() {
+                            eprintln!("Failed to save category order: {}", e);
+                        }
                     }
                 }
                 self.active_modal = ActiveModal::None;
@@ -199,7 +204,8 @@ impl App {
             }
             KeyCode::Char('J') => Action::MoveDown,
             KeyCode::Char('K') => Action::MoveUp,
-            KeyCode::Char('n') => Action::OpenHeaderEditor,
+            KeyCode::Char('n') => Action::OpenCategoryEditor,
+            KeyCode::Char('N') => Action::OpenHeaderEditor,
             KeyCode::Char('x') => Action::DeleteHeader,
             KeyCode::Char('b') => Action::OpenAllowanceEditor,
             KeyCode::Char('t') => Action::OpenTargetEditor,

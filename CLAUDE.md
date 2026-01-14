@@ -69,7 +69,8 @@ src/
 | `/` | Search categories (fuzzy search) |
 | `b` | Set monthly allowance for category |
 | `t` | Set savings target for category |
-| `n` | Add new header at current position |
+| `n` | Add new category at current position |
+| `N` | Add new header at current position |
 | `x` | Delete selected header |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `Enter` | Show category details panel |

@@ -245,7 +245,7 @@ impl App {
         let help_text = if !matches!(self.active_modal, ActiveModal::None) {
             match &self.active_modal {
                 ActiveModal::CategoryPicker(m) => m.help_text(),
-                ActiveModal::HeaderEditor(m) => m.help_text(),
+                ActiveModal::TextEditor(m) => m.help_text(),
                 ActiveModal::AllowanceEditor(m) => m.help_text(),
                 ActiveModal::ScheduleEditor(m) => m.help_text(),
                 ActiveModal::TransactionMatcher(m) => m.help_text(),
@@ -263,7 +263,7 @@ impl App {
                     " Ctrl+d/u: scroll | /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " j/k: navigate | /: search | ←/→: month | Enter: details | b: allowance | t: target | n: header | q: quit"
+                    " j/k: navigate | /: search | ←/→: month | Enter: details | b: allowance | t: target | n: category | N: header | q: quit"
                 }
                 ViewMode::Schedule => {
                     " j/k: navigate | z: center | n: new | e: edit | x: delete | m: match | q: quit"
@@ -276,7 +276,7 @@ impl App {
     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {
         match &mut self.active_modal {
             ActiveModal::CategoryPicker(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::HeaderEditor(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::TextEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::AllowanceEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.render(frame, area, &dummy_state()),

@@ -18,7 +18,7 @@ pub trait Modal {
 
 pub mod category_picker;
 pub mod reconciliation;
-pub mod header_editor;
+pub mod text_editor;
 pub mod allowance_editor;
 pub mod schedule_editor;
 pub mod transaction_matcher;
@@ -29,7 +29,7 @@ pub mod help;
 
 pub use category_picker::CategoryPickerModal;
 pub use reconciliation::ReconciliationModal;
-pub use header_editor::HeaderEditorModal;
+pub use text_editor::{TextEditorModal, TextEditorKind};
 pub use allowance_editor::AllowanceEditorModal;
 pub use schedule_editor::ScheduleEditorModal;
 pub use transaction_matcher::TransactionMatcherModal;

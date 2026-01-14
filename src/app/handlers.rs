@@ -11,9 +11,9 @@ use crate::db::{
     unarchive_account, update_schedule_next_date, update_user_category,
 };
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HeaderEditorModal, HelpModal,
-    ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal,
-    TransactionSearchModal,
+    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, HelpModal, ReconciliationModal,
+    ScheduleEditorModal, TargetEditorModal, TextEditorKind, TextEditorModal,
+    TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 use crate::utils::calculate_category_stats;
@@ -43,7 +43,7 @@ impl App {
                 self.handle_reconciliation_action(action)?;
             }
 
-            Action::OpenHeaderEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
+            Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
             | Action::SetAllowance(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
             | Action::ToggleCategoryPanel | Action::GoToCurrentMonth => {
@@ -299,7 +299,10 @@ impl App {
     fn handle_budget_action(&mut self, action: Action) -> Result<()> {
         match action {
             Action::OpenHeaderEditor => {
-                self.active_modal = ActiveModal::HeaderEditor(HeaderEditorModal::new());
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Header));
+            }
+            Action::OpenCategoryEditor => {
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
             }
             Action::DeleteHeader => {
                 if let Some(ref mut budget) = self.budget_view {

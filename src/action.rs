@@ -27,6 +27,7 @@ pub enum Action {
     ToggleArchive,
 
     OpenHeaderEditor,
+    OpenCategoryEditor,
     DeleteHeader,
     OpenAllowanceEditor,
     ToggleHidden,

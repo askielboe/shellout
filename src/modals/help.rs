@@ -81,9 +81,11 @@ impl HelpModal {
         add_key(&mut lines, "←/→", "Navigate between months");
         add_key(&mut lines, ".", "Go to current month");
         add_key(&mut lines, "z", "Center view on selection");
+        add_key(&mut lines, "/", "Search categories");
         add_key(&mut lines, "b", "Set monthly allowance");
         add_key(&mut lines, "t", "Set savings target");
-        add_key(&mut lines, "n", "Add new header");
+        add_key(&mut lines, "n", "Add new category");
+        add_key(&mut lines, "N", "Add new header");
         add_key(&mut lines, "x", "Delete selected header");
         add_key(&mut lines, "H", "Toggle category hidden");
         add_key(&mut lines, "I", "Toggle category ignored");

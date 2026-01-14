@@ -418,8 +418,15 @@ impl BudgetView {
     }
 
     pub fn add_header(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
-        let header_key = make_header_entry(&name);
-        if self.category_order.contains(&header_key) {
+        self.add_item(make_header_entry(&name), transactions, archived);
+    }
+
+    pub fn add_category(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
+        self.add_item(name, transactions, archived);
+    }
+
+    fn add_item(&mut self, key: String, transactions: &[Transaction], archived: &[String]) {
+        if self.category_order.contains(&key) {
             return;
         }
 
@@ -429,12 +436,12 @@ impl BudgetView {
         if let Some(item) = self.items.get(insert_pos) {
             let item_key = self.order_key_for_item(item);
             if let Some(order_pos) = self.category_order.iter().position(|c| c == &item_key) {
-                self.category_order.insert(order_pos, header_key);
+                self.category_order.insert(order_pos, key);
             } else {
-                self.category_order.push(header_key);
+                self.category_order.push(key);
             }
         } else {
-            self.category_order.push(header_key);
+            self.category_order.push(key);
         }
 
         self.update_items(transactions, archived);
@@ -1952,5 +1959,42 @@ mod tests {
         let ignored = vec!["Both".to_string()];
 
         assert!(matches!(get_category_placement("Both", &hidden, &ignored), CategoryPlacement::Hidden));
+    }
+
+    #[test]
+    fn test_add_category_inserts_at_selection() {
+        let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+
+        budget.table_state.select(Some(0));
+        budget.add_category("NewCategory".into(), &transactions, &[]);
+
+        assert!(budget.category_order.contains(&"NewCategory".to_string()));
+    }
+
+    #[test]
+    fn test_add_category_skips_duplicate() {
+        let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+
+        budget.add_category("Existing".into(), &transactions, &[]);
+        let count_before = budget.category_order.iter().filter(|c| *c == "Existing").count();
+
+        budget.add_category("Existing".into(), &transactions, &[]);
+        let count_after = budget.category_order.iter().filter(|c| *c == "Existing").count();
+
+        assert_eq!(count_before, count_after);
+    }
+
+    #[test]
+    fn test_add_header_vs_add_category() {
+        let transactions = vec![create_test_transaction("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![]);
+
+        budget.add_header("MyHeader".into(), &transactions, &[]);
+        budget.add_category("MyCategory".into(), &transactions, &[]);
+
+        assert!(budget.category_order.contains(&"=MyHeader".to_string()));
+        assert!(budget.category_order.contains(&"MyCategory".to_string()));
     }
 }
