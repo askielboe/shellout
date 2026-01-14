@@ -9,6 +9,7 @@ use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::state::AppState;
+use crate::test_utils::is_valid_month;
 use crate::utils::truncate;
 
 use super::{Modal, ModalResult};
@@ -77,7 +78,7 @@ impl Modal for TargetEditorModal {
                 } else if let Some(amount) = self.parsed_amount() {
                     if amount == Decimal::ZERO {
                         ModalResult::Action(Action::DeleteTarget(self.category.clone()))
-                    } else if self.date_input.len() >= 7 {
+                    } else if is_valid_month(&self.date_input) {
                         ModalResult::Action(Action::SetTarget(
                             self.category.clone(),
                             amount,
@@ -189,21 +190,8 @@ impl Modal for TargetEditorModal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
+    use crate::test_utils::{key, test_state};
     use rust_decimal_macros::dec;
-
-    fn key(code: KeyCode) -> KeyEvent {
-        KeyEvent {
-            code,
-            modifiers: KeyModifiers::empty(),
-            kind: KeyEventKind::Press,
-            state: KeyEventState::NONE,
-        }
-    }
-
-    fn test_state() -> AppState {
-        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
-    }
 
     #[test]
     fn test_new_empty() {
@@ -334,5 +322,25 @@ mod tests {
         modal.handle_key(key(KeyCode::Tab), &test_state());
         modal.handle_key(key(KeyCode::Char('a')), &test_state());
         assert_eq!(modal.date_input, "");
+    }
+
+    #[test]
+    fn test_enter_rejects_invalid_month() {
+        let mut modal = TargetEditorModal::new("Food".into(), None, None);
+        modal.amount_input = "1200".into();
+        modal.date_input = "2025-99".into(); // invalid month
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
+    }
+
+    #[test]
+    fn test_enter_rejects_short_date() {
+        let mut modal = TargetEditorModal::new("Food".into(), None, None);
+        modal.amount_input = "1200".into();
+        modal.date_input = "2025".into(); // too short
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
     }
 }

@@ -385,24 +385,18 @@ fn determine_status(remaining: Decimal, scheduled_due: Decimal, target_needed: D
     }
 }
 
-fn build_budget_items(
+fn calculate_monthly_totals(
     transactions: &[Transaction],
     month: &str,
     archived: &[String],
-    category_order: &[String],
-    allowances: &HashMap<String, Decimal>,
-    hidden_categories: &[String],
-    schedules: &[ScheduledTransaction],
-    targets: &[CategoryTarget],
-) -> Vec<BudgetItem> {
+) -> HashMap<String, (Decimal, Decimal)> {
     use std::collections::HashSet;
 
     let mut all_categories: HashSet<String> = HashSet::new();
     for t in transactions {
-        if archived.contains(&t.account_name) {
-            continue;
+        if !archived.contains(&t.account_name) {
+            all_categories.insert(t.display_category().to_string());
         }
-        all_categories.insert(t.display_category().to_string());
     }
 
     let mut category_map: HashMap<String, (Decimal, Decimal)> = HashMap::new();
@@ -411,16 +405,11 @@ fn build_budget_items(
     }
 
     for t in transactions {
-        if archived.contains(&t.account_name) {
+        if archived.contains(&t.account_name) || extract_month(&t.date) != month {
             continue;
         }
-        if extract_month(&t.date) != month {
-            continue;
-        }
-
         let category = t.display_category().to_string();
         let (income, spending) = category_map.entry(category).or_insert((Decimal::ZERO, Decimal::ZERO));
-
         if t.amount >= Decimal::ZERO {
             *income += t.amount;
         } else {
@@ -428,7 +417,17 @@ fn build_budget_items(
         }
     }
 
-    let mut sums: Vec<CategorySum> = category_map
+    category_map
+}
+
+fn create_category_sums(
+    category_map: HashMap<String, (Decimal, Decimal)>,
+    month: &str,
+    allowances: &HashMap<String, Decimal>,
+    schedules: &[ScheduledTransaction],
+    targets: &[CategoryTarget],
+) -> Vec<CategorySum> {
+    category_map
         .into_iter()
         .map(|(category, (income, spending))| {
             let allowance = allowances.get(&category).copied();
@@ -447,8 +446,10 @@ fn build_budget_items(
                 assignment_status,
             }
         })
-        .collect();
+        .collect()
+}
 
+fn sort_category_sums(sums: &mut [CategorySum], category_order: &[String]) {
     sums.sort_by(|a, b| {
         let a_pos = category_order.iter().position(|c| c == &a.category);
         let b_pos = category_order.iter().position(|c| c == &b.category);
@@ -463,6 +464,14 @@ fn build_budget_items(
             }
         }
     });
+}
+
+fn build_items_from_sums(
+    sums: Vec<CategorySum>,
+    category_order: &[String],
+    hidden_categories: &[String],
+) -> Vec<BudgetItem> {
+    use std::collections::HashSet;
 
     let mut items: Vec<BudgetItem> = Vec::new();
     let mut hidden_items: Vec<BudgetItem> = Vec::new();
@@ -498,6 +507,22 @@ fn build_budget_items(
     }
 
     items
+}
+
+fn build_budget_items(
+    transactions: &[Transaction],
+    month: &str,
+    archived: &[String],
+    category_order: &[String],
+    allowances: &HashMap<String, Decimal>,
+    hidden_categories: &[String],
+    schedules: &[ScheduledTransaction],
+    targets: &[CategoryTarget],
+) -> Vec<BudgetItem> {
+    let category_map = calculate_monthly_totals(transactions, month, archived);
+    let mut sums = create_category_sums(category_map, month, allowances, schedules, targets);
+    sort_category_sums(&mut sums, category_order);
+    build_items_from_sums(sums, category_order, hidden_categories)
 }
 
 impl super::Component for BudgetView {
@@ -1111,5 +1136,55 @@ mod tests {
             determine_status(dec!(200), dec!(0), dec!(200)),
             AssignmentStatus::FullyMet
         );
+    }
+
+    #[test]
+    fn test_update_targets() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        assert!(budget.targets.is_empty());
+
+        let targets = vec![CategoryTarget {
+            id: "target-Food".into(),
+            category_name: "Food".into(),
+            target_amount: dec!(1200),
+            target_date: "2025-12".into(),
+            saved_amount: dec!(100),
+            created_at: "2025-01-01".into(),
+        }];
+
+        budget.update_targets(targets.clone(), &transactions, &[]);
+        assert_eq!(budget.targets.len(), 1);
+        assert_eq!(budget.targets[0].category_name, "Food");
+        assert_eq!(budget.targets[0].saved_amount, dec!(100));
+    }
+
+    #[test]
+    fn test_update_targets_recalculates_to_assign() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+
+        let targets = vec![CategoryTarget {
+            id: "target-Food".into(),
+            category_name: "Food".into(),
+            target_amount: dec!(1100),
+            target_date: "2025-12".into(),
+            saved_amount: dec!(0),
+            created_at: "2025-01-01".into(),
+        }];
+
+        budget.update_targets(targets, &transactions, &[]);
+
+        if let Some(BudgetItem::Category(cs)) = budget.items.first() {
+            assert!(cs.target_needed > Decimal::ZERO);
+        } else {
+            panic!("Expected category item");
+        }
     }
 }

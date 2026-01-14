@@ -8,6 +8,7 @@ mod models;
 mod navigation;
 mod picker;
 mod state;
+mod test_utils;
 mod tui;
 mod utils;
 
