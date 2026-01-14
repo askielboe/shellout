@@ -43,6 +43,7 @@ impl MonthStats {
     }
 }
 
+#[derive(Clone)]
 pub struct CategorySum {
     pub category: String,
     pub income: Decimal,
@@ -189,7 +190,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
 let month = self.selected_month().to_string();
-        self.items = build_budget_items(transactions, month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.schedules, &self.targets);
+        self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.schedules, &self.targets);
         self.stats = calculate_month_stats(transactions, &month, archived, &self.allowances);
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
