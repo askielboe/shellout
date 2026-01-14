@@ -15,12 +15,13 @@ cargo test                     # Run unit tests
 
 ```
 src/
-  main.rs     # CLI entry point, argument parsing
-  models.rs   # Transaction, JsonTransaction, Account structs
-  db.rs       # SQLite operations (init, import, load, update)
-  picker.rs   # CategoryPicker with fuzzy search
-  budget.rs   # BudgetView, category sums, month calculations
-  app.rs      # TUI App, rendering, event handling, account panel
+  main.rs       # CLI entry point, argument parsing
+  models.rs     # Transaction, JsonTransaction, Account structs
+  db.rs         # SQLite operations (init, import, load, update)
+  picker.rs     # CategoryPicker with fuzzy search
+  suggestion.rs # Category suggestion scoring (payee, account, amount, recency)
+  budget.rs     # BudgetView, category sums, month calculations
+  app.rs        # TUI App, rendering, event handling, account panel
 ```
 
 ## Data Storage
@@ -48,7 +49,7 @@ src/
 | `h/l` | Focus left/right panels |
 | `Enter` | Select account/budget (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
-| `c` | Change category (opens picker) |
+| `c` | Change category (opens picker with smart suggestions) |
 | `Space` | Toggle cleared status (✓) |
 | `m` | Toggle next month budget (→) |
 | `R` | Start reconciliation for current account |
@@ -165,12 +166,24 @@ Status indicators:
 - `🔒`: Reconciled - permanently locked
 - `→`: Next month - counts in following month's budget
 
+## Category Suggestions
+
+When pressing `c` to categorize a transaction, the picker shows smart suggestions based on historical data:
+
+- **Scoring factors**: Payee similarity (60%), account match (20%), amount similarity (10%), recency (10%)
+- **Grey placeholder**: Shows the top suggestion when input is empty
+- **Immediate accept**: Press Enter with empty input to accept the suggestion
+- **Search reranking**: Typing filters and reranks suggestions (search term gets 3x weight)
+
+The suggester uses fuzzy matching (nucleo-matcher) to find similar payees, making it effective even when payee names vary slightly (e.g., "NETTO STORE 123" matches "Netto").
+
 ## Testing
 
-Unit tests cover core business logic (329 tests):
+Unit tests cover core business logic (342 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
+- **suggestion.rs**: Category suggestion scoring, payee matching, reranking with search
 - **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs

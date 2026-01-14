@@ -189,7 +189,18 @@ impl App {
             Action::OpenCategoryPicker => {
                 let conn = Connection::open(&self.db_path)?;
                 let categories = load_categories(&conn)?;
-                self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(categories));
+
+                let current_tx = if self.focus == Focus::CategoryPanel {
+                    self.category_panel_selected_transaction()
+                } else {
+                    self.selected_transaction()
+                };
+
+                self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(
+                    categories,
+                    current_tx,
+                    &self.all_transactions,
+                ));
             }
             Action::ApplyCategory(category) => {
                 if self.focus == Focus::CategoryPanel {
