@@ -143,6 +143,7 @@ impl App {
             }
             KeyCode::Char('c') => Action::OpenCategoryPicker,
             KeyCode::Char(' ') => Action::ToggleCleared,
+            KeyCode::Char('m') => Action::ToggleNextMonth,
             KeyCode::Char('R') => Action::OpenReconciliation,
             KeyCode::Char('/') => Action::OpenTransactionSearch,
             _ => Action::Noop,

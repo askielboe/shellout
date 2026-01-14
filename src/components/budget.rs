@@ -80,6 +80,27 @@ fn extract_month(date: &str) -> String {
     date.get(0..7).unwrap_or("").to_string()
 }
 
+fn increment_month(year: i32, month: u32) -> (i32, u32) {
+    if month >= 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    }
+}
+
+fn effective_month(transaction: &Transaction) -> String {
+    let base_month = extract_month(&transaction.date);
+    if transaction.next_month {
+        let Some((year, month)) = parse_month(&base_month) else {
+            return base_month;
+        };
+        let (new_year, new_month) = increment_month(year, month);
+        format!("{}-{:02}", new_year, new_month)
+    } else {
+        base_month
+    }
+}
+
 fn parse_month(m: &str) -> Option<(i32, u32)> {
     let parts: Vec<&str> = m.split('-').collect();
     if parts.len() >= 2 {
@@ -101,11 +122,7 @@ fn generate_future_months(from_month: &str, count: usize) -> Vec<String> {
 
     let mut result = Vec::with_capacity(count);
     for _ in 0..count {
-        month += 1;
-        if month > 12 {
-            month = 1;
-            year += 1;
-        }
+        (year, month) = increment_month(year, month);
         result.push(format!("{}-{:02}", year, month));
     }
     result
@@ -530,7 +547,7 @@ fn calculate_monthly_totals(
     }
 
     for t in transactions {
-        if archived.contains(&t.account_name) || extract_month(&t.date) != month {
+        if archived.contains(&t.account_name) || effective_month(t) != month {
             continue;
         }
         let category = t.display_category().to_string();
@@ -883,6 +900,7 @@ mod tests {
             currency: "DKK".to_string(),
             cleared: false,
             reconciled: false,
+            next_month: false,
         }
     }
 
@@ -892,6 +910,26 @@ mod tests {
         assert_eq!(extract_month("2024-12-31T23:59:59"), "2024-12");
         assert_eq!(extract_month("2025"), "");
         assert_eq!(extract_month(""), "");
+    }
+
+    #[test]
+    fn test_effective_month_without_next_month_flag() {
+        let t = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(1000));
+        assert_eq!(effective_month(&t), "2025-01");
+    }
+
+    #[test]
+    fn test_effective_month_with_next_month_flag() {
+        let mut t = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(1000));
+        t.next_month = true;
+        assert_eq!(effective_month(&t), "2025-02");
+    }
+
+    #[test]
+    fn test_effective_month_year_rollover() {
+        let mut t = create_test_transaction("Checking", "2025-12-31", "Salary", dec!(1000));
+        t.next_month = true;
+        assert_eq!(effective_month(&t), "2026-01");
     }
 
     #[test]
@@ -940,6 +978,21 @@ mod tests {
 
         assert_eq!(sums.len(), 1);
         assert_eq!(sums[0].spending, dec!(50));
+    }
+
+    #[test]
+    fn test_calculate_category_sums_respects_next_month_flag() {
+        let mut salary = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(5000));
+        salary.next_month = true;
+        let expense = create_test_transaction("Checking", "2025-02-01", "Food", dec!(-100));
+        let transactions = vec![salary, expense];
+
+        let jan_sums = calculate_category_sums(&transactions, "2025-01", &[], &[]);
+        assert!(jan_sums.iter().all(|s| s.income == Decimal::ZERO), "Salary should not count in Jan");
+
+        let feb_sums = calculate_category_sums(&transactions, "2025-02", &[], &[]);
+        let salary_sum = feb_sums.iter().find(|s| s.category == "Salary").unwrap();
+        assert_eq!(salary_sum.income, dec!(5000), "Salary should count in Feb");
     }
 
     #[test]
@@ -1149,6 +1202,13 @@ mod tests {
     fn test_months_between_invalid() {
         assert_eq!(months_between("invalid", "2025-01"), 0);
         assert_eq!(months_between("2025-01", "invalid"), 0);
+    }
+
+    #[test]
+    fn test_increment_month() {
+        assert_eq!(increment_month(2025, 1), (2025, 2));
+        assert_eq!(increment_month(2025, 11), (2025, 12));
+        assert_eq!(increment_month(2025, 12), (2026, 1));
     }
 
     #[test]

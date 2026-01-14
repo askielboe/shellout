@@ -127,6 +127,10 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "ALTER TABLE category_targets ADD COLUMN saved_amount REAL NOT NULL DEFAULT 0",
         [],
     );
+    let _ = conn.execute(
+        "ALTER TABLE transactions ADD COLUMN next_month INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
     Ok(())
 }
 
@@ -159,7 +163,7 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
 
 pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     let mut stmt = conn.prepare(
-        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled
+        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month
          FROM transactions ORDER BY date DESC, id DESC"
     )?;
 
@@ -176,6 +180,7 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
             currency: row.get(8)?,
             cleared: row.get::<_, i32>(9)? != 0,
             reconciled: row.get::<_, i32>(10)? != 0,
+            next_month: row.get::<_, i32>(11)? != 0,
         })
     })?
     .collect::<Result<Vec<_>, _>>()?;
@@ -404,7 +409,7 @@ pub fn get_candidate_transactions(
     let max_amount = amount_f64 + amount_tolerance;
 
     let mut stmt = conn.prepare(
-        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.reconciled
+        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.reconciled, t.next_month
          FROM transactions t
          LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
          LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
@@ -428,6 +433,7 @@ pub fn get_candidate_transactions(
             currency: row.get(8)?,
             cleared: row.get::<_, i32>(9)? != 0,
             reconciled: row.get::<_, i32>(10)? != 0,
+            next_month: row.get::<_, i32>(11)? != 0,
         })
     })?
     .collect::<Result<Vec<_>, _>>()?;
@@ -439,6 +445,14 @@ pub fn set_transaction_cleared(conn: &Connection, transaction_id: &str, cleared:
     conn.execute(
         "UPDATE transactions SET cleared = ?1 WHERE id = ?2",
         params![cleared as i32, transaction_id],
+    )?;
+    Ok(())
+}
+
+pub fn set_transaction_next_month(conn: &Connection, transaction_id: &str, next_month: bool) -> Result<()> {
+    conn.execute(
+        "UPDATE transactions SET next_month = ?1 WHERE id = ?2",
+        params![next_month as i32, transaction_id],
     )?;
     Ok(())
 }

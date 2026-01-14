@@ -226,6 +226,7 @@ mod tests {
             currency: "DKK".to_string(),
             cleared: false,
             reconciled: false,
+            next_month: false,
         }
     }
 

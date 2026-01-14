@@ -49,6 +49,7 @@ src/
 | `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker) |
 | `Space` | Toggle cleared status (✓) |
+| `m` | Toggle next month budget (→) |
 | `R` | Start reconciliation for current account |
 | `q` | Quit |
 | `Esc` | Close panel/picker |
@@ -143,10 +144,11 @@ Status indicators:
 - ` ` (blank): Uncleared transaction
 - `✓`: Cleared - verified against bank statement
 - `🔒`: Reconciled - permanently locked
+- `→`: Next month - counts in following month's budget
 
 ## Testing
 
-Unit tests cover core business logic (278 tests):
+Unit tests cover core business logic (287 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation

@@ -75,6 +75,7 @@ impl super::Component for TransactionsView {
 
         let header = Row::new(vec![
             Cell::from(""),
+            Cell::from(""),
             Cell::from("Date"),
             Cell::from("Payee"),
             Cell::from("Category"),
@@ -101,8 +102,15 @@ impl super::Component for TransactionsView {
                 Cell::from(" ")
             };
 
+            let next_month_cell = if t.next_month {
+                Cell::from("→").style(Style::new().fg(Color::Cyan))
+            } else {
+                Cell::from(" ")
+            };
+
             Row::new(vec![
                 status_cell,
+                next_month_cell,
                 Cell::from(date.to_string()),
                 Cell::from(truncate(&t.description, 40)),
                 Cell::from(truncate(t.display_category(), 20)),
@@ -113,6 +121,7 @@ impl super::Component for TransactionsView {
         }).collect();
 
         let widths = [
+            Constraint::Length(2),
             Constraint::Length(2),
             Constraint::Length(12),
             Constraint::Min(20),

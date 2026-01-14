@@ -36,6 +36,7 @@ pub struct Transaction {
     pub currency: String,
     pub cleared: bool,
     pub reconciled: bool,
+    pub next_month: bool,
 }
 
 pub struct Account {
@@ -242,6 +243,7 @@ impl JsonTransaction {
             currency: self.currency.unwrap_or_else(|| "DKK".into()),
             cleared: false,
             reconciled: false,
+            next_month: false,
         }
     }
 }
@@ -265,6 +267,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             reconciled: false,
+            next_month: false,
         };
         assert_eq!(transaction.display_category(), "custom");
     }
@@ -283,6 +286,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             reconciled: false,
+            next_month: false,
         };
         assert_eq!(transaction.display_category(), "original");
     }
@@ -511,6 +515,7 @@ mod table_tests {
             currency: "DKK".into(),
             cleared: false,
             reconciled: false,
+            next_month: false,
         }
     }
 

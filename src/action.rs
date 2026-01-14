@@ -17,6 +17,7 @@ pub enum Action {
 
     OpenCategoryPicker,
     ToggleCleared,
+    ToggleNextMonth,
     OpenReconciliation,
     FinishReconciliation,
 

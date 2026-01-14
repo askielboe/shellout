@@ -7,8 +7,8 @@ use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, load_categories, load_scheduled_transactions,
     reconcile_account, save_account_order, save_budget_allowance, save_category_target,
-    save_schedule_match, save_scheduled_transaction, set_transaction_cleared, unarchive_account,
-    update_schedule_next_date, update_user_category,
+    save_schedule_match, save_scheduled_transaction, set_transaction_cleared, set_transaction_next_month,
+    unarchive_account, update_schedule_next_date, update_user_category,
 };
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, ReconciliationModal,
@@ -32,7 +32,8 @@ impl App {
 
             Action::ToggleArchive => self.handle_archive_action()?,
 
-            Action::OpenCategoryPicker | Action::ApplyCategory(_) | Action::ToggleCleared => {
+            Action::OpenCategoryPicker | Action::ApplyCategory(_) | Action::ToggleCleared
+            | Action::ToggleNextMonth => {
                 self.handle_category_action(action)?;
             }
 
@@ -181,6 +182,16 @@ impl App {
                     if !transaction.reconciled {
                         transaction.cleared = !transaction.cleared;
                     }
+                }
+            }
+            Action::ToggleNextMonth => {
+                if let Some(transaction) = self.selected_transaction() {
+                    let new_next_month = !transaction.next_month;
+                    let conn = Connection::open(&self.db_path)?;
+                    set_transaction_next_month(&conn, &transaction.id, new_next_month)?;
+                }
+                if let Some(transaction) = self.selected_transaction_mut() {
+                    transaction.next_month = !transaction.next_month;
                 }
             }
             _ => {}
