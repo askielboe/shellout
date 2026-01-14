@@ -45,6 +45,7 @@ src/
 | `/` | Search transactions (fuzzy search by payee/category) |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
+| `h/l` | Focus left/right panels |
 | `Enter` | Select account/budget (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker) |
@@ -61,7 +62,7 @@ src/
 | `j/k` | Navigate up/down categories |
 | `J/K` | Move category/header up/down in list (persisted) |
 | `Ctrl+d/u` | Half-page down/up |
-| `h/l` | Navigate left/right between months |
+| `←/→` | Navigate left/right between months |
 | `.` | Go to current month |
 | `z` | Center view on selected row |
 | `b` | Set monthly allowance for category |

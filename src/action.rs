@@ -7,6 +7,9 @@ pub enum Action {
     NavigateLeft,
     NavigateRight,
 
+    FocusLeft,
+    FocusRight,
+
     MoveUp,
     MoveDown,
 

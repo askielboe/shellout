@@ -60,8 +60,10 @@ impl App {
             KeyCode::Char('q') => Action::Quit,
             KeyCode::Esc => Action::ClosePanel,
             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
-            KeyCode::Char('h') | KeyCode::Left => Action::NavigateLeft,
-            KeyCode::Char('l') | KeyCode::Right => Action::NavigateRight,
+            KeyCode::Left => Action::NavigateLeft,
+            KeyCode::Right => Action::NavigateRight,
+            KeyCode::Char('h') => Action::FocusLeft,
+            KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Char('?') => Action::OpenHelp,
             _ => {
                 if self.focus == Focus::Accounts {

@@ -26,7 +26,8 @@ impl App {
             Action::Noop => {}
 
             Action::TogglePanel | Action::ClosePanel | Action::SwitchFocus | Action::SelectItem
-            | Action::NavigateLeft | Action::NavigateRight | Action::MoveDown | Action::MoveUp => {
+            | Action::NavigateLeft | Action::NavigateRight | Action::FocusLeft | Action::FocusRight
+            | Action::MoveDown | Action::MoveUp => {
                 self.handle_navigation_action(action)?;
             }
 
@@ -102,6 +103,19 @@ impl App {
                         self.reload_budget_allowances();
                         self.category_panel_scroll = 0;
                     }
+                }
+            }
+            Action::FocusLeft => {
+                if self.focus == Focus::Main {
+                    if !self.panel_open {
+                        self.panel_open = true;
+                    }
+                    self.focus = Focus::Accounts;
+                }
+            }
+            Action::FocusRight => {
+                if self.focus == Focus::Accounts {
+                    self.focus = Focus::Main;
                 }
             }
             Action::MoveDown => {

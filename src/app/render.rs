@@ -165,7 +165,7 @@ impl App {
                     " Ctrl+d/u: scroll | /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " j/k: navigate | z: center | h/l: month | Enter: details | b: allowance | t: target | n: header | q: quit"
+                    " j/k: navigate | z: center | ←/→: month | Enter: details | b: allowance | t: target | n: header | q: quit"
                 }
                 ViewMode::Schedule => {
                     " j/k: navigate | z: center | n: new | e: edit | x: delete | m: match | q: quit"

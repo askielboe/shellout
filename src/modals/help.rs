@@ -52,7 +52,7 @@ impl HelpModal {
         add_key(&mut lines, "Esc", "Close panel/modal");
         add_key(&mut lines, "Tab", "Switch focus between panels");
         add_key(&mut lines, "Ctrl+e", "Toggle account panel");
-        add_key(&mut lines, "h/l", "Navigate left/right");
+        add_key(&mut lines, "h/l", "Focus left/right panels");
         add_key(&mut lines, "?", "Show this help");
 
         add_header(&mut lines, "Account Panel");
@@ -78,7 +78,7 @@ impl HelpModal {
         add_key(&mut lines, "j/k", "Navigate up/down categories");
         add_key(&mut lines, "Ctrl+d/u", "Half-page down/up");
         add_key(&mut lines, "J/K", "Move category/header up/down");
-        add_key(&mut lines, "h/l", "Navigate between months");
+        add_key(&mut lines, "←/→", "Navigate between months");
         add_key(&mut lines, ".", "Go to current month");
         add_key(&mut lines, "z", "Center view on selection");
         add_key(&mut lines, "b", "Set monthly allowance");
