@@ -150,6 +150,43 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value INTEGER NOT NULL
+        )",
+        [],
+    )?;
+    Ok(())
+}
+
+pub fn load_panel_sizes(conn: &Connection) -> Result<(u16, u16)> {
+    let mut stmt = conn.prepare("SELECT key, value FROM settings WHERE key IN ('left_panel_width', 'right_panel_width')")?;
+    let mut left: Option<u16> = None;
+    let mut right: Option<u16> = None;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+    })?;
+    for row in rows {
+        let (key, value) = row?;
+        match key.as_str() {
+            "left_panel_width" => left = Some(value as u16),
+            "right_panel_width" => right = Some(value as u16),
+            _ => {}
+        }
+    }
+    Ok((left.unwrap_or(30), right.unwrap_or(40)))
+}
+
+pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES ('left_panel_width', ?1)",
+        params![left as i64],
+    )?;
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES ('right_panel_width', ?1)",
+        params![right as i64],
+    )?;
     Ok(())
 }
 

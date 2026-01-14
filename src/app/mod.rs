@@ -12,7 +12,7 @@ use rust_decimal::Decimal;
 use rusqlite::Connection;
 
 use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView};
-use crate::db::{load_budget_allowances, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
+use crate::db::{load_budget_allowances, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
 use crate::modals::{
@@ -22,8 +22,6 @@ use crate::modals::{
 };
 use crate::picker::AccountPicker;
 
-const DEFAULT_PANEL_WIDTH: u16 = 30;
-const DEFAULT_CATEGORY_PANEL_WIDTH: u16 = 40;
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
 
@@ -57,6 +55,7 @@ pub(crate) enum ActiveModal {
     Confirm(ConfirmModal),
 }
 
+#[derive(Clone, Copy, PartialEq)]
 enum DragState {
     None,
     LeftPanel,
@@ -104,6 +103,7 @@ impl App {
         folded_headers: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         db_path: PathBuf,
+        panel_sizes: (u16, u16),
     ) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
@@ -133,8 +133,8 @@ impl App {
 
             active_modal: ActiveModal::None,
 
-            left_panel_width: DEFAULT_PANEL_WIDTH,
-            right_panel_width: DEFAULT_CATEGORY_PANEL_WIDTH,
+            left_panel_width: panel_sizes.0,
+            right_panel_width: panel_sizes.1,
             drag_state: DragState::None,
         };
 
@@ -390,6 +390,11 @@ impl App {
                 }
             }
             MouseEventKind::Up(MouseButton::Left) => {
+                if self.drag_state != DragState::None {
+                    if let Ok(conn) = Connection::open(&self.db_path) {
+                        let _ = save_panel_sizes(&conn, self.left_panel_width, self.right_panel_width);
+                    }
+                }
                 self.drag_state = DragState::None;
             }
             _ => {}
@@ -573,8 +578,8 @@ mod tests {
             budget_view: Some(budget_view),
             schedule_view: None,
             active_modal: ActiveModal::None,
-            left_panel_width: DEFAULT_PANEL_WIDTH,
-            right_panel_width: DEFAULT_CATEGORY_PANEL_WIDTH,
+            left_panel_width: 30,
+            right_panel_width: 40,
             drag_state: DragState::None,
         }
     }

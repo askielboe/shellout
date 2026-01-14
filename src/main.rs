@@ -23,7 +23,7 @@ use app::App;
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
     load_archived_accounts, load_category_order, load_folded_headers, load_hidden_categories,
-    load_ignored_categories, load_scheduled_transactions, load_transactions,
+    load_ignored_categories, load_panel_sizes, load_scheduled_transactions, load_transactions,
 };
 
 fn print_usage() {
@@ -64,6 +64,7 @@ fn main() -> Result<()> {
             let ignored_categories = load_ignored_categories(&conn)?;
             let folded_headers = load_folded_headers(&conn)?;
             let schedules = load_scheduled_transactions(&conn)?;
+            let panel_sizes = load_panel_sizes(&conn)?;
             drop(conn);
 
             if transactions.is_empty() {
@@ -83,6 +84,7 @@ fn main() -> Result<()> {
                 folded_headers,
                 schedules,
                 db_path,
+                panel_sizes,
             );
 
             let terminal = tui::init()?;
