@@ -37,6 +37,7 @@ impl Default for AssignmentStatus {
 pub struct MonthStats {
     pub total_income: Decimal,
     pub total_budgeted: Decimal,
+    pub total_to_assign: Decimal,
     pub transaction_count: usize,
 }
 
@@ -168,6 +169,7 @@ fn calculate_month_stats(
     MonthStats {
         total_income,
         total_budgeted,
+        total_to_assign: Decimal::ZERO,
         transaction_count,
     }
 }
@@ -234,7 +236,13 @@ impl BudgetView {
         }
 
         let len = items.len();
-        let stats = calculate_month_stats(transactions, selected_month, archived, &allowances, &ignored_categories);
+        let mut stats = calculate_month_stats(transactions, selected_month, archived, &allowances, &ignored_categories);
+        stats.total_to_assign = items.iter()
+            .filter_map(|item| match item {
+                BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => Some(cs.to_assign()),
+                _ => None,
+            })
+            .sum();
 
         Self {
             months,
@@ -295,6 +303,12 @@ impl BudgetView {
         let month = self.selected_month().to_string();
         self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.ignored_categories, &self.folded_headers, &self.schedules, &self.targets);
         self.stats = calculate_month_stats(transactions, &month, archived, &self.allowances, &self.ignored_categories);
+        self.stats.total_to_assign = self.items.iter()
+            .filter_map(|item| match item {
+                BudgetItem::Category(cs) if !self.ignored_categories.contains(&cs.category) => Some(cs.to_assign()),
+                _ => None,
+            })
+            .sum();
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
         if !self.items.is_empty() {
@@ -1040,6 +1054,11 @@ impl super::Component for BudgetView {
         } else {
             Style::new().fg(Color::Red)
         };
+        let to_assign_style = if self.stats.total_to_assign > Decimal::ZERO {
+            Style::new().fg(Color::Yellow)
+        } else {
+            Style::new().fg(Color::DarkGray)
+        };
         let stats_spans = vec![
             ratatui::text::Span::styled(" Income: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", self.stats.total_income), Style::new().fg(Color::Green)),
@@ -1047,6 +1066,8 @@ impl super::Component for BudgetView {
             ratatui::text::Span::styled(format!("{:.2}", self.stats.total_budgeted), Style::new()),
             ratatui::text::Span::styled("  Diff: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", diff), diff_style),
+            ratatui::text::Span::styled("  To Assign: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_to_assign), to_assign_style),
             ratatui::text::Span::styled("  Transactions: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{}", self.stats.transaction_count), Style::new()),
         ];
@@ -2083,6 +2104,78 @@ mod tests {
         assert_eq!(stats.total_income, dec!(5000), "Ignored income should be excluded");
         assert_eq!(stats.total_budgeted, dec!(200), "Ignored allowance should be excluded");
         assert_eq!(stats.transaction_count, 2, "Ignored transactions should not count");
+    }
+
+
+    #[test]
+    fn test_total_to_assign_sums_categories() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2026-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2026-01-15", "Transport", dec!(-50)),
+        ];
+
+        let targets = vec![
+            CategoryTarget {
+                id: "target-Food".into(),
+                category_name: "Food".into(),
+                target_amount: dec!(600),
+                target_date: "2026-12".into(),
+                saved_amount: dec!(0),
+                created_at: "2026-01-01".into(),
+            },
+            CategoryTarget {
+                id: "target-Transport".into(),
+                category_name: "Transport".into(),
+                target_amount: dec!(300),
+                target_date: "2026-12".into(),
+                saved_amount: dec!(0),
+                created_at: "2026-01-01".into(),
+            },
+        ];
+
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], targets);
+
+        assert!(budget.stats.total_to_assign > Decimal::ZERO, "Should have to_assign sum");
+    }
+
+    #[test]
+    fn test_total_to_assign_excludes_ignored() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2026-01-15", "Food", dec!(-100)),
+            create_test_transaction("Checking", "2026-01-15", "Ignored", dec!(-50)),
+        ];
+
+        let targets = vec![
+            CategoryTarget {
+                id: "target-Food".into(),
+                category_name: "Food".into(),
+                target_amount: dec!(600),
+                target_date: "2026-12".into(),
+                saved_amount: dec!(0),
+                created_at: "2026-01-01".into(),
+            },
+            CategoryTarget {
+                id: "target-Ignored".into(),
+                category_name: "Ignored".into(),
+                target_amount: dec!(300),
+                target_date: "2026-12".into(),
+                saved_amount: dec!(0),
+                created_at: "2026-01-01".into(),
+            },
+        ];
+
+        let ignored = vec!["Ignored".to_string()];
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], ignored, vec![], vec![], targets);
+
+        let food_to_assign = budget.items.iter()
+            .filter_map(|item| match item {
+                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.to_assign()),
+                _ => None,
+            })
+            .next()
+            .unwrap_or(Decimal::ZERO);
+
+        assert_eq!(budget.stats.total_to_assign, food_to_assign, "Ignored category should not be in total");
     }
 
     #[test]
