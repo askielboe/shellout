@@ -132,8 +132,8 @@ impl App {
                 Line::from(vec![
                     Span::raw(format!(" {}  ", s.next_date)),
                     Span::styled(format!("{:>8.2}", s.amount), amount_style),
+                    Span::raw(format!("  {}", truncate(&s.description, 30))),
                 ]),
-                Line::from(format!(" {}", truncate(&s.description, 30))),
             ]
         } else {
             vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
