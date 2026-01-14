@@ -35,6 +35,9 @@ pub enum Action {
 
     OpenTargetEditor,
 
+    OpenTransactionSearch,
+    JumpToTransaction(usize),
+
     ApplyCategory(String),
     SetAllowance(String, rust_decimal::Decimal),
     SetTarget(String, rust_decimal::Decimal, String),

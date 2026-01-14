@@ -52,6 +52,10 @@ impl TransactionsView {
     pub fn end(&mut self) {
         self.nav.end();
     }
+
+    pub fn select(&mut self, index: usize) {
+        self.nav.select(Some(index));
+    }
 }
 
 impl super::Component for TransactionsView {

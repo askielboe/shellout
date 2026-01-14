@@ -17,6 +17,7 @@ use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal,
     ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal,
+    TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 
@@ -48,6 +49,7 @@ pub(crate) enum ActiveModal {
     TransactionMatcher(TransactionMatcherModal),
     Reconciliation(ReconciliationModal),
     TargetEditor(TargetEditorModal),
+    TransactionSearch(TransactionSearchModal),
 }
 
 enum DragState {

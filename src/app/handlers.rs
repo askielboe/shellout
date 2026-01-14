@@ -11,7 +11,7 @@ use crate::db::{
 };
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, HeaderEditorModal, ReconciliationModal,
-    ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal,
+    ScheduleEditorModal, TargetEditorModal, TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 use crate::utils::calculate_category_stats;
@@ -48,6 +48,10 @@ impl App {
             Action::OpenScheduleEditor | Action::EditSchedule | Action::SaveSchedule
             | Action::DeleteSchedule | Action::OpenTransactionMatcher | Action::MatchTransaction(_, _) => {
                 self.handle_schedule_action(action)?;
+            }
+
+            Action::OpenTransactionSearch | Action::JumpToTransaction(_) => {
+                self.handle_search_action(action)?;
             }
         }
         Ok(false)
@@ -400,6 +404,29 @@ impl App {
         if let Some(ref mut schedule_view) = self.schedule_view {
             let schedules = load_scheduled_transactions(&conn)?;
             schedule_view.refresh(schedules);
+        }
+        Ok(())
+    }
+
+    fn handle_search_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::OpenTransactionSearch => {
+                let transactions: Vec<(usize, _)> = self
+                    .filtered_indices
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &idx)| {
+                        self.all_transactions.get(idx).map(|t| (i, t.clone()))
+                    })
+                    .collect();
+                self.active_modal =
+                    ActiveModal::TransactionSearch(TransactionSearchModal::new(transactions));
+            }
+            Action::JumpToTransaction(idx) => {
+                self.transactions_view.select(idx);
+                self.active_modal = ActiveModal::None;
+            }
+            _ => {}
         }
         Ok(())
     }

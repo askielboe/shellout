@@ -41,6 +41,7 @@ src/
 | `J/K` | Move account up/down in list (persisted) |
 | `d/u` | Half-page down/up |
 | `g/G` | Home/End |
+| `/` | Search transactions (fuzzy search by payee/category) |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
 | `Enter` | Select account/budget (in account panel) |
@@ -130,7 +131,7 @@ Status indicators:
 
 ## Testing
 
-Unit tests cover core business logic (251 tests):
+Unit tests cover core business logic (265 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
