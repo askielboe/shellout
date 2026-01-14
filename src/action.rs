@@ -34,6 +34,7 @@ pub enum Action {
     OpenTransactionMatcher,
 
     OpenTargetEditor,
+    GoToCurrentMonth,
 
     OpenTransactionSearch,
     JumpToTransaction(usize),

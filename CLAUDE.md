@@ -59,6 +59,7 @@ src/
 | `j/k` | Navigate up/down categories |
 | `J/K` | Move category/header up/down in list (persisted) |
 | `h/l` | Navigate left/right between months |
+| `.` | Go to current month |
 | `z` | Center view on selected row |
 | `b` | Set monthly allowance for category |
 | `t` | Set savings target for category |

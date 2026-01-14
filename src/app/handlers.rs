@@ -42,7 +42,8 @@ impl App {
 
             Action::OpenHeaderEditor | Action::DeleteHeader | Action::OpenAllowanceEditor
             | Action::SetAllowance(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
-            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleCategoryPanel => {
+            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleCategoryPanel
+            | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
             }
 
@@ -309,6 +310,16 @@ impl App {
                 if self.budget_view.as_ref().and_then(|b| b.selected_category()).is_some() {
                     self.category_panel_open = !self.category_panel_open;
                     self.category_panel_scroll = 0;
+                }
+            }
+            Action::GoToCurrentMonth => {
+                if let ViewMode::Budget = self.view_mode {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.go_to_current_month(&self.all_transactions, &self.archived_account_names);
+                        budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                        self.reload_budget_allowances();
+                        self.category_panel_scroll = 0;
+                    }
                 }
             }
             _ => {}

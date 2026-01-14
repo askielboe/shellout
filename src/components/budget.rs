@@ -238,6 +238,13 @@ impl BudgetView {
         self.months.get(self.selected_month_idx).map(|s| s.as_str()).unwrap_or("")
     }
 
+    pub fn go_to_current_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+        if let Some(idx) = self.months.iter().position(|m| m == &self.current_month) {
+            self.selected_month_idx = idx;
+            self.update_items(transactions, archived);
+        }
+    }
+
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
 let month = self.selected_month().to_string();
         self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.allowances, &self.hidden_categories, &self.schedules, &self.targets);
@@ -681,16 +688,19 @@ impl super::Component for BudgetView {
 
         for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
             let is_future = is_future_month(month, &self.current_month);
+            let is_current = month == &self.current_month;
             let style = if month == selected_month {
                 if is_future {
                     Style::new().fg(Color::Magenta).add_modifier(Modifier::REVERSED)
                 } else {
                     Style::new().fg(Color::Cyan).add_modifier(Modifier::REVERSED)
                 }
+            } else if is_current {
+                Style::new().fg(Color::White).add_modifier(Modifier::UNDERLINED)
             } else if is_future {
-                Style::new().fg(Color::Rgb(100, 80, 120))
+                Style::new().fg(Color::Rgb(140, 110, 170))
             } else {
-                Style::new().fg(Color::DarkGray)
+                Style::new().fg(Color::Gray)
             };
             spans.push(ratatui::text::Span::styled(format!(" {} ", month), style));
         }
@@ -986,6 +996,25 @@ mod tests {
         if start_idx > 0 {
             assert_eq!(budget.selected_month_idx, start_idx - 1);
         }
+    }
+
+    #[test]
+    fn test_go_to_current_month() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-15", "Food", dec!(-50)),
+            create_test_transaction("Checking", "2025-02-15", "Food", dec!(-30)),
+        ];
+
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![]);
+        let current_month_idx = budget.months.iter().position(|m| m == &budget.current_month).unwrap();
+
+        budget.next_month(&transactions, &[]);
+        budget.next_month(&transactions, &[]);
+        assert_ne!(budget.selected_month_idx, current_month_idx);
+
+        budget.go_to_current_month(&transactions, &[]);
+        assert_eq!(budget.selected_month_idx, current_month_idx);
+        assert_eq!(budget.selected_month(), budget.current_month);
     }
 
     #[test]
