@@ -14,30 +14,33 @@ use crate::utils::{display_width, truncate};
 use super::{Modal, ModalResult};
 
 pub enum AllowanceOption {
-    Avg12Mo(Decimal),
-    Avg6Mo(Decimal),
-    Avg3Mo(Decimal),
+    ToAssign(Decimal),
     LastMonth(Decimal),
+    Avg3Mo(Decimal),
+    Avg6Mo(Decimal),
+    Avg12Mo(Decimal),
     Manual,
 }
 
 impl AllowanceOption {
     fn label(&self) -> &'static str {
         match self {
-            AllowanceOption::Avg12Mo(_) => "Avg (12mo)",
-            AllowanceOption::Avg6Mo(_) => "Avg (6mo)",
-            AllowanceOption::Avg3Mo(_) => "Avg (3mo)",
+            AllowanceOption::ToAssign(_) => "To assign",
             AllowanceOption::LastMonth(_) => "Last month",
+            AllowanceOption::Avg3Mo(_) => "Avg (3mo)",
+            AllowanceOption::Avg6Mo(_) => "Avg (6mo)",
+            AllowanceOption::Avg12Mo(_) => "Avg (12mo)",
             AllowanceOption::Manual => "Manual",
         }
     }
 
     fn value(&self) -> Option<Decimal> {
         match self {
-            AllowanceOption::Avg12Mo(v) => Some(*v),
-            AllowanceOption::Avg6Mo(v) => Some(*v),
-            AllowanceOption::Avg3Mo(v) => Some(*v),
+            AllowanceOption::ToAssign(v) => Some(*v),
             AllowanceOption::LastMonth(v) => Some(*v),
+            AllowanceOption::Avg3Mo(v) => Some(*v),
+            AllowanceOption::Avg6Mo(v) => Some(*v),
+            AllowanceOption::Avg12Mo(v) => Some(*v),
             AllowanceOption::Manual => None,
         }
     }
@@ -51,15 +54,26 @@ pub struct AllowanceEditorModal {
 }
 
 impl AllowanceEditorModal {
-    pub fn new(category: String, avg_12: Decimal, avg_6: Decimal, avg_3: Decimal, last_month: Option<Decimal>) -> Self {
-        let mut options = vec![
-            AllowanceOption::Avg12Mo(avg_12),
-            AllowanceOption::Avg6Mo(avg_6),
-            AllowanceOption::Avg3Mo(avg_3),
-        ];
+    pub fn new(
+        category: String,
+        to_assign: Option<Decimal>,
+        last_month: Option<Decimal>,
+        avg_3: Decimal,
+        avg_6: Decimal,
+        avg_12: Decimal,
+    ) -> Self {
+        let mut options = Vec::new();
+        if let Some(ta) = to_assign {
+            if ta > Decimal::ZERO {
+                options.push(AllowanceOption::ToAssign(ta));
+            }
+        }
         if let Some(lm) = last_month {
             options.push(AllowanceOption::LastMonth(lm));
         }
+        options.push(AllowanceOption::Avg3Mo(avg_3));
+        options.push(AllowanceOption::Avg6Mo(avg_6));
+        options.push(AllowanceOption::Avg12Mo(avg_12));
         options.push(AllowanceOption::Manual);
         Self {
             category,
@@ -205,7 +219,7 @@ mod tests {
 
     #[test]
     fn test_new_with_averages() {
-        let modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.category, "Food");
         assert_eq!(modal.options.len(), 4);
         assert_eq!(modal.selected, 0);
@@ -213,20 +227,33 @@ mod tests {
 
     #[test]
     fn test_new_with_last_month() {
-        let modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), Some(dec!(200)));
+        let modal = AllowanceEditorModal::new("Food".into(), None, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        assert_eq!(modal.options.len(), 5);
+    }
+
+    #[test]
+    fn test_new_with_to_assign() {
+        let modal = AllowanceEditorModal::new("Food".into(), Some(dec!(50)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        assert_eq!(modal.options.len(), 6);
+        assert!(matches!(modal.options[0], AllowanceOption::ToAssign(_)));
+    }
+
+    #[test]
+    fn test_new_with_zero_to_assign_excluded() {
+        let modal = AllowanceEditorModal::new("Food".into(), Some(dec!(0)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.options.len(), 5);
     }
 
     #[test]
     fn test_escape_closes() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         let result = modal.handle_key(key(KeyCode::Esc), &test_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_navigation_down() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Down), &test_state());
@@ -238,7 +265,7 @@ mod tests {
 
     #[test]
     fn test_navigation_up() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = 2;
 
         modal.handle_key(key(KeyCode::Up), &test_state());
@@ -250,7 +277,7 @@ mod tests {
 
     #[test]
     fn test_navigation_boundaries() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
 
         modal.handle_key(key(KeyCode::Up), &test_state());
         assert_eq!(modal.selected, 0);
@@ -262,7 +289,7 @@ mod tests {
 
     #[test]
     fn test_enter_applies_selected_average() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = 1;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -277,7 +304,7 @@ mod tests {
 
     #[test]
     fn test_typing_switches_to_manual() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
@@ -287,7 +314,7 @@ mod tests {
 
     #[test]
     fn test_manual_input_accumulates() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.handle_key(key(KeyCode::Char('1')), &test_state());
         modal.handle_key(key(KeyCode::Char('2')), &test_state());
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
@@ -300,7 +327,7 @@ mod tests {
 
     #[test]
     fn test_backspace_on_manual() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = modal.options.len() - 1;
         modal.manual_input = "123".into();
 
@@ -310,7 +337,7 @@ mod tests {
 
     #[test]
     fn test_enter_with_manual_input() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = modal.options.len() - 1;
         modal.manual_input = "200.50".into();
 
@@ -325,7 +352,7 @@ mod tests {
 
     #[test]
     fn test_enter_with_empty_manual_continues() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = modal.options.len() - 1;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -334,13 +361,13 @@ mod tests {
 
     #[test]
     fn test_selected_value_returns_average() {
-        let modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
-        assert_eq!(modal.selected_value(), Some(dec!(100)));
+        let modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        assert_eq!(modal.selected_value(), Some(dec!(150)));
     }
 
     #[test]
     fn test_is_manual_selected() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), dec!(100), dec!(120), dec!(150), None);
+        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert!(!modal.is_manual_selected());
 
         modal.selected = modal.options.len() - 1;

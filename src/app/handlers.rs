@@ -329,19 +329,23 @@ impl App {
             }
             Action::OpenAllowanceEditor => {
                 if let Some(ref budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category() {
+                    if let Some(cs) = budget.selected_category_sum() {
+                        let category = cs.category.clone();
                         let stats = calculate_category_stats(
                             &self.all_transactions,
-                            category,
+                            &category,
                             &self.archived_account_names,
                         );
-                        let last_month_allowance = budget.allowances.get(category).copied();
+                        let last_month_allowance = budget.allowances.get(&category).copied();
+                        let to_assign = cs.to_assign();
+                        let to_assign_opt = if to_assign > rust_decimal::Decimal::ZERO { Some(to_assign) } else { None };
                         self.active_modal = ActiveModal::AllowanceEditor(AllowanceEditorModal::new(
-                            category.to_string(),
-                            stats.avg_12_months,
-                            stats.avg_6_months,
-                            stats.avg_3_months,
+                            category,
+                            to_assign_opt,
                             last_month_allowance,
+                            stats.avg_3_months,
+                            stats.avg_6_months,
+                            stats.avg_12_months,
                         ));
                     }
                 }

@@ -58,6 +58,14 @@ pub struct CategorySum {
     pub assignment_status: AssignmentStatus,
 }
 
+impl CategorySum {
+    pub fn to_assign(&self) -> Decimal {
+        let required = self.scheduled_due.max(self.scheduled_savings_needed).max(self.target_needed);
+        let remaining = self.allowance.unwrap_or(Decimal::ZERO) - self.spending;
+        (required - remaining).max(Decimal::ZERO)
+    }
+}
+
 pub enum BudgetItem {
     Header(String),
     Category(CategorySum),
@@ -498,6 +506,15 @@ impl BudgetView {
             })
     }
 
+    pub fn selected_category_sum(&self) -> Option<&CategorySum> {
+        self.table_state.selected()
+            .and_then(|i| self.items.get(i))
+            .and_then(|item| match item {
+                BudgetItem::Category(cs) => Some(cs),
+                BudgetItem::Header(_) => None,
+            })
+    }
+
     #[allow(dead_code)]
     pub fn is_header_folded(&self, name: &str) -> bool {
         self.folded_headers.contains(&name.to_string())
@@ -907,8 +924,7 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
         Cell::from("         -")
     };
 
-    let required = cs.scheduled_due.max(cs.scheduled_savings_needed).max(cs.target_needed);
-    let to_assign = (required - remaining).max(Decimal::ZERO);
+    let to_assign = cs.to_assign();
 
     let to_assign_cell = if is_ignored {
         if to_assign == Decimal::ZERO {
@@ -1148,6 +1164,51 @@ mod tests {
         assert_eq!(extract_month("2024-12-31T23:59:59"), "2024-12");
         assert_eq!(extract_month("2025"), "");
         assert_eq!(extract_month(""), "");
+    }
+
+    #[test]
+    fn test_category_sum_to_assign() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(100),
+            allowance: Some(dec!(80)),
+            scheduled_due: dec!(50),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            assignment_status: AssignmentStatus::None,
+        };
+        assert_eq!(cs.to_assign(), dec!(70));
+    }
+
+    #[test]
+    fn test_category_sum_to_assign_no_allowance() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(100),
+            allowance: None,
+            scheduled_due: dec!(50),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            assignment_status: AssignmentStatus::None,
+        };
+        assert_eq!(cs.to_assign(), dec!(150));
+    }
+
+    #[test]
+    fn test_category_sum_to_assign_fully_covered() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            income: Decimal::ZERO,
+            spending: dec!(50),
+            allowance: Some(dec!(200)),
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            assignment_status: AssignmentStatus::None,
+        };
+        assert_eq!(cs.to_assign(), Decimal::ZERO);
     }
 
     #[test]
