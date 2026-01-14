@@ -77,6 +77,10 @@ pub fn make_header_entry(name: &str) -> String {
     format!("{}{}", HEADER_PREFIX, name)
 }
 
+fn is_auto_generated_header(name: &str) -> bool {
+    name == "Hidden" || name == "Ignored"
+}
+
 fn extract_month(date: &str) -> String {
     date.get(0..7).unwrap_or("").to_string()
 }
@@ -191,6 +195,10 @@ impl BudgetView {
         schedules: Vec<ScheduledTransaction>,
         targets: Vec<CategoryTarget>,
     ) -> Self {
+        let category_order: Vec<String> = category_order
+            .into_iter()
+            .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
+            .collect();
         let cur_month = current_month();
 
         let mut months: Vec<String> = transactions
@@ -411,7 +419,12 @@ impl BudgetView {
     fn ensure_order_complete(&mut self) {
         for item in &self.items {
             let key = match item {
-                BudgetItem::Header(name) => make_header_entry(name),
+                BudgetItem::Header(name) => {
+                    if is_auto_generated_header(name) {
+                        continue;
+                    }
+                    make_header_entry(name)
+                }
                 BudgetItem::Category(sum) => sum.category.clone(),
             };
             if !self.category_order.contains(&key) {
@@ -802,6 +815,9 @@ fn build_items_from_sums(
     for entry in category_order {
         if is_header_entry(entry) {
             let name = header_name(entry).to_string();
+            if is_auto_generated_header(&name) {
+                continue;
+            }
             current_header_folded = folded_headers.contains(&name);
             items.push(BudgetItem::Header(name));
         } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
@@ -2039,6 +2055,24 @@ mod tests {
 
         assert!(budget.category_order.contains(&"=MyHeader".to_string()));
         assert!(budget.category_order.contains(&"MyCategory".to_string()));
+    }
+
+    #[test]
+    fn test_auto_generated_headers_not_saved_to_category_order() {
+        let transactions = vec![
+            create_test_transaction("Checking", "2025-01-01", "Food", dec!(-100)),
+        ];
+        let category_order = vec!["=Hidden".to_string(), "=Ignored".to_string(), "Food".to_string()];
+        let hidden = vec!["Food".to_string()];
+        let budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), hidden, vec![], vec![], vec![], vec![]);
+
+        assert!(!budget.category_order.contains(&"=Hidden".to_string()));
+        assert!(!budget.category_order.contains(&"=Ignored".to_string()));
+
+        let hidden_count = budget.items.iter().filter(|i| matches!(i, BudgetItem::Header(n) if n == "Hidden")).count();
+        let ignored_count = budget.items.iter().filter(|i| matches!(i, BudgetItem::Header(n) if n == "Ignored")).count();
+        assert_eq!(hidden_count, 1);
+        assert_eq!(ignored_count, 0);
     }
 
     #[test]
