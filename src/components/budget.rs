@@ -53,6 +53,7 @@ pub struct CategorySum {
     pub spending: Decimal,
     pub allowance: Option<Decimal>,
     pub scheduled_due: Decimal,
+    pub scheduled_savings_needed: Decimal,
     pub target_needed: Decimal,
     pub assignment_status: AssignmentStatus,
 }
@@ -516,6 +517,47 @@ fn calculate_scheduled_due(schedules: &[ScheduledTransaction], category: &str, m
         .sum()
 }
 
+fn calculate_scheduled_savings_needed(
+    schedules: &[ScheduledTransaction],
+    category: &str,
+    current_month: &str,
+    already_saved: Decimal,
+) -> Decimal {
+    let future_schedules: Vec<_> = schedules
+        .iter()
+        .filter(|s| s.category == category)
+        .filter(|s| {
+            let schedule_month = s.next_date.get(0..7).unwrap_or("");
+            schedule_month > current_month
+        })
+        .collect();
+
+    if future_schedules.is_empty() {
+        return Decimal::ZERO;
+    }
+
+    let nearest = future_schedules
+        .iter()
+        .min_by_key(|s| &s.next_date)
+        .unwrap();
+
+    let target_month = nearest.next_date.get(0..7).unwrap_or("");
+    let months_remaining = months_between(current_month, target_month);
+
+    if months_remaining <= 0 {
+        return Decimal::ZERO;
+    }
+
+    let amount_needed = nearest.amount.abs();
+    let remaining_to_save = amount_needed - already_saved;
+
+    if remaining_to_save <= Decimal::ZERO {
+        return Decimal::ZERO;
+    }
+
+    (remaining_to_save / Decimal::from(months_remaining)).round_dp(2)
+}
+
 fn months_between(from: &str, to: &str) -> i32 {
     let Some((from_year, from_month)) = parse_month(from) else { return 0 };
     let Some((to_year, to_month)) = parse_month(to) else { return 0 };
@@ -543,15 +585,21 @@ fn calculate_target_needed(targets: &[CategoryTarget], category: &str, current_m
     }
 }
 
-fn determine_status(remaining: Decimal, scheduled_due: Decimal, target_needed: Decimal) -> AssignmentStatus {
-    let has_scheduled = scheduled_due > Decimal::ZERO;
+fn determine_status(
+    remaining: Decimal,
+    scheduled_due: Decimal,
+    scheduled_savings_needed: Decimal,
+    target_needed: Decimal,
+) -> AssignmentStatus {
+    let has_scheduled = scheduled_due > Decimal::ZERO || scheduled_savings_needed > Decimal::ZERO;
     let has_target = target_needed > Decimal::ZERO;
 
     if !has_scheduled && !has_target {
         return AssignmentStatus::None;
     }
 
-    let scheduled_covered = remaining >= scheduled_due;
+    let scheduled_requirement = scheduled_due.max(scheduled_savings_needed);
+    let scheduled_covered = remaining >= scheduled_requirement;
     let target_covered = remaining >= target_needed;
 
     if scheduled_covered && target_covered {
@@ -610,9 +658,13 @@ fn create_category_sums(
         .map(|(category, (income, spending))| {
             let allowance = allowances.get(&category).copied();
             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
+            let net = income - spending;
+            let already_saved = net.max(Decimal::ZERO);
+            let scheduled_savings_needed =
+                calculate_scheduled_savings_needed(schedules, &category, month, already_saved);
             let target_needed = calculate_target_needed(targets, &category, month);
             let remaining = allowance.unwrap_or(Decimal::ZERO) - spending;
-            let assignment_status = determine_status(remaining, scheduled_due, target_needed);
+            let assignment_status = determine_status(remaining, scheduled_due, scheduled_savings_needed, target_needed);
 
             CategorySum {
                 allowance,
@@ -620,6 +672,7 @@ fn create_category_sums(
                 income,
                 spending,
                 scheduled_due,
+                scheduled_savings_needed,
                 target_needed,
                 assignment_status,
             }
@@ -835,7 +888,9 @@ impl super::Component for BudgetView {
                         Cell::from("         -")
                     };
 
-                    let to_assign = cs.scheduled_due.max(cs.target_needed);
+                    let required = cs.scheduled_due.max(cs.scheduled_savings_needed).max(cs.target_needed);
+                    let remaining = cs.allowance.unwrap_or(Decimal::ZERO) - cs.spending;
+                    let to_assign = (required - remaining).max(Decimal::ZERO);
                     let to_assign_cell = {
                         let style = match cs.assignment_status {
                             AssignmentStatus::None => Style::new().fg(Color::DarkGray),
@@ -1458,6 +1513,116 @@ mod tests {
     }
 
     #[test]
+    fn test_calculate_scheduled_savings_needed_no_future() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Rent".into(),
+            category: "Housing".into(),
+            amount: dec!(-1000),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Monthly(1),
+            next_date: "2025-01-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Housing", "2025-01", dec!(0)),
+            dec!(0)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_future() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Vacation".into(),
+            category: "Travel".into(),
+            amount: dec!(-9000),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Once,
+            next_date: "2026-06-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        // 17 months from 2025-01 to 2026-06, 9000/17 = 529.41
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Travel", "2025-01", dec!(0)),
+            dec!(529.41)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_with_savings() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Vacation".into(),
+            category: "Travel".into(),
+            amount: dec!(-9000),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Once,
+            next_date: "2026-06-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        // 17 months, (9000-2000)/17 = 411.76
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Travel", "2025-01", dec!(2000)),
+            dec!(411.76)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_already_saved() {
+        let schedules = vec![ScheduledTransaction {
+            id: "1".into(),
+            description: "Vacation".into(),
+            category: "Travel".into(),
+            amount: dec!(-9000),
+            currency: "DKK".into(),
+            recurrence: crate::models::Recurrence::Once,
+            next_date: "2026-06-01".into(),
+            created_at: "2025-01-01".into(),
+        }];
+
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Travel", "2025-01", dec!(10000)),
+            dec!(0)
+        );
+    }
+
+    #[test]
+    fn test_calculate_scheduled_savings_needed_picks_nearest() {
+        let schedules = vec![
+            ScheduledTransaction {
+                id: "1".into(),
+                description: "Far".into(),
+                category: "Travel".into(),
+                amount: dec!(-12000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Once,
+                next_date: "2027-01-01".into(),
+                created_at: "2025-01-01".into(),
+            },
+            ScheduledTransaction {
+                id: "2".into(),
+                description: "Near".into(),
+                category: "Travel".into(),
+                amount: dec!(-6000),
+                currency: "DKK".into(),
+                recurrence: crate::models::Recurrence::Once,
+                next_date: "2025-07-01".into(),
+                created_at: "2025-01-01".into(),
+            },
+        ];
+
+        // Should pick the nearest (2025-07), 6 months, 6000/6 = 1000
+        assert_eq!(
+            calculate_scheduled_savings_needed(&schedules, "Travel", "2025-01", dec!(0)),
+            dec!(1000)
+        );
+    }
+
+    #[test]
     fn test_calculate_target_needed_no_target() {
         let targets: Vec<CategoryTarget> = vec![];
         assert_eq!(calculate_target_needed(&targets, "Food", "2025-01"), dec!(0));
@@ -1541,7 +1706,7 @@ mod tests {
     #[test]
     fn test_determine_status_none() {
         assert_eq!(
-            determine_status(dec!(0), dec!(0), dec!(0)),
+            determine_status(dec!(0), dec!(0), dec!(0), dec!(0)),
             AssignmentStatus::None
         );
     }
@@ -1549,7 +1714,7 @@ mod tests {
     #[test]
     fn test_determine_status_fully_met() {
         assert_eq!(
-            determine_status(dec!(500), dec!(100), dec!(200)),
+            determine_status(dec!(500), dec!(100), dec!(0), dec!(200)),
             AssignmentStatus::FullyMet
         );
     }
@@ -1557,7 +1722,7 @@ mod tests {
     #[test]
     fn test_determine_status_scheduled_met_only() {
         assert_eq!(
-            determine_status(dec!(150), dec!(100), dec!(200)),
+            determine_status(dec!(150), dec!(100), dec!(0), dec!(200)),
             AssignmentStatus::ScheduledMet
         );
     }
@@ -1565,7 +1730,7 @@ mod tests {
     #[test]
     fn test_determine_status_partial() {
         assert_eq!(
-            determine_status(dec!(50), dec!(100), dec!(200)),
+            determine_status(dec!(50), dec!(100), dec!(0), dec!(200)),
             AssignmentStatus::Partial
         );
     }
@@ -1573,7 +1738,7 @@ mod tests {
     #[test]
     fn test_determine_status_target_only_met() {
         assert_eq!(
-            determine_status(dec!(200), dec!(0), dec!(200)),
+            determine_status(dec!(200), dec!(0), dec!(0), dec!(200)),
             AssignmentStatus::FullyMet
         );
     }

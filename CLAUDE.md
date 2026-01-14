@@ -122,7 +122,13 @@ Targets let you save toward a goal over time. Press `t` on a category to set:
 - **Target Amount**: The total amount you want to save (e.g., 1200)
 - **Target Date**: When you want to reach the goal (YYYY-MM format)
 
-The "To Assign" column shows how much you need to assign each month to meet your target. The amount is calculated by dividing the remaining amount by months until the target date.
+### To Assign Column
+
+The "To Assign" column shows how much you need to assign each month to meet your goals. It considers:
+- **Scheduled transactions**: For future scheduled payments, calculates `(amount - already_saved) / months_until_due`
+- **Targets**: For explicit savings targets, calculates `(target - saved) / months_until_target`
+
+The column shows the maximum of these values, minus any remaining allowance already assigned.
 
 Color coding:
 - Gray: No scheduled payments or targets
