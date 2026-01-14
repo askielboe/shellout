@@ -72,6 +72,7 @@ impl HelpModal {
         add_key(&mut lines, "c", "Change category");
         add_key(&mut lines, "Space", "Toggle cleared status (✓)");
         add_key(&mut lines, "m", "Toggle next month (→)");
+        add_key(&mut lines, "H", "Hide/show cleared transactions");
         add_key(&mut lines, "R", "Start reconciliation");
 
         add_header(&mut lines, "Budget View");

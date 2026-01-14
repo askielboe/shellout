@@ -35,7 +35,7 @@ impl App {
             Action::ToggleArchive => self.handle_archive_action()?,
 
             Action::OpenCategoryPicker | Action::ApplyCategory(_) | Action::ToggleCleared
-            | Action::ToggleNextMonth => {
+            | Action::ToggleNextMonth | Action::ToggleHideCleared => {
                 self.handle_category_action(action)?;
             }
 
@@ -255,6 +255,10 @@ impl App {
                 if let Some(transaction) = self.selected_transaction_mut() {
                     transaction.next_month = !transaction.next_month;
                 }
+            }
+            Action::ToggleHideCleared => {
+                self.hide_cleared = !self.hide_cleared;
+                self.update_filter();
             }
             _ => {}
         }

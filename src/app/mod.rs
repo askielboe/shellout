@@ -78,6 +78,7 @@ pub struct App {
     pub(crate) category_panel_open: bool,
     pub(crate) category_panel_scroll: usize,
     pub(crate) category_panel_selected: usize,
+    pub(crate) hide_cleared: bool,
 
     pub(crate) transactions_view: TransactionsView,
     pub(crate) account_panel: AccountPanel,
@@ -125,6 +126,7 @@ impl App {
             category_panel_open: false,
             category_panel_scroll: 0,
             category_panel_selected: 0,
+            hide_cleared: false,
 
             transactions_view: TransactionsView::new(len),
             account_panel: AccountPanel::new(accounts, archived, account_order),
@@ -210,10 +212,12 @@ impl App {
             self.budget_view = None;
 
             let account_filter = self.account_panel.selected_account();
+            let hide_cleared = self.hide_cleared;
             self.filtered_indices = self.all_transactions
                 .iter()
                 .enumerate()
                 .filter(|(_, t)| account_filter.map_or(true, |a| t.account_name == a))
+                .filter(|(_, t)| !hide_cleared || (!t.cleared && !t.reconciled))
                 .map(|(i, _)| i)
                 .collect();
 
@@ -573,6 +577,7 @@ mod tests {
             category_panel_open: true,
             category_panel_scroll: 0,
             category_panel_selected: 0,
+            hide_cleared: false,
             transactions_view: crate::components::transactions::TransactionsView::new(len),
             account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
             budget_view: Some(budget_view),

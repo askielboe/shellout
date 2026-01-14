@@ -53,6 +53,7 @@ src/
 | `c` | Change category (opens picker with smart suggestions) |
 | `Space` | Toggle cleared status (✓) |
 | `m` | Toggle next month budget (→) |
+| `H` | Hide/show cleared transactions |
 | `R` | Start reconciliation for current account |
 | `q` | Quit |
 | `?` | Show keybindings help |

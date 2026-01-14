@@ -47,6 +47,8 @@ pub enum Action {
     OpenTargetEditor,
     GoToCurrentMonth,
 
+    ToggleHideCleared,
+
     OpenTransactionSearch,
     JumpToTransaction(usize),
     NavigateToTransaction(String),

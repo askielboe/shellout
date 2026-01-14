@@ -159,6 +159,7 @@ impl App {
             KeyCode::Char('m') => Action::ToggleNextMonth,
             KeyCode::Char('R') => Action::OpenReconciliation,
             KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
+            KeyCode::Char('H') => Action::ToggleHideCleared,
             _ => Action::Noop,
         }
     }
