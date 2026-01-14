@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs::File, io::BufReader, path::PathBuf};
+use std::{collections::HashMap, path::PathBuf};
 
 use color_eyre::Result;
 use directories::ProjectDirs;
@@ -135,9 +135,9 @@ pub fn init_db(conn: &Connection) -> Result<()> {
 }
 
 pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usize)> {
-    let file = File::open(path)?;
-    let reader = BufReader::with_capacity(1024 * 1024, file);
-    let json_transactions: Vec<JsonTransaction> = serde_json::from_reader(reader)?;
+    let content = std::fs::read_to_string(path)?;
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
+    let json_transactions: Vec<JsonTransaction> = serde_json::from_str(content)?;
 
     let mut imported = 0;
     let mut skipped = 0;
