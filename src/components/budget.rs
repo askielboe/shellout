@@ -145,7 +145,7 @@ fn calculate_month_stats(
         if archived.contains(&t.account_name) {
             continue;
         }
-        if extract_month(&t.date) != month {
+        if effective_month(t) != month {
             continue;
         }
         transaction_count += 1;
@@ -1029,6 +1029,23 @@ mod tests {
         let feb_sums = calculate_category_sums(&transactions, "2025-02", &[], &[]);
         let salary_sum = feb_sums.iter().find(|s| s.category == "Salary").unwrap();
         assert_eq!(salary_sum.income, dec!(5000), "Salary should count in Feb");
+    }
+
+    #[test]
+    fn test_calculate_month_stats_respects_next_month_flag() {
+        let mut salary = create_test_transaction("Checking", "2025-01-31", "Salary", dec!(5000));
+        salary.next_month = true;
+        let expense = create_test_transaction("Checking", "2025-02-01", "Food", dec!(-100));
+        let transactions = vec![salary, expense];
+        let allowances = HashMap::new();
+
+        let jan_stats = calculate_month_stats(&transactions, "2025-01", &[], &allowances);
+        assert_eq!(jan_stats.total_income, Decimal::ZERO, "Salary should not count in Jan stats");
+        assert_eq!(jan_stats.transaction_count, 0, "No transactions should count in Jan");
+
+        let feb_stats = calculate_month_stats(&transactions, "2025-02", &[], &allowances);
+        assert_eq!(feb_stats.total_income, dec!(5000), "Salary should count in Feb stats");
+        assert_eq!(feb_stats.transaction_count, 2, "Both salary and expense should count in Feb");
     }
 
     #[test]
