@@ -53,11 +53,16 @@ pub enum Action {
     ToggleHideCleared,
 
     OpenTransactionSearch,
+    OpenSimilarTransactions,
     JumpToTransaction(usize),
     NavigateToTransaction(String),
     OpenCategorySearch,
     JumpToCategory(usize),
     OpenHelp,
+
+    OpenCategoryPickerForTransaction(usize),
+    ToggleClearedForTransaction(usize),
+    ToggleNextMonthForTransaction(usize),
 
     ApplyCategory(String),
     ApplyCategoryBulk(String),

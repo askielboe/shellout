@@ -26,6 +26,7 @@ impl App {
             ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::SimilarTransactions(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
@@ -201,6 +202,7 @@ impl App {
             KeyCode::Char('R') => Action::OpenReconciliation,
             KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
             KeyCode::Char('H') => Action::ToggleHideCleared,
+            KeyCode::Char('s') => Action::OpenSimilarTransactions,
             _ => Action::Noop,
         }
     }

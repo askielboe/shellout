@@ -2,7 +2,7 @@ use rust_decimal::Decimal;
 use std::collections::HashMap;
 
 use crate::models::Transaction;
-use crate::picker::fuzzy_score;
+use crate::picker::{fuzzy_score, payee_similarity};
 
 struct CategorySuggestion {
     category: String,
@@ -70,21 +70,7 @@ impl CategorySuggester {
     }
 
     fn payee_score(current: &str, historical: &str) -> u32 {
-        if current.is_empty() || historical.is_empty() {
-            return 0;
-        }
-
-        let current_lower = current.to_lowercase();
-        let historical_lower = historical.to_lowercase();
-
-        if current_lower == historical_lower {
-            return 1000;
-        }
-
-        let score1 = fuzzy_score(&current_lower, &historical_lower).unwrap_or(0);
-        let score2 = fuzzy_score(&historical_lower, &current_lower).unwrap_or(0);
-
-        score1.max(score2).min(1000)
+        payee_similarity(current, historical)
     }
 
     fn account_score(current: &str, historical: &str) -> u32 {

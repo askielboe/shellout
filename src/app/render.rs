@@ -268,6 +268,7 @@ impl App {
                 ActiveModal::TargetEditor(m) => m.help_text(),
                 ActiveModal::TransactionSearch(m) => m.help_text(),
                 ActiveModal::CategorySearch(m) => m.help_text(),
+                ActiveModal::SimilarTransactions(m) => m.help_text(),
                 ActiveModal::Help(m) => m.help_text(),
                 ActiveModal::Confirm(m) => m.help_text(),
                 ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
@@ -276,7 +277,7 @@ impl App {
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " /: search | Space: clear | m: next month | R: reconcile | c: category | q: quit"
+                    " /: search | s: similar | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
                     " /: search | Enter: details | b: allowance | t: target | n: category | N: header | q: quit"
@@ -300,6 +301,7 @@ impl App {
             ActiveModal::TargetEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::SimilarTransactions(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Help(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::AccountPicker(picker) => {

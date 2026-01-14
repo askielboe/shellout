@@ -17,8 +17,8 @@ use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
-    ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TextEditorModal,
-    TransactionMatcherModal, TransactionSearchModal,
+    ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal, TargetEditorModal,
+    TextEditorModal, TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 
@@ -51,6 +51,7 @@ pub(crate) enum ActiveModal {
     TargetEditor(TargetEditorModal),
     TransactionSearch(TransactionSearchModal),
     CategorySearch(CategorySearchModal),
+    SimilarTransactions(SimilarTransactionsModal),
     Help(HelpModal),
     Confirm(ConfirmModal),
 }
@@ -86,6 +87,7 @@ pub struct App {
     pub(crate) schedule_view: Option<ScheduleView>,
 
     pub(crate) active_modal: ActiveModal,
+    pub(crate) category_picker_target_index: Option<usize>,
 
     left_panel_width: u16,
     right_panel_width: u16,
@@ -134,6 +136,7 @@ impl App {
             schedule_view: Some(ScheduleView::new(schedules)),
 
             active_modal: ActiveModal::None,
+            category_picker_target_index: None,
 
             left_panel_width: panel_sizes.0,
             right_panel_width: panel_sizes.1,
@@ -593,6 +596,7 @@ mod tests {
             budget_view: Some(budget_view),
             schedule_view: None,
             active_modal: ActiveModal::None,
+            category_picker_target_index: None,
             left_panel_width: 30,
             right_panel_width: 40,
             drag_state: DragState::None,

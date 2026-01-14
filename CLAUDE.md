@@ -45,6 +45,7 @@ src/
 | `g/G` | Home/End |
 | `z` | Center view on selected row |
 | `/` or `-` | Search transactions (fuzzy search by payee/category) |
+| `s` | Find similar transactions (by payee) |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
 | `h/l` | Focus left/right panels |
@@ -193,6 +194,22 @@ When pressing `c` to categorize a transaction, the picker shows smart suggestion
 
 The suggester uses fuzzy matching (nucleo-matcher) to find similar payees, making it effective even when payee names vary slightly (e.g., "NETTO STORE 123" matches "Netto").
 
+## Similar Transactions
+
+Press `s` in the Transaction View to find transactions with similar payees to the selected one. The similar transactions modal shows:
+- Transactions ranked by payee similarity score
+- Status indicators (cleared, reconciled, next month)
+- Date, amount, payee, and category for each transaction
+
+From the modal, you can:
+- Navigate with `j/k`
+- Change category with `c`
+- Toggle cleared with `Space`
+- Toggle next month with `m`
+- Jump to the transaction with `Enter`
+
+This is useful for bulk categorization of similar transactions (e.g., all transactions from "NETTO").
+
 ## Recurring Transaction Detection
 
 The Schedule view automatically detects recurring transactions from your history and shows them as suggestions. Detection criteria:
@@ -205,7 +222,7 @@ Suggestions appear in a separate section below scheduled transactions. Use `j/k`
 
 ## Testing
 
-Unit tests cover core business logic (410 tests):
+Unit tests cover core business logic (450 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation

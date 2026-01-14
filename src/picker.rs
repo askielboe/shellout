@@ -33,6 +33,24 @@ pub fn fuzzy_score(query: &str, target: &str) -> Option<u32> {
     })
 }
 
+pub fn payee_similarity(payee1: &str, payee2: &str) -> u32 {
+    if payee1.is_empty() || payee2.is_empty() {
+        return 0;
+    }
+
+    let p1_lower = payee1.to_lowercase();
+    let p2_lower = payee2.to_lowercase();
+
+    if p1_lower == p2_lower {
+        return 1000;
+    }
+
+    let score1 = fuzzy_score(&p1_lower, &p2_lower).unwrap_or(0);
+    let score2 = fuzzy_score(&p2_lower, &p1_lower).unwrap_or(0);
+
+    score1.max(score2).min(1000)
+}
+
 #[cfg(test)]
 pub fn fuzzy_match(query: &str, target: &str) -> bool {
     fuzzy_score(query, target).is_some()
@@ -536,6 +554,37 @@ mod tests {
         picker.next();
         assert_eq!(picker.selected_display(), Some("Savings"));
         assert_eq!(picker.selected_item().unwrap().balance, 5000);
+    }
+
+    #[test]
+    fn test_payee_similarity_exact_match() {
+        assert_eq!(payee_similarity("NETTO", "NETTO"), 1000);
+    }
+
+    #[test]
+    fn test_payee_similarity_case_insensitive() {
+        assert_eq!(payee_similarity("Netto", "netto"), 1000);
+        assert_eq!(payee_similarity("NETTO", "netto"), 1000);
+    }
+
+    #[test]
+    fn test_payee_similarity_empty_strings() {
+        assert_eq!(payee_similarity("", "NETTO"), 0);
+        assert_eq!(payee_similarity("NETTO", ""), 0);
+        assert_eq!(payee_similarity("", ""), 0);
+    }
+
+    #[test]
+    fn test_payee_similarity_partial_match() {
+        let score = payee_similarity("NETTO STORE", "NETTO");
+        assert!(score > 0, "Expected partial match score > 0, got {}", score);
+    }
+
+    #[test]
+    fn test_payee_similarity_symmetric() {
+        let score1 = payee_similarity("NETTO STORE", "NETTO");
+        let score2 = payee_similarity("NETTO", "NETTO STORE");
+        assert_eq!(score1, score2);
     }
 }
 

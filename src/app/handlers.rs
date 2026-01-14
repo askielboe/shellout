@@ -13,8 +13,8 @@ use crate::db::{
 };
 use crate::modals::{
     AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
-    ReconciliationModal, ScheduleEditorModal, TargetEditorModal, TextEditorKind, TextEditorModal,
-    TransactionMatcherModal, TransactionSearchModal,
+    ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal, TargetEditorModal,
+    TextEditorKind, TextEditorModal, TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 use crate::utils::calculate_category_stats;
@@ -37,7 +37,9 @@ impl App {
 
             Action::OpenCategoryPicker | Action::OpenCategoryPickerBulk | Action::ApplyCategory(_)
             | Action::ApplyCategoryBulk(_) | Action::ToggleCleared | Action::ToggleClearedBulk
-            | Action::ToggleNextMonth | Action::ToggleNextMonthBulk | Action::ToggleHideCleared => {
+            | Action::ToggleNextMonth | Action::ToggleNextMonthBulk | Action::ToggleHideCleared
+            | Action::OpenCategoryPickerForTransaction(_) | Action::ToggleClearedForTransaction(_)
+            | Action::ToggleNextMonthForTransaction(_) => {
                 self.handle_category_action(action)?;
             }
 
@@ -60,9 +62,9 @@ impl App {
                 self.handle_schedule_action(action)?;
             }
 
-            Action::OpenTransactionSearch | Action::JumpToTransaction(_)
-            | Action::NavigateToTransaction(_) | Action::OpenCategorySearch
-            | Action::JumpToCategory(_) => {
+            Action::OpenTransactionSearch | Action::OpenSimilarTransactions
+            | Action::JumpToTransaction(_) | Action::NavigateToTransaction(_)
+            | Action::OpenCategorySearch | Action::JumpToCategory(_) => {
                 self.handle_search_action(action)?;
             }
 
@@ -194,22 +196,8 @@ impl App {
 
     fn handle_category_action(&mut self, action: Action) -> Result<()> {
         match action {
-            Action::OpenCategoryPicker => {
-                let conn = Connection::open(&self.db_path)?;
-                let categories = load_categories(&conn)?;
-
-                let current_tx = if self.focus == Focus::CategoryPanel {
-                    self.category_panel_selected_transaction()
-                } else {
-                    self.selected_transaction()
-                };
-
-                self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(
-                    categories,
-                    current_tx,
-                    &self.all_transactions,
-                ));
-            }
+            Action::OpenCategoryPicker => self.open_category_picker(None)?,
+            Action::OpenCategoryPickerForTransaction(idx) => self.open_category_picker(Some(idx))?,
             Action::OpenCategoryPickerBulk => {
                 let conn = Connection::open(&self.db_path)?;
                 let categories = load_categories(&conn)?;
@@ -220,29 +208,7 @@ impl App {
                     &self.all_transactions,
                 ));
             }
-            Action::ApplyCategory(category) => {
-                if self.focus == Focus::CategoryPanel {
-                    if let Some(transaction) = self.category_panel_selected_transaction() {
-                        let id = transaction.id.clone();
-                        let conn = Connection::open(&self.db_path)?;
-                        update_user_category(&conn, &id, &category)?;
-                    }
-                    if let Some(transaction) = self.category_panel_selected_transaction_mut() {
-                        transaction.user_category = Some(category);
-                    }
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.refresh(&self.all_transactions, &self.archived_account_names);
-                    }
-                } else {
-                    if let Some(transaction) = self.selected_transaction() {
-                        let conn = Connection::open(&self.db_path)?;
-                        update_user_category(&conn, &transaction.id, &category)?;
-                    }
-                    if let Some(transaction) = self.selected_transaction_mut() {
-                        transaction.user_category = Some(category);
-                    }
-                }
-            }
+            Action::ApplyCategory(category) => self.apply_category(&category)?,
             Action::ApplyCategoryBulk(category) => {
                 let selected_indices = self.get_selected_all_indices();
                 if !selected_indices.is_empty() {
@@ -260,20 +226,8 @@ impl App {
                 self.transactions_view.exit_visual_mode();
                 self.active_modal = ActiveModal::None;
             }
-            Action::ToggleCleared => {
-                if let Some(transaction) = self.selected_transaction() {
-                    if !transaction.reconciled {
-                        let new_cleared = !transaction.cleared;
-                        let conn = Connection::open(&self.db_path)?;
-                        set_transaction_cleared(&conn, &transaction.id, new_cleared)?;
-                    }
-                }
-                if let Some(transaction) = self.selected_transaction_mut() {
-                    if !transaction.reconciled {
-                        transaction.cleared = !transaction.cleared;
-                    }
-                }
-            }
+            Action::ToggleCleared => self.toggle_cleared_selected()?,
+            Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
             Action::ToggleClearedBulk => {
                 let selected_indices = self.get_selected_all_indices();
                 let any_uncleared = selected_indices
@@ -299,16 +253,8 @@ impl App {
                 }
                 self.transactions_view.exit_visual_mode();
             }
-            Action::ToggleNextMonth => {
-                if let Some(transaction) = self.selected_transaction() {
-                    let new_next_month = !transaction.next_month;
-                    let conn = Connection::open(&self.db_path)?;
-                    set_transaction_next_month(&conn, &transaction.id, new_next_month)?;
-                }
-                if let Some(transaction) = self.selected_transaction_mut() {
-                    transaction.next_month = !transaction.next_month;
-                }
-            }
+            Action::ToggleNextMonth => self.toggle_next_month_selected()?,
+            Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
             Action::ToggleNextMonthBulk => {
                 let selected_indices = self.get_selected_all_indices();
                 let any_not_next = selected_indices
@@ -338,6 +284,146 @@ impl App {
             _ => {}
         }
         Ok(())
+    }
+
+    fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        let categories = load_categories(&conn)?;
+
+        let current_tx = match target_idx {
+            Some(idx) => self.all_transactions.get(idx).cloned(),
+            None if self.focus == Focus::CategoryPanel => {
+                self.category_panel_selected_transaction().cloned()
+            }
+            None => self.selected_transaction().cloned(),
+        };
+
+        self.category_picker_target_index = target_idx;
+        self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(
+            categories,
+            current_tx.as_ref(),
+            &self.all_transactions,
+        ));
+        Ok(())
+    }
+
+    fn apply_category(&mut self, category: &str) -> Result<()> {
+        if let Some(idx) = self.category_picker_target_index.take() {
+            self.apply_category_to_index(idx, category)?;
+            self.sync_similar_transactions_modal(idx);
+        } else if self.focus == Focus::CategoryPanel {
+            self.apply_category_to_category_panel(category)?;
+        } else {
+            self.apply_category_to_selected(category)?;
+        }
+        self.active_modal = ActiveModal::None;
+        Ok(())
+    }
+
+    fn apply_category_to_index(&mut self, idx: usize, category: &str) -> Result<()> {
+        if let Some(transaction) = self.all_transactions.get(idx) {
+            let id = transaction.id.clone();
+            let conn = Connection::open(&self.db_path)?;
+            update_user_category(&conn, &id, category)?;
+        }
+        if let Some(transaction) = self.all_transactions.get_mut(idx) {
+            transaction.user_category = Some(category.to_string());
+        }
+        Ok(())
+    }
+
+    fn apply_category_to_category_panel(&mut self, category: &str) -> Result<()> {
+        if let Some(transaction) = self.category_panel_selected_transaction() {
+            let id = transaction.id.clone();
+            let conn = Connection::open(&self.db_path)?;
+            update_user_category(&conn, &id, category)?;
+        }
+        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+            transaction.user_category = Some(category.to_string());
+        }
+        if let Some(ref mut budget) = self.budget_view {
+            budget.refresh(&self.all_transactions, &self.archived_account_names);
+        }
+        Ok(())
+    }
+
+    fn apply_category_to_selected(&mut self, category: &str) -> Result<()> {
+        if let Some(transaction) = self.selected_transaction() {
+            let conn = Connection::open(&self.db_path)?;
+            update_user_category(&conn, &transaction.id, category)?;
+        }
+        if let Some(transaction) = self.selected_transaction_mut() {
+            transaction.user_category = Some(category.to_string());
+        }
+        Ok(())
+    }
+
+    fn toggle_cleared_selected(&mut self) -> Result<()> {
+        if let Some(transaction) = self.selected_transaction() {
+            if !transaction.reconciled {
+                let new_cleared = !transaction.cleared;
+                let conn = Connection::open(&self.db_path)?;
+                set_transaction_cleared(&conn, &transaction.id, new_cleared)?;
+            }
+        }
+        if let Some(transaction) = self.selected_transaction_mut() {
+            if !transaction.reconciled {
+                transaction.cleared = !transaction.cleared;
+            }
+        }
+        Ok(())
+    }
+
+    fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
+        if let Some(transaction) = self.all_transactions.get(idx) {
+            if !transaction.reconciled {
+                let new_cleared = !transaction.cleared;
+                let id = transaction.id.clone();
+                let conn = Connection::open(&self.db_path)?;
+                set_transaction_cleared(&conn, &id, new_cleared)?;
+            }
+        }
+        if let Some(transaction) = self.all_transactions.get_mut(idx) {
+            if !transaction.reconciled {
+                transaction.cleared = !transaction.cleared;
+            }
+        }
+        self.sync_similar_transactions_modal(idx);
+        Ok(())
+    }
+
+    fn toggle_next_month_selected(&mut self) -> Result<()> {
+        if let Some(transaction) = self.selected_transaction() {
+            let new_next_month = !transaction.next_month;
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_next_month(&conn, &transaction.id, new_next_month)?;
+        }
+        if let Some(transaction) = self.selected_transaction_mut() {
+            transaction.next_month = !transaction.next_month;
+        }
+        Ok(())
+    }
+
+    fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
+        if let Some(transaction) = self.all_transactions.get(idx) {
+            let new_next_month = !transaction.next_month;
+            let id = transaction.id.clone();
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_next_month(&conn, &id, new_next_month)?;
+        }
+        if let Some(transaction) = self.all_transactions.get_mut(idx) {
+            transaction.next_month = !transaction.next_month;
+        }
+        self.sync_similar_transactions_modal(idx);
+        Ok(())
+    }
+
+    fn sync_similar_transactions_modal(&mut self, idx: usize) {
+        if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal {
+            if let Some(t) = self.all_transactions.get(idx).cloned() {
+                modal.update_transaction(idx, t);
+            }
+        }
     }
 
     fn handle_reconciliation_action(&mut self, action: Action) -> Result<()> {
@@ -646,10 +732,19 @@ impl App {
                 self.active_modal =
                     ActiveModal::TransactionSearch(TransactionSearchModal::new(transactions));
             }
+            Action::OpenSimilarTransactions => {
+                if let Some(transaction) = self.selected_transaction() {
+                    let modal = SimilarTransactionsModal::new(transaction, &self.all_transactions);
+                    if !modal.is_empty() {
+                        self.active_modal = ActiveModal::SimilarTransactions(modal);
+                    }
+                }
+            }
             Action::JumpToTransaction(idx) => {
                 self.transactions_view.select(idx);
             }
             Action::NavigateToTransaction(id) => {
+                self.active_modal = ActiveModal::None;
                 if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
                     let account_name = t.account_name.clone();
                     self.account_panel.select_account_by_name(&account_name);
@@ -661,6 +756,7 @@ impl App {
                     }
                     self.category_panel_open = false;
                     self.focus = Focus::Main;
+                    self.view_mode = ViewMode::Transactions;
                 }
             }
             Action::OpenCategorySearch => {

@@ -25,6 +25,7 @@ pub mod transaction_matcher;
 pub mod target_editor;
 pub mod transaction_search;
 pub mod category_search;
+pub mod similar_transactions;
 pub mod help;
 pub mod confirm;
 
@@ -37,5 +38,6 @@ pub use transaction_matcher::TransactionMatcherModal;
 pub use target_editor::TargetEditorModal;
 pub use transaction_search::TransactionSearchModal;
 pub use category_search::CategorySearchModal;
+pub use similar_transactions::SimilarTransactionsModal;
 pub use help::HelpModal;
 pub use confirm::ConfirmModal;
