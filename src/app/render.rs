@@ -93,17 +93,32 @@ impl App {
     }
 
     fn render_category_sparkline(&self, frame: &mut Frame, area: Rect, stats: &crate::utils::CategoryStats) {
+        let inner_width = area.width.saturating_sub(2) as usize;
+
+        let displayed_months: Vec<_> = stats.monthly_data
+            .iter()
+            .rev()
+            .take(inner_width)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+
+        let range_label = if let (Some(first), Some(last)) = (displayed_months.first(), displayed_months.last()) {
+            format!(" {} → {} ", first.0, last.0)
+        } else {
+            String::new()
+        };
+
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
             .title(" Spending History ")
-            .title_style(Style::new().bold());
+            .title_style(Style::new().bold())
+            .title_bottom(Line::from(range_label).centered());
 
-        let data: Vec<u64> = stats.monthly_data
+        let data: Vec<u64> = displayed_months
             .iter()
-            .rev()
-            .take(12)
-            .rev()
             .map(|(_, _, s)| (*s * Decimal::from(100)).to_u64().unwrap_or(0))
             .collect();
 
