@@ -86,7 +86,7 @@ impl HelpModal {
         add_key(&mut lines, "n", "Add new header");
         add_key(&mut lines, "x", "Delete selected header");
         add_key(&mut lines, "H", "Toggle category hidden");
-        add_key(&mut lines, "i", "Toggle category ignored");
+        add_key(&mut lines, "I", "Toggle category ignored");
         add_key(&mut lines, "Enter", "Show category details panel");
 
         add_header(&mut lines, "Schedule View");

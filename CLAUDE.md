@@ -71,7 +71,7 @@ src/
 | `t` | Set savings target for category |
 | `n` | Add new header at current position |
 | `x` | Delete selected header |
-| `i` | Toggle category ignored (greyed out, excluded from totals) |
+| `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `Enter` | Show category details panel |
 | `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
