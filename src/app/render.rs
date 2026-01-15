@@ -145,6 +145,8 @@ impl App {
             .title(" Next Scheduled ")
             .title_style(Style::new().bold());
 
+        let desc_width = (area.width as usize).saturating_sub(25);
+
         let text = if let Some(s) = schedule {
             let amount_style = if s.amount < Decimal::ZERO {
                 Style::new().fg(Color::Red)
@@ -155,7 +157,7 @@ impl App {
                 Line::from(vec![
                     Span::raw(format!(" {}  ", s.next_date)),
                     Span::styled(format!("{:>8.2}", s.amount), amount_style),
-                    Span::raw(format!("  {}", truncate(&s.description, 30))),
+                    Span::raw(format!("  {}", truncate(&s.description, desc_width))),
                 ]),
             ]
         } else {
@@ -232,6 +234,8 @@ impl App {
 
         let scroll = self.category_panel_scroll.min(transaction_count.saturating_sub(visible_height));
 
+        let payee_width = (inner.width as usize).saturating_sub(20);
+
         let transactions = self.category_panel_transactions();
         let items: Vec<ListItem> = transactions
             .iter()
@@ -250,7 +254,7 @@ impl App {
                 let line = Line::from(vec![
                     Span::raw(format!("{} ", date)),
                     Span::styled(format!("{:>8.2} ", t.amount), amount_style),
-                    Span::raw(truncate(&t.description, 20)),
+                    Span::raw(truncate(&t.description, payee_width)),
                 ]);
 
                 if is_selected {
