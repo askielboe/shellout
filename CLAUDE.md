@@ -146,7 +146,13 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 ### Rollover
 
-The "Rollover" column shows the cumulative balance carried forward from all prior months. It is calculated by accumulating each month's balance (Net + Budget) over time. Positive rollovers are shown in green, negative in red.
+The "Rollover" column shows the cumulative balance carried forward from all prior months. It is calculated by accumulating each month's balance (Net + Budget) over time. Positive rollovers are shown in green.
+
+**Important**: Negative balances do not roll forward to individual categories. Instead, when a category's cumulative balance goes negative, the rollover resets to zero and the negative amount is absorbed into a global "Overspent" pool. This prevents categories from accumulating debt while ensuring the overall budget remains balanced.
+
+### Overspent
+
+The header shows the cumulative "Overspent" amount, which represents the total historical overspending across all categories. This amount is subtracted from the available funds calculation: `Diff = Inflow - Budgeted - Overspent`. When overspent is greater than zero, it is displayed in red.
 
 ### Budget
 

@@ -31,12 +31,13 @@ pub struct MonthStats {
     pub total_inflow: Decimal,
     pub total_budgeted: Decimal,
     pub total_to_assign: Decimal,
+    pub total_overspent: Decimal,
     pub transaction_count: usize,
 }
 
 impl MonthStats {
     pub fn difference(&self) -> Decimal {
-        self.total_inflow - self.total_budgeted
+        self.total_inflow - self.total_budgeted - self.total_overspent
     }
 }
 
@@ -180,8 +181,32 @@ fn calculate_month_stats(
         total_inflow,
         total_budgeted,
         total_to_assign: Decimal::ZERO,
+        total_overspent: Decimal::ZERO,
         transaction_count,
     }
+}
+
+fn calculate_complete_stats(
+    transactions: &[Transaction],
+    month: &str,
+    archived: &[String],
+    budgets: &HashMap<String, Decimal>,
+    ignored_categories: &[String],
+    items: &[BudgetItem],
+    total_overspent: Decimal,
+) -> MonthStats {
+    let mut stats = calculate_month_stats(transactions, month, archived, budgets, ignored_categories);
+    stats.total_overspent = total_overspent;
+    stats.total_to_assign = items
+        .iter()
+        .filter_map(|item| match item {
+            BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => {
+                Some(cs.to_assign())
+            }
+            _ => None,
+        })
+        .sum();
+    stats
 }
 
 pub struct BudgetView {
@@ -238,7 +263,7 @@ impl BudgetView {
         let selected_month_idx = months.iter().position(|m| m == &cur_month).unwrap_or(0);
         let month_scroll_offset = selected_month_idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
         let selected_month = months.get(selected_month_idx).map(|s| s.as_str()).unwrap_or("");
-        let items = build_budget_items(transactions, selected_month, archived, &category_order, &all_budgets, &hidden_categories, &ignored_categories, &folded_headers, &schedules, &targets);
+        let (items, total_overspent) = build_budget_items(transactions, selected_month, archived, &category_order, &all_budgets, &hidden_categories, &ignored_categories, &folded_headers, &schedules, &targets);
 
         let mut table_state = TableState::default();
         if !items.is_empty() {
@@ -247,13 +272,7 @@ impl BudgetView {
 
         let len = items.len();
         let current_budgets = all_budgets.get(selected_month).cloned().unwrap_or_default();
-        let mut stats = calculate_month_stats(transactions, selected_month, archived, &current_budgets, &ignored_categories);
-        stats.total_to_assign = items.iter()
-            .filter_map(|item| match item {
-                BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => Some(cs.to_assign()),
-                _ => None,
-            })
-            .sum();
+        let stats = calculate_complete_stats(transactions, selected_month, archived, &current_budgets, &ignored_categories, &items, total_overspent);
 
         Self {
             months,
@@ -312,15 +331,10 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
-        self.items = build_budget_items(transactions, &month, archived, &self.category_order, &self.all_budgets, &self.hidden_categories, &self.ignored_categories, &self.folded_headers, &self.schedules, &self.targets);
+        let (items, total_overspent) = build_budget_items(transactions, &month, archived, &self.category_order, &self.all_budgets, &self.hidden_categories, &self.ignored_categories, &self.folded_headers, &self.schedules, &self.targets);
+        self.items = items;
         let current_budgets = self.all_budgets.get(&month).cloned().unwrap_or_default();
-        self.stats = calculate_month_stats(transactions, &month, archived, &current_budgets, &self.ignored_categories);
-        self.stats.total_to_assign = self.items.iter()
-            .filter_map(|item| match item {
-                BudgetItem::Category(cs) if !self.ignored_categories.contains(&cs.category) => Some(cs.to_assign()),
-                _ => None,
-            })
-            .sum();
+        self.stats = calculate_complete_stats(transactions, &month, archived, &current_budgets, &self.ignored_categories, &self.items, total_overspent);
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
         if !self.items.is_empty() {
@@ -735,12 +749,17 @@ fn calculate_monthly_totals(
     category_map
 }
 
+pub struct RolloverResult {
+    pub rollovers: HashMap<String, Decimal>,
+    pub total_overspent: Decimal,
+}
+
 fn calculate_rollovers(
     transactions: &[Transaction],
     target_month: &str,
     archived: &[String],
     all_budgets: &HashMap<String, HashMap<String, Decimal>>,
-) -> HashMap<String, Decimal> {
+) -> RolloverResult {
     use std::collections::HashSet;
 
     let all_categories: HashSet<String> = transactions
@@ -758,6 +777,7 @@ fn calculate_rollovers(
     all_months.dedup();
 
     let mut rollovers: HashMap<String, Decimal> = HashMap::new();
+    let mut total_overspent = Decimal::ZERO;
     for category in &all_categories {
         rollovers.insert(category.clone(), Decimal::ZERO);
     }
@@ -783,11 +803,19 @@ fn calculate_rollovers(
             let net = inflow - outflow;
             let balance = net + budget;
             let new_rollover = current_rollover + balance;
-            rollovers.insert(category.clone(), new_rollover);
+            if new_rollover < Decimal::ZERO {
+                total_overspent += new_rollover.abs();
+                rollovers.insert(category.clone(), Decimal::ZERO);
+            } else {
+                rollovers.insert(category.clone(), new_rollover);
+            }
         }
     }
 
-    rollovers
+    RolloverResult {
+        rollovers,
+        total_overspent,
+    }
 }
 
 fn create_category_sums(
@@ -939,13 +967,14 @@ fn build_budget_items(
     folded_headers: &[String],
     schedules: &[ScheduledTransaction],
     targets: &[CategoryTarget],
-) -> Vec<BudgetItem> {
+) -> (Vec<BudgetItem>, Decimal) {
     let category_map = calculate_monthly_totals(transactions, month, archived);
     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
-    let rollovers = calculate_rollovers(transactions, month, archived, all_budgets);
-    let mut sums = create_category_sums(category_map, month, &budgets, &rollovers, schedules, targets);
+    let rollover_result = calculate_rollovers(transactions, month, archived, all_budgets);
+    let mut sums = create_category_sums(category_map, month, &budgets, &rollover_result.rollovers, schedules, targets);
     sort_category_sums(&mut sums, category_order);
-    build_items_from_sums(sums, category_order, hidden_categories, ignored_categories, folded_headers)
+    let items = build_items_from_sums(sums, category_order, hidden_categories, ignored_categories, folded_headers);
+    (items, rollover_result.total_overspent)
 }
 
 fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
@@ -1117,11 +1146,18 @@ impl super::Component for BudgetView {
         } else {
             Style::new().fg(Color::Green)
         };
+        let overspent_style = if self.stats.total_overspent > Decimal::ZERO {
+            Style::new().fg(Color::Red)
+        } else {
+            Style::new().fg(Color::DarkGray)
+        };
         let stats_spans = vec![
             ratatui::text::Span::styled(" Inflow: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", self.stats.total_inflow), Style::new().fg(Color::Green)),
             ratatui::text::Span::styled("  Budgeted: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", self.stats.total_budgeted), Style::new()),
+            ratatui::text::Span::styled("  Overspent: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_overspent), overspent_style),
             ratatui::text::Span::styled("  Diff: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", diff), diff_style),
             ratatui::text::Span::styled("  To Assign: ", Style::new().fg(Color::DarkGray)),
@@ -1210,7 +1246,8 @@ fn calculate_category_sums(
     archived: &[String],
     category_order: &[String],
 ) -> Vec<CategorySum> {
-    build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[], &[], &[], &[], &[])
+    let (items, _) = build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[], &[], &[], &[], &[]);
+    items
         .into_iter()
         .filter_map(|item| match item {
             BudgetItem::Category(sum) => Some(sum),
@@ -2322,7 +2359,7 @@ mod tests {
             tx("Checking", "2025-01-15", "Transport", dec!(-50)),
         ];
         let ignored = vec!["Food".to_string()];
-        let items = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &[], &[], &[]);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &[], &[], &[]);
 
         let header_idx = items.iter().position(|item| matches!(item, BudgetItem::Header(name) if name == "Ignored"));
         assert!(header_idx.is_some(), "Should have Ignored header");
@@ -2447,7 +2484,7 @@ mod tests {
         ];
         let folded = vec!["Expenses".to_string()];
 
-        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
 
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
         assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
@@ -2467,7 +2504,7 @@ mod tests {
         ];
         let folded: Vec<String> = vec![];
 
-        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
 
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
@@ -2531,10 +2568,10 @@ mod tests {
         ];
         let folded = vec!["Expenses".to_string()];
 
-        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
 
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
-        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")), 
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
             "Food should be hidden when header is folded");
         assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")),
             "Transport should be hidden when header is folded");
@@ -2550,7 +2587,7 @@ mod tests {
         let category_order: Vec<String> = vec![];
         let folded: Vec<String> = vec![];
 
-        let items = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[]);
 
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
@@ -2590,8 +2627,9 @@ mod tests {
     fn test_calculate_rollovers_empty_transactions() {
         let transactions: Vec<Transaction> = vec![];
         let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
-        let rollovers = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
-        assert!(rollovers.is_empty());
+        let result = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
+        assert!(result.rollovers.is_empty());
+        assert_eq!(result.total_overspent, Decimal::ZERO);
     }
 
     #[test]
@@ -2600,8 +2638,8 @@ mod tests {
             tx("Checking", "2025-01-15", "Food", dec!(-100)),
         ];
         let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
-        let rollovers = calculate_rollovers(&transactions, "2025-01", &[], &all_budgets);
-        assert_eq!(rollovers.get("Food"), Some(&Decimal::ZERO));
+        let result = calculate_rollovers(&transactions, "2025-01", &[], &all_budgets);
+        assert_eq!(result.rollovers.get("Food"), Some(&Decimal::ZERO));
     }
 
     #[test]
@@ -2615,15 +2653,15 @@ mod tests {
         jan_budgets.insert("Food".to_string(), dec!(100));
         all_budgets.insert("2025-01".to_string(), jan_budgets);
 
-        let rollovers = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
-        assert_eq!(rollovers.get("Food"), Some(&dec!(50)));
+        let result = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
+        assert_eq!(result.rollovers.get("Food"), Some(&dec!(50)));
 
-        let rollovers_mar = calculate_rollovers(&transactions, "2025-03", &[], &all_budgets);
-        assert_eq!(rollovers_mar.get("Food"), Some(&dec!(20)));
+        let result_mar = calculate_rollovers(&transactions, "2025-03", &[], &all_budgets);
+        assert_eq!(result_mar.rollovers.get("Food"), Some(&dec!(20)));
     }
 
     #[test]
-    fn test_calculate_rollovers_negative_balance() {
+    fn test_calculate_rollovers_negative_balance_resets_to_zero() {
         let transactions = vec![
             tx("Checking", "2025-01-15", "Food", dec!(-150)),
         ];
@@ -2632,8 +2670,9 @@ mod tests {
         jan_budgets.insert("Food".to_string(), dec!(100));
         all_budgets.insert("2025-01".to_string(), jan_budgets);
 
-        let rollovers = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
-        assert_eq!(rollovers.get("Food"), Some(&dec!(-50)));
+        let result = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
+        assert_eq!(result.rollovers.get("Food"), Some(&Decimal::ZERO), "Negative rollover should reset to zero");
+        assert_eq!(result.total_overspent, dec!(50), "Overspent amount should be tracked");
     }
 
     #[test]
@@ -2648,7 +2687,68 @@ mod tests {
         all_budgets.insert("2025-01".to_string(), jan_budgets);
 
         let archived = vec!["OldAccount".to_string()];
-        let rollovers = calculate_rollovers(&transactions, "2025-02", &archived, &all_budgets);
-        assert_eq!(rollovers.get("Food"), Some(&dec!(50)));
+        let result = calculate_rollovers(&transactions, "2025-02", &archived, &all_budgets);
+        assert_eq!(result.rollovers.get("Food"), Some(&dec!(50)));
+    }
+
+    #[test]
+    fn test_calculate_rollovers_cumulative_overspent() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-150)),
+            tx("Checking", "2025-02-15", "Food", dec!(-80)),
+        ];
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut jan_budgets = HashMap::new();
+        jan_budgets.insert("Food".to_string(), dec!(100));
+        all_budgets.insert("2025-01".to_string(), jan_budgets);
+        let mut feb_budgets = HashMap::new();
+        feb_budgets.insert("Food".to_string(), dec!(50));
+        all_budgets.insert("2025-02".to_string(), feb_budgets);
+
+        let result = calculate_rollovers(&transactions, "2025-03", &[], &all_budgets);
+        assert_eq!(result.rollovers.get("Food"), Some(&Decimal::ZERO), "Rollover should be zero");
+        assert_eq!(result.total_overspent, dec!(80), "Overspent should accumulate: 50 from Jan + 30 from Feb");
+    }
+
+    #[test]
+    fn test_calculate_rollovers_mixed_positive_negative() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-150)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-30)),
+        ];
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut jan_budgets = HashMap::new();
+        jan_budgets.insert("Food".to_string(), dec!(100));
+        jan_budgets.insert("Transport".to_string(), dec!(100));
+        all_budgets.insert("2025-01".to_string(), jan_budgets);
+
+        let result = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets);
+        assert_eq!(result.rollovers.get("Food"), Some(&Decimal::ZERO), "Food overspent should reset to zero");
+        assert_eq!(result.rollovers.get("Transport"), Some(&dec!(70)), "Transport should have positive rollover");
+        assert_eq!(result.total_overspent, dec!(50), "Only Food's overspent should be tracked");
+    }
+
+    #[test]
+    fn test_month_stats_difference_includes_overspent() {
+        let stats = MonthStats {
+            total_inflow: dec!(1000),
+            total_budgeted: dec!(800),
+            total_to_assign: Decimal::ZERO,
+            total_overspent: dec!(150),
+            transaction_count: 10,
+        };
+        assert_eq!(stats.difference(), dec!(50), "difference = inflow - budgeted - overspent = 1000 - 800 - 150");
+    }
+
+    #[test]
+    fn test_month_stats_difference_zero_overspent() {
+        let stats = MonthStats {
+            total_inflow: dec!(1000),
+            total_budgeted: dec!(800),
+            total_to_assign: Decimal::ZERO,
+            total_overspent: Decimal::ZERO,
+            transaction_count: 10,
+        };
+        assert_eq!(stats.difference(), dec!(200), "difference = inflow - budgeted when no overspent");
     }
 }
