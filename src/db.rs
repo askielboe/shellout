@@ -362,18 +362,22 @@ pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<(
     save_order(conn, "category_order", "category_name", categories)
 }
 
-pub fn load_budget_allowances(conn: &Connection, month: &str) -> Result<HashMap<String, Decimal>> {
+pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<String, Decimal>>> {
     let mut stmt = conn.prepare(
-        "SELECT category_name, amount FROM budget_allowances WHERE month = ?1"
+        "SELECT month, category_name, amount FROM budget_allowances"
     )?;
-    let allowances = stmt.query_map(params![month], |row| {
-        Ok((row.get::<_, String>(0)?, decimal_from_db(row.get(1)?)))
-    })?
-    .collect::<Result<HashMap<String, Decimal>, _>>()?;
-    Ok(allowances)
+    let mut result: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, decimal_from_db(row.get(2)?)))
+    })?;
+    for row in rows {
+        let (month, category, amount) = row?;
+        result.entry(month).or_default().insert(category, amount);
+    }
+    Ok(result)
 }
 
-pub fn save_budget_allowance(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
+pub fn save_budget(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
     conn.execute(
         "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
         params![category, month, decimal_to_db(amount)],

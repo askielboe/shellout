@@ -261,7 +261,7 @@ impl App {
             match &self.active_modal {
                 ActiveModal::CategoryPicker(m) => m.help_text(),
                 ActiveModal::TextEditor(m) => m.help_text(),
-                ActiveModal::AllowanceEditor(m) => m.help_text(),
+                ActiveModal::BudgetEditor(m) => m.help_text(),
                 ActiveModal::ScheduleEditor(m) => m.help_text(),
                 ActiveModal::TransactionMatcher(m) => m.help_text(),
                 ActiveModal::Reconciliation(m) => m.help_text(),
@@ -280,7 +280,7 @@ impl App {
                     " /: search | s: similar | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " /: search | Enter: details | b: allowance | t: target | n: category | N: header | q: quit"
+                    " /: search | Enter: details | b: budget | t: target | n: category | N: header | q: quit"
                 }
                 ViewMode::Schedule => {
                     " n: new | e: edit | x: delete | m: match | q: quit"
@@ -294,7 +294,7 @@ impl App {
         match &mut self.active_modal {
             ActiveModal::CategoryPicker(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TextEditor(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::AllowanceEditor(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::BudgetEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Reconciliation(modal) => modal.render(frame, area, &dummy_state()),

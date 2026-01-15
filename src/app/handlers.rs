@@ -6,13 +6,13 @@ use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
-    load_scheduled_transactions, reconcile_account, save_account_order, save_budget_allowance,
+    load_scheduled_transactions, reconcile_account, save_account_order, save_budget,
     save_category_target, save_schedule_match, save_scheduled_transaction, set_transaction_cleared,
     set_transaction_next_month, set_transactions_cleared_bulk, set_transactions_next_month_bulk,
     unarchive_account, update_schedule_next_date, update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
+    BudgetEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
     ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal, TargetEditorModal,
     TextEditorKind, TextEditorModal, TransactionMatcherModal, TransactionSearchModal,
 };
@@ -48,8 +48,8 @@ impl App {
             }
 
             Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::ConfirmDeleteHeader
-            | Action::DeleteHeader | Action::OpenAllowanceEditor
-            | Action::SetAllowance(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
+            | Action::DeleteHeader | Action::OpenBudgetEditor
+            | Action::SetBudget(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
             | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
@@ -103,7 +103,7 @@ impl App {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.previous_month(&self.all_transactions, &self.archived_account_names);
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
-                        self.reload_budget_allowances();
+                        self.reload_budgets();
                         self.category_panel_scroll = 0;
                         self.category_panel_selected = 0;
                     }
@@ -114,7 +114,7 @@ impl App {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.next_month(&self.all_transactions, &self.archived_account_names);
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
-                        self.reload_budget_allowances();
+                        self.reload_budgets();
                         self.category_panel_scroll = 0;
                         self.category_panel_selected = 0;
                     }
@@ -488,7 +488,7 @@ impl App {
                     }
                 }
             }
-            Action::OpenAllowanceEditor => {
+            Action::OpenBudgetEditor => {
                 if let Some(ref budget) = self.budget_view {
                     if let Some(cs) = budget.selected_category_sum() {
                         let category = cs.category.clone();
@@ -497,13 +497,17 @@ impl App {
                             &category,
                             &self.archived_account_names,
                         );
-                        let last_month_allowance = budget.allowances.get(&category).copied();
+                        let selected_month = budget.selected_month().to_string();
+                        let last_month_budget = budget.all_budgets
+                            .get(&selected_month)
+                            .and_then(|m| m.get(&category))
+                            .copied();
                         let to_assign = cs.to_assign();
                         let to_assign_opt = if to_assign > rust_decimal::Decimal::ZERO { Some(to_assign) } else { None };
-                        self.active_modal = ActiveModal::AllowanceEditor(AllowanceEditorModal::new(
+                        self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
                             category,
                             to_assign_opt,
-                            last_month_allowance,
+                            last_month_budget,
                             stats.avg_3_months,
                             stats.avg_6_months,
                             stats.avg_12_months,
@@ -511,11 +515,11 @@ impl App {
                     }
                 }
             }
-            Action::SetAllowance(category, amount) => {
+            Action::SetBudget(category, amount) => {
                 if let Some(ref mut budget) = self.budget_view {
                     let month = budget.selected_month().to_string();
-                    budget.set_allowance(&category, amount);
-                    self.with_db(|conn| save_budget_allowance(conn, &category, &month, amount))?;
+                    budget.set_budget(&category, amount);
+                    self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
                 }
             }
             Action::OpenTargetEditor => {
@@ -576,7 +580,7 @@ impl App {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.go_to_current_month(&self.all_transactions, &self.archived_account_names);
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
-                        self.reload_budget_allowances();
+                        self.reload_budgets();
                         self.category_panel_scroll = 0;
                     }
                 }

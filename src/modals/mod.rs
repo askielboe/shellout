@@ -268,7 +268,7 @@ pub fn render_popup_frame(
 pub mod category_picker;
 pub mod reconciliation;
 pub mod text_editor;
-pub mod allowance_editor;
+pub mod budget_editor;
 pub mod schedule_editor;
 pub mod transaction_matcher;
 pub mod target_editor;
@@ -281,7 +281,7 @@ pub mod confirm;
 pub use category_picker::CategoryPickerModal;
 pub use reconciliation::ReconciliationModal;
 pub use text_editor::{TextEditorModal, TextEditorKind};
-pub use allowance_editor::AllowanceEditorModal;
+pub use budget_editor::BudgetEditorModal;
 pub use schedule_editor::ScheduleEditorModal;
 pub use transaction_matcher::TransactionMatcherModal;
 pub use target_editor::TargetEditorModal;

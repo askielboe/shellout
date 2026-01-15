@@ -13,7 +13,7 @@ use crate::utils::{display_width, truncate};
 
 use super::{render_popup_frame, Modal, ModalResult};
 
-pub enum AllowanceOption {
+pub enum BudgetOption {
     ToAssign(Decimal),
     LastMonth(Decimal),
     Avg3Mo(Decimal),
@@ -22,38 +22,38 @@ pub enum AllowanceOption {
     Manual,
 }
 
-impl AllowanceOption {
+impl BudgetOption {
     fn label(&self) -> &'static str {
         match self {
-            AllowanceOption::ToAssign(_) => "To assign",
-            AllowanceOption::LastMonth(_) => "Last month",
-            AllowanceOption::Avg3Mo(_) => "Avg (3mo)",
-            AllowanceOption::Avg6Mo(_) => "Avg (6mo)",
-            AllowanceOption::Avg12Mo(_) => "Avg (12mo)",
-            AllowanceOption::Manual => "Manual",
+            BudgetOption::ToAssign(_) => "To assign",
+            BudgetOption::LastMonth(_) => "Last month",
+            BudgetOption::Avg3Mo(_) => "Avg (3mo)",
+            BudgetOption::Avg6Mo(_) => "Avg (6mo)",
+            BudgetOption::Avg12Mo(_) => "Avg (12mo)",
+            BudgetOption::Manual => "Manual",
         }
     }
 
     fn value(&self) -> Option<Decimal> {
         match self {
-            AllowanceOption::ToAssign(v) => Some(*v),
-            AllowanceOption::LastMonth(v) => Some(*v),
-            AllowanceOption::Avg3Mo(v) => Some(*v),
-            AllowanceOption::Avg6Mo(v) => Some(*v),
-            AllowanceOption::Avg12Mo(v) => Some(*v),
-            AllowanceOption::Manual => None,
+            BudgetOption::ToAssign(v) => Some(*v),
+            BudgetOption::LastMonth(v) => Some(*v),
+            BudgetOption::Avg3Mo(v) => Some(*v),
+            BudgetOption::Avg6Mo(v) => Some(*v),
+            BudgetOption::Avg12Mo(v) => Some(*v),
+            BudgetOption::Manual => None,
         }
     }
 }
 
-pub struct AllowanceEditorModal {
+pub struct BudgetEditorModal {
     pub category: String,
-    pub options: Vec<AllowanceOption>,
+    pub options: Vec<BudgetOption>,
     pub selected: usize,
     pub manual_input: String,
 }
 
-impl AllowanceEditorModal {
+impl BudgetEditorModal {
     pub fn new(
         category: String,
         to_assign: Option<Decimal>,
@@ -65,16 +65,16 @@ impl AllowanceEditorModal {
         let mut options = Vec::new();
         if let Some(ta) = to_assign {
             if ta > Decimal::ZERO {
-                options.push(AllowanceOption::ToAssign(ta));
+                options.push(BudgetOption::ToAssign(ta));
             }
         }
         if let Some(lm) = last_month {
-            options.push(AllowanceOption::LastMonth(lm));
+            options.push(BudgetOption::LastMonth(lm));
         }
-        options.push(AllowanceOption::Avg3Mo(avg_3));
-        options.push(AllowanceOption::Avg6Mo(avg_6));
-        options.push(AllowanceOption::Avg12Mo(avg_12));
-        options.push(AllowanceOption::Manual);
+        options.push(BudgetOption::Avg3Mo(avg_3));
+        options.push(BudgetOption::Avg6Mo(avg_6));
+        options.push(BudgetOption::Avg12Mo(avg_12));
+        options.push(BudgetOption::Manual);
         Self {
             category,
             options,
@@ -97,17 +97,17 @@ impl AllowanceEditorModal {
 
     fn selected_value(&self) -> Option<Decimal> {
         match &self.options[self.selected] {
-            AllowanceOption::Manual => self.manual_input.parse().ok(),
+            BudgetOption::Manual => self.manual_input.parse().ok(),
             opt => opt.value(),
         }
     }
 
     fn is_manual_selected(&self) -> bool {
-        matches!(self.options[self.selected], AllowanceOption::Manual)
+        matches!(self.options[self.selected], BudgetOption::Manual)
     }
 }
 
-impl Modal for AllowanceEditorModal {
+impl Modal for BudgetEditorModal {
     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
@@ -121,7 +121,7 @@ impl Modal for AllowanceEditorModal {
             }
             KeyCode::Enter => {
                 if let Some(amount) = self.selected_value() {
-                    ModalResult::Action(Action::SetAllowance(self.category.clone(), amount))
+                    ModalResult::Action(Action::SetBudget(self.category.clone(), amount))
                 } else {
                     ModalResult::Continue
                 }
@@ -154,7 +154,7 @@ impl Modal for AllowanceEditorModal {
             let prefix = if is_selected { "▶ " } else { "  " };
 
             let line = match opt {
-                AllowanceOption::Manual => {
+                BudgetOption::Manual => {
                     let input_display = if self.manual_input.is_empty() {
                         "".to_string()
                     } else {
@@ -180,7 +180,7 @@ impl Modal for AllowanceEditorModal {
                     Rect { x: inner.x, y, width: inner.width, height: 1 },
                 );
 
-                if is_selected && matches!(opt, AllowanceOption::Manual) {
+                if is_selected && matches!(opt, BudgetOption::Manual) {
                     let cursor_x = inner.x + 2 + 12 + 1 + display_width(&self.manual_input) as u16;
                     frame.set_cursor_position((cursor_x, y));
                 }
@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn test_new_with_averages() {
-        let modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.category, "Food");
         assert_eq!(modal.options.len(), 4);
         assert_eq!(modal.selected, 0);
@@ -209,33 +209,33 @@ mod tests {
 
     #[test]
     fn test_new_with_last_month() {
-        let modal = AllowanceEditorModal::new("Food".into(), None, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new("Food".into(), None, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.options.len(), 5);
     }
 
     #[test]
     fn test_new_with_to_assign() {
-        let modal = AllowanceEditorModal::new("Food".into(), Some(dec!(50)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new("Food".into(), Some(dec!(50)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.options.len(), 6);
-        assert!(matches!(modal.options[0], AllowanceOption::ToAssign(_)));
+        assert!(matches!(modal.options[0], BudgetOption::ToAssign(_)));
     }
 
     #[test]
     fn test_new_with_zero_to_assign_excluded() {
-        let modal = AllowanceEditorModal::new("Food".into(), Some(dec!(0)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new("Food".into(), Some(dec!(0)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.options.len(), 5);
     }
 
     #[test]
     fn test_escape_closes() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         let result = modal.handle_key(key(KeyCode::Esc), &test_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_navigation_down() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Down), &test_state());
@@ -247,7 +247,7 @@ mod tests {
 
     #[test]
     fn test_navigation_up() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = 2;
 
         modal.handle_key(key(KeyCode::Up), &test_state());
@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn test_navigation_boundaries() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
 
         modal.handle_key(key(KeyCode::Up), &test_state());
         assert_eq!(modal.selected, 0);
@@ -271,22 +271,22 @@ mod tests {
 
     #[test]
     fn test_enter_applies_selected_average() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = 1;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
-            ModalResult::Action(Action::SetAllowance(cat, amount)) => {
+            ModalResult::Action(Action::SetBudget(cat, amount)) => {
                 assert_eq!(cat, "Food");
                 assert_eq!(amount, dec!(120));
             }
-            _ => panic!("Expected SetAllowance action"),
+            _ => panic!("Expected SetBudget action"),
         }
     }
 
     #[test]
     fn test_typing_switches_to_manual() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn test_manual_input_accumulates() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.handle_key(key(KeyCode::Char('1')), &test_state());
         modal.handle_key(key(KeyCode::Char('2')), &test_state());
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
@@ -309,7 +309,7 @@ mod tests {
 
     #[test]
     fn test_backspace_on_manual() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = modal.options.len() - 1;
         modal.manual_input = "123".into();
 
@@ -319,22 +319,22 @@ mod tests {
 
     #[test]
     fn test_enter_with_manual_input() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = modal.options.len() - 1;
         modal.manual_input = "200.50".into();
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
-            ModalResult::Action(Action::SetAllowance(_, amount)) => {
+            ModalResult::Action(Action::SetBudget(_, amount)) => {
                 assert_eq!(amount, dec!(200.50));
             }
-            _ => panic!("Expected SetAllowance action"),
+            _ => panic!("Expected SetBudget action"),
         }
     }
 
     #[test]
     fn test_enter_with_empty_manual_continues() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         modal.selected = modal.options.len() - 1;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -343,13 +343,13 @@ mod tests {
 
     #[test]
     fn test_selected_value_returns_average() {
-        let modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.selected_value(), Some(dec!(150)));
     }
 
     #[test]
     fn test_is_manual_selected() {
-        let mut modal = AllowanceEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(150), dec!(120), dec!(100));
         assert!(!modal.is_manual_selected());
 
         modal.selected = modal.options.len() - 1;

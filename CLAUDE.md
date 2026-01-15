@@ -70,7 +70,7 @@ src/
 | `.` | Go to current month |
 | `z` | Center view on selected row |
 | `/` | Search categories (fuzzy search) |
-| `b` | Set monthly allowance for category |
+| `b` | Set monthly budget for category |
 | `t` | Set savings target for category |
 | `n` | Add new category at current position |
 | `N` | Add new header at current position |
@@ -128,13 +128,29 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 - Select "Budget" from the account panel to view spending by category and month
 - Shows all months with transaction data (past on left, future on right), centered on current month
-- Categories display income and spending separately, plus net amount
+- Categories display columns in this order: Inflow, Outflow, Net, Rollover, Budget, Balance, To Assign
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 
-### Allowances
+### Column Definitions
 
-Press `b` on a category to set a monthly allowance (budget). The "Remaining" column shows allowance minus spending. Allowances are month-specific.
+| Column | Description |
+|--------|-------------|
+| **Inflow** | Sum of all income for that category for the month (green) |
+| **Outflow** | Sum of all expenses for that category for the month (red) |
+| **Net** | Inflow minus Outflow |
+| **Rollover** | Balance carried forward from all previous months |
+| **Budget** | Amount budgeted for this category this month |
+| **Balance** | Net + Budget (what remains after this month's activity plus budget) |
+| **To Assign** | Amount needed to meet scheduled payments or targets |
+
+### Rollover
+
+The "Rollover" column shows the cumulative balance carried forward from all prior months. It is calculated by accumulating each month's balance (Net + Budget) over time. Positive rollovers are shown in green, negative in red.
+
+### Budget
+
+Press `b` on a category to set a monthly budget. The "Balance" column shows `Net + Budget`. Budgets are month-specific.
 
 ### Category Targets
 
@@ -148,10 +164,10 @@ The "To Assign" column shows how much you need to assign each month to meet your
 - **Scheduled transactions**: For future scheduled payments, calculates `(amount - already_saved) / months_until_due`
 - **Targets**: For explicit savings targets, calculates `(target - saved) / months_until_target`
 
-The column shows the maximum of these values, minus any remaining allowance already assigned.
+The column shows the maximum of these values, minus any positive balance already available.
 
 Color coding:
-- Red: Immediate shortfall (scheduled payment due this month not covered by remaining allowance)
+- Red: Immediate shortfall (scheduled payment due this month not covered by balance)
 - Yellow: Future shortfall (only future scheduled payments or targets not covered)
 - Green: Fully covered (no additional assignment needed)
 

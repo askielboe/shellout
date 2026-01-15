@@ -82,9 +82,10 @@ mod tests {
     fn make_category_sum(name: &str) -> CategorySum {
         CategorySum {
             category: name.to_string(),
-            income: Decimal::ZERO,
-            spending: Decimal::ZERO,
-            allowance: None,
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,

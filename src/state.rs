@@ -19,7 +19,7 @@ pub struct AppState {
     pub ignored_categories: Vec<String>,
     pub folded_headers: Vec<String>,
 
-    pub allowances: HashMap<String, Decimal>,
+    pub budgets: HashMap<String, Decimal>,
 
     pub db_path: PathBuf,
 }
@@ -49,7 +49,7 @@ impl AppState {
             hidden_categories,
             ignored_categories,
             folded_headers,
-            allowances: HashMap::new(),
+            budgets: HashMap::new(),
             db_path,
         }
     }

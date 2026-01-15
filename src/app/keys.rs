@@ -19,7 +19,7 @@ impl App {
         let result = match &mut self.active_modal {
             ActiveModal::CategoryPicker(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TextEditor(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::AllowanceEditor(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::BudgetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Reconciliation(modal) => modal.handle_key(key, &dummy_state()),
@@ -252,7 +252,7 @@ impl App {
             KeyCode::Char('n') => Action::OpenCategoryEditor,
             KeyCode::Char('N') => Action::OpenHeaderEditor,
             KeyCode::Char('x') => Action::ConfirmDeleteHeader,
-            KeyCode::Char('b') => Action::OpenAllowanceEditor,
+            KeyCode::Char('b') => Action::OpenBudgetEditor,
             KeyCode::Char('t') => Action::OpenTargetEditor,
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Char('I') => Action::ToggleIgnored,

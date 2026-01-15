@@ -12,11 +12,11 @@ use rust_decimal::Decimal;
 use rusqlite::Connection;
 
 use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView};
-use crate::db::{load_budget_allowances, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
+use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
 use crate::modals::{
-    AllowanceEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
+    BudgetEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
     ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal, TargetEditorModal,
     TextEditorModal, TransactionMatcherModal, TransactionSearchModal,
 };
@@ -44,7 +44,7 @@ pub(crate) enum ActiveModal {
     CategoryPicker(CategoryPickerModal),
     AccountPicker(AccountPicker),
     TextEditor(TextEditorModal),
-    AllowanceEditor(AllowanceEditorModal),
+    BudgetEditor(BudgetEditorModal),
     ScheduleEditor(ScheduleEditorModal),
     TransactionMatcher(TransactionMatcherModal),
     Reconciliation(ReconciliationModal),
@@ -187,15 +187,14 @@ impl App {
             sorted_months.sort();
             sorted_months.dedup();
             sorted_months.reverse();
-            let selected_month = sorted_months.first().map(|s| s.as_str()).unwrap_or("");
-            let allowances = self.load_allowances_for_month(selected_month);
+            let all_budgets = self.load_all_budgets();
             let schedules = self.schedule_view.as_ref().map(|sv| sv.schedules.clone()).unwrap_or_default();
             let targets = self.load_targets();
             self.budget_view = Some(BudgetView::new(
                 &self.all_transactions,
                 &self.archived_account_names,
                 self.category_order.clone(),
-                allowances,
+                all_budgets,
                 self.hidden_categories.clone(),
                 self.ignored_categories.clone(),
                 self.folded_headers.clone(),
@@ -228,10 +227,10 @@ impl App {
         }
     }
 
-    pub(crate) fn load_allowances_for_month(&self, month: &str) -> HashMap<String, Decimal> {
+    pub(crate) fn load_all_budgets(&self) -> HashMap<String, HashMap<String, Decimal>> {
         Connection::open(&self.db_path)
             .ok()
-            .and_then(|conn| load_budget_allowances(&conn, month).ok())
+            .and_then(|conn| load_all_budgets(&conn).ok())
             .unwrap_or_default()
     }
 
@@ -242,14 +241,10 @@ impl App {
             .unwrap_or_default()
     }
 
-    pub(crate) fn reload_budget_allowances(&mut self) {
-        let month = self.budget_view.as_ref()
-            .map(|b| b.selected_month().to_string());
-        if let Some(month) = month {
-            let allowances = self.load_allowances_for_month(&month);
-            if let Some(ref mut budget) = self.budget_view {
-                budget.update_allowances(allowances, &self.all_transactions, &self.archived_account_names);
-            }
+    pub(crate) fn reload_budgets(&mut self) {
+        let all_budgets = self.load_all_budgets();
+        if let Some(ref mut budget) = self.budget_view {
+            budget.update_budgets(all_budgets, &self.all_transactions, &self.archived_account_names);
         }
     }
 
@@ -750,7 +745,7 @@ mod tests {
 
         let food_spending_before = app.budget_view.as_ref()
             .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
-            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.spending, _ => dec!(0) });
+            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.outflow, _ => dec!(0) });
         assert_eq!(food_spending_before, Some(dec!(80)));
 
         app.all_transactions[0].user_category = Some("Transport".to_string());
@@ -761,7 +756,7 @@ mod tests {
 
         let food_spending_after = app.budget_view.as_ref()
             .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
-            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.spending, _ => dec!(0) });
+            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.outflow, _ => dec!(0) });
         assert_eq!(food_spending_after, Some(dec!(30)));
     }
 }

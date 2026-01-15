@@ -33,7 +33,7 @@ pub enum Action {
     OpenCategoryEditor,
     ConfirmDeleteHeader,
     DeleteHeader,
-    OpenAllowanceEditor,
+    OpenBudgetEditor,
     ToggleHidden,
     ToggleIgnored,
     ToggleCategoryPanel,
@@ -66,7 +66,7 @@ pub enum Action {
 
     ApplyCategory(String),
     ApplyCategoryBulk(String),
-    SetAllowance(String, rust_decimal::Decimal),
+    SetBudget(String, rust_decimal::Decimal),
     SetTarget(String, rust_decimal::Decimal, String),
     DeleteTarget(String),
     SaveSchedule,
