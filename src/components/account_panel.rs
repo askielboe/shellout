@@ -21,6 +21,13 @@ pub enum AccountRow {
     Archived(usize),
 }
 
+#[derive(Clone, Copy)]
+pub enum ViewSelection {
+    AllAccounts,
+    Budget,
+    Schedule,
+}
+
 pub struct AccountPanel {
     pub active_accounts: Vec<Account>,
     pub archived_accounts: Vec<Account>,
@@ -140,6 +147,20 @@ impl AccountPanel {
 
     pub fn is_schedule_selected(&self) -> bool {
         matches!(self.selected_row(), Some(AccountRow::Schedule))
+    }
+
+    pub fn select_view(&mut self, view: ViewSelection) {
+        let target_row = match view {
+            ViewSelection::AllAccounts => AccountRow::AllAccounts,
+            ViewSelection::Budget => AccountRow::Budget,
+            ViewSelection::Schedule => AccountRow::Schedule,
+        };
+        for (i, row) in self.rows.iter().enumerate() {
+            if std::mem::discriminant(row) == std::mem::discriminant(&target_row) {
+                self.list_state.select(Some(i));
+                return;
+            }
+        }
     }
 
     pub fn archive_selected(&mut self) {
@@ -399,6 +420,23 @@ mod tests {
         panel.next();
         panel.next();
         assert!(panel.is_schedule_selected());
+    }
+
+    #[test]
+    fn test_select_view() {
+        let accounts = vec![make_account("Checking")];
+        let mut panel = AccountPanel::new(accounts, vec![], vec![]);
+
+        panel.select_view(ViewSelection::Budget);
+        assert!(panel.is_budget_selected());
+
+        panel.select_view(ViewSelection::Schedule);
+        assert!(panel.is_schedule_selected());
+
+        panel.select_view(ViewSelection::AllAccounts);
+        assert!(!panel.is_budget_selected());
+        assert!(!panel.is_schedule_selected());
+        assert!(matches!(panel.selected_row(), Some(AccountRow::AllAccounts)));
     }
 
     #[test]

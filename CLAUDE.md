@@ -47,6 +47,7 @@ src/
 | `/` or `-` | Search transactions (fuzzy search by payee/category) |
 | `s` | Find similar transactions (by payee) |
 | `Ctrl+e` | Toggle account panel |
+| `Ctrl+1/2/3` | Switch to All Accounts/Budget/Schedule view |
 | `Tab` | Switch focus between panels |
 | `h/l` | Focus left/right panels |
 | `Enter` | Select account/budget (in account panel) |
@@ -79,6 +80,7 @@ src/
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
+| `Ctrl+1/2/3` | Switch to All Accounts/Budget/Schedule view |
 | `Esc` | Close panel/unfocus details |
 | `q` | Quit |
 
@@ -103,6 +105,7 @@ src/
 | `Enter` | Create schedule from suggestion (in suggestions section) |
 | `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
+| `Ctrl+1/2/3` | Switch to All Accounts/Budget/Schedule view |
 | `q` | Quit |
 
 ## Import Format

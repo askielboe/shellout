@@ -12,7 +12,7 @@ pub mod footer;
 pub mod schedule;
 pub mod transactions;
 
-pub use account_panel::AccountPanel;
+pub use account_panel::{AccountPanel, ViewSelection};
 pub use budget::BudgetView;
 pub use footer::Footer;
 pub use schedule::ScheduleView;

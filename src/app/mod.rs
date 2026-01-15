@@ -11,7 +11,7 @@ use ratatui::{layout::{Constraint, Layout}, DefaultTerminal, Frame};
 use rust_decimal::Decimal;
 use rusqlite::Connection;
 
-use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView};
+use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView, ViewSelection};
 use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
@@ -437,6 +437,20 @@ impl App {
                     if key.code == KeyCode::Char('e') && key.modifiers.contains(KeyModifiers::CONTROL) {
                         self.toggle_panel();
                         continue;
+                    }
+
+                    if key.modifiers.contains(KeyModifiers::CONTROL) {
+                        let view = match key.code {
+                            KeyCode::Char('1') => Some(ViewSelection::AllAccounts),
+                            KeyCode::Char('2') => Some(ViewSelection::Budget),
+                            KeyCode::Char('3') => Some(ViewSelection::Schedule),
+                            _ => None,
+                        };
+                        if let Some(v) = view {
+                            self.account_panel.select_view(v);
+                            self.update_filter();
+                            continue;
+                        }
                     }
 
                     let action = self.map_key_to_action(key);
