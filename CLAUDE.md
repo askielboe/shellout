@@ -264,7 +264,7 @@ The Schedule view automatically detects recurring transactions from your history
 - Date tolerance: ±2-15 days depending on interval
 - Shows confidence score based on interval regularity, amount consistency, and recency
 
-Suggestions appear in a separate section below scheduled transactions. Use `j/k` to navigate between sections, `Enter` to create a schedule from a suggestion, or `I` to ignore it.
+Suggestions appear in a separate section below scheduled transactions. Use `j/k` to navigate between sections, `Enter` to create a schedule from a suggestion, or `I` to ignore it. Ignored suggestions are shown at the bottom under an "Ignored" header with grey styling.
 
 ## Settings
 

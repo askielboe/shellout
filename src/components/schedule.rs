@@ -21,6 +21,7 @@ pub enum ScheduleSection {
 pub struct ScheduleView {
     pub schedules: Vec<ScheduledTransaction>,
     pub suggestions: Vec<RecurringSuggestion>,
+    pub ignored_suggestions: Vec<RecurringSuggestion>,
     nav: TableNavigator,
     suggestions_nav: TableNavigator,
     pub section: ScheduleSection,
@@ -32,25 +33,49 @@ impl ScheduleView {
         Self {
             schedules,
             suggestions: Vec::new(),
+            ignored_suggestions: Vec::new(),
             nav: TableNavigator::new(len),
             suggestions_nav: TableNavigator::new(0),
             section: ScheduleSection::Schedules,
         }
     }
 
-    pub fn set_suggestions(&mut self, suggestions: Vec<RecurringSuggestion>) {
+    pub fn set_suggestions(&mut self, suggestions: Vec<RecurringSuggestion>, ignored: Vec<RecurringSuggestion>) {
         self.suggestions = suggestions;
-        self.suggestions_nav.update_len(self.suggestions.len());
+        self.ignored_suggestions = ignored;
+        let total = self.suggestions.len() + if self.ignored_suggestions.is_empty() { 0 } else { 1 + self.ignored_suggestions.len() };
+        self.suggestions_nav.update_len(total);
         if !self.suggestions.is_empty() && self.suggestions_nav.selected().is_none() {
             self.suggestions_nav.select(Some(0));
         }
     }
 
+    fn total_suggestion_rows(&self) -> usize {
+        self.suggestions.len() + if self.ignored_suggestions.is_empty() { 0 } else { 1 + self.ignored_suggestions.len() }
+    }
+
+    fn suggestion_at_index(&self, index: usize) -> Option<(&RecurringSuggestion, bool)> {
+        if index < self.suggestions.len() {
+            self.suggestions.get(index).map(|s| (s, false))
+        } else if !self.ignored_suggestions.is_empty() && index > self.suggestions.len() {
+            let ignored_index = index - self.suggestions.len() - 1;
+            self.ignored_suggestions.get(ignored_index).map(|s| (s, true))
+        } else {
+            None
+        }
+    }
+
+    #[allow(dead_code)]
+    fn is_ignored_header(&self, index: usize) -> bool {
+        !self.ignored_suggestions.is_empty() && index == self.suggestions.len()
+    }
+
     pub fn next(&mut self) {
         match self.section {
             ScheduleSection::Schedules => {
+                let has_suggestions = self.total_suggestion_rows() > 0;
                 if let Some(selected) = self.nav.selected() {
-                    if selected >= self.schedules.len().saturating_sub(1) && !self.suggestions.is_empty() {
+                    if selected >= self.schedules.len().saturating_sub(1) && has_suggestions {
                         self.section = ScheduleSection::Suggestions;
                         self.suggestions_nav.select(Some(0));
                         return;
@@ -92,10 +117,22 @@ impl ScheduleView {
 
     pub fn selected_suggestion(&self) -> Option<&RecurringSuggestion> {
         if self.section == ScheduleSection::Suggestions {
-            self.suggestions_nav.selected().and_then(|i| self.suggestions.get(i))
+            self.suggestions_nav.selected().and_then(|i| {
+                self.suggestion_at_index(i).map(|(s, _)| s)
+            })
         } else {
             None
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn is_selected_suggestion_ignored(&self) -> bool {
+        if self.section == ScheduleSection::Suggestions {
+            if let Some(i) = self.suggestions_nav.selected() {
+                return self.suggestion_at_index(i).map(|(_, ignored)| ignored).unwrap_or(false);
+            }
+        }
+        false
     }
 
     pub fn delete_selected(&mut self) -> Option<String> {
@@ -131,20 +168,23 @@ impl ScheduleView {
         }
 
         let removed = self.suggestions.remove(selected);
-        let len = self.suggestions.len();
-        self.suggestions_nav.update_len(len);
+        let id = removed.id.clone();
+        self.ignored_suggestions.push(removed);
 
-        if self.suggestions.is_empty() {
+        let total = self.total_suggestion_rows();
+        self.suggestions_nav.update_len(total);
+
+        if self.suggestions.is_empty() && self.ignored_suggestions.is_empty() {
             self.section = ScheduleSection::Schedules;
             if !self.schedules.is_empty() {
                 self.nav.select(Some(self.schedules.len().saturating_sub(1)));
             }
         } else {
-            let new_selection = selected.min(len - 1);
+            let new_selection = selected.min(total.saturating_sub(1));
             self.suggestions_nav.select(Some(new_selection));
         }
 
-        Some(removed.id)
+        Some(id)
     }
 
     pub fn refresh(&mut self, schedules: Vec<ScheduledTransaction>) {
@@ -180,9 +220,10 @@ impl ScheduleView {
 
 impl super::Component for ScheduleView {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
-        let has_suggestions = !self.suggestions.is_empty();
+        let total_rows = self.total_suggestion_rows();
+        let has_suggestions = total_rows > 0;
         let suggestions_height = if has_suggestions {
-            (self.suggestions.len() as u16 + 3).min(area.height / 3).max(5)
+            (total_rows as u16 + 3).min(area.height / 3).max(5)
         } else {
             0
         };
@@ -287,6 +328,40 @@ impl super::Component for ScheduleView {
 }
 
 impl ScheduleView {
+    fn render_suggestion_row(s: &RecurringSuggestion, is_ignored: bool) -> Row<'static> {
+        let grey_style = Style::new().fg(Color::DarkGray);
+
+        let amount_style = if is_ignored {
+            grey_style
+        } else if s.mean_amount < Decimal::ZERO {
+            Style::new().fg(Color::Red)
+        } else {
+            Style::new().fg(Color::Green)
+        };
+
+        let conf = s.confidence / 10;
+        let conf_style = if is_ignored {
+            grey_style
+        } else if conf >= 80 {
+            Style::new().fg(Color::Green)
+        } else if conf >= 50 {
+            Style::new().fg(Color::Yellow)
+        } else {
+            Style::new().fg(Color::Red)
+        };
+
+        let base_style = if is_ignored { grey_style } else { Style::new() };
+
+        Row::new(vec![
+            Cell::from(truncate(&s.description, 25)).style(base_style),
+            Cell::from(s.category.clone()).style(base_style),
+            Cell::from(s.variance_display()).style(amount_style),
+            Cell::from(s.recurrence_display()).style(base_style),
+            Cell::from(truncate(&s.next_date, 10)).style(base_style),
+            Cell::from(s.confidence_display()).style(conf_style),
+        ])
+    }
+
     fn render_suggestions(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let viewport_height = area.height.saturating_sub(3) as usize;
         self.suggestions_nav.set_viewport_height(viewport_height);
@@ -309,36 +384,30 @@ impl ScheduleView {
         .height(1);
 
         let max_category_width = self.suggestions.iter()
+            .chain(self.ignored_suggestions.iter())
             .map(|s| s.category.len())
             .max()
             .unwrap_or(8)
             .max(8) as u16;
 
-        let rows: Vec<Row> = self.suggestions.iter().map(|s| {
-            let amount_style = if s.mean_amount < Decimal::ZERO {
-                Style::new().fg(Color::Red)
-            } else {
-                Style::new().fg(Color::Green)
-            };
+        let mut rows: Vec<Row> = self.suggestions.iter()
+            .map(|s| Self::render_suggestion_row(s, false))
+            .collect();
 
-            let conf = s.confidence / 10;
-            let conf_style = if conf >= 80 {
-                Style::new().fg(Color::Green)
-            } else if conf >= 50 {
-                Style::new().fg(Color::Yellow)
-            } else {
-                Style::new().fg(Color::Red)
-            };
+        if !self.ignored_suggestions.is_empty() {
+            rows.push(Row::new(vec![
+                Cell::from("Ignored").style(Style::new().fg(Color::DarkGray).bold()),
+                Cell::from(""),
+                Cell::from(""),
+                Cell::from(""),
+                Cell::from(""),
+                Cell::from(""),
+            ]));
 
-            Row::new(vec![
-                Cell::from(truncate(&s.description, 25)),
-                Cell::from(s.category.clone()),
-                Cell::from(s.variance_display()).style(amount_style),
-                Cell::from(s.recurrence_display()),
-                Cell::from(truncate(&s.next_date, 10)),
-                Cell::from(s.confidence_display()).style(conf_style),
-            ])
-        }).collect();
+            for s in &self.ignored_suggestions {
+                rows.push(Self::render_suggestion_row(s, true));
+            }
+        }
 
         let widths = [
             Constraint::Min(15),
@@ -502,5 +571,140 @@ mod tests {
         assert_eq!(view.schedules[1].id, "2");
         assert_eq!(view.schedules[2].id, "3");
         assert_eq!(view.nav.selected(), Some(1));
+    }
+
+    fn create_test_suggestion(id: &str, description: &str) -> RecurringSuggestion {
+        RecurringSuggestion {
+            id: id.to_string(),
+            description: description.to_string(),
+            category: "Test".to_string(),
+            mean_amount: dec!(-100),
+            amount_variance_pct: 0.0,
+            recurrence: Recurrence::Monthly(15),
+            next_date: "2025-02-15".to_string(),
+            confidence: 850,
+        }
+    }
+
+    #[test]
+    fn test_set_suggestions_with_ignored() {
+        let mut view = ScheduleView::new(vec![]);
+        let suggestions = vec![create_test_suggestion("1", "Netflix")];
+        let ignored = vec![create_test_suggestion("2", "Spotify")];
+
+        view.set_suggestions(suggestions, ignored);
+
+        assert_eq!(view.suggestions.len(), 1);
+        assert_eq!(view.ignored_suggestions.len(), 1);
+        assert_eq!(view.total_suggestion_rows(), 3);
+    }
+
+    #[test]
+    fn test_total_suggestion_rows_empty() {
+        let view = ScheduleView::new(vec![]);
+        assert_eq!(view.total_suggestion_rows(), 0);
+    }
+
+    #[test]
+    fn test_total_suggestion_rows_only_active() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "A"), create_test_suggestion("2", "B")],
+            vec![],
+        );
+        assert_eq!(view.total_suggestion_rows(), 2);
+    }
+
+    #[test]
+    fn test_total_suggestion_rows_with_ignored() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "A")],
+            vec![create_test_suggestion("2", "B")],
+        );
+        assert_eq!(view.total_suggestion_rows(), 3);
+    }
+
+    #[test]
+    fn test_suggestion_at_index_active() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "Netflix")],
+            vec![create_test_suggestion("2", "Spotify")],
+        );
+
+        let (suggestion, is_ignored) = view.suggestion_at_index(0).unwrap();
+        assert_eq!(suggestion.description, "Netflix");
+        assert!(!is_ignored);
+    }
+
+    #[test]
+    fn test_suggestion_at_index_ignored() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "Netflix")],
+            vec![create_test_suggestion("2", "Spotify")],
+        );
+
+        let (suggestion, is_ignored) = view.suggestion_at_index(2).unwrap();
+        assert_eq!(suggestion.description, "Spotify");
+        assert!(is_ignored);
+    }
+
+    #[test]
+    fn test_suggestion_at_index_header_returns_none() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "Netflix")],
+            vec![create_test_suggestion("2", "Spotify")],
+        );
+
+        assert!(view.suggestion_at_index(1).is_none());
+    }
+
+    #[test]
+    fn test_ignore_selected_suggestion_moves_to_ignored() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "Netflix"), create_test_suggestion("2", "Spotify")],
+            vec![],
+        );
+        view.section = ScheduleSection::Suggestions;
+        view.suggestions_nav.select(Some(0));
+
+        let id = view.ignore_selected_suggestion();
+
+        assert_eq!(id, Some("1".to_string()));
+        assert_eq!(view.suggestions.len(), 1);
+        assert_eq!(view.ignored_suggestions.len(), 1);
+        assert_eq!(view.ignored_suggestions[0].description, "Netflix");
+    }
+
+    #[test]
+    fn test_selected_suggestion_returns_active() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "Netflix")],
+            vec![create_test_suggestion("2", "Spotify")],
+        );
+        view.section = ScheduleSection::Suggestions;
+        view.suggestions_nav.select(Some(0));
+
+        let suggestion = view.selected_suggestion().unwrap();
+        assert_eq!(suggestion.description, "Netflix");
+    }
+
+    #[test]
+    fn test_selected_suggestion_returns_ignored() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(
+            vec![create_test_suggestion("1", "Netflix")],
+            vec![create_test_suggestion("2", "Spotify")],
+        );
+        view.section = ScheduleSection::Suggestions;
+        view.suggestions_nav.select(Some(2));
+
+        let suggestion = view.selected_suggestion().unwrap();
+        assert_eq!(suggestion.description, "Spotify");
     }
 }

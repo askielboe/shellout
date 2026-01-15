@@ -174,10 +174,10 @@ impl App {
             &schedules,
             ignored_ids,
         );
-        let suggestions = detector.detect();
+        let (suggestions, ignored) = detector.detect();
 
         if let Some(ref mut schedule_view) = self.schedule_view {
-            schedule_view.set_suggestions(suggestions);
+            schedule_view.set_suggestions(suggestions, ignored);
         }
     }
 

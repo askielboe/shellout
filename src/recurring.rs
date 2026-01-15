@@ -101,9 +101,10 @@ impl<'a> RecurringDetector<'a> {
         }
     }
 
-    pub fn detect(&self) -> Vec<RecurringSuggestion> {
+    pub fn detect(&self) -> (Vec<RecurringSuggestion>, Vec<RecurringSuggestion>) {
         let groups = self.group_by_payee();
         let mut suggestions = Vec::new();
+        let mut ignored = Vec::new();
 
         for (_, txns) in groups {
             if txns.len() < 3 {
@@ -111,16 +112,20 @@ impl<'a> RecurringDetector<'a> {
             }
 
             if let Some(suggestion) = self.analyze_group(&txns) {
-                if !self.ignored_suggestion_ids.contains(&suggestion.id) {
-                    if !self.matches_existing_schedule(&suggestion.description) {
-                        suggestions.push(suggestion);
-                    }
+                if self.matches_existing_schedule(&suggestion.description) {
+                    continue;
+                }
+                if self.ignored_suggestion_ids.contains(&suggestion.id) {
+                    ignored.push(suggestion);
+                } else {
+                    suggestions.push(suggestion);
                 }
             }
         }
 
         suggestions.sort_by(|a, b| b.confidence.cmp(&a.confidence));
-        suggestions
+        ignored.sort_by(|a, b| b.confidence.cmp(&a.confidence));
+        (suggestions, ignored)
     }
 
     fn group_by_payee(&self) -> HashMap<String, Vec<&'a Transaction>> {
@@ -476,7 +481,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert_eq!(suggestions[0].description, "Netflix");
@@ -493,7 +498,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert_eq!(suggestions[0].description, "Weekly Sub");
@@ -507,7 +512,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert!(suggestions.is_empty());
     }
@@ -522,7 +527,7 @@ mod tests {
 
         let matched: HashSet<String> = vec!["1".to_string()].into_iter().collect();
         let detector = RecurringDetector::new(&txns, matched, &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert!(suggestions.is_empty());
     }
@@ -547,27 +552,30 @@ mod tests {
         }];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, ignored) = detector.detect();
 
         assert!(suggestions.is_empty());
+        assert!(ignored.is_empty());
     }
 
     #[test]
-    fn test_excludes_ignored_suggestions() {
+    fn test_returns_ignored_suggestions() {
         let txns = vec![
             tx("1", "2025-10-15", "Netflix", dec!(-99)),
             tx("2", "2025-11-15", "Netflix", dec!(-99)),
             tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
-        let ignored: HashSet<String> = vec![generate_suggestion_id("Netflix", &IntervalPattern::Monthly)]
+        let ignored_ids: HashSet<String> = vec![generate_suggestion_id("Netflix", &IntervalPattern::Monthly)]
             .into_iter()
             .collect();
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], ignored);
-        let suggestions = detector.detect();
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], ignored_ids);
+        let (suggestions, ignored) = detector.detect();
 
         assert!(suggestions.is_empty());
+        assert_eq!(ignored.len(), 1);
+        assert_eq!(ignored[0].description, "Netflix");
     }
 
     #[test]
@@ -579,7 +587,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert!(suggestions[0].amount_variance_pct > 0.0);
@@ -598,7 +606,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         if suggestions.len() >= 2 {
             assert!(suggestions[0].confidence >= suggestions[1].confidence);
@@ -697,7 +705,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert_eq!(suggestions[0].description, "NETTO");
@@ -713,7 +721,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert!(matches!(suggestions[0].recurrence, Recurrence::Biweekly));
@@ -729,7 +737,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert!(matches!(suggestions[0].recurrence, Recurrence::Quarterly));
@@ -756,7 +764,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
         assert!(matches!(suggestions[0].recurrence, Recurrence::Weekly));
@@ -783,7 +791,7 @@ mod tests {
         ];
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
-        let suggestions = detector.detect();
+        let (suggestions, _) = detector.detect();
 
         assert!(suggestions.is_empty());
     }
