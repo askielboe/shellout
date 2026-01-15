@@ -255,6 +255,10 @@ impl BudgetView {
             .into_iter()
             .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
             .collect();
+        let mut folded_headers = folded_headers;
+        if !folded_headers.contains(&"Hidden".to_string()) {
+            folded_headers.push("Hidden".to_string());
+        }
         let cur_month = current_month();
 
         let mut months: Vec<String> = transactions
@@ -633,6 +637,9 @@ impl BudgetView {
             self.update_items(transactions, archived);
             false
         } else {
+            if let Some(pos) = self.hidden_categories.iter().position(|c| c == &category) {
+                self.hidden_categories.remove(pos);
+            }
             self.ignored_categories.push(category);
             self.update_items(transactions, archived);
             true
@@ -1342,6 +1349,7 @@ impl super::Component for BudgetView {
         .height(1);
 
         let ignored_categories = &self.ignored_categories;
+        let hidden_categories = &self.hidden_categories;
         let folded_headers = &self.folded_headers;
         let rows: Vec<Row> = self.items.iter().map(|item| {
             match item {
@@ -1360,8 +1368,8 @@ impl super::Component for BudgetView {
                     ])
                 }
                 BudgetItem::Category(cs) => {
-                    let is_ignored = ignored_categories.contains(&cs.category);
-                    render_category_row(cs, is_ignored)
+                    let is_greyed = ignored_categories.contains(&cs.category) || hidden_categories.contains(&cs.category);
+                    render_category_row(cs, is_greyed)
                 }
             }
         }).collect();
@@ -2422,6 +2430,42 @@ mod tests {
         assert!(!budget.ignored_categories.contains(&"Food".to_string()));
     }
 
+
+    #[test]
+    fn test_toggle_ignored_removes_from_hidden() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let hidden = vec!["Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), hidden, vec![], vec![], vec![], vec![], None);
+
+        assert!(budget.hidden_categories.contains(&"Food".to_string()));
+        
+        let is_ignored = budget.toggle_ignored("Food", &transactions, &[]);
+
+        assert!(is_ignored);
+        assert!(budget.ignored_categories.contains(&"Food".to_string()));
+        assert!(!budget.hidden_categories.contains(&"Food".to_string()));
+    }
+
+
+    #[test]
+    fn test_unignore_previously_hidden_stays_normal() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let hidden = vec!["Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), hidden, vec![], vec![], vec![], vec![], None);
+
+        budget.toggle_ignored("Food", &transactions, &[]);
+        assert!(!budget.hidden_categories.contains(&"Food".to_string()));
+        assert!(budget.ignored_categories.contains(&"Food".to_string()));
+        
+        budget.toggle_ignored("Food", &transactions, &[]);
+        assert!(!budget.hidden_categories.contains(&"Food".to_string()));
+        assert!(!budget.ignored_categories.contains(&"Food".to_string()));
+    }
+
     #[test]
     fn test_ignored_categories_excluded_from_stats() {
         let transactions = vec![
@@ -2718,6 +2762,18 @@ mod tests {
         
         assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
         assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
+    }
+
+
+    #[test]
+    fn test_hidden_header_collapsed_by_default() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let hidden = vec!["Food".to_string()];
+        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), hidden, vec![], vec![], vec![], vec![], None);
+
+        assert!(budget.folded_headers.contains(&"Hidden".to_string()));
     }
 
 

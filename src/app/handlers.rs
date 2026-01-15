@@ -591,9 +591,14 @@ impl App {
             Action::ToggleIgnored => {
                 if let Some(ref mut budget) = self.budget_view {
                     if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                        let was_hidden = self.hidden_categories.contains(&category);
                         let is_now_ignored = budget.toggle_ignored(&category, &self.all_transactions, &self.archived_account_names);
                         self.ignored_categories = budget.ignored_categories.clone();
+                        self.hidden_categories = budget.hidden_categories.clone();
                         self.save_ignored_category(&category, is_now_ignored)?;
+                        if was_hidden && is_now_ignored {
+                            self.save_hidden_category(&category, false)?;
+                        }
                     }
                 }
             }
