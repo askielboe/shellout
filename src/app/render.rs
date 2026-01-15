@@ -279,6 +279,7 @@ impl App {
                 ActiveModal::SimilarTransactions(m) => m.help_text(),
                 ActiveModal::Help(m) => m.help_text(),
                 ActiveModal::Confirm(m) => m.help_text(),
+                ActiveModal::BulkBudgetPicker(m) => m.help_text(),
                 ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
             }
@@ -288,7 +289,7 @@ impl App {
                     " /: search | s: similar | Space: clear | m: next month | R: reconcile | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " /: search | Enter: details | b: budget | t: target | n: category | N: header | q: quit"
+                    " /: search | Enter: details | b: budget | B: bulk | t: target | n: category | q: quit"
                 }
                 ViewMode::Schedule => {
                     " n: new | e: edit | x: delete | m: match | q: quit"
@@ -315,6 +316,7 @@ impl App {
             ActiveModal::SimilarTransactions(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Help(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::AccountPicker(picker) => {
                 render_account_picker_popup(frame, area, picker);
             }

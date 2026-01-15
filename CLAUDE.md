@@ -73,6 +73,7 @@ src/
 | `z` | Center view on selected row |
 | `/` | Search categories (fuzzy search) |
 | `b` | Set monthly budget for category |
+| `B` | Bulk budget assignment (assign last month, average, or to assign for all categories) |
 | `t` | Set savings target for category |
 | `n` | Add new category at current position |
 | `N` | Add new header at current position |
@@ -170,6 +171,16 @@ The header shows the cumulative "Overspent" amount, which represents the total h
 ### Budget
 
 Press `b` on a category to set a monthly budget. The "Balance" column shows `Net + Budget`. Budgets are month-specific.
+
+### Bulk Budget Assignment
+
+Press `B` to open the bulk budget assignment picker. This allows you to quickly set budgets for all categories at once for the current month:
+
+- **Assigned Last Month**: Copy all budget assignments from the previous month
+- **Average Assigned**: Use the average of all historical budget assignments for each category
+- **To Assign**: Set each category's budget to its "To Assign" amount (covering scheduled payments and targets)
+
+Use number keys `1-3` for quick selection or `j/k` to navigate and `Enter` to confirm.
 
 ### Category Targets
 

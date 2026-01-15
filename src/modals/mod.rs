@@ -277,6 +277,7 @@ pub mod category_search;
 pub mod similar_transactions;
 pub mod help;
 pub mod confirm;
+pub mod bulk_budget_picker;
 
 pub use category_picker::CategoryPickerModal;
 pub use reconciliation::ReconciliationModal;
@@ -290,6 +291,7 @@ pub use category_search::CategorySearchModal;
 pub use similar_transactions::SimilarTransactionsModal;
 pub use help::HelpModal;
 pub use confirm::ConfirmModal;
+pub use bulk_budget_picker::BulkBudgetPickerModal;
 
 #[cfg(test)]
 mod tests {

@@ -1,3 +1,10 @@
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BulkBudgetOption {
+    AssignedLastMonth,
+    AverageAssigned,
+    ToAssign,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 #[allow(dead_code)]
 pub enum Action {
@@ -48,6 +55,8 @@ pub enum Action {
     IgnoreRecurringSuggestion(String),
 
     OpenTargetEditor,
+    OpenBulkBudgetPicker,
+    ApplyBulkBudget(BulkBudgetOption),
     GoToCurrentMonth,
 
     ToggleHideCleared,

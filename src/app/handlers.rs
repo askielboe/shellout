@@ -13,9 +13,10 @@ use crate::db::{
     update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
-    BudgetEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
-    ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal, TargetEditorModal,
-    TextEditorKind, TextEditorModal, TransactionMatcherModal, TransactionSearchModal,
+    BudgetEditorModal, BulkBudgetPickerModal, CategoryPickerModal, CategorySearchModal,
+    ConfirmModal, HelpModal, ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal,
+    TargetEditorModal, TextEditorKind, TextEditorModal, TransactionMatcherModal,
+    TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 use crate::utils::calculate_category_stats;
@@ -49,7 +50,8 @@ impl App {
             }
 
             Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::ConfirmDeleteHeader
-            | Action::DeleteHeader | Action::OpenBudgetEditor
+            | Action::DeleteHeader | Action::OpenBudgetEditor | Action::OpenBulkBudgetPicker
+            | Action::ApplyBulkBudget(_)
             | Action::SetBudget(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
             | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
@@ -526,6 +528,26 @@ impl App {
                     let month = budget.selected_month().to_string();
                     budget.set_budget(&category, amount);
                     self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
+                }
+            }
+            Action::OpenBulkBudgetPicker => {
+                self.active_modal = ActiveModal::BulkBudgetPicker(BulkBudgetPickerModal::new());
+            }
+            Action::ApplyBulkBudget(option) => {
+                let assignments_and_month = if let Some(ref budget) = self.budget_view {
+                    let month = budget.selected_month().to_string();
+                    let assignments = budget.get_bulk_budget_assignments(option);
+                    Some((assignments, month))
+                } else {
+                    None
+                };
+                if let Some((assignments, month)) = assignments_and_month {
+                    for (category, amount) in &assignments {
+                        if let Some(ref mut budget) = self.budget_view {
+                            budget.set_budget(category, *amount);
+                        }
+                        self.with_db(|conn| save_budget(conn, category, &month, *amount))?;
+                    }
                 }
             }
             Action::OpenTargetEditor => {

@@ -10,6 +10,7 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
+use crate::action::BulkBudgetOption;
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{adjust_table_offset, DEFAULT_VIEWPORT};
 use crate::state::AppState;
@@ -635,6 +636,61 @@ impl BudgetView {
             self.ignored_categories.push(category);
             self.update_items(transactions, archived);
             true
+        }
+    }
+
+    pub fn get_bulk_budget_assignments(&self, option: BulkBudgetOption) -> Vec<(String, Decimal)> {
+        match option {
+            BulkBudgetOption::AssignedLastMonth => {
+                let prev_month = if self.selected_month_idx > 0 {
+                    &self.months[self.selected_month_idx - 1]
+                } else {
+                    return vec![];
+                };
+                self.all_budgets
+                    .get(prev_month)
+                    .map(|budgets| {
+                        budgets
+                            .iter()
+                            .map(|(cat, amount)| (cat.clone(), *amount))
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+            BulkBudgetOption::AverageAssigned => {
+                let mut category_totals: HashMap<String, (Decimal, usize)> = HashMap::new();
+                for budgets in self.all_budgets.values() {
+                    for (cat, amount) in budgets {
+                        let entry = category_totals.entry(cat.clone()).or_insert((Decimal::ZERO, 0));
+                        entry.0 += amount;
+                        entry.1 += 1;
+                    }
+                }
+                category_totals
+                    .into_iter()
+                    .filter(|(_, (_, count))| *count > 0)
+                    .map(|(cat, (total, count))| {
+                        (cat, (total / Decimal::from(count)).round_dp(2))
+                    })
+                    .collect()
+            }
+            BulkBudgetOption::ToAssign => {
+                self.items
+                    .iter()
+                    .filter_map(|item| {
+                        if let BudgetItem::Category(cs) = item {
+                            let to_assign = cs.to_assign();
+                            if to_assign > Decimal::ZERO {
+                                Some((cs.category.clone(), to_assign))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    })
+                    .collect()
+            }
         }
     }
 
@@ -2924,5 +2980,198 @@ mod tests {
         let result_no_filter = calculate_rollovers(&transactions, "2025-02", &[], &all_budgets, None);
         assert_eq!(result_no_filter.rollovers.get("Food"), Some(&Decimal::ZERO), "Negative rollover should reset to zero");
         assert_eq!(result_no_filter.total_overspent, dec!(1050), "Overspent should accumulate from both months");
+    }
+
+    #[test]
+    fn test_bulk_budget_assigned_last_month() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-02-15", "Food", dec!(-50)),
+        ];
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut jan_budgets = HashMap::new();
+        jan_budgets.insert("Food".to_string(), dec!(200));
+        jan_budgets.insert("Transport".to_string(), dec!(100));
+        all_budgets.insert("2025-01".to_string(), jan_budgets);
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let mut budget_feb = budget;
+        budget_feb.go_to_month("2025-02", &transactions, &[]);
+
+        let assignments = budget_feb.get_bulk_budget_assignments(BulkBudgetOption::AssignedLastMonth);
+        assert_eq!(assignments.len(), 2);
+        assert!(assignments.iter().any(|(cat, amt)| cat == "Food" && *amt == dec!(200)));
+        assert!(assignments.iter().any(|(cat, amt)| cat == "Transport" && *amt == dec!(100)));
+    }
+
+    #[test]
+    fn test_bulk_budget_assigned_last_month_first_month_returns_empty() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+        budget.selected_month_idx = 0;
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::AssignedLastMonth);
+        assert!(assignments.is_empty());
+    }
+
+    #[test]
+    fn test_bulk_budget_average_assigned() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+
+        let mut jan_budgets = HashMap::new();
+        jan_budgets.insert("Food".to_string(), dec!(100));
+        all_budgets.insert("2025-01".to_string(), jan_budgets);
+
+        let mut feb_budgets = HashMap::new();
+        feb_budgets.insert("Food".to_string(), dec!(200));
+        all_budgets.insert("2025-02".to_string(), feb_budgets);
+
+        let mut mar_budgets = HashMap::new();
+        mar_budgets.insert("Food".to_string(), dec!(300));
+        all_budgets.insert("2025-03".to_string(), mar_budgets);
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::AverageAssigned);
+        assert_eq!(assignments.len(), 1);
+        let (cat, avg) = &assignments[0];
+        assert_eq!(cat, "Food");
+        assert_eq!(*avg, dec!(200));
+    }
+
+    #[test]
+    fn test_bulk_budget_average_assigned_empty() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::AverageAssigned);
+        assert!(assignments.is_empty());
+    }
+
+    #[test]
+    fn test_bulk_budget_to_assign() {
+        use crate::models::Recurrence;
+
+        let cur_month = current_month();
+        let transactions = vec![
+            tx("Checking", &format!("{}-15", cur_month), "Food", dec!(-100)),
+        ];
+        let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+
+        let schedule = ScheduledTransaction {
+            id: "s1".to_string(),
+            description: "Groceries".to_string(),
+            category: "Food".to_string(),
+            amount: dec!(-500),
+            currency: "DKK".to_string(),
+            recurrence: Recurrence::Monthly(20),
+            next_date: format!("{}-20", cur_month),
+            created_at: format!("{}-01", cur_month),
+        };
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![schedule],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::ToAssign);
+        assert!(!assignments.is_empty());
+        let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
+        assert!(food_assignment.is_some());
+        let (_, amount) = food_assignment.unwrap();
+        assert!(*amount > Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_bulk_budget_to_assign_excludes_zero() {
+        let cur_month = current_month();
+        let transactions = vec![
+            tx("Checking", &format!("{}-15", cur_month), "Food", dec!(-100)),
+        ];
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut cur_budgets = HashMap::new();
+        cur_budgets.insert("Food".to_string(), dec!(1000));
+        all_budgets.insert(cur_month.clone(), cur_budgets);
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::ToAssign);
+        let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
+        assert!(food_assignment.is_none(), "Categories with zero to_assign should be excluded");
     }
 }

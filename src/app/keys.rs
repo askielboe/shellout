@@ -29,6 +29,7 @@ impl App {
             ActiveModal::SimilarTransactions(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
         };
@@ -254,6 +255,7 @@ impl App {
             KeyCode::Char('N') => Action::OpenHeaderEditor,
             KeyCode::Char('x') => Action::ConfirmDeleteHeader,
             KeyCode::Char('b') => Action::OpenBudgetEditor,
+            KeyCode::Char('B') => Action::OpenBulkBudgetPicker,
             KeyCode::Char('t') => Action::OpenTargetEditor,
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Char('I') => Action::ToggleIgnored,
