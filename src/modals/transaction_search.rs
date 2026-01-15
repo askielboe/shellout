@@ -23,7 +23,9 @@ impl SearchItem for TransactionSearchItem {
     fn search_score(&self, query: &str) -> Option<u32> {
         let desc_score = fuzzy_score(query, &self.transaction.description);
         let cat_score = fuzzy_score(query, self.transaction.display_category());
-        desc_score.max(cat_score)
+        let amount_str = format!("{:.2}", self.transaction.amount);
+        let amount_score = fuzzy_score(query, &amount_str);
+        desc_score.max(cat_score).max(amount_score)
     }
 
     fn to_list_item(&self) -> ListItem<'static> {
@@ -193,5 +195,18 @@ mod tests {
             &crate::app::dummy_state(),
         );
         assert!(matches!(result, ModalResult::Close));
+    }
+
+    #[test]
+    fn test_filter_by_amount() {
+        let txns = vec![
+            (0, TestTransaction::new().id("1").description("A").amount(Decimal::new(-1234, 2)).build()),
+            (1, TestTransaction::new().id("2").description("B").amount(Decimal::new(-5678, 2)).build()),
+            (2, TestTransaction::new().id("3").description("C").amount(Decimal::new(-1200, 2)).build()),
+        ];
+        let mut modal = TransactionSearchModal::new(txns);
+        modal.0.set_query("12.34");
+        assert_eq!(modal.0.filtered().len(), 1);
+        assert_eq!(modal.0.filtered()[0], 0);
     }
 }

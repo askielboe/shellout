@@ -45,7 +45,7 @@ src/
 | `Ctrl+d/u` | Half-page down/up |
 | `g/G` | Home/End |
 | `z` | Center view on selected row |
-| `/` or `-` | Search transactions (fuzzy search by payee/category) |
+| `/` or `-` | Search transactions (fuzzy search by payee/category/amount) |
 | `s` | Find similar transactions (by payee) |
 | `Ctrl+e` | Toggle account panel |
 | `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
