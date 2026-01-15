@@ -22,6 +22,7 @@ src/
   suggestion.rs # Category suggestion scoring (payee, account, amount, recency)
   recurring.rs  # Recurring transaction detection and pattern matching
   budget.rs     # BudgetView, category sums, month calculations
+  settings.rs   # SettingsView, budget start date configuration
   app.rs        # TUI App, rendering, event handling, account panel
 ```
 
@@ -106,6 +107,15 @@ src/
 | `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
 | `Ctrl+1/2/3` | Switch to All Accounts/Budget/Schedule view |
+| `q` | Quit |
+
+### Settings View
+| Key | Action |
+|-----|--------|
+| `Enter` | Edit selected setting |
+| `x` | Clear setting value |
+| `Esc` | Cancel editing |
+| `Backspace` | Delete character (while editing) |
 | `q` | Quit |
 
 ## Import Format
@@ -245,15 +255,34 @@ The Schedule view automatically detects recurring transactions from your history
 
 Suggestions appear in a separate section below scheduled transactions. Use `j/k` to navigate between sections, `Enter` to create a schedule from a suggestion, or `I` to ignore it.
 
+## Settings
+
+Select "Settings" from the account panel (below Schedule) to configure application settings.
+
+### Budget Start Date
+
+Sets a cutoff date for budget calculations. When configured:
+- All transactions before this date are excluded from budget calculations (monthly totals, rollovers, category averages)
+- Transactions before the cutoff are displayed in grey in transaction views
+- Format: `YYYY-MM-DD` (e.g., `2025-01-01`)
+
+This is useful when:
+- Starting fresh with budgeting from a specific date
+- Ignoring historical data that doesn't reflect current spending patterns
+- Migrating from another budgeting system
+
+To clear the setting, press `x` or edit and submit an empty value.
+
 ## Testing
 
-Unit tests cover core business logic (450 tests):
+Unit tests cover core business logic (530 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
 - **suggestion.rs**: Category suggestion scoring, payee matching, reranking with search
 - **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
 - **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
+- **settings.rs**: Date validation, editing state management
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 

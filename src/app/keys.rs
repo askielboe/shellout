@@ -96,6 +96,7 @@ impl App {
                         ViewMode::Transactions => self.handle_transactions_key(key),
                         ViewMode::Budget => self.handle_budget_key(key),
                         ViewMode::Schedule => self.handle_schedule_key(key),
+                        ViewMode::Settings => self.handle_settings_key(key),
                     }
                 }
             }
@@ -344,6 +345,49 @@ impl App {
             }
             _ => Action::Noop,
         }
+    }
+
+    fn handle_settings_key(&mut self, key: event::KeyEvent) -> Action {
+        if let Some(ref mut settings) = self.settings_view {
+            if settings.editing {
+                match key.code {
+                    KeyCode::Enter => {
+                        if let Some(date) = settings.confirm_editing() {
+                            return Action::SaveBudgetStartDate(if date.is_empty() { None } else { Some(date) });
+                        }
+                        return Action::Noop;
+                    }
+                    KeyCode::Esc => {
+                        settings.cancel_editing();
+                        return Action::Noop;
+                    }
+                    KeyCode::Backspace => {
+                        settings.pop_char();
+                        return Action::Noop;
+                    }
+                    KeyCode::Char(c) => {
+                        settings.push_char(c);
+                        return Action::Noop;
+                    }
+                    _ => return Action::Noop,
+                }
+            } else {
+                match key.code {
+                    KeyCode::Enter => {
+                        settings.start_editing();
+                        return Action::Noop;
+                    }
+                    KeyCode::Char('x') => {
+                        if let Some(date) = settings.clear_value() {
+                            return Action::SaveBudgetStartDate(if date.is_empty() { None } else { Some(date) });
+                        }
+                        return Action::Noop;
+                    }
+                    _ => return Action::Noop,
+                }
+            }
+        }
+        Action::Noop
     }
 }
 

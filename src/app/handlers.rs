@@ -7,9 +7,10 @@ use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
     load_scheduled_transactions, reconcile_account, save_account_order, save_budget,
-    save_category_target, save_schedule_match, save_scheduled_transaction, set_transaction_cleared,
-    set_transaction_next_month, set_transactions_cleared_bulk, set_transactions_next_month_bulk,
-    unarchive_account, update_schedule_next_date, update_user_category, update_user_category_bulk,
+    save_budget_start_date, save_category_target, save_schedule_match, save_scheduled_transaction,
+    set_transaction_cleared, set_transaction_next_month, set_transactions_cleared_bulk,
+    set_transactions_next_month_bulk, unarchive_account, update_schedule_next_date,
+    update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
     BudgetEditorModal, CategoryPickerModal, CategorySearchModal, ConfirmModal, HelpModal,
@@ -70,6 +71,10 @@ impl App {
 
             Action::OpenHelp => {
                 self.active_modal = ActiveModal::Help(HelpModal::new());
+            }
+
+            Action::SaveBudgetStartDate(date) => {
+                self.handle_save_budget_start_date(date)?;
             }
         }
         Ok(false)
@@ -496,6 +501,7 @@ impl App {
                             &self.all_transactions,
                             &category,
                             &self.archived_account_names,
+                            self.budget_start_date.as_deref(),
                         );
                         let selected_month = budget.selected_month().to_string();
                         let last_month_budget = budget.all_budgets
@@ -775,6 +781,17 @@ impl App {
                 self.category_panel_selected = 0;
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    fn handle_save_budget_start_date(&mut self, date: Option<String>) -> Result<()> {
+        self.with_db(|conn| {
+            save_budget_start_date(conn, date.as_deref())
+        })?;
+        self.budget_start_date = date.clone();
+        if let Some(ref mut settings) = self.settings_view {
+            settings.budget_start_date = date;
         }
         Ok(())
     }

@@ -246,6 +246,10 @@ impl Transaction {
             base_month
         }
     }
+
+    pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
+        budget_start_date.map_or(true, |start| self.date.as_str() >= start)
+    }
 }
 
 impl JsonTransaction {
@@ -320,6 +324,82 @@ mod tests {
             next_month: false,
         };
         assert_eq!(transaction.display_category(), "original");
+    }
+
+    #[test]
+    fn test_is_on_or_after_none_always_true() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2020-01-01".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+            next_month: false,
+        };
+        assert!(transaction.is_on_or_after(None));
+    }
+
+    #[test]
+    fn test_is_on_or_after_before_cutoff() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2024-12-31".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+            next_month: false,
+        };
+        assert!(!transaction.is_on_or_after(Some("2025-01-01")));
+    }
+
+    #[test]
+    fn test_is_on_or_after_on_cutoff() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-01-01".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+            next_month: false,
+        };
+        assert!(transaction.is_on_or_after(Some("2025-01-01")));
+    }
+
+    #[test]
+    fn test_is_on_or_after_after_cutoff() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-06-15".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+            next_month: false,
+        };
+        assert!(transaction.is_on_or_after(Some("2025-01-01")));
     }
 
     #[test]

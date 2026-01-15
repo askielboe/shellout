@@ -20,6 +20,7 @@ pub enum SelectionMode {
 pub struct TransactionsView {
     nav: TableNavigator,
     selection_mode: SelectionMode,
+    pub budget_start_date: Option<String>,
 }
 
 impl TransactionsView {
@@ -27,6 +28,7 @@ impl TransactionsView {
         Self {
             nav: TableNavigator::new(count),
             selection_mode: SelectionMode::Normal,
+            budget_start_date: None,
         }
     }
 
@@ -123,7 +125,13 @@ impl super::Component for TransactionsView {
 
         let rows: Vec<Row> = state.visible_transactions().enumerate().map(|(idx, t)| {
             let date = t.date.split('T').next().unwrap_or(&t.date);
-            let amount_style = if t.amount < Decimal::ZERO {
+            let is_before_cutoff = self.budget_start_date.as_ref()
+                .map(|start| t.date.as_str() < start.as_str())
+                .unwrap_or(false);
+
+            let amount_style = if is_before_cutoff {
+                Style::new().fg(Color::DarkGray)
+            } else if t.amount < Decimal::ZERO {
                 Style::new().fg(Color::Red)
             } else {
                 Style::new().fg(Color::Green)
@@ -132,26 +140,32 @@ impl super::Component for TransactionsView {
             let status_cell = if t.reconciled {
                 Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
             } else if t.cleared {
-                Cell::from("✓").style(Style::new().fg(Color::Green))
+                Cell::from("✓").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Green) })
             } else {
                 Cell::from(" ")
             };
 
             let next_month_cell = if t.next_month {
-                Cell::from("→").style(Style::new().fg(Color::Cyan))
+                Cell::from("→").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Cyan) })
             } else {
                 Cell::from(" ")
+            };
+
+            let base_style = if is_before_cutoff {
+                Style::new().fg(Color::DarkGray)
+            } else {
+                Style::new()
             };
 
             let row = Row::new(vec![
                 status_cell,
                 next_month_cell,
-                Cell::from(date.to_string()),
-                Cell::from(t.description.clone()),
-                Cell::from(t.display_category().to_string()),
+                Cell::from(date.to_string()).style(base_style),
+                Cell::from(t.description.clone()).style(base_style),
+                Cell::from(t.display_category().to_string()).style(base_style),
                 Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style),
-                Cell::from(format!("{:>12.2}", t.balance)),
-                Cell::from(truncate(&t.account_name, 20)),
+                Cell::from(format!("{:>12.2}", t.balance)).style(base_style),
+                Cell::from(truncate(&t.account_name, 20)).style(base_style),
             ]);
 
             if let Some((start, end)) = selection_range {

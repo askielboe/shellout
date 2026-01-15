@@ -10,10 +10,12 @@ pub mod account_panel;
 pub mod budget;
 pub mod footer;
 pub mod schedule;
+pub mod settings;
 pub mod transactions;
 
 pub use account_panel::{AccountPanel, ViewSelection};
 pub use budget::BudgetView;
 pub use footer::Footer;
 pub use schedule::ScheduleView;
+pub use settings::SettingsView;
 pub use transactions::TransactionsView;

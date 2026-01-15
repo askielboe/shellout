@@ -72,4 +72,6 @@ pub enum Action {
     SaveSchedule,
     MatchTransaction(String, String),
     StartReconciliation(String),
+
+    SaveBudgetStartDate(Option<String>),
 }

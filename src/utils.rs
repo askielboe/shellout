@@ -65,14 +65,11 @@ pub struct CategoryStats {
     pub monthly_data: Vec<(String, Decimal, Decimal)>,
 }
 
-pub fn calculate_category_stats(transactions: &[Transaction], category: &str, archived: &[String]) -> CategoryStats {
+pub fn calculate_category_stats(transactions: &[Transaction], category: &str, archived: &[String], budget_start_date: Option<&str>) -> CategoryStats {
     let mut monthly_data: HashMap<String, (Decimal, Decimal)> = HashMap::new();
 
     for t in transactions {
-        if archived.contains(&t.account_name) {
-            continue;
-        }
-        if t.display_category() != category {
+        if archived.contains(&t.account_name) || !t.is_on_or_after(budget_start_date) || t.display_category() != category {
             continue;
         }
         let month = t.date.get(0..7).unwrap_or("").to_string();
@@ -268,7 +265,7 @@ mod tests {
             tx("2024-02-15", "Groceries", dec!(-200), "Bank"),
             tx("2024-03-15", "Groceries", dec!(-150), "Bank"),
         ];
-        let stats = calculate_category_stats(&transactions, "Groceries", &[]);
+        let stats = calculate_category_stats(&transactions, "Groceries", &[], None);
         assert_eq!(stats.avg_all_time, dec!(150));
         assert_eq!(stats.avg_3_months, dec!(150));
     }
@@ -280,7 +277,7 @@ mod tests {
             tx("2024-02-15", "Løn", dec!(30000), "Bank"),
             tx("2024-03-15", "Løn", dec!(33000), "Bank"),
         ];
-        let stats = calculate_category_stats(&transactions, "Løn", &[]);
+        let stats = calculate_category_stats(&transactions, "Løn", &[], None);
         assert_eq!(stats.avg_all_time, dec!(31000));
         assert_eq!(stats.avg_3_months, dec!(31000));
     }
@@ -292,14 +289,14 @@ mod tests {
             tx("2024-02-15", "Løn", dec!(30000), "Archived"),
         ];
         let archived = vec!["Archived".to_string()];
-        let stats = calculate_category_stats(&transactions, "Løn", &archived);
+        let stats = calculate_category_stats(&transactions, "Løn", &archived, None);
         assert_eq!(stats.avg_all_time, dec!(30000));
         assert_eq!(stats.monthly_data.len(), 1);
     }
 
     #[test]
     fn test_category_stats_empty_transactions() {
-        let stats = calculate_category_stats(&[], "Groceries", &[]);
+        let stats = calculate_category_stats(&[], "Groceries", &[], None);
         assert_eq!(stats.avg_all_time, Decimal::ZERO);
         assert_eq!(stats.avg_12_months, Decimal::ZERO);
         assert_eq!(stats.monthly_data.len(), 0);
@@ -311,7 +308,31 @@ mod tests {
             tx("2024-01-15", "Transfer", dec!(1000), "Bank"),
             tx("2024-01-20", "Transfer", dec!(-1000), "Bank"),
         ];
-        let stats = calculate_category_stats(&transactions, "Transfer", &[]);
+        let stats = calculate_category_stats(&transactions, "Transfer", &[], None);
         assert_eq!(stats.avg_all_time, dec!(1000));
+    }
+
+    #[test]
+    fn test_category_stats_filters_by_budget_start_date() {
+        let transactions = vec![
+            tx("2024-01-15", "Groceries", dec!(-500), "Bank"),
+            tx("2024-06-15", "Groceries", dec!(-200), "Bank"),
+            tx("2025-01-15", "Groceries", dec!(-100), "Bank"),
+        ];
+        let stats = calculate_category_stats(&transactions, "Groceries", &[], Some("2025-01-01"));
+        assert_eq!(stats.monthly_data.len(), 1);
+        assert_eq!(stats.avg_all_time, dec!(100));
+    }
+
+    #[test]
+    fn test_category_stats_includes_all_without_start_date() {
+        let transactions = vec![
+            tx("2024-01-15", "Groceries", dec!(-300), "Bank"),
+            tx("2024-02-15", "Groceries", dec!(-300), "Bank"),
+            tx("2024-03-15", "Groceries", dec!(-300), "Bank"),
+        ];
+        let stats = calculate_category_stats(&transactions, "Groceries", &[], None);
+        assert_eq!(stats.monthly_data.len(), 3);
+        assert_eq!(stats.avg_all_time, dec!(300));
     }
 }

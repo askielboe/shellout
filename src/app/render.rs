@@ -22,6 +22,7 @@ impl App {
 
     pub(crate) fn render_transactions(&mut self, frame: &mut Frame, area: Rect) {
         let state = create_temp_state(&self.all_transactions, &self.filtered_indices);
+        self.transactions_view.budget_start_date = self.budget_start_date.clone();
         self.transactions_view.render(frame, area, &state, self.focus == Focus::Main);
     }
 
@@ -34,6 +35,13 @@ impl App {
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
         if let Some(ref mut schedule) = self.schedule_view {
             schedule.render(frame, area, &dummy_state(), self.focus == Focus::Main);
+        }
+    }
+
+
+    pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {
+        if let Some(ref mut settings) = self.settings_view {
+            settings.render(frame, area, &dummy_state(), self.focus == Focus::Main);
         }
     }
 
@@ -52,7 +60,7 @@ impl App {
             .find(|t| t.category_name == category)
             .cloned();
 
-        let stats = calculate_category_stats(&self.all_transactions, &category, &self.archived_account_names);
+        let stats = calculate_category_stats(&self.all_transactions, &category, &self.archived_account_names, self.budget_start_date.as_deref());
 
         let layout = Layout::vertical([
             Constraint::Length(7),
@@ -284,6 +292,9 @@ impl App {
                 }
                 ViewMode::Schedule => {
                     " n: new | e: edit | x: delete | m: match | q: quit"
+                }
+                ViewMode::Settings => {
+                    " Enter: edit | x: clear | q: quit"
                 }
             }
         };

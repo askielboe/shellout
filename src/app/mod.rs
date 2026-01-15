@@ -11,7 +11,7 @@ use ratatui::{layout::{Constraint, Layout}, DefaultTerminal, Frame};
 use rust_decimal::Decimal;
 use rusqlite::Connection;
 
-use crate::components::{AccountPanel, BudgetView, ScheduleView, TransactionsView, ViewSelection};
+use crate::components::{AccountPanel, BudgetView, ScheduleView, SettingsView, TransactionsView, ViewSelection};
 use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
@@ -30,6 +30,7 @@ pub enum ViewMode {
     Transactions,
     Budget,
     Schedule,
+    Settings,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -72,6 +73,7 @@ pub struct App {
     pub(crate) ignored_categories: Vec<String>,
     pub(crate) folded_headers: Vec<String>,
     pub(crate) db_path: PathBuf,
+    pub(crate) budget_start_date: Option<String>,
 
     pub(crate) view_mode: ViewMode,
     pub(crate) focus: Focus,
@@ -85,6 +87,7 @@ pub struct App {
     pub(crate) account_panel: AccountPanel,
     pub(crate) budget_view: Option<BudgetView>,
     pub(crate) schedule_view: Option<ScheduleView>,
+    pub(crate) settings_view: Option<SettingsView>,
 
     pub(crate) active_modal: ActiveModal,
     pub(crate) category_picker_target_index: Option<usize>,
@@ -107,6 +110,7 @@ impl App {
         schedules: Vec<ScheduledTransaction>,
         db_path: PathBuf,
         panel_sizes: (u16, u16),
+        budget_start_date: Option<String>,
     ) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
@@ -121,6 +125,7 @@ impl App {
             ignored_categories,
             folded_headers,
             db_path,
+            budget_start_date: budget_start_date.clone(),
 
             view_mode: ViewMode::Transactions,
             focus: Focus::Main,
@@ -134,6 +139,7 @@ impl App {
             account_panel: AccountPanel::new(accounts, archived, account_order),
             budget_view: None,
             schedule_view: Some(ScheduleView::new(schedules)),
+            settings_view: Some(SettingsView::new(budget_start_date)),
 
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
@@ -200,6 +206,7 @@ impl App {
                 self.folded_headers.clone(),
                 schedules,
                 targets,
+                self.budget_start_date.clone(),
             ));
             if let Some(ref prev_month) = previous_month {
                 if let Some(ref mut bv) = self.budget_view {
@@ -208,6 +215,9 @@ impl App {
             }
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
+            self.budget_view = None;
+        } else if self.account_panel.is_settings_selected() {
+            self.view_mode = ViewMode::Settings;
             self.budget_view = None;
         } else {
             self.view_mode = ViewMode::Transactions;
@@ -526,6 +536,18 @@ impl App {
                     self.render_schedule(frame, main_layout[0]);
                 }
             }
+            ViewMode::Settings => {
+                if self.panel_open {
+                    let h_layout = Layout::horizontal([
+                        Constraint::Length(self.left_panel_width),
+                        Constraint::Min(0),
+                    ]).split(main_layout[0]);
+                    self.render_account_panel(frame, h_layout[0]);
+                    self.render_settings(frame, h_layout[1]);
+                } else {
+                    self.render_settings(frame, main_layout[0]);
+                }
+            }
         }
 
         self.render_footer(frame, main_layout[1]);
@@ -582,6 +604,7 @@ mod tests {
             vec![],
             vec![],
             vec![],
+            None,
         );
 
         App {
@@ -593,6 +616,7 @@ mod tests {
             ignored_categories: vec![],
             folded_headers: vec![],
             db_path: PathBuf::new(),
+            budget_start_date: None,
             view_mode: ViewMode::Budget,
             focus: Focus::CategoryPanel,
             panel_open: false,
@@ -604,6 +628,7 @@ mod tests {
             account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
             budget_view: Some(budget_view),
             schedule_view: None,
+            settings_view: None,
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
             left_panel_width: 30,

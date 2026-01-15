@@ -15,6 +15,7 @@ pub enum AccountRow {
     AllAccounts,
     Budget,
     Schedule,
+    Settings,
     Separator,
     Active(usize),
     ArchivedHeader,
@@ -71,6 +72,7 @@ impl AccountPanel {
         self.rows.push(AccountRow::AllAccounts);
         self.rows.push(AccountRow::Budget);
         self.rows.push(AccountRow::Schedule);
+        self.rows.push(AccountRow::Settings);
         self.rows.push(AccountRow::Separator);
         for i in 0..self.active_accounts.len() {
             self.rows.push(AccountRow::Active(i));
@@ -91,7 +93,7 @@ impl AccountPanel {
     fn is_selectable(&self, idx: usize) -> bool {
         matches!(
             self.rows.get(idx),
-            Some(AccountRow::AllAccounts | AccountRow::Budget | AccountRow::Schedule | AccountRow::Active(_) | AccountRow::Archived(_))
+            Some(AccountRow::AllAccounts | AccountRow::Budget | AccountRow::Schedule | AccountRow::Settings | AccountRow::Active(_) | AccountRow::Archived(_))
         )
     }
 
@@ -147,6 +149,10 @@ impl AccountPanel {
 
     pub fn is_schedule_selected(&self) -> bool {
         matches!(self.selected_row(), Some(AccountRow::Schedule))
+    }
+
+    pub fn is_settings_selected(&self) -> bool {
+        matches!(self.selected_row(), Some(AccountRow::Settings))
     }
 
     pub fn select_view(&mut self, view: ViewSelection) {
@@ -255,6 +261,9 @@ impl super::Component for AccountPanel {
                 AccountRow::Schedule => {
                     ListItem::new(Line::from("  Schedule"))
                 }
+                AccountRow::Settings => {
+                    ListItem::new(Line::from("  Settings"))
+                }
                 AccountRow::Separator => {
                     ListItem::new(Line::from(format!("  {}", separator_line)))
                         .style(Style::new().fg(Color::DarkGray))
@@ -360,7 +369,9 @@ mod tests {
         panel.next();
         assert_eq!(panel.list_state.selected(), Some(2));
         panel.next();
-        assert_eq!(panel.list_state.selected(), Some(4));
+        assert_eq!(panel.list_state.selected(), Some(3));
+        panel.next();
+        assert_eq!(panel.list_state.selected(), Some(5));
     }
 
     #[test]
@@ -369,6 +380,7 @@ mod tests {
         let mut panel = AccountPanel::new(accounts, vec![], vec![]);
 
         assert_eq!(panel.selected_account(), None);
+        panel.next();
         panel.next();
         panel.next();
         panel.next();
@@ -447,6 +459,7 @@ mod tests {
         panel.next();
         panel.next();
         panel.next();
+        panel.next();
         assert_eq!(panel.selected_account(), Some("Checking"));
 
         panel.archive_selected();
@@ -483,6 +496,7 @@ mod tests {
         panel.next();
         panel.next();
         panel.next();
+        panel.next();
         assert_eq!(panel.selected_account(), Some("A"));
 
         let moved = panel.move_down();
@@ -500,6 +514,7 @@ mod tests {
         ];
         let mut panel = AccountPanel::new(accounts, vec![], vec![]);
 
+        panel.next();
         panel.next();
         panel.next();
         panel.next();
@@ -526,6 +541,7 @@ mod tests {
         let accounts = vec![make_account("A"), make_account("B")];
         let mut panel = AccountPanel::new(accounts, vec![], vec![]);
 
+        panel.next();
         panel.next();
         panel.next();
         panel.next();

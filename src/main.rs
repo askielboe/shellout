@@ -22,8 +22,9 @@ use rusqlite::Connection;
 use app::App;
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
-    load_archived_accounts, load_category_order, load_folded_headers, load_hidden_categories,
-    load_ignored_categories, load_panel_sizes, load_scheduled_transactions, load_transactions,
+    load_archived_accounts, load_budget_start_date, load_category_order, load_folded_headers,
+    load_hidden_categories, load_ignored_categories, load_panel_sizes, load_scheduled_transactions,
+    load_transactions,
 };
 
 fn print_usage() {
@@ -65,6 +66,7 @@ fn main() -> Result<()> {
             let folded_headers = load_folded_headers(&conn)?;
             let schedules = load_scheduled_transactions(&conn)?;
             let panel_sizes = load_panel_sizes(&conn)?;
+            let budget_start_date = load_budget_start_date(&conn)?;
             drop(conn);
 
             if transactions.is_empty() {
@@ -85,6 +87,7 @@ fn main() -> Result<()> {
                 schedules,
                 db_path,
                 panel_sizes,
+                budget_start_date,
             );
 
             let terminal = tui::init()?;

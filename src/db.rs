@@ -178,6 +178,10 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
+    let _ = conn.execute(
+        "ALTER TABLE settings ADD COLUMN text_value TEXT",
+        [],
+    );
     Ok(())
 }
 
@@ -689,6 +693,35 @@ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Re
         "INSERT OR IGNORE INTO ignored_recurring_suggestions (suggestion_id, ignored_at) VALUES (?1, ?2)",
         params![suggestion_id, now],
     )?;
+    Ok(())
+}
+
+
+pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
+    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")?;
+    let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
+    match result {
+        Ok(value) => Ok(value),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<()> {
+    match date {
+        Some(d) if !d.is_empty() => {
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('budget_start_date', 0, ?1)",
+                params![d],
+            )?;
+        }
+        _ => {
+            conn.execute(
+                "DELETE FROM settings WHERE key = 'budget_start_date'",
+                [],
+            )?;
+        }
+    }
     Ok(())
 }
 
