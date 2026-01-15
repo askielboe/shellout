@@ -27,6 +27,7 @@ pub enum ViewSelection {
     AllAccounts,
     Budget,
     Schedule,
+    Settings,
 }
 
 pub struct AccountPanel {
@@ -160,6 +161,7 @@ impl AccountPanel {
             ViewSelection::AllAccounts => AccountRow::AllAccounts,
             ViewSelection::Budget => AccountRow::Budget,
             ViewSelection::Schedule => AccountRow::Schedule,
+            ViewSelection::Settings => AccountRow::Settings,
         };
         for (i, row) in self.rows.iter().enumerate() {
             if std::mem::discriminant(row) == std::mem::discriminant(&target_row) {
@@ -253,16 +255,16 @@ impl super::Component for AccountPanel {
         let items: Vec<ListItem> = self.rows.iter().map(|row| {
             match row {
                 AccountRow::AllAccounts => {
-                    ListItem::new(Line::from("  All Accounts"))
+                    ListItem::new(Line::from("  1. All Accounts"))
                 }
                 AccountRow::Budget => {
-                    ListItem::new(Line::from("  Budget"))
+                    ListItem::new(Line::from("  2. Budget"))
                 }
                 AccountRow::Schedule => {
-                    ListItem::new(Line::from("  Schedule"))
+                    ListItem::new(Line::from("  3. Schedule"))
                 }
                 AccountRow::Settings => {
-                    ListItem::new(Line::from("  Settings"))
+                    ListItem::new(Line::from("  4. Settings"))
                 }
                 AccountRow::Separator => {
                     ListItem::new(Line::from(format!("  {}", separator_line)))
@@ -445,9 +447,13 @@ mod tests {
         panel.select_view(ViewSelection::Schedule);
         assert!(panel.is_schedule_selected());
 
+        panel.select_view(ViewSelection::Settings);
+        assert!(panel.is_settings_selected());
+
         panel.select_view(ViewSelection::AllAccounts);
         assert!(!panel.is_budget_selected());
         assert!(!panel.is_schedule_selected());
+        assert!(!panel.is_settings_selected());
         assert!(matches!(panel.selected_row(), Some(AccountRow::AllAccounts)));
     }
 

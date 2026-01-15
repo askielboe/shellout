@@ -455,6 +455,7 @@ impl App {
                             KeyCode::Char('1') => Some(ViewSelection::AllAccounts),
                             KeyCode::Char('2') => Some(ViewSelection::Budget),
                             KeyCode::Char('3') => Some(ViewSelection::Schedule),
+                            KeyCode::Char('4') => Some(ViewSelection::Settings),
                             _ => None,
                         };
                         if let Some(v) = view {

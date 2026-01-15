@@ -52,7 +52,7 @@ impl HelpModal {
         add_key(&mut lines, "Esc", "Close panel/modal");
         add_key(&mut lines, "Tab", "Switch focus between panels");
         add_key(&mut lines, "Ctrl+e", "Toggle account panel");
-        add_key(&mut lines, "Ctrl+1/2/3", "Switch to All/Budget/Schedule view");
+        add_key(&mut lines, "Ctrl+1/2/3/4", "Switch to All/Budget/Schedule/Settings");
         add_key(&mut lines, "h/l", "Focus left/right panels");
         add_key(&mut lines, "?", "Show this help");
 
