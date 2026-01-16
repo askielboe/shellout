@@ -55,6 +55,8 @@ impl HelpModal {
         add_key(&mut lines, "Ctrl+1/2/3/4", "Switch to All/Budget/Schedule/Settings");
         add_key(&mut lines, "h/l", "Focus left/right panels");
         add_key(&mut lines, "?", "Show this help");
+        add_key(&mut lines, "u", "Undo last change");
+        add_key(&mut lines, "Ctrl+r", "Redo last undone change");
 
         add_header(&mut lines, "Account Panel");
         add_key(&mut lines, "j/k", "Navigate up/down");

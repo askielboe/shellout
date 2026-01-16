@@ -6,10 +6,29 @@ pub enum BulkBudgetOption {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum UndoAction {
+    SetCategory {
+        transaction_id: String,
+        old_category: Option<String>,
+    },
+    SetCleared {
+        transaction_id: String,
+        old_cleared: bool,
+    },
+    SetNextMonth {
+        transaction_id: String,
+        old_next_month: bool,
+    },
+    Batch(Vec<UndoAction>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 #[allow(dead_code)]
 pub enum Action {
     Noop,
     Quit,
+    Undo,
+    Redo,
 
     NavigateLeft,
     NavigateRight,

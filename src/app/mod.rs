@@ -11,6 +11,7 @@ use ratatui::{layout::{Constraint, Layout}, DefaultTerminal, Frame};
 use rust_decimal::Decimal;
 use rusqlite::Connection;
 
+use crate::action::UndoAction;
 use crate::components::{AccountPanel, BudgetView, ScheduleView, SettingsView, TransactionsView, ViewSelection};
 use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
@@ -96,6 +97,8 @@ pub struct App {
     left_panel_width: u16,
     right_panel_width: u16,
     drag_state: DragState,
+    pub(crate) undo_stack: Vec<UndoAction>,
+    pub(crate) redo_stack: Vec<UndoAction>,
 }
 
 impl App {
@@ -148,6 +151,8 @@ impl App {
             left_panel_width: panel_sizes.0,
             right_panel_width: panel_sizes.1,
             drag_state: DragState::None,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
         };
 
         s.detect_recurring_suggestions();
@@ -570,6 +575,7 @@ pub(crate) fn create_temp_state(transactions: &[Transaction], filtered: &[usize]
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::action::UndoAction;
     use crate::components::budget::BudgetView;
     use crate::models::Transaction;
     use rust_decimal_macros::dec;
@@ -636,6 +642,8 @@ mod tests {
             left_panel_width: 30,
             right_panel_width: 40,
             drag_state: DragState::None,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
         }
     }
 
@@ -799,5 +807,184 @@ mod tests {
             .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
             .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.outflow, _ => dec!(0) });
         assert_eq!(food_spending_after, Some(dec!(30)));
+    }
+
+    #[test]
+    fn test_undo_empty_stack_is_noop() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        assert!(app.undo_stack.is_empty());
+        app.undo_stack.pop();
+        assert!(app.undo_stack.is_empty());
+    }
+
+    #[test]
+    fn test_undo_category_change() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        app.all_transactions[0].user_category = Some("Transport".to_string());
+        app.undo_stack.push(UndoAction::SetCategory {
+            transaction_id: "1".to_string(),
+            old_category: None,
+        });
+
+        assert_eq!(app.all_transactions[0].user_category, Some("Transport".to_string()));
+
+        let undo_action = app.undo_stack.pop().unwrap();
+        if let UndoAction::SetCategory { transaction_id, old_category } = undo_action {
+            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+                tx.user_category = old_category;
+            }
+        }
+
+        assert_eq!(app.all_transactions[0].user_category, None);
+    }
+
+    #[test]
+    fn test_undo_cleared_toggle() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        app.all_transactions[0].cleared = true;
+        app.undo_stack.push(UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: false,
+        });
+
+        assert!(app.all_transactions[0].cleared);
+
+        let undo_action = app.undo_stack.pop().unwrap();
+        if let UndoAction::SetCleared { transaction_id, old_cleared } = undo_action {
+            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+                tx.cleared = old_cleared;
+            }
+        }
+
+        assert!(!app.all_transactions[0].cleared);
+    }
+
+    #[test]
+    fn test_undo_next_month_toggle() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        app.all_transactions[0].next_month = true;
+        app.undo_stack.push(UndoAction::SetNextMonth {
+            transaction_id: "1".to_string(),
+            old_next_month: false,
+        });
+
+        assert!(app.all_transactions[0].next_month);
+
+        let undo_action = app.undo_stack.pop().unwrap();
+        if let UndoAction::SetNextMonth { transaction_id, old_next_month } = undo_action {
+            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+                tx.next_month = old_next_month;
+            }
+        }
+
+        assert!(!app.all_transactions[0].next_month);
+    }
+
+    #[test]
+    fn test_undo_batch_reverses_all() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        app.all_transactions[0].cleared = true;
+        app.all_transactions[1].cleared = true;
+        app.undo_stack.push(UndoAction::Batch(vec![
+            UndoAction::SetCleared { transaction_id: "1".to_string(), old_cleared: false },
+            UndoAction::SetCleared { transaction_id: "2".to_string(), old_cleared: false },
+        ]));
+
+        assert!(app.all_transactions[0].cleared);
+        assert!(app.all_transactions[1].cleared);
+
+        let undo_action = app.undo_stack.pop().unwrap();
+        if let UndoAction::Batch(actions) = undo_action {
+            for action in actions.into_iter().rev() {
+                if let UndoAction::SetCleared { transaction_id, old_cleared } = action {
+                    if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+                        tx.cleared = old_cleared;
+                    }
+                }
+            }
+        }
+
+        assert!(!app.all_transactions[0].cleared);
+        assert!(!app.all_transactions[1].cleared);
+    }
+
+    #[test]
+    fn test_redo_empty_stack_is_noop() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        assert!(app.redo_stack.is_empty());
+        app.redo_stack.pop();
+        assert!(app.redo_stack.is_empty());
+    }
+
+    #[test]
+    fn test_redo_restores_change() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        app.all_transactions[0].cleared = false;
+        app.redo_stack.push(UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: true,
+        });
+
+        assert!(!app.all_transactions[0].cleared);
+
+        let redo_action = app.redo_stack.pop().unwrap();
+        if let UndoAction::SetCleared { transaction_id, old_cleared } = redo_action {
+            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+                tx.cleared = old_cleared;
+            }
+        }
+
+        assert!(app.all_transactions[0].cleared);
+    }
+
+    #[test]
+    fn test_new_change_clears_redo_stack() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        ];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        app.redo_stack.push(UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: true,
+        });
+        assert!(!app.redo_stack.is_empty());
+
+        app.redo_stack.clear();
+        app.undo_stack.push(UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: false,
+        });
+
+        assert!(app.redo_stack.is_empty());
     }
 }

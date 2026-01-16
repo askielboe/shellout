@@ -58,6 +58,8 @@ src/
 | `m` | Toggle next month budget (→) |
 | `H` | Hide/show cleared transactions |
 | `R` | Start reconciliation for current account |
+| `u` | Undo last change |
+| `Ctrl+r` | Redo last undone change |
 | `q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |

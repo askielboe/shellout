@@ -87,6 +87,8 @@ impl App {
             KeyCode::Char('h') => Action::FocusLeft,
             KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Char('?') => Action::OpenHelp,
+            KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
+            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
             _ => {
                 if self.focus == Focus::Accounts {
                     self.handle_account_panel_key(key)

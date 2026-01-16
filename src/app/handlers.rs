@@ -1,7 +1,7 @@
 use color_eyre::Result;
 use rusqlite::Connection;
 
-use crate::action::Action;
+use crate::action::{Action, UndoAction};
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
@@ -78,8 +78,100 @@ impl App {
             Action::SaveBudgetStartDate(date) => {
                 self.handle_save_budget_start_date(date)?;
             }
+
+            Action::Undo => {
+                self.execute_undo()?;
+            }
+
+            Action::Redo => {
+                self.execute_redo()?;
+            }
         }
         Ok(false)
+    }
+
+    fn execute_undo(&mut self) -> Result<()> {
+        let Some(undo_action) = self.undo_stack.pop() else {
+            return Ok(());
+        };
+        let redo_action = self.apply_undo_action(&undo_action)?;
+        self.redo_stack.push(redo_action);
+        Ok(())
+    }
+
+    fn execute_redo(&mut self) -> Result<()> {
+        let Some(redo_action) = self.redo_stack.pop() else {
+            return Ok(());
+        };
+        let undo_action = self.apply_undo_action(&redo_action)?;
+        self.undo_stack.push(undo_action);
+        Ok(())
+    }
+
+    fn apply_undo_action(&mut self, undo_action: &UndoAction) -> Result<UndoAction> {
+        match undo_action {
+            UndoAction::SetCategory { transaction_id, old_category } => {
+                let current = self.all_transactions.iter()
+                    .find(|t| t.id == *transaction_id)
+                    .map(|t| t.user_category.clone());
+                let conn = Connection::open(&self.db_path)?;
+                let cat = old_category.as_deref().unwrap_or("");
+                update_user_category(&conn, transaction_id, cat)?;
+                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *transaction_id) {
+                    tx.user_category = old_category.clone();
+                }
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+                }
+                Ok(UndoAction::SetCategory {
+                    transaction_id: transaction_id.clone(),
+                    old_category: current.flatten(),
+                })
+            }
+            UndoAction::SetCleared { transaction_id, old_cleared } => {
+                let current = self.all_transactions.iter()
+                    .find(|t| t.id == *transaction_id)
+                    .map(|t| t.cleared)
+                    .unwrap_or(false);
+                let conn = Connection::open(&self.db_path)?;
+                set_transaction_cleared(&conn, transaction_id, *old_cleared)?;
+                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *transaction_id) {
+                    tx.cleared = *old_cleared;
+                }
+                Ok(UndoAction::SetCleared {
+                    transaction_id: transaction_id.clone(),
+                    old_cleared: current,
+                })
+            }
+            UndoAction::SetNextMonth { transaction_id, old_next_month } => {
+                let current = self.all_transactions.iter()
+                    .find(|t| t.id == *transaction_id)
+                    .map(|t| t.next_month)
+                    .unwrap_or(false);
+                let conn = Connection::open(&self.db_path)?;
+                set_transaction_next_month(&conn, transaction_id, *old_next_month)?;
+                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *transaction_id) {
+                    tx.next_month = *old_next_month;
+                }
+                Ok(UndoAction::SetNextMonth {
+                    transaction_id: transaction_id.clone(),
+                    old_next_month: current,
+                })
+            }
+            UndoAction::Batch(actions) => {
+                let mut inverse_actions = Vec::new();
+                for action in actions.iter().rev() {
+                    inverse_actions.push(self.apply_undo_action(action)?);
+                }
+                inverse_actions.reverse();
+                Ok(UndoAction::Batch(inverse_actions))
+            }
+        }
+    }
+
+    fn push_undo(&mut self, action: UndoAction) {
+        self.redo_stack.clear();
+        self.undo_stack.push(action);
     }
 
     pub(crate) fn handle_navigation_action(&mut self, action: Action) -> Result<()> {
@@ -219,6 +311,15 @@ impl App {
             Action::ApplyCategoryBulk(category) => {
                 let selected_indices = self.get_selected_all_indices();
                 if !selected_indices.is_empty() {
+                    let undo_actions: Vec<UndoAction> = selected_indices
+                        .iter()
+                        .map(|&idx| UndoAction::SetCategory {
+                            transaction_id: self.all_transactions[idx].id.clone(),
+                            old_category: self.all_transactions[idx].user_category.clone(),
+                        })
+                        .collect();
+                    self.push_undo(UndoAction::Batch(undo_actions));
+
                     let ids: Vec<String> = selected_indices
                         .iter()
                         .map(|&idx| self.all_transactions[idx].id.clone())
@@ -240,6 +341,18 @@ impl App {
                     .iter()
                     .any(|&idx| !self.all_transactions[idx].cleared && !self.all_transactions[idx].reconciled);
                 let new_cleared = any_uncleared;
+
+                let undo_actions: Vec<UndoAction> = selected_indices
+                    .iter()
+                    .filter(|&&idx| !self.all_transactions[idx].reconciled)
+                    .map(|&idx| UndoAction::SetCleared {
+                        transaction_id: self.all_transactions[idx].id.clone(),
+                        old_cleared: self.all_transactions[idx].cleared,
+                    })
+                    .collect();
+                if !undo_actions.is_empty() {
+                    self.push_undo(UndoAction::Batch(undo_actions));
+                }
 
                 let ids: Vec<String> = selected_indices
                     .iter()
@@ -266,6 +379,17 @@ impl App {
                     .iter()
                     .any(|&idx| !self.all_transactions[idx].next_month);
                 let new_next_month = any_not_next;
+
+                let undo_actions: Vec<UndoAction> = selected_indices
+                    .iter()
+                    .map(|&idx| UndoAction::SetNextMonth {
+                        transaction_id: self.all_transactions[idx].id.clone(),
+                        old_next_month: self.all_transactions[idx].next_month,
+                    })
+                    .collect();
+                if !undo_actions.is_empty() {
+                    self.push_undo(UndoAction::Batch(undo_actions));
+                }
 
                 let ids: Vec<String> = selected_indices
                     .iter()
@@ -325,8 +449,13 @@ impl App {
     }
 
     fn apply_category_to_index(&mut self, idx: usize, category: &str) -> Result<()> {
-        if let Some(transaction) = self.all_transactions.get(idx) {
-            let id = transaction.id.clone();
+        let undo_data = self.all_transactions.get(idx)
+            .map(|t| (t.id.clone(), t.user_category.clone()));
+        if let Some((id, old_category)) = undo_data {
+            self.push_undo(UndoAction::SetCategory {
+                transaction_id: id.clone(),
+                old_category,
+            });
             let conn = Connection::open(&self.db_path)?;
             update_user_category(&conn, &id, category)?;
         }
@@ -337,8 +466,13 @@ impl App {
     }
 
     fn apply_category_to_category_panel(&mut self, category: &str) -> Result<()> {
-        if let Some(transaction) = self.category_panel_selected_transaction() {
-            let id = transaction.id.clone();
+        let undo_data = self.category_panel_selected_transaction()
+            .map(|t| (t.id.clone(), t.user_category.clone()));
+        if let Some((id, old_category)) = undo_data {
+            self.push_undo(UndoAction::SetCategory {
+                transaction_id: id.clone(),
+                old_category,
+            });
             let conn = Connection::open(&self.db_path)?;
             update_user_category(&conn, &id, category)?;
         }
@@ -352,9 +486,15 @@ impl App {
     }
 
     fn apply_category_to_selected(&mut self, category: &str) -> Result<()> {
-        if let Some(transaction) = self.selected_transaction() {
+        let undo_data = self.selected_transaction()
+            .map(|t| (t.id.clone(), t.user_category.clone()));
+        if let Some((id, old_category)) = undo_data {
+            self.push_undo(UndoAction::SetCategory {
+                transaction_id: id.clone(),
+                old_category,
+            });
             let conn = Connection::open(&self.db_path)?;
-            update_user_category(&conn, &transaction.id, category)?;
+            update_user_category(&conn, &id, category)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());
@@ -363,12 +503,17 @@ impl App {
     }
 
     fn toggle_cleared_selected(&mut self) -> Result<()> {
-        if let Some(transaction) = self.selected_transaction() {
-            if !transaction.reconciled {
-                let new_cleared = !transaction.cleared;
-                let conn = Connection::open(&self.db_path)?;
-                set_transaction_cleared(&conn, &transaction.id, new_cleared)?;
-            }
+        let undo_data = self.selected_transaction()
+            .filter(|t| !t.reconciled)
+            .map(|t| (t.id.clone(), t.cleared));
+        if let Some((id, old_cleared)) = undo_data {
+            self.push_undo(UndoAction::SetCleared {
+                transaction_id: id.clone(),
+                old_cleared,
+            });
+            let new_cleared = !old_cleared;
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_cleared(&conn, &id, new_cleared)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             if !transaction.reconciled {
@@ -379,13 +524,17 @@ impl App {
     }
 
     fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
-        if let Some(transaction) = self.all_transactions.get(idx) {
-            if !transaction.reconciled {
-                let new_cleared = !transaction.cleared;
-                let id = transaction.id.clone();
-                let conn = Connection::open(&self.db_path)?;
-                set_transaction_cleared(&conn, &id, new_cleared)?;
-            }
+        let undo_data = self.all_transactions.get(idx)
+            .filter(|t| !t.reconciled)
+            .map(|t| (t.id.clone(), t.cleared));
+        if let Some((id, old_cleared)) = undo_data {
+            self.push_undo(UndoAction::SetCleared {
+                transaction_id: id.clone(),
+                old_cleared,
+            });
+            let new_cleared = !old_cleared;
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_cleared(&conn, &id, new_cleared)?;
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             if !transaction.reconciled {
@@ -397,10 +546,16 @@ impl App {
     }
 
     fn toggle_next_month_selected(&mut self) -> Result<()> {
-        if let Some(transaction) = self.selected_transaction() {
-            let new_next_month = !transaction.next_month;
+        let undo_data = self.selected_transaction()
+            .map(|t| (t.id.clone(), t.next_month));
+        if let Some((id, old_next_month)) = undo_data {
+            self.push_undo(UndoAction::SetNextMonth {
+                transaction_id: id.clone(),
+                old_next_month,
+            });
+            let new_next_month = !old_next_month;
             let conn = Connection::open(&self.db_path)?;
-            set_transaction_next_month(&conn, &transaction.id, new_next_month)?;
+            set_transaction_next_month(&conn, &id, new_next_month)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
@@ -409,9 +564,14 @@ impl App {
     }
 
     fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
-        if let Some(transaction) = self.all_transactions.get(idx) {
-            let new_next_month = !transaction.next_month;
-            let id = transaction.id.clone();
+        let undo_data = self.all_transactions.get(idx)
+            .map(|t| (t.id.clone(), t.next_month));
+        if let Some((id, old_next_month)) = undo_data {
+            self.push_undo(UndoAction::SetNextMonth {
+                transaction_id: id.clone(),
+                old_next_month,
+            });
+            let new_next_month = !old_next_month;
             let conn = Connection::open(&self.db_path)?;
             set_transaction_next_month(&conn, &id, new_next_month)?;
         }
