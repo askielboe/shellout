@@ -440,7 +440,13 @@ impl App {
         if let Some(ref account) = snapshot.selected_account {
             self.account_panel.select_account_by_name(account);
         } else {
-            self.account_panel.select_view(ViewSelection::AllAccounts);
+            let view = match snapshot.view_mode {
+                ViewMode::Transactions => ViewSelection::AllAccounts,
+                ViewMode::Budget => ViewSelection::Budget,
+                ViewMode::Schedule => ViewSelection::Schedule,
+                ViewMode::Settings => ViewSelection::Settings,
+            };
+            self.account_panel.select_view(view);
         }
 
         self.update_filter();
