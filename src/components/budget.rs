@@ -1123,7 +1123,7 @@ fn create_category_sums(
             let scheduled_savings_needed =
                 calculate_scheduled_savings_needed(schedules, &category, month, already_saved);
             let target_needed = calculate_target_needed(targets, &category, month);
-            let all_cleared = totals.has_transactions && totals.all_cleared;
+            let all_cleared = !totals.has_transactions || totals.all_cleared;
             CategorySum {
                 budget,
                 category,
@@ -3221,7 +3221,7 @@ mod tests {
     }
 
     #[test]
-    fn test_all_cleared_false_when_no_transactions_in_month() {
+    fn test_all_cleared_true_when_no_transactions_in_month() {
         let transactions = vec![
             TestTransaction::new()
                 .account("Checking")
@@ -3234,7 +3234,7 @@ mod tests {
         let totals = calculate_monthly_totals(&transactions, "2025-02", &[], None);
         let food = totals.get("Food").unwrap();
         assert!(!food.has_transactions);
-        assert!(!food.all_cleared || !food.has_transactions);
+        assert!(food.all_cleared);
     }
 
     #[test]
