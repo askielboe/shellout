@@ -245,6 +245,7 @@ When pressing `c` to categorize a transaction, the picker shows smart suggestion
 - **Grey placeholder**: Shows the top suggestion when input is empty
 - **Immediate accept**: Press Enter with empty input to accept the suggestion
 - **Search reranking**: Typing filters and reranks suggestions (search term gets 3x weight)
+- **Create new category**: When typing, a "+ Create: <text>" option appears at the bottom of the list. Navigate down to select it and press Enter to create a new category with your search term.
 
 The suggester uses fuzzy matching (nucleo-matcher) to find similar payees, making it effective even when payee names vary slightly (e.g., "NETTO STORE 123" matches "Netto").
 

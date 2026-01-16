@@ -24,6 +24,7 @@ pub struct CategoryPickerModal {
     all_categories: Vec<String>,
     bulk: bool,
     reassign_from: Option<String>,
+    create_new_selected: bool,
 }
 
 impl CategoryPickerModal {
@@ -53,6 +54,7 @@ impl CategoryPickerModal {
             all_categories: categories,
             bulk: false,
             reassign_from: None,
+            create_new_selected: false,
         }
     }
 
@@ -73,6 +75,7 @@ impl CategoryPickerModal {
             all_categories: categories,
             bulk: false,
             reassign_from: Some(old_category),
+            create_new_selected: false,
         }
     }
 
@@ -118,6 +121,7 @@ impl CategoryPickerModal {
             }
         }
 
+        self.create_new_selected = false;
         if self.filtered.is_empty() {
             self.list_state.select(None);
         } else {
@@ -125,16 +129,39 @@ impl CategoryPickerModal {
         }
     }
 
+    fn has_create_new_option(&self) -> bool {
+        !self.input.text.is_empty() && !self.input.text.trim().is_empty()
+    }
+
     fn next(&mut self) {
+        if self.create_new_selected {
+            return;
+        }
         if self.filtered.is_empty() {
+            if self.has_create_new_option() {
+                self.create_new_selected = true;
+            }
             return;
         }
         let current = self.list_state.selected().unwrap_or(0);
-        let next = (current + 1).min(self.filtered.len() - 1);
-        self.list_state.select(Some(next));
+        if current >= self.filtered.len() - 1 {
+            if self.has_create_new_option() {
+                self.list_state.select(None);
+                self.create_new_selected = true;
+            }
+        } else {
+            self.list_state.select(Some(current + 1));
+        }
     }
 
     fn previous(&mut self) {
+        if self.create_new_selected {
+            self.create_new_selected = false;
+            if !self.filtered.is_empty() {
+                self.list_state.select(Some(self.filtered.len() - 1));
+            }
+            return;
+        }
         if self.filtered.is_empty() {
             return;
         }
@@ -151,6 +178,10 @@ impl CategoryPickerModal {
     }
 
     fn result_category(&self) -> String {
+        if self.create_new_selected {
+            return self.input.text.trim().to_string();
+        }
+
         if !self.input.text.is_empty() {
             if let Some(selected) = self.selected() {
                 return selected.to_string();
@@ -248,12 +279,31 @@ impl Modal for CategoryPickerModal {
         let cursor_y = input_inner.y;
         frame.set_cursor_position((cursor_x, cursor_y));
 
-        let items: Vec<ListItem> = self
+        let has_create_option = self.has_create_new_option();
+        let max_items = inner.height.saturating_sub(4) as usize;
+        let category_limit = if has_create_option {
+            max_items.saturating_sub(1)
+        } else {
+            max_items
+        };
+
+        let mut items: Vec<ListItem> = self
             .filtered
             .iter()
-            .take(inner.height.saturating_sub(4) as usize)
+            .take(category_limit)
             .map(|cat| ListItem::new(Line::from(cat.as_str())))
             .collect();
+
+        if has_create_option {
+            let create_text = format!("+ Create: {}", self.input.text.trim());
+            let style = Style::new().fg(Color::Green);
+            items.push(ListItem::new(Line::from(Span::styled(create_text, style))));
+        }
+
+        let mut render_state = self.list_state.clone();
+        if self.create_new_selected {
+            render_state.select(Some(items.len() - 1));
+        }
 
         let list = List::new(items)
             .highlight_style(
@@ -263,7 +313,7 @@ impl Modal for CategoryPickerModal {
             )
             .highlight_symbol("> ");
 
-        frame.render_stateful_widget(list, layout[1], &mut self.list_state.clone());
+        frame.render_stateful_widget(list, layout[1], &mut render_state);
     }
 
     fn handle_mouse_scroll(&mut self, delta: i16) {
@@ -274,7 +324,7 @@ impl Modal for CategoryPickerModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " Type to search | Enter: apply | Esc: cancel"
+        " Type to search | ↓ to create new | Enter: apply | Esc: cancel"
     }
 }
 
@@ -509,5 +559,157 @@ mod tests {
     fn test_normal_mode_flag_not_set() {
         let modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
         assert!(!modal.bulk);
+    }
+
+    #[test]
+    fn test_has_create_new_option_false_when_empty() {
+        let modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        assert!(!modal.has_create_new_option());
+    }
+
+    #[test]
+    fn test_has_create_new_option_false_when_whitespace() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        modal.input.text = "   ".into();
+        assert!(!modal.has_create_new_option());
+    }
+
+    #[test]
+    fn test_has_create_new_option_true_when_text() {
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        modal.input.text = "New".into();
+        assert!(modal.has_create_new_option());
+    }
+
+    #[test]
+    fn test_navigate_to_create_new() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
+        modal.input.text = "A".into();
+        modal.update_filter();
+
+        assert_eq!(modal.list_state.selected(), Some(0));
+        assert!(!modal.create_new_selected);
+
+        modal.next();
+        assert!(modal.create_new_selected);
+        assert_eq!(modal.list_state.selected(), None);
+    }
+
+    #[test]
+    fn test_navigate_back_from_create_new() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
+        modal.input.text = "A".into();
+        modal.update_filter();
+
+        modal.next();
+        assert!(modal.create_new_selected);
+
+        modal.previous();
+        assert!(!modal.create_new_selected);
+        assert_eq!(modal.list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_create_new_selected_returns_input() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        modal.input.text = "New Category".into();
+        modal.update_filter();
+        modal.create_new_selected = true;
+
+        assert_eq!(modal.result_category(), "New Category");
+    }
+
+    #[test]
+    fn test_create_new_trims_whitespace() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        modal.input.text = "  New Category  ".into();
+        modal.create_new_selected = true;
+
+        assert_eq!(modal.result_category(), "New Category");
+    }
+
+    #[test]
+    fn test_enter_creates_new_category() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        modal.input.text = "New Category".into();
+        modal.update_filter();
+
+        modal.next();
+        assert!(modal.create_new_selected);
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::ApplyCategory(cat)) => {
+                assert_eq!(cat, "New Category")
+            }
+            _ => panic!("Expected ApplyCategory action"),
+        }
+    }
+
+    #[test]
+    fn test_update_filter_resets_create_new() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
+        modal.input.text = "A".into();
+        modal.update_filter();
+        modal.create_new_selected = true;
+
+        modal.input.text = "AB".into();
+        modal.update_filter();
+
+        assert!(!modal.create_new_selected);
+    }
+
+    #[test]
+    fn test_navigate_to_create_new_with_no_matches() {
+        let mut modal =
+            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        modal.input.text = "xyz".into();
+        modal.update_filter();
+
+        assert!(modal.filtered.is_empty());
+        assert!(!modal.create_new_selected);
+
+        modal.next();
+        assert!(modal.create_new_selected);
+    }
+
+    #[test]
+    fn test_bulk_mode_create_new_returns_bulk_action() {
+        let mut modal = CategoryPickerModal::new_bulk(vec!["Food".into()], None, &[]);
+        modal.input.text = "New Category".into();
+        modal.update_filter();
+        modal.create_new_selected = true;
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::ApplyCategoryBulk(cat)) => {
+                assert_eq!(cat, "New Category")
+            }
+            _ => panic!("Expected ApplyCategoryBulk action"),
+        }
+    }
+
+    #[test]
+    fn test_reassign_mode_create_new_returns_reassign_action() {
+        let mut modal =
+            CategoryPickerModal::new_for_reassign(vec!["Food".into()], "Old".into());
+        modal.input.text = "New Category".into();
+        modal.update_filter();
+        modal.create_new_selected = true;
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::DeleteCategoryReassign(old, new)) => {
+                assert_eq!(old, "Old");
+                assert_eq!(new, "New Category");
+            }
+            _ => panic!("Expected DeleteCategoryReassign action"),
+        }
     }
 }
