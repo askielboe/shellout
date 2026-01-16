@@ -736,6 +736,31 @@ impl BudgetView {
     pub fn set_viewport_height(&mut self, height: usize) {
         self.viewport_height = height;
     }
+
+    pub fn handle_mouse_scroll(&mut self, delta: i16) {
+        let (count, down) = crate::navigation::scroll_direction(delta);
+        for _ in 0..count {
+            if down { self.next(); } else { self.previous(); }
+        }
+    }
+
+    pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+        let header_offset = 6;
+        let content_start = area.y + header_offset;
+        if row < content_start {
+            return false;
+        }
+        let relative_row = (row - content_start) as usize;
+        let scroll_offset = self.table_state.offset();
+        let clicked_index = scroll_offset + relative_row;
+
+        if clicked_index < self.items.len() {
+            self.table_state.select(Some(clicked_index));
+            self.scroll_state = self.scroll_state.position(clicked_index);
+            return true;
+        }
+        false
+    }
 }
 
 impl ListNavigable for BudgetView {

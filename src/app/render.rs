@@ -18,22 +18,26 @@ use super::{create_temp_state, dummy_state, ActiveModal, App, Focus, ViewMode};
 
 impl App {
     pub(crate) fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
+        self.component_areas.account_panel = Some(area);
         self.account_panel.render(frame, area, &dummy_state(), self.focus == Focus::Accounts);
     }
 
     pub(crate) fn render_transactions(&mut self, frame: &mut Frame, area: Rect) {
+        self.component_areas.main_view = Some(area);
         let state = create_temp_state(&self.all_transactions, &self.filtered_indices);
         self.transactions_view.budget_start_date = self.budget_start_date.clone();
         self.transactions_view.render(frame, area, &state, self.focus == Focus::Main);
     }
 
     pub(crate) fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
+        self.component_areas.main_view = Some(area);
         if let Some(ref mut budget) = self.budget_view {
             budget.render(frame, area, &dummy_state(), self.focus == Focus::Main);
         }
     }
 
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
+        self.component_areas.main_view = Some(area);
         if let Some(ref mut schedule) = self.schedule_view {
             schedule.render(frame, area, &dummy_state(), self.focus == Focus::Main);
         }
@@ -41,12 +45,14 @@ impl App {
 
 
     pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {
+        self.component_areas.main_view = Some(area);
         if let Some(ref mut settings) = self.settings_view {
             settings.render(frame, area, &dummy_state(), self.focus == Focus::Main);
         }
     }
 
     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
+        self.component_areas.category_panel = Some(area);
         let Some(ref budget) = self.budget_view else { return };
         let Some(category) = budget.selected_category() else { return };
         let category = category.to_string();

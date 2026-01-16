@@ -266,6 +266,13 @@ impl Modal for CategoryPickerModal {
         frame.render_stateful_widget(list, layout[1], &mut self.list_state.clone());
     }
 
+    fn handle_mouse_scroll(&mut self, delta: i16) {
+        let (count, down) = crate::navigation::scroll_direction(delta);
+        for _ in 0..count {
+            if down { self.next(); } else { self.previous(); }
+        }
+    }
+
     fn help_text(&self) -> &'static str {
         " Type to search | Enter: apply | Esc: cancel"
     }

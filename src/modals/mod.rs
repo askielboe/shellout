@@ -18,6 +18,7 @@ pub enum ModalResult {
 
 pub trait Modal {
     fn handle_key(&mut self, key: KeyEvent, state: &AppState) -> ModalResult;
+    fn handle_mouse_scroll(&mut self, _delta: i16) {}
     fn render(&self, frame: &mut Frame, area: Rect, state: &AppState);
     fn help_text(&self) -> &'static str;
 }
@@ -187,6 +188,13 @@ impl<T: SearchItem> Modal for SearchModal<T> {
                 self.update_filter();
                 ModalResult::Continue
             }
+        }
+    }
+
+    fn handle_mouse_scroll(&mut self, delta: i16) {
+        let (count, down) = crate::navigation::scroll_direction(delta);
+        for _ in 0..count {
+            if down { self.next(); } else { self.previous(); }
         }
     }
 

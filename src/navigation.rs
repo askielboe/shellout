@@ -1,10 +1,40 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 use ratatui::widgets::{ScrollbarState, TableState};
 
 use crate::action::Action;
 
 pub const SCROLLOFF: usize = 3;
 pub const DEFAULT_VIEWPORT: usize = 20;
+pub const MOUSE_SCROLL_LINES: usize = 3;
+
+pub fn mouse_to_list_index(
+    mouse_row: u16,
+    area: Rect,
+    scroll_offset: usize,
+    header_offset: usize,
+    item_count: usize,
+) -> Option<usize> {
+    let content_start = area.y + header_offset as u16;
+    if mouse_row < content_start {
+        return None;
+    }
+    let relative_row = (mouse_row - content_start) as usize;
+    let absolute_index = scroll_offset + relative_row;
+    if absolute_index < item_count {
+        Some(absolute_index)
+    } else {
+        None
+    }
+}
+
+pub fn point_in_rect(x: u16, y: u16, rect: Rect) -> bool {
+    x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
+}
+
+pub fn scroll_direction(delta: i16) -> (usize, bool) {
+    (delta.unsigned_abs() as usize, delta > 0)
+}
 
 pub trait ListNavigable {
     fn navigate_down(&mut self);
@@ -136,6 +166,14 @@ impl TableNavigator {
 
     pub fn selected(&self) -> Option<usize> {
         self.table_state.selected()
+    }
+
+    pub fn offset(&self) -> usize {
+        self.table_state.offset()
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
     }
 
     pub fn select(&mut self, index: Option<usize>) {
@@ -589,5 +627,71 @@ mod tests {
             handle_list_navigation_key(&mut nav, key(KeyCode::End), None);
             assert!(nav.end_called);
         }
+    }
+
+    #[test]
+    fn test_mouse_to_list_index_in_content() {
+        let area = Rect::new(10, 5, 20, 15);
+        let result = mouse_to_list_index(8, area, 0, 2, 10);
+        assert_eq!(result, Some(1));
+    }
+
+    #[test]
+    fn test_mouse_to_list_index_with_scroll() {
+        let area = Rect::new(10, 5, 20, 15);
+        let result = mouse_to_list_index(8, area, 5, 2, 20);
+        assert_eq!(result, Some(6));
+    }
+
+    #[test]
+    fn test_mouse_to_list_index_on_header() {
+        let area = Rect::new(10, 5, 20, 15);
+        let result = mouse_to_list_index(6, area, 0, 2, 10);
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_mouse_to_list_index_out_of_bounds() {
+        let area = Rect::new(10, 5, 20, 15);
+        let result = mouse_to_list_index(20, area, 0, 2, 5);
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_point_in_rect_inside() {
+        let rect = Rect::new(10, 20, 30, 40);
+        assert!(point_in_rect(15, 25, rect));
+        assert!(point_in_rect(10, 20, rect));
+        assert!(point_in_rect(39, 59, rect));
+    }
+
+    #[test]
+    fn test_point_in_rect_outside() {
+        let rect = Rect::new(10, 20, 30, 40);
+        assert!(!point_in_rect(9, 25, rect));
+        assert!(!point_in_rect(15, 19, rect));
+        assert!(!point_in_rect(40, 25, rect));
+        assert!(!point_in_rect(15, 60, rect));
+    }
+
+    #[test]
+    fn test_scroll_direction_positive() {
+        let (count, down) = scroll_direction(3);
+        assert_eq!(count, 3);
+        assert!(down);
+    }
+
+    #[test]
+    fn test_scroll_direction_negative() {
+        let (count, down) = scroll_direction(-2);
+        assert_eq!(count, 2);
+        assert!(!down);
+    }
+
+    #[test]
+    fn test_scroll_direction_zero() {
+        let (count, down) = scroll_direction(0);
+        assert_eq!(count, 0);
+        assert!(!down);
     }
 }

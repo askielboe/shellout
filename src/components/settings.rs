@@ -74,6 +74,23 @@ impl SettingsView {
         self.budget_start_date = None;
         Some(String::new())
     }
+
+    pub fn handle_mouse_scroll(&mut self, _delta: i16) {
+    }
+
+    pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+        let header_offset = 1;
+        let content_start = area.y + header_offset;
+        if row < content_start {
+            return false;
+        }
+        let relative_row = (row - content_start) as usize;
+        if relative_row == 0 {
+            self.list_state.select(Some(0));
+            return true;
+        }
+        false
+    }
 }
 
 fn is_valid_date(s: &str) -> bool {

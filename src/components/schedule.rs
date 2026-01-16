@@ -294,6 +294,58 @@ impl ScheduleView {
         self.suggestions_nav.select(suggestions_selected);
         *self.suggestions_nav.table_state.offset_mut() = suggestions_offset;
     }
+
+    pub fn handle_mouse_scroll(&mut self, delta: i16) {
+        let (count, down) = crate::navigation::scroll_direction(delta);
+        for _ in 0..count {
+            if down { self.next(); } else { self.previous(); }
+        }
+    }
+
+    pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+        let total_rows = self.total_suggestion_rows();
+        let has_suggestions = total_rows > 0;
+        let suggestions_height = if has_suggestions {
+            (total_rows as u16 + 3).min(area.height / 3).max(5)
+        } else {
+            0
+        };
+
+        let schedule_area_height = area.height.saturating_sub(suggestions_height);
+        let schedule_area_end = area.y + schedule_area_height;
+
+        let header_offset = 2;
+        if row < schedule_area_end {
+            let content_start = area.y + header_offset;
+            if row < content_start {
+                return false;
+            }
+            let relative_row = (row - content_start) as usize;
+            let scroll_offset = self.nav.offset();
+            let clicked_index = scroll_offset + relative_row;
+
+            if clicked_index < self.schedules.len() {
+                self.section = ScheduleSection::Schedules;
+                self.nav.select(Some(clicked_index));
+                return true;
+            }
+        } else if has_suggestions {
+            let suggestions_start = schedule_area_end + header_offset;
+            if row < suggestions_start {
+                return false;
+            }
+            let relative_row = (row - suggestions_start) as usize;
+            let scroll_offset = self.suggestions_nav.offset();
+            let clicked_index = scroll_offset + relative_row;
+
+            if clicked_index < total_rows {
+                self.section = ScheduleSection::Suggestions;
+                self.suggestions_nav.select(Some(clicked_index));
+                return true;
+            }
+        }
+        false
+    }
 }
 
 impl ListNavigable for ScheduleView {

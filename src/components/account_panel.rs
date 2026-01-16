@@ -233,6 +233,30 @@ impl AccountPanel {
             .map(|a| a.name.clone())
             .collect()
     }
+
+    pub fn handle_mouse_scroll(&mut self, delta: i16) {
+        let (count, down) = crate::navigation::scroll_direction(delta);
+        for _ in 0..count {
+            if down { self.next(); } else { self.previous(); }
+        }
+    }
+
+    pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+        let header_offset = 1;
+        let content_start = area.y + header_offset;
+        if row < content_start {
+            return false;
+        }
+        let relative_row = (row - content_start) as usize;
+        let scroll_offset = self.list_state.offset();
+        let clicked_index = scroll_offset + relative_row;
+
+        if clicked_index < self.rows.len() && self.is_selectable(clicked_index) {
+            self.list_state.select(Some(clicked_index));
+            return true;
+        }
+        false
+    }
 }
 
 impl super::Component for AccountPanel {

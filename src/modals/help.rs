@@ -165,6 +165,20 @@ impl Modal for HelpModal {
         }
     }
 
+    fn handle_mouse_scroll(&mut self, delta: i16) {
+        let content_height = Self::content_height();
+        let (count, down) = crate::navigation::scroll_direction(delta);
+        for _ in 0..count {
+            if down {
+                if self.scroll + 1 < content_height {
+                    self.scroll += 1;
+                }
+            } else {
+                self.scroll = self.scroll.saturating_sub(1);
+            }
+        }
+    }
+
     fn help_text(&self) -> &'static str {
         " Esc/q/?: close"
     }
