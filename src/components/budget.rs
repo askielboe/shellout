@@ -21,7 +21,7 @@ const AMOUNT_COLUMN_WIDTH: u16 = 12;
 pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ToAssignUrgency {
+pub enum NeededUrgency {
     None,
     Future,
     Immediate,
@@ -31,7 +31,7 @@ pub enum ToAssignUrgency {
 pub struct MonthStats {
     pub total_inflow: Decimal,
     pub total_budgeted: Decimal,
-    pub total_to_assign: Decimal,
+    pub total_needed: Decimal,
     pub total_overspent: Decimal,
     pub transaction_count: usize,
 }
@@ -64,18 +64,18 @@ impl CategorySum {
         self.net() + self.budget.unwrap_or(Decimal::ZERO)
     }
 
-    pub fn to_assign(&self) -> Decimal {
+    pub fn needed(&self) -> Decimal {
         let required = self.scheduled_due.max(self.scheduled_savings_needed).max(self.target_needed);
-        (required - self.balance()).max(Decimal::ZERO)
+        (required - self.net()).max(Decimal::ZERO)
     }
 
-    pub fn to_assign_urgency(&self) -> ToAssignUrgency {
-        if self.to_assign() <= Decimal::ZERO {
-            ToAssignUrgency::None
-        } else if self.scheduled_due > self.balance() {
-            ToAssignUrgency::Immediate
+    pub fn needed_urgency(&self) -> NeededUrgency {
+        if self.needed() <= Decimal::ZERO {
+            NeededUrgency::None
+        } else if self.scheduled_due > Decimal::ZERO && self.scheduled_due > self.net() {
+            NeededUrgency::Immediate
         } else {
-            ToAssignUrgency::Future
+            NeededUrgency::Future
         }
     }
 }
@@ -186,7 +186,7 @@ fn calculate_month_stats(
     MonthStats {
         total_inflow,
         total_budgeted,
-        total_to_assign: Decimal::ZERO,
+        total_needed: Decimal::ZERO,
         total_overspent: Decimal::ZERO,
         transaction_count,
     }
@@ -204,11 +204,11 @@ fn calculate_complete_stats(
 ) -> MonthStats {
     let mut stats = calculate_month_stats(transactions, month, archived, budgets, ignored_categories, budget_start_date);
     stats.total_overspent = total_overspent;
-    stats.total_to_assign = items
+    stats.total_needed = items
         .iter()
         .filter_map(|item| match item {
             BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => {
-                Some(cs.to_assign())
+                Some(cs.needed())
             }
             _ => None,
         })
@@ -711,14 +711,14 @@ impl BudgetView {
                     })
                     .collect()
             }
-            BulkBudgetOption::ToAssign => {
+            BulkBudgetOption::Needed => {
                 self.items
                     .iter()
                     .filter_map(|item| {
                         if let BudgetItem::Category(cs) = item {
-                            let to_assign = cs.to_assign();
-                            if to_assign > Decimal::ZERO {
-                                Some((cs.category.clone(), to_assign))
+                            let needed = cs.needed();
+                            if needed > Decimal::ZERO {
+                                Some((cs.category.clone(), needed))
                             } else {
                                 None
                             }
@@ -1275,7 +1275,7 @@ fn build_budget_items(
 fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
     let grey_style = Style::new().fg(Color::DarkGray);
 
-    let net = cs.inflow - cs.outflow;
+    let net = cs.net();
     let net_style = if is_ignored {
         grey_style
     } else if net < Decimal::ZERO {
@@ -1308,24 +1308,24 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
         Cell::from("         -")
     };
 
-    let to_assign = cs.to_assign();
+    let needed = cs.needed();
 
-    let to_assign_cell = if is_ignored {
-        if to_assign == Decimal::ZERO {
+    let needed_cell = if is_ignored {
+        if needed == Decimal::ZERO {
             Cell::from("         -").style(grey_style)
         } else {
-            Cell::from(format!("{:>10.2}", to_assign)).style(grey_style)
+            Cell::from(format!("{:>10.2}", needed)).style(grey_style)
         }
     } else {
-        let style = match cs.to_assign_urgency() {
-            ToAssignUrgency::None => Style::new().fg(Color::Green),
-            ToAssignUrgency::Immediate => Style::new().fg(Color::Red),
-            ToAssignUrgency::Future => Style::new().fg(Color::Yellow),
+        let style = match cs.needed_urgency() {
+            NeededUrgency::None => Style::new().fg(Color::Green),
+            NeededUrgency::Immediate => Style::new().fg(Color::Red),
+            NeededUrgency::Future => Style::new().fg(Color::Yellow),
         };
-        if to_assign == Decimal::ZERO {
+        if needed == Decimal::ZERO {
             Cell::from("         -").style(style)
         } else {
-            Cell::from(format!("{:>10.2}", to_assign)).style(style)
+            Cell::from(format!("{:>10.2}", needed)).style(style)
         }
     };
 
@@ -1358,13 +1358,13 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
 
     Row::new(vec![
         Cell::from(format!("{} {}", cleared_indicator, truncate(category_name, 28))).style(category_style),
+        rollover_cell,
         Cell::from(format!("{:>10.2}", cs.inflow)).style(inflow_style),
         Cell::from(format!("{:>10.2}", cs.outflow)).style(outflow_style),
         Cell::from(format!("{:>10.2}", net)).style(net_style),
-        rollover_cell,
+        needed_cell,
         Cell::from(budget_text).style(budget_style),
         balance_cell,
-        to_assign_cell,
     ])
 }
 
@@ -1438,7 +1438,7 @@ impl super::Component for BudgetView {
         } else {
             Style::new().fg(Color::Red)
         };
-        let to_assign_style = if self.stats.total_to_assign > Decimal::ZERO {
+        let needed_style = if self.stats.total_needed > Decimal::ZERO {
             Style::new().fg(Color::Yellow)
         } else {
             Style::new().fg(Color::Green)
@@ -1457,8 +1457,8 @@ impl super::Component for BudgetView {
             ratatui::text::Span::styled(format!("{:.2}", self.stats.total_overspent), overspent_style),
             ratatui::text::Span::styled("  Diff: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", diff), diff_style),
-            ratatui::text::Span::styled("  To Assign: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_to_assign), to_assign_style),
+            ratatui::text::Span::styled("  Needed: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_needed), needed_style),
             ratatui::text::Span::styled("  Transactions: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{}", self.stats.transaction_count), Style::new()),
         ];
@@ -1467,13 +1467,13 @@ impl super::Component for BudgetView {
 
         let header = Row::new(vec![
             Cell::from("Category"),
+            Cell::from("Rollover"),
             Cell::from("Inflow"),
             Cell::from("Outflow"),
             Cell::from("Net"),
-            Cell::from("Rollover"),
+            Cell::from("Needed"),
             Cell::from("Budget"),
             Cell::from("Balance"),
-            Cell::from("To Assign"),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
@@ -1595,7 +1595,7 @@ mod tests {
     }
 
     #[test]
-    fn test_category_sum_to_assign() {
+    fn test_category_sum_needed_with_scheduled() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
@@ -1607,15 +1607,15 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign(), dec!(70));
+        assert_eq!(cs.needed(), dec!(150));
     }
 
     #[test]
-    fn test_category_sum_to_assign_no_budget() {
+    fn test_category_sum_needed_zero_when_covered() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
+            inflow: dec!(150),
             outflow: dec!(100),
             budget: None,
             scheduled_due: dec!(50),
@@ -1623,11 +1623,11 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign(), dec!(150));
+        assert_eq!(cs.needed(), Decimal::ZERO);
     }
 
     #[test]
-    fn test_category_sum_to_assign_fully_covered() {
+    fn test_category_sum_needed_ignores_budget() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
@@ -1639,15 +1639,15 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign(), Decimal::ZERO);
+        assert_eq!(cs.needed(), dec!(150));
     }
 
     #[test]
-    fn test_to_assign_urgency_none_when_covered() {
+    fn test_needed_urgency_none_when_covered() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
+            inflow: dec!(200),
             outflow: dec!(50),
             budget: Some(dec!(200)),
             scheduled_due: dec!(100),
@@ -1655,11 +1655,11 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::None);
+        assert_eq!(cs.needed_urgency(), NeededUrgency::None);
     }
 
     #[test]
-    fn test_to_assign_urgency_immediate_when_scheduled_due_exceeds_remaining() {
+    fn test_needed_urgency_immediate_when_scheduled_due_exceeds_net() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
@@ -1671,11 +1671,11 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Immediate);
+        assert_eq!(cs.needed_urgency(), NeededUrgency::Immediate);
     }
 
     #[test]
-    fn test_to_assign_urgency_future_when_only_future_needs() {
+    fn test_needed_urgency_future_when_only_future_needs() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
@@ -1687,11 +1687,11 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Future);
+        assert_eq!(cs.needed_urgency(), NeededUrgency::Future);
     }
 
     #[test]
-    fn test_to_assign_urgency_future_when_target_not_met() {
+    fn test_needed_urgency_future_when_target_not_met() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
@@ -1703,7 +1703,67 @@ mod tests {
             target_needed: dec!(100),
             all_cleared: false,
         };
-        assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Future);
+        assert_eq!(cs.needed_urgency(), NeededUrgency::Future);
+    }
+
+    #[test]
+    fn test_needed_zero_when_surplus_and_no_requirements() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: dec!(200),
+            outflow: dec!(100),
+            budget: Some(dec!(200)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.needed(), Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_needed_covers_deficit_even_without_requirements() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(100),
+            budget: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.needed(), dec!(100));
+    }
+
+    #[test]
+    fn test_needed_same_regardless_of_budget_value() {
+        let cs_no_budget = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(50),
+            budget: None,
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        let cs_with_budget = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(50),
+            budget: Some(dec!(500)),
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs_no_budget.needed(), cs_with_budget.needed());
+        assert_eq!(cs_no_budget.needed(), dec!(150));
     }
 
     #[test]
@@ -2517,7 +2577,7 @@ mod tests {
     }
 
     #[test]
-    fn test_update_targets_recalculates_to_assign() {
+    fn test_update_targets_populates_target_needed() {
         let transactions = vec![
             tx("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
@@ -2625,7 +2685,7 @@ mod tests {
 
 
     #[test]
-    fn test_total_to_assign_sums_categories() {
+    fn test_total_needed_sums_categories() {
         let transactions = vec![
             tx("Checking", "2026-01-15", "Food", dec!(-100)),
             tx("Checking", "2026-01-15", "Transport", dec!(-50)),
@@ -2652,11 +2712,11 @@ mod tests {
 
         let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], targets, None);
 
-        assert!(budget.stats.total_to_assign > Decimal::ZERO, "Should have to_assign sum");
+        assert!(budget.stats.total_needed > Decimal::ZERO, "Should have needed sum");
     }
 
     #[test]
-    fn test_total_to_assign_excludes_ignored() {
+    fn test_total_needed_excludes_ignored() {
         let transactions = vec![
             tx("Checking", "2026-01-15", "Food", dec!(-100)),
             tx("Checking", "2026-01-15", "Ignored", dec!(-50)),
@@ -2684,15 +2744,15 @@ mod tests {
         let ignored = vec!["Ignored".to_string()];
         let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], ignored, vec![], vec![], targets, None);
 
-        let food_to_assign = budget.items.iter()
+        let food_needed = budget.items.iter()
             .filter_map(|item| match item {
-                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.to_assign()),
+                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.needed()),
                 _ => None,
             })
             .next()
             .unwrap_or(Decimal::ZERO);
 
-        assert_eq!(budget.stats.total_to_assign, food_to_assign, "Ignored category should not be in total");
+        assert_eq!(budget.stats.total_needed, food_needed, "Ignored category should not be in total");
     }
 
     #[test]
@@ -3126,7 +3186,7 @@ mod tests {
         let stats = MonthStats {
             total_inflow: dec!(1000),
             total_budgeted: dec!(800),
-            total_to_assign: Decimal::ZERO,
+            total_needed: Decimal::ZERO,
             total_overspent: dec!(150),
             transaction_count: 10,
         };
@@ -3138,7 +3198,7 @@ mod tests {
         let stats = MonthStats {
             total_inflow: dec!(1000),
             total_budgeted: dec!(800),
-            total_to_assign: Decimal::ZERO,
+            total_needed: Decimal::ZERO,
             total_overspent: Decimal::ZERO,
             transaction_count: 10,
         };
@@ -3412,7 +3472,7 @@ mod tests {
     }
 
     #[test]
-    fn test_bulk_budget_to_assign() {
+    fn test_bulk_budget_needed() {
         use crate::models::Recurrence;
 
         let cur_month = current_month();
@@ -3445,7 +3505,7 @@ mod tests {
             None,
         );
 
-        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::ToAssign);
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::Needed);
         assert!(!assignments.is_empty());
         let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
         assert!(food_assignment.is_some());
@@ -3454,15 +3514,12 @@ mod tests {
     }
 
     #[test]
-    fn test_bulk_budget_to_assign_excludes_zero() {
+    fn test_bulk_budget_needed_excludes_zero() {
         let cur_month = current_month();
         let transactions = vec![
-            tx("Checking", &format!("{}-15", cur_month), "Food", dec!(-100)),
+            tx("Checking", &format!("{}-15", cur_month), "Food", dec!(100)),
         ];
-        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
-        let mut cur_budgets = HashMap::new();
-        cur_budgets.insert("Food".to_string(), dec!(1000));
-        all_budgets.insert(cur_month.clone(), cur_budgets);
+        let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
 
         let budget = BudgetView::new(
             &transactions,
@@ -3477,9 +3534,9 @@ mod tests {
             None,
         );
 
-        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::ToAssign);
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::Needed);
         let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
-        assert!(food_assignment.is_none(), "Categories with zero to_assign should be excluded");
+        assert!(food_assignment.is_none(), "Categories with zero needed should be excluded");
     }
 
     #[test]

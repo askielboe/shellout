@@ -784,11 +784,11 @@ impl App {
                             .get(&selected_month)
                             .and_then(|m| m.get(&category))
                             .copied();
-                        let to_assign = cs.to_assign();
-                        let to_assign_opt = if to_assign > rust_decimal::Decimal::ZERO { Some(to_assign) } else { None };
+                        let needed = cs.needed();
+                        let needed_opt = if needed > rust_decimal::Decimal::ZERO { Some(needed) } else { None };
                         self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
                             category,
-                            to_assign_opt,
+                            needed_opt,
                             last_month_budget,
                             stats.avg_3_months,
                             stats.avg_6_months,

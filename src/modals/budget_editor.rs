@@ -14,7 +14,7 @@ use crate::utils::{display_width, truncate};
 use super::{render_popup_frame, Modal, ModalResult};
 
 pub enum BudgetOption {
-    ToAssign(Decimal),
+    Needed(Decimal),
     LastMonth(Decimal),
     Avg3Mo(Decimal),
     Avg6Mo(Decimal),
@@ -25,7 +25,7 @@ pub enum BudgetOption {
 impl BudgetOption {
     fn label(&self) -> &'static str {
         match self {
-            BudgetOption::ToAssign(_) => "To assign",
+            BudgetOption::Needed(_) => "Needed",
             BudgetOption::LastMonth(_) => "Last month",
             BudgetOption::Avg3Mo(_) => "Avg (3mo)",
             BudgetOption::Avg6Mo(_) => "Avg (6mo)",
@@ -36,7 +36,7 @@ impl BudgetOption {
 
     fn value(&self) -> Option<Decimal> {
         match self {
-            BudgetOption::ToAssign(v) => Some(*v),
+            BudgetOption::Needed(v) => Some(*v),
             BudgetOption::LastMonth(v) => Some(*v),
             BudgetOption::Avg3Mo(v) => Some(*v),
             BudgetOption::Avg6Mo(v) => Some(*v),
@@ -56,16 +56,16 @@ pub struct BudgetEditorModal {
 impl BudgetEditorModal {
     pub fn new(
         category: String,
-        to_assign: Option<Decimal>,
+        needed: Option<Decimal>,
         last_month: Option<Decimal>,
         avg_3: Decimal,
         avg_6: Decimal,
         avg_12: Decimal,
     ) -> Self {
         let mut options = Vec::new();
-        if let Some(ta) = to_assign {
-            if ta > Decimal::ZERO {
-                options.push(BudgetOption::ToAssign(ta));
+        if let Some(n) = needed {
+            if n > Decimal::ZERO {
+                options.push(BudgetOption::Needed(n));
             }
         }
         if let Some(lm) = last_month {
@@ -214,14 +214,14 @@ mod tests {
     }
 
     #[test]
-    fn test_new_with_to_assign() {
+    fn test_new_with_needed() {
         let modal = BudgetEditorModal::new("Food".into(), Some(dec!(50)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.options.len(), 6);
-        assert!(matches!(modal.options[0], BudgetOption::ToAssign(_)));
+        assert!(matches!(modal.options[0], BudgetOption::Needed(_)));
     }
 
     #[test]
-    fn test_new_with_zero_to_assign_excluded() {
+    fn test_new_with_zero_needed_excluded() {
         let modal = BudgetEditorModal::new("Food".into(), Some(dec!(0)), Some(dec!(200)), dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.options.len(), 5);
     }

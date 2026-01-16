@@ -14,7 +14,7 @@ use super::{render_popup_frame, Modal, ModalResult};
 const OPTIONS: [(&str, BulkBudgetOption); 3] = [
     ("Assigned Last Month", BulkBudgetOption::AssignedLastMonth),
     ("Average Assigned", BulkBudgetOption::AverageAssigned),
-    ("To Assign", BulkBudgetOption::ToAssign),
+    ("Needed", BulkBudgetOption::Needed),
 ];
 
 #[derive(Default)]
@@ -169,7 +169,7 @@ mod tests {
         let result = modal.handle_key(key(KeyCode::Char('3')), &test_state());
         assert!(matches!(
             result,
-            ModalResult::Action(Action::ApplyBulkBudget(BulkBudgetOption::ToAssign))
+            ModalResult::Action(Action::ApplyBulkBudget(BulkBudgetOption::Needed))
         ));
     }
 

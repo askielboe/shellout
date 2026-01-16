@@ -152,7 +152,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 - Select "Budget" from the account panel to view spending by category and month
 - Shows all months with transaction data (past on left, future on right), centered on current month
-- Categories display columns in this order: Inflow, Outflow, Net, Rollover, Budget, Balance, To Assign
+- Categories display columns in this order: Rollover, Inflow, Outflow, Net, Needed, Budget, Balance
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 - A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been cleared or reconciled
@@ -161,13 +161,13 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 | Column | Description |
 |--------|-------------|
+| **Rollover** | Balance carried forward from all previous months |
 | **Inflow** | Sum of all income for that category for the month (green) |
 | **Outflow** | Sum of all expenses for that category for the month (red) |
 | **Net** | Inflow minus Outflow |
-| **Rollover** | Balance carried forward from all previous months |
+| **Needed** | Amount needed to meet scheduled payments or targets (does not change when budgeting) |
 | **Budget** | Amount budgeted for this category this month |
 | **Balance** | Net + Budget (what remains after this month's activity plus budget) |
-| **To Assign** | Amount needed to meet scheduled payments or targets |
 
 ### Rollover
 
@@ -189,7 +189,7 @@ Press `B` to open the bulk budget assignment picker. This allows you to quickly 
 
 - **Assigned Last Month**: Copy all budget assignments from the previous month
 - **Average Assigned**: Use the average of all historical budget assignments for each category
-- **To Assign**: Set each category's budget to its "To Assign" amount (covering scheduled payments and targets)
+- **Needed**: Set each category's budget to its "Needed" amount (covering the month's deficit)
 
 Use number keys `1-3` for quick selection or `j/k` to navigate and `Enter` to confirm.
 
@@ -199,20 +199,21 @@ Targets let you save toward a goal over time. Press `t` on a category to set:
 - **Target Amount**: The total amount you want to save (e.g., 1200)
 - **Target Date**: When you want to reach the goal (YYYY-MM format)
 
-### To Assign Column
+To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
 
-The "To Assign" column shows how much you need to assign each month to meet your goals. It considers:
-- **Scheduled transactions**: For future scheduled payments, calculates `(amount - already_saved) / months_until_due`
-- **Targets**: For explicit savings targets, calculates `(target - saved) / months_until_target`
+### Needed Column
 
-The column shows the maximum of these values, minus any positive balance already available.
+The "Needed" column shows how much you need to budget to meet scheduled payments and targets. It considers:
+- **Scheduled transactions**: Payments due this month
+- **Scheduled savings**: Future scheduled payments requiring monthly savings
+- **Targets**: Explicit savings targets with deadlines
+
+The calculation is `(required - Net).max(0)` where `required` is the maximum of scheduled_due, scheduled_savings_needed, and target_needed. This means Needed shows either your spending deficit (if Net is negative) or your unmet requirements, whichever is greater. Unlike Balance, Needed does not change when you budget money.
 
 Color coding:
-- Red: Immediate shortfall (scheduled payment due this month not covered by balance)
+- Red: Immediate shortfall (scheduled payment due this month not covered by Net)
 - Yellow: Future shortfall (only future scheduled payments or targets not covered)
 - Green: Fully covered (no additional assignment needed)
-
-To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
 
 ### Category Details Panel
 
