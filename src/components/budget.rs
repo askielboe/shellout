@@ -1135,7 +1135,12 @@ fn build_budget_items(
     rollover_cache: &HashMap<String, RolloverResult>,
     budget_start_date: Option<&str>,
 ) -> (Vec<BudgetItem>, Decimal) {
-    let category_map = calculate_monthly_totals(transactions, month, archived, budget_start_date);
+    let mut category_map = calculate_monthly_totals(transactions, month, archived, budget_start_date);
+    for entry in category_order {
+        if !is_header_entry(entry) && !category_map.contains_key(entry) {
+            category_map.insert(entry.clone(), (Decimal::ZERO, Decimal::ZERO));
+        }
+    }
     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
     let rollover_result = rollover_cache.get(month).cloned().unwrap_or_default();
     let mut sums = create_category_sums(category_map, month, &budgets, &rollover_result.rollovers, schedules, targets);
@@ -2631,6 +2636,37 @@ mod tests {
 
         assert!(budget.category_order.contains(&"=MyHeader".to_string()));
         assert!(budget.category_order.contains(&"MyCategory".to_string()));
+    }
+
+    #[test]
+    fn test_add_category_without_transactions_appears_in_items() {
+        let transactions = vec![tx("Checking", "2025-01-01", "Existing", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        budget.add_category("NewEmptyCategory".into(), &transactions, &[]);
+
+        assert!(budget.category_order.contains(&"NewEmptyCategory".to_string()));
+        let has_category = budget.items.iter().any(|item| {
+            matches!(item, BudgetItem::Category(sum) if sum.category == "NewEmptyCategory")
+        });
+        assert!(has_category, "New category without transactions should appear in items");
+    }
+
+    #[test]
+    fn test_category_without_transactions_in_initial_order_appears() {
+        let transactions = vec![tx("Checking", "2025-01-01", "Food", dec!(-100))];
+        let category_order = vec!["EmptyCategory".to_string(), "Food".to_string()];
+        let budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        let has_empty = budget.items.iter().any(|item| {
+            matches!(item, BudgetItem::Category(sum) if sum.category == "EmptyCategory")
+        });
+        assert!(has_empty, "Category without transactions from initial order should appear");
+
+        let has_food = budget.items.iter().any(|item| {
+            matches!(item, BudgetItem::Category(sum) if sum.category == "Food")
+        });
+        assert!(has_food, "Category with transactions should also appear");
     }
 
     #[test]
