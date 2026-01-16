@@ -18,4 +18,4 @@ pub use budget::BudgetView;
 pub use footer::Footer;
 pub use schedule::ScheduleView;
 pub use settings::SettingsView;
-pub use transactions::TransactionsView;
+pub use transactions::{ColumnVisibility, TransactionsView};

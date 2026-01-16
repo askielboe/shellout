@@ -17,10 +17,52 @@ pub enum SelectionMode {
     Visual { anchor: usize },
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct ColumnVisibility {
+    pub status: bool,
+    pub next_month: bool,
+    pub date: bool,
+    pub payee: bool,
+    pub category: bool,
+    pub amount: bool,
+    pub balance: bool,
+    pub account: bool,
+}
+
+impl ColumnVisibility {
+    pub fn all() -> Self {
+        Self {
+            status: true,
+            next_month: true,
+            date: true,
+            payee: true,
+            category: true,
+            amount: true,
+            balance: true,
+            account: true,
+        }
+    }
+
+    pub fn compact() -> Self {
+        Self {
+            status: true,
+            next_month: true,
+            date: true,
+            payee: true,
+            category: false,
+            amount: true,
+            balance: false,
+            account: false,
+        }
+    }
+}
+
 pub struct TransactionsView {
     nav: TableNavigator,
     selection_mode: SelectionMode,
     pub budget_start_date: Option<String>,
+    pub columns: ColumnVisibility,
+    pub title: Option<String>,
 }
 
 impl TransactionsView {
@@ -29,7 +71,18 @@ impl TransactionsView {
             nav: TableNavigator::new(count),
             selection_mode: SelectionMode::Normal,
             budget_start_date: None,
+            columns: ColumnVisibility::all(),
+            title: None,
         }
+    }
+
+    pub fn with_columns(mut self, columns: ColumnVisibility) -> Self {
+        self.columns = columns;
+        self
+    }
+
+    pub fn set_title(&mut self, title: String) {
+        self.title = Some(title);
     }
 
     pub fn selected_index(&self) -> Option<usize> {
@@ -108,18 +161,47 @@ impl super::Component for TransactionsView {
             Style::new().fg(Color::DarkGray)
         };
 
-        let header = Row::new(vec![
-            Cell::from(""),
-            Cell::from(""),
-            Cell::from("Date"),
-            Cell::from("Payee"),
-            Cell::from("Category"),
-            Cell::from("Amount"),
-            Cell::from("Balance"),
-            Cell::from("Account"),
-        ])
-        .style(Style::new().bold().fg(Color::Yellow))
-        .height(1);
+        let cols = &self.columns;
+
+        let mut header_cells = Vec::new();
+        let mut widths = Vec::new();
+
+        if cols.status {
+            header_cells.push(Cell::from(""));
+            widths.push(Constraint::Length(2));
+        }
+        if cols.next_month {
+            header_cells.push(Cell::from(""));
+            widths.push(Constraint::Length(2));
+        }
+        if cols.date {
+            header_cells.push(Cell::from("Date"));
+            widths.push(Constraint::Length(12));
+        }
+        if cols.payee {
+            header_cells.push(Cell::from("Payee"));
+            widths.push(Constraint::Fill(3));
+        }
+        if cols.category {
+            header_cells.push(Cell::from("Category"));
+            widths.push(Constraint::Fill(2));
+        }
+        if cols.amount {
+            header_cells.push(Cell::from("Amount"));
+            widths.push(Constraint::Length(18));
+        }
+        if cols.balance {
+            header_cells.push(Cell::from("Balance"));
+            widths.push(Constraint::Length(14));
+        }
+        if cols.account {
+            header_cells.push(Cell::from("Account"));
+            widths.push(Constraint::Length(22));
+        }
+
+        let header = Row::new(header_cells)
+            .style(Style::new().bold().fg(Color::Yellow))
+            .height(1);
 
         let selection_range = self.selected_range();
 
@@ -137,36 +219,52 @@ impl super::Component for TransactionsView {
                 Style::new().fg(Color::Green)
             };
 
-            let status_cell = if t.reconciled {
-                Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
-            } else if t.cleared {
-                Cell::from("✓").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Green) })
-            } else {
-                Cell::from(" ")
-            };
-
-            let next_month_cell = if t.next_month {
-                Cell::from("→").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Cyan) })
-            } else {
-                Cell::from(" ")
-            };
-
             let base_style = if is_before_cutoff {
                 Style::new().fg(Color::DarkGray)
             } else {
                 Style::new()
             };
 
-            let row = Row::new(vec![
-                status_cell,
-                next_month_cell,
-                Cell::from(date.to_string()).style(base_style),
-                Cell::from(t.description.clone()).style(base_style),
-                Cell::from(t.display_category().to_string()).style(base_style),
-                Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style),
-                Cell::from(format!("{:>12.2}", t.balance)).style(base_style),
-                Cell::from(truncate(&t.account_name, 20)).style(base_style),
-            ]);
+            let mut cells = Vec::new();
+
+            if cols.status {
+                let status_cell = if t.reconciled {
+                    Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
+                } else if t.cleared {
+                    Cell::from("✓").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Green) })
+                } else {
+                    Cell::from(" ")
+                };
+                cells.push(status_cell);
+            }
+            if cols.next_month {
+                let next_month_cell = if t.next_month {
+                    Cell::from("→").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Cyan) })
+                } else {
+                    Cell::from(" ")
+                };
+                cells.push(next_month_cell);
+            }
+            if cols.date {
+                cells.push(Cell::from(date.to_string()).style(base_style));
+            }
+            if cols.payee {
+                cells.push(Cell::from(t.description.clone()).style(base_style));
+            }
+            if cols.category {
+                cells.push(Cell::from(t.display_category().to_string()).style(base_style));
+            }
+            if cols.amount {
+                cells.push(Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style));
+            }
+            if cols.balance {
+                cells.push(Cell::from(format!("{:>12.2}", t.balance)).style(base_style));
+            }
+            if cols.account {
+                cells.push(Cell::from(truncate(&t.account_name, 20)).style(base_style));
+            }
+
+            let row = Row::new(cells);
 
             if let Some((start, end)) = selection_range {
                 if self.is_visual_mode() && idx >= start && idx <= end && Some(idx) != self.nav.selected() {
@@ -179,18 +277,9 @@ impl super::Component for TransactionsView {
             }
         }).collect();
 
-        let widths = [
-            Constraint::Length(2),
-            Constraint::Length(2),
-            Constraint::Length(12),
-            Constraint::Fill(3),
-            Constraint::Fill(2),
-            Constraint::Length(18),
-            Constraint::Length(14),
-            Constraint::Length(22),
-        ];
-
-        let title = if let Some((start, end)) = selection_range {
+        let title = if let Some(ref custom_title) = self.title {
+            format!(" {} ", custom_title)
+        } else if let Some((start, end)) = selection_range {
             if self.is_visual_mode() {
                 format!(" Transactions ({} selected) ", end - start + 1)
             } else {

@@ -12,7 +12,7 @@ use rust_decimal::Decimal;
 use rusqlite::Connection;
 
 use crate::action::UndoAction;
-use crate::components::{AccountPanel, BudgetView, ScheduleView, SettingsView, TransactionsView, ViewSelection};
+use crate::components::{AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView, ViewSelection};
 use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
@@ -83,11 +83,10 @@ pub struct App {
     pub(crate) focus: Focus,
     pub(crate) panel_open: bool,
     pub(crate) category_panel_open: bool,
-    pub(crate) category_panel_scroll: usize,
-    pub(crate) category_panel_selected: usize,
     pub(crate) hide_cleared: bool,
 
     pub(crate) transactions_view: TransactionsView,
+    pub(crate) category_panel_view: TransactionsView,
     pub(crate) account_panel: AccountPanel,
     pub(crate) budget_view: Option<BudgetView>,
     pub(crate) schedule_view: Option<ScheduleView>,
@@ -137,11 +136,10 @@ impl App {
             focus: Focus::Main,
             panel_open: false,
             category_panel_open: false,
-            category_panel_scroll: 0,
-            category_panel_selected: 0,
             hide_cleared: false,
 
             transactions_view: TransactionsView::new(len),
+            category_panel_view: TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
             account_panel: AccountPanel::new(accounts, archived, account_order),
             budget_view: None,
             schedule_view: Some(ScheduleView::new(schedules)),
@@ -347,14 +345,15 @@ impl App {
     }
 
     pub(crate) fn category_panel_selected_transaction(&self) -> Option<&Transaction> {
-        self.category_panel_transactions().get(self.category_panel_selected).copied()
+        let selected = self.category_panel_view.selected_index()?;
+        self.category_panel_transactions().get(selected).copied()
     }
 
     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
         let Some(ref budget) = self.budget_view else { return None };
         let Some(category) = budget.selected_category() else { return None };
         let month = budget.selected_month().to_string();
-        let selected = self.category_panel_selected;
+        let selected = self.category_panel_view.selected_index()?;
 
         self.all_transactions
             .iter_mut()
@@ -367,16 +366,16 @@ impl App {
     }
 
     pub(crate) fn category_panel_navigate_down(&mut self) {
-        let count = self.category_panel_transactions().len();
-        if count > 0 && self.category_panel_selected < count - 1 {
-            self.category_panel_selected += 1;
-        }
+        self.category_panel_view.navigate_down();
     }
 
     pub(crate) fn category_panel_navigate_up(&mut self) {
-        if self.category_panel_selected > 0 {
-            self.category_panel_selected -= 1;
-        }
+        self.category_panel_view.navigate_up();
+    }
+
+    pub(crate) fn reset_category_panel(&mut self) {
+        let count = self.category_panel_transactions().len();
+        self.category_panel_view.update_count(count);
     }
 
     pub(crate) fn toggle_panel(&mut self) {
@@ -631,10 +630,9 @@ mod tests {
             focus: Focus::CategoryPanel,
             panel_open: false,
             category_panel_open: true,
-            category_panel_scroll: 0,
-            category_panel_selected: 0,
             hide_cleared: false,
             transactions_view: crate::components::transactions::TransactionsView::new(len),
+            category_panel_view: crate::components::transactions::TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
             account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
             budget_view: Some(budget_view),
             schedule_view: None,
@@ -664,12 +662,13 @@ mod tests {
 
         let count = app.category_panel_transactions().len();
         assert!(count >= 2, "Need at least 2 transactions for this test");
+        app.reset_category_panel();
 
-        assert_eq!(app.category_panel_selected, 0);
+        assert_eq!(app.category_panel_view.selected_index(), Some(0));
         app.category_panel_navigate_down();
-        assert_eq!(app.category_panel_selected, 1);
+        assert_eq!(app.category_panel_view.selected_index(), Some(1));
         app.category_panel_navigate_down();
-        assert_eq!(app.category_panel_selected, 2.min(count - 1));
+        assert_eq!(app.category_panel_view.selected_index(), Some(2.min(count - 1)));
     }
 
     #[test]
@@ -685,9 +684,10 @@ mod tests {
         }
 
         let count = app.category_panel_transactions().len();
-        app.category_panel_selected = count.saturating_sub(1);
+        app.reset_category_panel();
+        app.category_panel_view.select(count.saturating_sub(1));
         app.category_panel_navigate_down();
-        assert_eq!(app.category_panel_selected, count.saturating_sub(1));
+        assert_eq!(app.category_panel_view.selected_index(), Some(count.saturating_sub(1)));
     }
 
     #[test]
@@ -705,10 +705,11 @@ mod tests {
 
         let count = app.category_panel_transactions().len();
         assert!(count >= 2, "Need at least 2 transactions for this test");
+        app.reset_category_panel();
 
-        app.category_panel_selected = count - 1;
+        app.category_panel_view.select(count - 1);
         app.category_panel_navigate_up();
-        assert_eq!(app.category_panel_selected, count - 2);
+        assert_eq!(app.category_panel_view.selected_index(), Some(count - 2));
     }
 
     #[test]
@@ -722,20 +723,22 @@ mod tests {
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
         }
+        app.reset_category_panel();
 
-        assert_eq!(app.category_panel_selected, 0);
+        assert_eq!(app.category_panel_view.selected_index(), Some(0));
         app.category_panel_navigate_up();
-        assert_eq!(app.category_panel_selected, 0);
+        assert_eq!(app.category_panel_view.selected_index(), Some(0));
     }
 
     #[test]
     fn test_category_panel_navigate_empty() {
         let mut app = create_test_app_with_transactions(vec![]);
+        app.reset_category_panel();
 
         app.category_panel_navigate_down();
-        assert_eq!(app.category_panel_selected, 0);
+        assert_eq!(app.category_panel_view.selected_index(), None);
         app.category_panel_navigate_up();
-        assert_eq!(app.category_panel_selected, 0);
+        assert_eq!(app.category_panel_view.selected_index(), None);
     }
 
     #[test]
@@ -769,12 +772,13 @@ mod tests {
 
         let count = app.category_panel_transactions().len();
         if count > 0 {
-            app.category_panel_selected = 0;
+            app.reset_category_panel();
+            app.category_panel_view.select(0);
             let first_id = app.category_panel_selected_transaction().map(|t| t.id.clone());
             assert!(first_id.is_some());
 
             if count > 1 {
-                app.category_panel_selected = 1;
+                app.category_panel_view.select(1);
                 let second_id = app.category_panel_selected_transaction().map(|t| t.id.clone());
                 assert!(second_id.is_some());
                 assert_ne!(first_id, second_id);

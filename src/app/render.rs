@@ -2,13 +2,14 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Borders, List, ListItem, Paragraph, Sparkline},
+    widgets::{Block, Borders, Paragraph, Sparkline},
     Frame,
 };
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
 use crate::components::{Component, Footer};
+use crate::models::Transaction;
 use crate::modals::Modal;
 use crate::utils::{calculate_category_stats, truncate};
 
@@ -210,62 +211,21 @@ impl App {
 
     fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
         let focused = self.focus == Focus::CategoryPanel;
-        let border_color = if focused { Color::Yellow } else { Color::Cyan };
 
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(border_color))
-            .title(format!(" Transactions ({}) ", month))
-            .title_style(Style::new().bold());
-
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let visible_height = inner.height as usize;
-        let transaction_count = self.category_panel_transactions().len();
-
-        if focused && visible_height > 0 {
-            if self.category_panel_selected < self.category_panel_scroll {
-                self.category_panel_scroll = self.category_panel_selected;
-            } else if self.category_panel_selected >= self.category_panel_scroll + visible_height {
-                self.category_panel_scroll = self.category_panel_selected - visible_height + 1;
-            }
-        }
-
-        let scroll = self.category_panel_scroll.min(transaction_count.saturating_sub(visible_height));
-
-        let payee_width = (inner.width as usize).saturating_sub(20);
-
-        let transactions = self.category_panel_transactions();
-        let items: Vec<ListItem> = transactions
+        let transactions: Vec<Transaction> = self.category_panel_transactions()
             .iter()
-            .enumerate()
-            .skip(scroll)
-            .take(visible_height)
-            .map(|(idx, t)| {
-                let date = t.date.get(0..10).unwrap_or(&t.date);
-                let amount_style = if t.amount < Decimal::ZERO {
-                    Style::new().fg(Color::Red)
-                } else {
-                    Style::new().fg(Color::Green)
-                };
-
-                let is_selected = focused && idx == self.category_panel_selected;
-                let line = Line::from(vec![
-                    Span::raw(format!("{} ", date)),
-                    Span::styled(format!("{:>8.2} ", t.amount), amount_style),
-                    Span::raw(truncate(&t.description, payee_width)),
-                ]);
-
-                if is_selected {
-                    ListItem::new(line).style(Style::new().bg(Color::DarkGray))
-                } else {
-                    ListItem::new(line)
-                }
-            })
+            .map(|t| (*t).clone())
             .collect();
 
-        frame.render_widget(List::new(items), inner);
+        let count = transactions.len();
+        let indices: Vec<usize> = (0..count).collect();
+
+        self.category_panel_view.update_count(count);
+        self.category_panel_view.set_title(format!("Transactions ({})", month));
+        self.category_panel_view.budget_start_date = self.budget_start_date.clone();
+
+        let state = create_temp_state(&transactions, &indices);
+        self.category_panel_view.render(frame, area, &state, focused);
     }
 
     pub(crate) fn render_footer(&self, frame: &mut Frame, area: Rect) {

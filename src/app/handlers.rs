@@ -205,8 +205,7 @@ impl App {
                         budget.previous_month(&self.all_transactions, &self.archived_account_names);
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budgets();
-                        self.category_panel_scroll = 0;
-                        self.category_panel_selected = 0;
+                        self.reset_category_panel();
                     }
                 }
             }
@@ -216,8 +215,7 @@ impl App {
                         budget.next_month(&self.all_transactions, &self.archived_account_names);
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budgets();
-                        self.category_panel_scroll = 0;
-                        self.category_panel_selected = 0;
+                        self.reset_category_panel();
                     }
                 }
             }
@@ -239,7 +237,7 @@ impl App {
                     && self.category_panel_open
                 {
                     self.focus = Focus::CategoryPanel;
-                    self.category_panel_selected = 0;
+                    self.reset_category_panel();
                 }
             }
             Action::MoveDown => {
@@ -803,7 +801,7 @@ impl App {
             Action::ToggleCategoryPanel => {
                 if self.budget_view.as_ref().and_then(|b| b.selected_category()).is_some() {
                     self.category_panel_open = !self.category_panel_open;
-                    self.category_panel_scroll = 0;
+                    self.reset_category_panel();
                 }
             }
             Action::GoToCurrentMonth => {
@@ -812,7 +810,7 @@ impl App {
                         budget.go_to_current_month(&self.all_transactions, &self.archived_account_names);
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budgets();
-                        self.category_panel_scroll = 0;
+                        self.reset_category_panel();
                     }
                 }
             }
@@ -1012,8 +1010,7 @@ impl App {
                     budget.table_state.select(Some(idx));
                     budget.center();
                 }
-                self.category_panel_scroll = 0;
-                self.category_panel_selected = 0;
+                self.reset_category_panel();
             }
             _ => {}
         }

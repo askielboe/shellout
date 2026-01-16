@@ -218,32 +218,28 @@ impl App {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.next();
                 }
-                self.category_panel_scroll = 0;
-                self.category_panel_selected = 0;
+                self.reset_category_panel();
                 Action::Noop
             }
             KeyCode::Char('k') | KeyCode::Up => {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.previous();
                 }
-                self.category_panel_scroll = 0;
-                self.category_panel_selected = 0;
+                self.reset_category_panel();
                 Action::Noop
             }
             KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.page_down(10);
                 }
-                self.category_panel_scroll = 0;
-                self.category_panel_selected = 0;
+                self.reset_category_panel();
                 Action::Noop
             }
             KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.page_up(10);
                 }
-                self.category_panel_scroll = 0;
-                self.category_panel_selected = 0;
+                self.reset_category_panel();
                 Action::Noop
             }
             KeyCode::Char('z') => {
@@ -301,6 +297,44 @@ impl App {
                 self.category_panel_navigate_up();
                 Action::Noop
             }
+            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.category_panel_view.page_down(10);
+                Action::Noop
+            }
+            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.category_panel_view.page_up(10);
+                Action::Noop
+            }
+            KeyCode::PageDown => {
+                self.category_panel_view.page_down(10);
+                Action::Noop
+            }
+            KeyCode::PageUp => {
+                self.category_panel_view.page_up(10);
+                Action::Noop
+            }
+            KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.category_panel_view.home();
+                Action::Noop
+            }
+            KeyCode::Home => {
+                self.category_panel_view.home();
+                Action::Noop
+            }
+            KeyCode::Char('G') => {
+                self.category_panel_view.end();
+                Action::Noop
+            }
+            KeyCode::End => {
+                self.category_panel_view.end();
+                Action::Noop
+            }
+            KeyCode::Char('z') => {
+                self.category_panel_view.center();
+                Action::Noop
+            }
+            KeyCode::Char(' ') => Action::ToggleCleared,
+            KeyCode::Char('m') => Action::ToggleNextMonth,
             KeyCode::Char('c') => Action::OpenCategoryPicker,
             KeyCode::Enter => {
                 if let Some(t) = self.category_panel_selected_transaction() {
