@@ -728,6 +728,23 @@ impl BudgetView {
                     })
                     .collect()
             }
+            BulkBudgetOption::Net => {
+                self.items
+                    .iter()
+                    .filter_map(|item| {
+                        if let BudgetItem::Category(cs) = item {
+                            let net = cs.net();
+                            if net != Decimal::ZERO {
+                                Some((cs.category.clone(), -net))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    })
+                    .collect()
+            }
         }
     }
 
@@ -3537,6 +3554,61 @@ mod tests {
         let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::Needed);
         let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
         assert!(food_assignment.is_none(), "Categories with zero needed should be excluded");
+    }
+
+    #[test]
+    fn test_bulk_budget_net() {
+        let cur_month = current_month();
+        let transactions = vec![
+            tx("Checking", &format!("{}-15", cur_month), "Food", dec!(-100)),
+            tx("Checking", &format!("{}-15", cur_month), "Income", dec!(500)),
+        ];
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::Net);
+        assert_eq!(assignments.len(), 2);
+        let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
+        assert!(food_assignment.is_some());
+        assert_eq!(food_assignment.unwrap().1, dec!(100));
+        let income_assignment = assignments.iter().find(|(cat, _)| cat == "Income");
+        assert!(income_assignment.is_some());
+        assert_eq!(income_assignment.unwrap().1, dec!(-500));
+    }
+
+    #[test]
+    fn test_bulk_budget_net_excludes_zero() {
+        let cur_month = current_month();
+        let transactions = vec![
+            tx("Checking", &format!("{}-15", cur_month), "Food", dec!(-100)),
+            tx("Checking", &format!("{}-16", cur_month), "Food", dec!(100)),
+        ];
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::Net);
+        let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
+        assert!(food_assignment.is_none(), "Categories with zero net should be excluded");
     }
 
     #[test]

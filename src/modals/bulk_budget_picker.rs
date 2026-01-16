@@ -11,10 +11,11 @@ use crate::state::AppState;
 
 use super::{render_popup_frame, Modal, ModalResult};
 
-const OPTIONS: [(&str, BulkBudgetOption); 3] = [
+const OPTIONS: [(&str, BulkBudgetOption); 4] = [
     ("Assigned Last Month", BulkBudgetOption::AssignedLastMonth),
     ("Average Assigned", BulkBudgetOption::AverageAssigned),
     ("Needed", BulkBudgetOption::Needed),
+    ("Net", BulkBudgetOption::Net),
 ];
 
 #[derive(Default)]
@@ -53,6 +54,9 @@ impl Modal for BulkBudgetPickerModal {
             KeyCode::Char('3') => {
                 ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[2].1))
             }
+            KeyCode::Char('4') => {
+                ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[3].1))
+            }
             KeyCode::Enter => {
                 ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[self.selected].1))
             }
@@ -61,7 +65,7 @@ impl Modal for BulkBudgetPickerModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let inner = render_popup_frame(frame, area, 32, 7, " Bulk Budget ", Color::Green);
+        let inner = render_popup_frame(frame, area, 32, 8, " Bulk Budget ", Color::Green);
 
         for (i, (label, _)) in OPTIONS.iter().enumerate() {
             let style = if i == self.selected {
@@ -87,7 +91,7 @@ impl Modal for BulkBudgetPickerModal {
     }
 
     fn help_text(&self) -> &'static str {
-        " j/k: select | 1-3: quick select | Enter: confirm | Esc: cancel"
+        " j/k: select | 1-4: quick select | Enter: confirm | Esc: cancel"
     }
 }
 
@@ -134,9 +138,9 @@ mod tests {
     #[test]
     fn test_j_at_bottom_stays_at_last() {
         let mut modal = BulkBudgetPickerModal::new();
-        modal.selected = 2;
+        modal.selected = 3;
         modal.handle_key(key(KeyCode::Char('j')), &test_state());
-        assert_eq!(modal.selected, 2);
+        assert_eq!(modal.selected, 3);
     }
 
     #[test]
@@ -170,6 +174,12 @@ mod tests {
         assert!(matches!(
             result,
             ModalResult::Action(Action::ApplyBulkBudget(BulkBudgetOption::Needed))
+        ));
+
+        let result = modal.handle_key(key(KeyCode::Char('4')), &test_state());
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::ApplyBulkBudget(BulkBudgetOption::Net))
         ));
     }
 

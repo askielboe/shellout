@@ -786,9 +786,11 @@ impl App {
                             .copied();
                         let needed = cs.needed();
                         let needed_opt = if needed > rust_decimal::Decimal::ZERO { Some(needed) } else { None };
+                        let net = cs.net();
                         self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
                             category,
                             needed_opt,
+                            net,
                             last_month_budget,
                             stats.avg_3_months,
                             stats.avg_6_months,

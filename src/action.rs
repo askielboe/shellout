@@ -3,6 +3,7 @@ pub enum BulkBudgetOption {
     AssignedLastMonth,
     AverageAssigned,
     Needed,
+    Net,
 }
 
 #[derive(Debug, Clone, PartialEq)]

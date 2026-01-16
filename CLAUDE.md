@@ -190,8 +190,9 @@ Press `B` to open the bulk budget assignment picker. This allows you to quickly 
 - **Assigned Last Month**: Copy all budget assignments from the previous month
 - **Average Assigned**: Use the average of all historical budget assignments for each category
 - **Needed**: Set each category's budget to its "Needed" amount (covering the month's deficit)
+- **Net**: Set each category's budget to the negative of its net value, zeroing out the balance
 
-Use number keys `1-3` for quick selection or `j/k` to navigate and `Enter` to confirm.
+Use number keys `1-4` for quick selection or `j/k` to navigate and `Enter` to confirm.
 
 ### Category Targets
 
