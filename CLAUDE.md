@@ -286,6 +286,7 @@ Select "Settings" from the account panel (below Schedule) to configure applicati
 
 Sets a cutoff date for budget calculations. When configured:
 - All transactions before this date are excluded from budget calculations (monthly totals, rollovers, category averages)
+- Exception: transactions marked "next month" are included if their effective month is on or after the start date's month
 - Transactions before the cutoff are displayed in grey in transaction views
 - Format: `YYYY-MM-DD` (e.g., `2025-01-01`)
 

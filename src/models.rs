@@ -248,7 +248,14 @@ impl Transaction {
     }
 
     pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
-        budget_start_date.map_or(true, |start| self.date.as_str() >= start)
+        budget_start_date.map_or(true, |start| {
+            if self.next_month {
+                let start_month = start.get(0..7).unwrap_or("");
+                self.effective_month().as_str() >= start_month
+            } else {
+                self.date.as_str() >= start
+            }
+        })
     }
 }
 
@@ -400,6 +407,44 @@ mod tests {
             next_month: false,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
+    }
+
+    #[test]
+    fn test_is_on_or_after_next_month_before_cutoff() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2024-12-31".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+            next_month: true,
+        };
+        assert!(transaction.is_on_or_after(Some("2025-01-01")));
+    }
+
+    #[test]
+    fn test_is_on_or_after_next_month_still_before_cutoff() {
+        let transaction = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2024-11-30".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            reconciled: false,
+            next_month: true,
+        };
+        assert!(!transaction.is_on_or_after(Some("2025-01-01")));
     }
 
     #[test]

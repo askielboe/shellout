@@ -161,10 +161,8 @@ fn calculate_month_stats(
         if archived.contains(&t.account_name) {
             continue;
         }
-        if let Some(start) = budget_start_date {
-            if t.date.as_str() < start {
-                continue;
-            }
+        if !t.is_on_or_after(budget_start_date) {
+            continue;
         }
         if t.effective_month() != month {
             continue;
