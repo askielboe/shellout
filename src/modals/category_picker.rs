@@ -23,6 +23,7 @@ pub struct CategoryPickerModal {
     list_state: ListState,
     all_categories: Vec<String>,
     bulk: bool,
+    reassign_from: Option<String>,
 }
 
 impl CategoryPickerModal {
@@ -51,6 +52,27 @@ impl CategoryPickerModal {
             list_state,
             all_categories: categories,
             bulk: false,
+            reassign_from: None,
+        }
+    }
+
+    pub fn new_for_reassign(categories: Vec<String>, old_category: String) -> Self {
+        let suggester = CategorySuggester::empty();
+        let filtered = categories.clone();
+
+        let mut list_state = ListState::default();
+        if !filtered.is_empty() {
+            list_state.select(Some(0));
+        }
+
+        Self {
+            input: TextInput::new(),
+            suggester,
+            filtered,
+            list_state,
+            all_categories: categories,
+            bulk: false,
+            reassign_from: Some(old_category),
         }
     }
 
@@ -162,7 +184,9 @@ impl Modal for CategoryPickerModal {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
                 let category = self.result_category();
-                if self.bulk {
+                if let Some(ref old_category) = self.reassign_from {
+                    ModalResult::Action(Action::DeleteCategoryReassign(old_category.clone(), category))
+                } else if self.bulk {
                     ModalResult::Action(Action::ApplyCategoryBulk(category))
                 } else {
                     ModalResult::Action(Action::ApplyCategory(category))
@@ -186,12 +210,15 @@ impl Modal for CategoryPickerModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let title = if self.bulk {
+        let title = if self.reassign_from.is_some() {
+            " Reassign to Category "
+        } else if self.bulk {
             " Set Category (bulk) "
         } else {
             " Set Category "
         };
-        let inner = render_popup_frame(frame, area, 50, 15, title, Color::Cyan);
+        let border_color = if self.reassign_from.is_some() { Color::Red } else { Color::Cyan };
+        let inner = render_popup_frame(frame, area, 50, 15, title, border_color);
 
         let layout =
             Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);

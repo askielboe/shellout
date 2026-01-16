@@ -30,6 +30,7 @@ impl App {
             ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
         };
@@ -255,7 +256,19 @@ impl App {
             KeyCode::Char('K') => Action::MoveUp,
             KeyCode::Char('n') => Action::OpenCategoryEditor,
             KeyCode::Char('N') => Action::OpenHeaderEditor,
-            KeyCode::Char('x') => Action::ConfirmDeleteHeader,
+            KeyCode::Char('x') => {
+                if let Some(ref budget) = self.budget_view {
+                    if budget.selected_header().is_some() {
+                        Action::ConfirmDeleteHeader
+                    } else if budget.selected_category().is_some() {
+                        Action::ConfirmDeleteCategory
+                    } else {
+                        Action::Noop
+                    }
+                } else {
+                    Action::Noop
+                }
+            }
             KeyCode::Char('b') => Action::OpenBudgetEditor,
             KeyCode::Char('B') => Action::OpenBulkBudgetPicker,
             KeyCode::Char('t') => Action::OpenTargetEditor,

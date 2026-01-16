@@ -6,17 +6,17 @@ use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
-    load_scheduled_transactions, reconcile_account, save_account_order, save_budget,
+    load_scheduled_transactions, reassign_category, reconcile_account, save_account_order, save_budget,
     save_budget_start_date, save_category_target, save_schedule_match, save_scheduled_transaction,
     set_transaction_cleared, set_transaction_next_month, set_transactions_cleared_bulk,
-    set_transactions_next_month_bulk, unarchive_account, update_schedule_next_date,
+    set_transactions_next_month_bulk, unarchive_account, unassign_category, update_schedule_next_date,
     update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
-    BudgetEditorModal, BulkBudgetPickerModal, CategoryPickerModal, CategorySearchModal,
-    ConfirmModal, HelpModal, ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal,
-    TargetEditorModal, TextEditorKind, TextEditorModal, TransactionMatcherModal,
-    TransactionSearchModal,
+    BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
+    CategorySearchModal, ConfirmModal, HelpModal, ReconciliationModal, ScheduleEditorModal,
+    SimilarTransactionsModal, TargetEditorModal, TextEditorKind, TextEditorModal,
+    TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 use crate::utils::calculate_category_stats;
@@ -50,7 +50,9 @@ impl App {
             }
 
             Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::ConfirmDeleteHeader
-            | Action::DeleteHeader | Action::OpenBudgetEditor | Action::OpenBulkBudgetPicker
+            | Action::DeleteHeader | Action::ConfirmDeleteCategory
+            | Action::OpenCategoryPickerForReassign(_) | Action::DeleteCategoryReassign(_, _)
+            | Action::DeleteCategoryUnassign(_) | Action::OpenBudgetEditor | Action::OpenBulkBudgetPicker
             | Action::ApplyBulkBudget(_)
             | Action::SetBudget(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
@@ -655,6 +657,42 @@ impl App {
                     }
                 }
             }
+            Action::ConfirmDeleteCategory => {
+                if let Some(ref budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category() {
+                        self.active_modal = ActiveModal::CategoryDeletePicker(
+                            CategoryDeletePickerModal::new(category.to_string())
+                        );
+                    }
+                }
+            }
+            Action::OpenCategoryPickerForReassign(old_category) => {
+                let categories = self.load_categories_or_empty();
+                let categories_filtered: Vec<String> = categories.into_iter()
+                    .filter(|c| c != &old_category)
+                    .collect();
+                self.active_modal = ActiveModal::CategoryPicker(
+                    CategoryPickerModal::new_for_reassign(categories_filtered, old_category)
+                );
+            }
+            Action::DeleteCategoryReassign(old_category, new_category) => {
+                let affected_ids = self.with_db(|conn| reassign_category(conn, &old_category, &new_category))?;
+                for id in &affected_ids {
+                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+                        tx.user_category = Some(new_category.clone());
+                    }
+                }
+                self.finalize_category_deletion(&old_category)?;
+            }
+            Action::DeleteCategoryUnassign(category) => {
+                let affected_ids = self.with_db(|conn| unassign_category(conn, &category))?;
+                for id in &affected_ids {
+                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+                        tx.user_category = None;
+                    }
+                }
+                self.finalize_category_deletion(&category)?;
+            }
             Action::OpenBudgetEditor => {
                 if let Some(ref budget) = self.budget_view {
                     if let Some(cs) = budget.selected_category_sum() {
@@ -789,6 +827,16 @@ impl App {
             _ => {}
         }
         Ok(())
+    }
+
+    fn finalize_category_deletion(&mut self, category: &str) -> Result<()> {
+        if let Some(ref mut budget) = self.budget_view {
+            budget.delete_category(category, &self.all_transactions, &self.archived_account_names);
+            self.category_order = budget.category_order.clone();
+            self.hidden_categories = budget.hidden_categories.clone();
+            self.ignored_categories = budget.ignored_categories.clone();
+        }
+        self.save_category_order()
     }
 
     fn handle_schedule_action(&mut self, action: Action) -> Result<()> {

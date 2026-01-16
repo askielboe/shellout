@@ -79,7 +79,7 @@ src/
 | `t` | Set savings target for category |
 | `n` | Add new category at current position |
 | `N` | Add new header at current position |
-| `x` | Delete selected header (with confirmation) |
+| `x` | Delete selected header or category (with confirmation) |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |

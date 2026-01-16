@@ -17,9 +17,10 @@ use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
 use crate::modals::{
-    BudgetEditorModal, BulkBudgetPickerModal, CategoryPickerModal, CategorySearchModal,
-    ConfirmModal, HelpModal, ReconciliationModal, ScheduleEditorModal, SimilarTransactionsModal,
-    TargetEditorModal, TextEditorModal, TransactionMatcherModal, TransactionSearchModal,
+    BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
+    CategorySearchModal, ConfirmModal, HelpModal, ReconciliationModal, ScheduleEditorModal,
+    SimilarTransactionsModal, TargetEditorModal, TextEditorModal, TransactionMatcherModal,
+    TransactionSearchModal,
 };
 use crate::picker::AccountPicker;
 
@@ -48,6 +49,7 @@ pub(crate) enum ActiveModal {
     TextEditor(TextEditorModal),
     BudgetEditor(BudgetEditorModal),
     BulkBudgetPicker(BulkBudgetPickerModal),
+    CategoryDeletePicker(CategoryDeletePickerModal),
     ScheduleEditor(ScheduleEditorModal),
     TransactionMatcher(TransactionMatcherModal),
     Reconciliation(ReconciliationModal),

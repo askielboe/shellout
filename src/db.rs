@@ -289,6 +289,36 @@ pub fn update_user_category_bulk(conn: &Connection, ids: &[&str], category: &str
     Ok(())
 }
 
+pub fn unassign_category(conn: &Connection, category: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM transactions WHERE user_category = ?1"
+    )?;
+    let ids: Vec<String> = stmt.query_map(params![category], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    conn.execute(
+        "UPDATE transactions SET user_category = NULL WHERE user_category = ?1",
+        params![category],
+    )?;
+
+    Ok(ids)
+}
+
+pub fn reassign_category(conn: &Connection, old_category: &str, new_category: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM transactions WHERE user_category = ?1"
+    )?;
+    let ids: Vec<String> = stmt.query_map(params![old_category], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    conn.execute(
+        "UPDATE transactions SET user_category = ?1 WHERE user_category = ?2",
+        params![new_category, old_category],
+    )?;
+
+    Ok(ids)
+}
+
 pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
     let mut stmt = conn.prepare(
         "SELECT account_name, balance, currency FROM transactions t1
@@ -854,6 +884,86 @@ mod tests {
         let mut stmt = conn.prepare("SELECT next_month FROM transactions WHERE id = 't1'").unwrap();
         let next_month: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
         assert_eq!(next_month, 0);
+    }
+
+    #[test]
+    fn test_unassign_category_returns_affected_ids() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Food"));
+        insert_test_transaction(&conn, "t3", Some("Transport"));
+
+        let affected = unassign_category(&conn, "Food").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_unassign_category_sets_null() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Transport"));
+
+        unassign_category(&conn, "Food").unwrap();
+
+        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, None);
+        assert_eq!(cat2, Some("Transport".to_string()));
+    }
+
+    #[test]
+    fn test_unassign_category_empty_result_when_no_matches() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+
+        let affected = unassign_category(&conn, "NonExistent").unwrap();
+
+        assert!(affected.is_empty());
+    }
+
+    #[test]
+    fn test_reassign_category_returns_affected_ids() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Food"));
+        insert_test_transaction(&conn, "t3", Some("Transport"));
+
+        let affected = reassign_category(&conn, "Food", "Groceries").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_reassign_category_updates_category() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Transport"));
+
+        reassign_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, Some("Groceries".to_string()));
+        assert_eq!(cat2, Some("Transport".to_string()));
+    }
+
+    #[test]
+    fn test_reassign_category_empty_result_when_no_matches() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+
+        let affected = reassign_category(&conn, "NonExistent", "Other").unwrap();
+
+        assert!(affected.is_empty());
     }
 }
 

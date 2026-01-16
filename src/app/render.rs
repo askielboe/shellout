@@ -284,6 +284,7 @@ impl App {
                 ActiveModal::Help(m) => m.help_text(),
                 ActiveModal::Confirm(m) => m.help_text(),
                 ActiveModal::BulkBudgetPicker(m) => m.help_text(),
+                ActiveModal::CategoryDeletePicker(m) => m.help_text(),
                 ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
             }
@@ -321,6 +322,7 @@ impl App {
             ActiveModal::Help(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::CategoryDeletePicker(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::AccountPicker(picker) => {
                 render_account_picker_popup(frame, area, picker);
             }

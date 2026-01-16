@@ -548,6 +548,13 @@ impl BudgetView {
         None
     }
 
+    pub fn delete_category(&mut self, category: &str, transactions: &[Transaction], archived: &[String]) {
+        self.category_order.retain(|c| c != category);
+        self.hidden_categories.retain(|c| c != category);
+        self.ignored_categories.retain(|c| c != category);
+        self.update_items(transactions, archived);
+    }
+
     pub fn selected_category(&self) -> Option<&str> {
         self.table_state.selected()
             .and_then(|i| self.items.get(i))
