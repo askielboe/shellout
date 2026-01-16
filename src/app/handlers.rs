@@ -530,6 +530,9 @@ impl App {
     }
 
     fn toggle_cleared_selected(&mut self) -> Result<()> {
+        if self.focus == Focus::CategoryPanel {
+            return self.toggle_cleared_category_panel();
+        }
         let undo_data = self.selected_transaction()
             .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
@@ -546,6 +549,30 @@ impl App {
             if !transaction.reconciled {
                 transaction.cleared = !transaction.cleared;
             }
+        }
+        Ok(())
+    }
+
+    fn toggle_cleared_category_panel(&mut self) -> Result<()> {
+        let undo_data = self.category_panel_selected_transaction()
+            .filter(|t| !t.reconciled)
+            .map(|t| (t.id.clone(), t.cleared));
+        if let Some((id, old_cleared)) = undo_data {
+            self.push_undo(UndoAction::SetCleared {
+                transaction_id: id.clone(),
+                old_cleared,
+            });
+            let new_cleared = !old_cleared;
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_cleared(&conn, &id, new_cleared)?;
+        }
+        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+            if !transaction.reconciled {
+                transaction.cleared = !transaction.cleared;
+            }
+        }
+        if let Some(ref mut budget) = self.budget_view {
+            budget.refresh(&self.all_transactions, &self.archived_account_names);
         }
         Ok(())
     }
@@ -573,6 +600,9 @@ impl App {
     }
 
     fn toggle_next_month_selected(&mut self) -> Result<()> {
+        if self.focus == Focus::CategoryPanel {
+            return self.toggle_next_month_category_panel();
+        }
         let undo_data = self.selected_transaction()
             .map(|t| (t.id.clone(), t.next_month));
         if let Some((id, old_next_month)) = undo_data {
@@ -586,6 +616,27 @@ impl App {
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
+        }
+        Ok(())
+    }
+
+    fn toggle_next_month_category_panel(&mut self) -> Result<()> {
+        let undo_data = self.category_panel_selected_transaction()
+            .map(|t| (t.id.clone(), t.next_month));
+        if let Some((id, old_next_month)) = undo_data {
+            self.push_undo(UndoAction::SetNextMonth {
+                transaction_id: id.clone(),
+                old_next_month,
+            });
+            let new_next_month = !old_next_month;
+            let conn = Connection::open(&self.db_path)?;
+            set_transaction_next_month(&conn, &id, new_next_month)?;
+        }
+        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+            transaction.next_month = !transaction.next_month;
+        }
+        if let Some(ref mut budget) = self.budget_view {
+            budget.refresh(&self.all_transactions, &self.archived_account_names);
         }
         Ok(())
     }
