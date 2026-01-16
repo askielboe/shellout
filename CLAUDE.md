@@ -55,6 +55,7 @@ src/
 | `Enter` | Select account/budget (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
+| `r` | Rename payee (changes payee name across all matching transactions) |
 | `Space` | Toggle cleared status (✓) |
 | `m` | Toggle next month budget (→) |
 | `H` | Hide/show cleared transactions |
@@ -83,6 +84,7 @@ src/
 | `t` | Set savings target for category |
 | `n` | Add new category at current position |
 | `N` | Add new header at current position |
+| `r` | Rename selected category (changes category name across all transactions) |
 | `x` | Delete selected header or category (with confirmation) |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `Enter` | Fold/unfold header, or show category details panel |

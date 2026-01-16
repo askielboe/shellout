@@ -319,6 +319,66 @@ pub fn reassign_category(conn: &Connection, old_category: &str, new_category: &s
     Ok(ids)
 }
 
+pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM transactions WHERE user_category = ?1"
+    )?;
+    let ids: Vec<String> = stmt.query_map(params![old_name], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    conn.execute(
+        "UPDATE transactions SET user_category = ?1 WHERE user_category = ?2",
+        params![new_name, old_name],
+    )?;
+
+    conn.execute(
+        "UPDATE category_order SET category_name = ?1 WHERE category_name = ?2",
+        params![new_name, old_name],
+    )?;
+
+    conn.execute(
+        "UPDATE budget_allowances SET category_name = ?1 WHERE category_name = ?2",
+        params![new_name, old_name],
+    )?;
+
+    conn.execute(
+        "UPDATE hidden_categories SET category_name = ?1 WHERE category_name = ?2",
+        params![new_name, old_name],
+    )?;
+
+    conn.execute(
+        "UPDATE ignored_categories SET category_name = ?1 WHERE category_name = ?2",
+        params![new_name, old_name],
+    )?;
+
+    conn.execute(
+        "UPDATE category_targets SET category_name = ?1, id = ?3 WHERE category_name = ?2",
+        params![new_name, old_name, format!("target-{}", new_name)],
+    )?;
+
+    conn.execute(
+        "UPDATE scheduled_transactions SET category = ?1 WHERE category = ?2",
+        params![new_name, old_name],
+    )?;
+
+    Ok(ids)
+}
+
+pub fn rename_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM transactions WHERE description = ?1"
+    )?;
+    let ids: Vec<String> = stmt.query_map(params![old_payee], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    conn.execute(
+        "UPDATE transactions SET description = ?1 WHERE description = ?2",
+        params![new_payee, old_payee],
+    )?;
+
+    Ok(ids)
+}
+
 pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
     let mut stmt = conn.prepare(
         "SELECT account_name, balance, currency FROM transactions t1
@@ -964,6 +1024,116 @@ mod tests {
         let affected = reassign_category(&conn, "NonExistent", "Other").unwrap();
 
         assert!(affected.is_empty());
+    }
+
+    #[test]
+    fn test_rename_category_returns_affected_ids() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Food"));
+        insert_test_transaction(&conn, "t3", Some("Transport"));
+
+        let affected = rename_category(&conn, "Food", "Groceries").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_transactions() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Transport"));
+
+        rename_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, Some("Groceries".to_string()));
+        assert_eq!(cat2, Some("Transport".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_budget_allowances() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO budget_allowances (category_name, month, amount) VALUES ('Food', '2025-01', 100.0)",
+            [],
+        ).unwrap();
+
+        rename_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn.prepare("SELECT category_name FROM budget_allowances WHERE month = '2025-01'").unwrap();
+        let cat: String = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(cat, "Groceries");
+    }
+
+    #[test]
+    fn test_rename_category_updates_category_order() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO category_order (category_name, position) VALUES ('Food', 0)",
+            [],
+        ).unwrap();
+
+        rename_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn.prepare("SELECT category_name FROM category_order WHERE position = 0").unwrap();
+        let cat: String = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(cat, "Groceries");
+    }
+
+    #[test]
+    fn test_rename_payee_returns_affected_ids() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t2', 'Test', '2024-01-02', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t3', 'Test', '2024-01-03', 'LIDL', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+
+        let affected = rename_payee(&conn, "NETTO", "Netto Store").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_rename_payee_updates_description() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t2', 'Test', '2024-01-02', 'LIDL', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+
+        rename_payee(&conn, "NETTO", "Netto Store").unwrap();
+
+        let mut stmt = conn.prepare("SELECT description FROM transactions WHERE id = ?1").unwrap();
+        let desc1: String = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let desc2: String = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(desc1, "Netto Store");
+        assert_eq!(desc2, "LIDL");
     }
 }
 

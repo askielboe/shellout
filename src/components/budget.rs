@@ -556,6 +556,30 @@ impl BudgetView {
         self.update_items(transactions, archived);
     }
 
+    pub fn rename_category(&mut self, old_name: &str, new_name: &str) {
+        fn rename_in_list(list: &mut [String], old: &str, new: &str) {
+            for item in list {
+                if item == old {
+                    *item = new.to_string();
+                }
+            }
+        }
+        rename_in_list(&mut self.category_order, old_name, new_name);
+        rename_in_list(&mut self.hidden_categories, old_name, new_name);
+        rename_in_list(&mut self.ignored_categories, old_name, new_name);
+        for target in &mut self.targets {
+            if target.category_name == old_name {
+                target.category_name = new_name.to_string();
+                target.id = format!("target-{}", new_name);
+            }
+        }
+        for (_, month_budgets) in &mut self.all_budgets {
+            if let Some(amount) = month_budgets.remove(old_name) {
+                month_budgets.insert(new_name.to_string(), amount);
+            }
+        }
+    }
+
     pub fn selected_category(&self) -> Option<&str> {
         self.table_state.selected()
             .and_then(|i| self.items.get(i))
@@ -3458,5 +3482,58 @@ mod tests {
         let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::ToAssign);
         let food_assignment = assignments.iter().find(|(cat, _)| cat == "Food");
         assert!(food_assignment.is_none(), "Categories with zero to_assign should be excluded");
+    }
+
+    #[test]
+    fn test_rename_category_updates_category_order() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let category_order = vec!["Food".to_string(), "Transport".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        budget.rename_category("Food", "Groceries");
+
+        assert!(budget.category_order.contains(&"Groceries".to_string()));
+        assert!(!budget.category_order.contains(&"Food".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_hidden_categories() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let hidden = vec!["Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), hidden, vec![], vec![], vec![], vec![], None);
+
+        budget.rename_category("Food", "Groceries");
+
+        assert!(budget.hidden_categories.contains(&"Groceries".to_string()));
+        assert!(!budget.hidden_categories.contains(&"Food".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_ignored_categories() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let ignored = vec!["Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], ignored, vec![], vec![], vec![], None);
+
+        budget.rename_category("Food", "Groceries");
+
+        assert!(budget.ignored_categories.contains(&"Groceries".to_string()));
+        assert!(!budget.ignored_categories.contains(&"Food".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_budgets() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut all_budgets = HashMap::new();
+        let mut month_budgets = HashMap::new();
+        month_budgets.insert("Food".to_string(), dec!(500));
+        all_budgets.insert("2025-01".to_string(), month_budgets);
+        let mut budget = BudgetView::new(&transactions, &[], vec![], all_budgets, vec![], vec![], vec![], vec![], vec![], None);
+
+        budget.rename_category("Food", "Groceries");
+
+        let jan_budgets = budget.all_budgets.get("2025-01").unwrap();
+        assert!(jan_budgets.contains_key("Groceries"));
+        assert!(!jan_budgets.contains_key("Food"));
+        assert_eq!(jan_budgets.get("Groceries"), Some(&dec!(500)));
     }
 }

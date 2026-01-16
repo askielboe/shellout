@@ -74,7 +74,9 @@ impl HelpModal {
         add_key(&mut lines, "Home/End", "Go to first/last transaction");
         add_key(&mut lines, "z", "Center view on selection");
         add_key(&mut lines, "/", "Search transactions");
+        add_key(&mut lines, "s", "Find similar transactions");
         add_key(&mut lines, "c", "Change category");
+        add_key(&mut lines, "r", "Rename payee");
         add_key(&mut lines, "Space", "Toggle cleared status (✓)");
         add_key(&mut lines, "m", "Toggle next month (→)");
         add_key(&mut lines, "H", "Hide/show cleared transactions");
@@ -89,10 +91,12 @@ impl HelpModal {
         add_key(&mut lines, "z", "Center view on selection");
         add_key(&mut lines, "/", "Search categories");
         add_key(&mut lines, "b", "Set monthly budget");
+        add_key(&mut lines, "B", "Bulk budget assignment");
         add_key(&mut lines, "t", "Set savings target");
         add_key(&mut lines, "n", "Add new category");
         add_key(&mut lines, "N", "Add new header");
-        add_key(&mut lines, "x", "Delete selected header");
+        add_key(&mut lines, "r", "Rename category");
+        add_key(&mut lines, "x", "Delete selected header/category");
         add_key(&mut lines, "H", "Toggle category hidden");
         add_key(&mut lines, "I", "Toggle category ignored");
         add_key(&mut lines, "Enter", "Fold/unfold header or show details");

@@ -48,9 +48,10 @@ impl App {
             ModalResult::Action(Action::ApplyCategory(ref name)) if matches!(self.active_modal, ActiveModal::TextEditor(_)) => {
                 if let ActiveModal::TextEditor(ref editor) = self.active_modal {
                     if let Some(ref mut budget) = self.budget_view {
-                        match editor.kind {
+                        match &editor.kind {
                             TextEditorKind::Header => budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names),
                             TextEditorKind::Category => budget.add_category(name.clone(), &self.all_transactions, &self.archived_account_names),
+                            TextEditorKind::RenameCategory(_) | TextEditorKind::RenamePayee(_) => {}
                         }
                         self.category_order = budget.category_order.clone();
                         if let Err(e) = self.save_category_order() {
@@ -173,6 +174,13 @@ impl App {
             KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
             KeyCode::Char('H') => Action::ToggleHideCleared,
             KeyCode::Char('s') => Action::OpenSimilarTransactions,
+            KeyCode::Char('r') => {
+                if let Some(t) = self.selected_transaction() {
+                    Action::OpenRenamePayee(t.description.clone())
+                } else {
+                    Action::Noop
+                }
+            }
             _ => Action::Noop,
         }
     }
@@ -212,6 +220,17 @@ impl App {
             KeyCode::Char('I') => Action::ToggleIgnored,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Char('/') => Action::OpenCategorySearch,
+            KeyCode::Char('r') => {
+                if let Some(ref budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category() {
+                        Action::OpenRenameCategory(category.to_string())
+                    } else {
+                        Action::Noop
+                    }
+                } else {
+                    Action::Noop
+                }
+            }
             KeyCode::Enter => {
                 if let Some(ref budget) = self.budget_view {
                     if budget.selected_header().is_some() {

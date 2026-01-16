@@ -108,4 +108,9 @@ pub enum Action {
     StartReconciliation(String),
 
     SaveBudgetStartDate(Option<String>),
+
+    OpenRenameCategory(String),
+    RenameCategory(String, String),
+    OpenRenamePayee(String),
+    RenamePayee(String, String),
 }

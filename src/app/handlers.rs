@@ -6,11 +6,11 @@ use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
-    load_scheduled_transactions, reassign_category, reconcile_account, save_account_order, save_budget,
-    save_budget_start_date, save_category_target, save_schedule_match, save_scheduled_transaction,
-    set_transaction_cleared, set_transaction_next_month, set_transactions_cleared_bulk,
-    set_transactions_next_month_bulk, unarchive_account, unassign_category, update_schedule_next_date,
-    update_user_category, update_user_category_bulk,
+    load_scheduled_transactions, reassign_category, reconcile_account, rename_category, rename_payee,
+    save_account_order, save_budget, save_budget_start_date, save_category_target, save_schedule_match,
+    save_scheduled_transaction, set_transaction_cleared, set_transaction_next_month,
+    set_transactions_cleared_bulk, set_transactions_next_month_bulk, unarchive_account, unassign_category,
+    update_schedule_next_date, update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
@@ -79,6 +79,11 @@ impl App {
 
             Action::SaveBudgetStartDate(date) => {
                 self.handle_save_budget_start_date(date)?;
+            }
+
+            Action::OpenRenameCategory(_) | Action::RenameCategory(_, _)
+            | Action::OpenRenamePayee(_) | Action::RenamePayee(_, _) => {
+                self.handle_rename_action(action)?;
             }
 
             Action::Undo => {
@@ -1047,6 +1052,51 @@ impl App {
         self.budget_start_date = date.clone();
         if let Some(ref mut settings) = self.settings_view {
             settings.budget_start_date = date;
+        }
+        Ok(())
+    }
+
+    fn handle_rename_action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::OpenRenameCategory(old_name) => {
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                    TextEditorKind::RenameCategory(old_name),
+                ));
+            }
+            Action::RenameCategory(old_name, new_name) => {
+                let affected_ids = self.with_db(|conn| rename_category(conn, &old_name, &new_name))?;
+                for id in &affected_ids {
+                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+                        tx.user_category = Some(new_name.clone());
+                    }
+                }
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.rename_category(&old_name, &new_name);
+                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+                    self.category_order = budget.category_order.clone();
+                }
+                if let Some(ref mut schedule_view) = self.schedule_view {
+                    for schedule in &mut schedule_view.schedules {
+                        if schedule.category == old_name {
+                            schedule.category = new_name.clone();
+                        }
+                    }
+                }
+            }
+            Action::OpenRenamePayee(old_payee) => {
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                    TextEditorKind::RenamePayee(old_payee),
+                ));
+            }
+            Action::RenamePayee(old_payee, new_payee) => {
+                let affected_ids = self.with_db(|conn| rename_payee(conn, &old_payee, &new_payee))?;
+                for id in &affected_ids {
+                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+                        tx.description = new_payee.clone();
+                    }
+                }
+            }
+            _ => {}
         }
         Ok(())
     }

@@ -12,10 +12,12 @@ use crate::state::AppState;
 
 use super::{render_popup_frame, Modal, ModalResult};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum TextEditorKind {
     Header,
     Category,
+    RenameCategory(String),
+    RenamePayee(String),
 }
 
 pub struct TextEditorModal {
@@ -25,23 +27,32 @@ pub struct TextEditorModal {
 
 impl TextEditorModal {
     pub fn new(kind: TextEditorKind) -> Self {
-        Self {
-            input: TextInput::new(),
-            kind,
+        let mut input = TextInput::new();
+        match &kind {
+            TextEditorKind::RenameCategory(old) | TextEditorKind::RenamePayee(old) => {
+                input.text = old.clone();
+                input.cursor_pos = old.chars().count();
+            }
+            _ => {}
         }
+        Self { input, kind }
     }
 
     fn title(&self) -> &'static str {
         match self.kind {
             TextEditorKind::Header => " New Header ",
             TextEditorKind::Category => " New Category ",
+            TextEditorKind::RenameCategory(_) => " Rename Category ",
+            TextEditorKind::RenamePayee(_) => " Rename Payee ",
         }
     }
 
     fn cursor_offset(&self) -> u16 {
         match self.kind {
             TextEditorKind::Header => 2,
-            TextEditorKind::Category => 0,
+            TextEditorKind::Category
+            | TextEditorKind::RenameCategory(_)
+            | TextEditorKind::RenamePayee(_) => 0,
         }
     }
 }
@@ -54,7 +65,24 @@ impl Modal for TextEditorModal {
                 if self.input.text.is_empty() {
                     ModalResult::Close
                 } else {
-                    ModalResult::Action(Action::ApplyCategory(self.input.text.clone()))
+                    let action = match &self.kind {
+                        TextEditorKind::Header | TextEditorKind::Category => {
+                            Action::ApplyCategory(self.input.text.clone())
+                        }
+                        TextEditorKind::RenameCategory(old) => {
+                            if self.input.text == *old {
+                                return ModalResult::Close;
+                            }
+                            Action::RenameCategory(old.clone(), self.input.text.clone())
+                        }
+                        TextEditorKind::RenamePayee(old) => {
+                            if self.input.text == *old {
+                                return ModalResult::Close;
+                            }
+                            Action::RenamePayee(old.clone(), self.input.text.clone())
+                        }
+                    };
+                    ModalResult::Action(action)
                 }
             }
             _ => {
@@ -65,14 +93,16 @@ impl Modal for TextEditorModal {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let inner = render_popup_frame(frame, area, 40, 5, self.title(), Color::Cyan);
+        let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
 
-        let (text, style) = match self.kind {
+        let (text, style) = match &self.kind {
             TextEditorKind::Header => (
                 format!("= {} =", self.input.text),
                 Style::new().bold().fg(Color::Yellow),
             ),
-            TextEditorKind::Category => (
+            TextEditorKind::Category
+            | TextEditorKind::RenameCategory(_)
+            | TextEditorKind::RenamePayee(_) => (
                 self.input.text.clone(),
                 Style::new().fg(Color::White),
             ),
@@ -90,6 +120,8 @@ impl Modal for TextEditorModal {
         match self.kind {
             TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
             TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",
+            TextEditorKind::RenameCategory(_) => " Edit category name | Enter: rename | Esc: cancel",
+            TextEditorKind::RenamePayee(_) => " Edit payee name | Enter: rename | Esc: cancel",
         }
     }
 }
@@ -167,5 +199,61 @@ mod tests {
         assert_eq!(modal.title(), " New Category ");
         assert_eq!(modal.cursor_offset(), 0);
         assert_eq!(modal.help_text(), " Type category name | Enter: add | Esc: cancel");
+    }
+
+    #[test]
+    fn test_rename_category_initializes_with_old_name() {
+        let modal = TextEditorModal::new(TextEditorKind::RenameCategory("Food".to_string()));
+        assert_eq!(modal.input.text, "Food");
+        assert_eq!(modal.input.cursor_pos, 4);
+        assert_eq!(modal.title(), " Rename Category ");
+        assert_eq!(modal.help_text(), " Edit category name | Enter: rename | Esc: cancel");
+    }
+
+    #[test]
+    fn test_rename_payee_initializes_with_old_name() {
+        let modal = TextEditorModal::new(TextEditorKind::RenamePayee("NETTO".to_string()));
+        assert_eq!(modal.input.text, "NETTO");
+        assert_eq!(modal.input.cursor_pos, 5);
+        assert_eq!(modal.title(), " Rename Payee ");
+        assert_eq!(modal.help_text(), " Edit payee name | Enter: rename | Esc: cancel");
+    }
+
+    #[test]
+    fn test_rename_category_enter_returns_rename_action() {
+        let mut modal = TextEditorModal::new(TextEditorKind::RenameCategory("Food".to_string()));
+        modal.input.text = "Groceries".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::RenameCategory(old, new)) => {
+                assert_eq!(old, "Food");
+                assert_eq!(new, "Groceries");
+            }
+            _ => panic!("Expected RenameCategory action"),
+        }
+    }
+
+    #[test]
+    fn test_rename_payee_enter_returns_rename_action() {
+        let mut modal = TextEditorModal::new(TextEditorKind::RenamePayee("NETTO".to_string()));
+        modal.input.text = "Netto Store".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::RenamePayee(old, new)) => {
+                assert_eq!(old, "NETTO");
+                assert_eq!(new, "Netto Store");
+            }
+            _ => panic!("Expected RenamePayee action"),
+        }
+    }
+
+    #[test]
+    fn test_rename_unchanged_closes_without_action() {
+        let mut modal = TextEditorModal::new(TextEditorKind::RenameCategory("Food".to_string()));
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Close));
     }
 }
