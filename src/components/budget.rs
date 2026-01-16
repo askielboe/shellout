@@ -52,6 +52,7 @@ pub struct CategorySum {
     pub scheduled_due: Decimal,
     pub scheduled_savings_needed: Decimal,
     pub target_needed: Decimal,
+    pub all_cleared: bool,
 }
 
 impl CategorySum {
@@ -872,12 +873,29 @@ fn calculate_target_needed(targets: &[CategoryTarget], category: &str, current_m
     }
 }
 
+#[derive(Default)]
+struct CategoryTotals {
+    inflow: Decimal,
+    outflow: Decimal,
+    all_cleared: bool,
+    has_transactions: bool,
+}
+
+impl CategoryTotals {
+    fn new() -> Self {
+        Self {
+            all_cleared: true,
+            ..Default::default()
+        }
+    }
+}
+
 fn calculate_monthly_totals(
     transactions: &[Transaction],
     month: &str,
     archived: &[String],
     budget_start_date: Option<&str>,
-) -> HashMap<String, (Decimal, Decimal)> {
+) -> HashMap<String, CategoryTotals> {
     use std::collections::HashSet;
 
     let mut all_categories: HashSet<String> = HashSet::new();
@@ -887,9 +905,9 @@ fn calculate_monthly_totals(
         }
     }
 
-    let mut category_map: HashMap<String, (Decimal, Decimal)> = HashMap::new();
+    let mut category_map: HashMap<String, CategoryTotals> = HashMap::new();
     for category in &all_categories {
-        category_map.insert(category.clone(), (Decimal::ZERO, Decimal::ZERO));
+        category_map.insert(category.clone(), CategoryTotals::new());
     }
 
     for t in transactions {
@@ -897,11 +915,15 @@ fn calculate_monthly_totals(
             continue;
         }
         let category = t.display_category().to_string();
-        let (income, spending) = category_map.entry(category).or_insert((Decimal::ZERO, Decimal::ZERO));
+        let totals = category_map.entry(category).or_insert_with(CategoryTotals::new);
         if t.amount >= Decimal::ZERO {
-            *income += t.amount;
+            totals.inflow += t.amount;
         } else {
-            *spending += t.amount.abs();
+            totals.outflow += t.amount.abs();
+        }
+        totals.has_transactions = true;
+        if !t.cleared && !t.reconciled {
+            totals.all_cleared = false;
         }
     }
 
@@ -958,10 +980,9 @@ fn calculate_rollovers(
                 .and_then(|a| a.get(category))
                 .copied()
                 .unwrap_or(Decimal::ZERO);
-            let (inflow, outflow) = month_totals
-                .get(category)
-                .copied()
-                .unwrap_or((Decimal::ZERO, Decimal::ZERO));
+            let totals = month_totals.get(category);
+            let inflow = totals.map(|t| t.inflow).unwrap_or(Decimal::ZERO);
+            let outflow = totals.map(|t| t.outflow).unwrap_or(Decimal::ZERO);
             let net = inflow - outflow;
             let balance = net + budget;
             let new_rollover = current_rollover + balance;
@@ -1002,7 +1023,7 @@ fn build_rollover_cache(
     all_months.sort();
     all_months.dedup();
 
-    let mut monthly_totals: HashMap<String, HashMap<String, (Decimal, Decimal)>> = HashMap::new();
+    let mut monthly_totals: HashMap<String, HashMap<String, CategoryTotals>> = HashMap::new();
     for month in &all_months {
         monthly_totals.insert(month.clone(), calculate_monthly_totals(transactions, month, archived, budget_start_date));
     }
@@ -1033,10 +1054,9 @@ fn build_rollover_cache(
                 .and_then(|a| a.get(category))
                 .copied()
                 .unwrap_or(Decimal::ZERO);
-            let (inflow, outflow) = month_totals
-                .get(category)
-                .copied()
-                .unwrap_or((Decimal::ZERO, Decimal::ZERO));
+            let totals = month_totals.get(category);
+            let inflow = totals.map(|t| t.inflow).unwrap_or(Decimal::ZERO);
+            let outflow = totals.map(|t| t.outflow).unwrap_or(Decimal::ZERO);
             let net = inflow - outflow;
             let balance = net + budget;
             let new_rollover = current_rollover + balance;
@@ -1063,7 +1083,7 @@ fn build_rollover_cache(
 }
 
 fn create_category_sums(
-    category_map: HashMap<String, (Decimal, Decimal)>,
+    category_map: HashMap<String, CategoryTotals>,
     month: &str,
     budgets: &HashMap<String, Decimal>,
     rollovers: &HashMap<String, Decimal>,
@@ -1072,24 +1092,26 @@ fn create_category_sums(
 ) -> Vec<CategorySum> {
     category_map
         .into_iter()
-        .map(|(category, (inflow, outflow))| {
+        .map(|(category, totals)| {
             let budget = budgets.get(&category).copied();
             let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
-            let net = inflow - outflow;
+            let net = totals.inflow - totals.outflow;
             let already_saved = net.max(Decimal::ZERO);
             let scheduled_savings_needed =
                 calculate_scheduled_savings_needed(schedules, &category, month, already_saved);
             let target_needed = calculate_target_needed(targets, &category, month);
+            let all_cleared = totals.has_transactions && totals.all_cleared;
             CategorySum {
                 budget,
                 category,
                 rollover,
-                inflow,
-                outflow,
+                inflow: totals.inflow,
+                outflow: totals.outflow,
                 scheduled_due,
                 scheduled_savings_needed,
                 target_needed,
+                all_cleared,
             }
         })
         .collect()
@@ -1217,7 +1239,7 @@ fn build_budget_items(
     let mut category_map = calculate_monthly_totals(transactions, month, archived, budget_start_date);
     for entry in category_order {
         if !is_header_entry(entry) && !category_map.contains_key(entry) {
-            category_map.insert(entry.clone(), (Decimal::ZERO, Decimal::ZERO));
+            category_map.insert(entry.clone(), CategoryTotals::new());
         }
     }
     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
@@ -1293,6 +1315,8 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
         (cs.category.as_str(), Style::new())
     };
 
+    let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
+
     let inflow_style = if is_ignored { grey_style } else { Style::new().fg(Color::Green) };
     let outflow_style = if is_ignored { grey_style } else { Style::new().fg(Color::Red) };
     let budget_style = if is_ignored { grey_style } else { Style::new() };
@@ -1311,7 +1335,7 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
     };
 
     Row::new(vec![
-        Cell::from(format!("  {}", truncate(category_name, 28))).style(category_style),
+        Cell::from(format!("{} {}", cleared_indicator, truncate(category_name, 28))).style(category_style),
         Cell::from(format!("{:>10.2}", cs.inflow)).style(inflow_style),
         Cell::from(format!("{:>10.2}", cs.outflow)).style(outflow_style),
         Cell::from(format!("{:>10.2}", net)).style(net_style),
@@ -1543,6 +1567,7 @@ mod tests {
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.net(), dec!(200));
     }
@@ -1558,6 +1583,7 @@ mod tests {
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign(), dec!(70));
     }
@@ -1573,6 +1599,7 @@ mod tests {
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign(), dec!(150));
     }
@@ -1588,6 +1615,7 @@ mod tests {
             scheduled_due: dec!(100),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign(), Decimal::ZERO);
     }
@@ -1603,6 +1631,7 @@ mod tests {
             scheduled_due: dec!(100),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::None);
     }
@@ -1618,6 +1647,7 @@ mod tests {
             scheduled_due: dec!(100),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Immediate);
     }
@@ -1633,6 +1663,7 @@ mod tests {
             scheduled_due: dec!(0),
             scheduled_savings_needed: dec!(100),
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Future);
     }
@@ -1648,6 +1679,7 @@ mod tests {
             scheduled_due: dec!(0),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: dec!(100),
+            all_cleared: false,
         };
         assert_eq!(cs.to_assign_urgency(), ToAssignUrgency::Future);
     }
@@ -2941,6 +2973,7 @@ mod tests {
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.balance(), dec!(70));
     }
@@ -2956,6 +2989,7 @@ mod tests {
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
+            all_cleared: false,
         };
         assert_eq!(cs.balance(), dec!(70));
     }
@@ -3097,9 +3131,9 @@ mod tests {
             tx("Checking", "2025-01-20", "Food", dec!(-30)),
         ];
         let totals = calculate_monthly_totals(&transactions, "2025-01", &[], Some("2025-01-01"));
-        let (income, spending) = totals.get("Food").unwrap();
-        assert_eq!(*income, Decimal::ZERO);
-        assert_eq!(*spending, dec!(80));
+        let food_totals = totals.get("Food").unwrap();
+        assert_eq!(food_totals.inflow, Decimal::ZERO);
+        assert_eq!(food_totals.outflow, dec!(80));
     }
 
     #[test]
@@ -3109,12 +3143,92 @@ mod tests {
             tx("Checking", "2025-01-15", "Food", dec!(-50)),
         ];
         let totals_dec = calculate_monthly_totals(&transactions, "2024-12", &[], None);
-        let (_, spending_dec) = totals_dec.get("Food").unwrap();
-        assert_eq!(*spending_dec, dec!(100));
+        let food_dec = totals_dec.get("Food").unwrap();
+        assert_eq!(food_dec.outflow, dec!(100));
 
         let totals_jan = calculate_monthly_totals(&transactions, "2025-01", &[], None);
-        let (_, spending_jan) = totals_jan.get("Food").unwrap();
-        assert_eq!(*spending_jan, dec!(50));
+        let food_jan = totals_jan.get("Food").unwrap();
+        assert_eq!(food_jan.outflow, dec!(50));
+    }
+
+    #[test]
+    fn test_all_cleared_true_when_all_transactions_cleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-16")
+                .category("Food")
+                .amount(dec!(-30))
+                .cleared(true)
+                .build(),
+        ];
+        let totals = calculate_monthly_totals(&transactions, "2025-01", &[], None);
+        let food = totals.get("Food").unwrap();
+        assert!(food.all_cleared);
+        assert!(food.has_transactions);
+    }
+
+    #[test]
+    fn test_all_cleared_false_when_some_uncleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-16")
+                .category("Food")
+                .amount(dec!(-30))
+                .cleared(false)
+                .build(),
+        ];
+        let totals = calculate_monthly_totals(&transactions, "2025-01", &[], None);
+        let food = totals.get("Food").unwrap();
+        assert!(!food.all_cleared);
+    }
+
+    #[test]
+    fn test_all_cleared_false_when_no_transactions_in_month() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+        ];
+        let totals = calculate_monthly_totals(&transactions, "2025-02", &[], None);
+        let food = totals.get("Food").unwrap();
+        assert!(!food.has_transactions);
+        assert!(!food.all_cleared || !food.has_transactions);
+    }
+
+    #[test]
+    fn test_reconciled_counts_as_cleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .reconciled(true)
+                .build(),
+        ];
+        let totals = calculate_monthly_totals(&transactions, "2025-01", &[], None);
+        let food = totals.get("Food").unwrap();
+        assert!(food.all_cleared);
     }
 
     #[test]

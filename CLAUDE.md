@@ -153,6 +153,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Categories display columns in this order: Inflow, Outflow, Net, Rollover, Budget, Balance, To Assign
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
+- A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been cleared or reconciled
 
 ### Column Definitions
 
