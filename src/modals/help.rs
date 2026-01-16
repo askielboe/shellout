@@ -57,6 +57,8 @@ impl HelpModal {
         add_key(&mut lines, "?", "Show this help");
         add_key(&mut lines, "u", "Undo last change");
         add_key(&mut lines, "Ctrl+r", "Redo last undone change");
+        add_key(&mut lines, "Ctrl+o", "Jump back (navigation history)");
+        add_key(&mut lines, "Ctrl+i", "Jump forward (navigation history)");
 
         add_header(&mut lines, "Account Panel");
         add_key(&mut lines, "j/k", "Navigate up/down");

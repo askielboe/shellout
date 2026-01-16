@@ -12,8 +12,9 @@ use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
 use crate::utils::truncate;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum ScheduleSection {
+    #[default]
     Schedules,
     Suggestions,
 }
@@ -261,6 +262,37 @@ impl ScheduleView {
             self.section = ScheduleSection::Schedules;
             self.nav.end();
         }
+    }
+
+    pub fn selected_schedule_index(&self) -> Option<usize> {
+        self.nav.selected()
+    }
+
+    pub fn schedule_offset(&self) -> usize {
+        self.nav.table_state.offset()
+    }
+
+    pub fn selected_suggestion_index(&self) -> Option<usize> {
+        self.suggestions_nav.selected()
+    }
+
+    pub fn suggestion_offset(&self) -> usize {
+        self.suggestions_nav.table_state.offset()
+    }
+
+    pub fn restore_state(
+        &mut self,
+        section: ScheduleSection,
+        schedule_selected: Option<usize>,
+        schedule_offset: usize,
+        suggestions_selected: Option<usize>,
+        suggestions_offset: usize,
+    ) {
+        self.section = section;
+        self.nav.select(schedule_selected);
+        *self.nav.table_state.offset_mut() = schedule_offset;
+        self.suggestions_nav.select(suggestions_selected);
+        *self.suggestions_nav.table_state.offset_mut() = suggestions_offset;
     }
 }
 

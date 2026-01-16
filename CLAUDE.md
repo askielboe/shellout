@@ -23,6 +23,7 @@ src/
   recurring.rs  # Recurring transaction detection and pattern matching
   budget.rs     # BudgetView, category sums, month calculations
   settings.rs   # SettingsView, budget start date configuration
+  history.rs    # Navigation history (jumplist) for Ctrl+O/Ctrl+I
   app.rs        # TUI App, rendering, event handling, account panel
 ```
 
@@ -60,6 +61,8 @@ src/
 | `R` | Start reconciliation for current account |
 | `u` | Undo last change |
 | `Ctrl+r` | Redo last undone change |
+| `Ctrl+o` | Jump back (navigation history) |
+| `Ctrl+i` | Jump forward (navigation history) |
 | `q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |

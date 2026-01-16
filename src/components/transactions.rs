@@ -120,6 +120,14 @@ impl TransactionsView {
     pub fn select(&mut self, index: usize) {
         self.nav.select(Some(index));
     }
+
+    pub fn scroll_offset(&self) -> usize {
+        self.nav.table_state.offset()
+    }
+
+    pub fn set_scroll_offset(&mut self, offset: usize) {
+        *self.nav.table_state.offset_mut() = offset;
+    }
 }
 
 impl ListNavigable for TransactionsView {

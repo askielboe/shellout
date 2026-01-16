@@ -2,6 +2,7 @@ mod action;
 mod app;
 mod components;
 mod db;
+mod history;
 mod input;
 mod modals;
 mod models;

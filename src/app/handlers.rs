@@ -88,6 +88,14 @@ impl App {
             Action::Redo => {
                 self.execute_redo()?;
             }
+
+            Action::JumpBack => {
+                self.handle_jump_back();
+            }
+
+            Action::JumpForward => {
+                self.handle_jump_forward();
+            }
         }
         Ok(false)
     }
@@ -174,6 +182,20 @@ impl App {
     fn push_undo(&mut self, action: UndoAction) {
         self.redo_stack.clear();
         self.undo_stack.push(action);
+    }
+
+    fn handle_jump_back(&mut self) {
+        let current = self.capture_navigation_snapshot();
+        if let Some(snapshot) = self.navigation_history.back(current) {
+            self.restore_navigation_snapshot(&snapshot);
+        }
+    }
+
+    fn handle_jump_forward(&mut self) {
+        let current = self.capture_navigation_snapshot();
+        if let Some(snapshot) = self.navigation_history.forward(current) {
+            self.restore_navigation_snapshot(&snapshot);
+        }
     }
 
     pub(crate) fn handle_navigation_action(&mut self, action: Action) -> Result<()> {
@@ -984,6 +1006,7 @@ impl App {
                 self.transactions_view.select(idx);
             }
             Action::NavigateToTransaction(id) => {
+                self.push_navigation_state();
                 self.active_modal = ActiveModal::None;
                 if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
                     let account_name = t.account_name.clone();

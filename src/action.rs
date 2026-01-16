@@ -29,6 +29,8 @@ pub enum Action {
     Quit,
     Undo,
     Redo,
+    JumpBack,
+    JumpForward,
 
     NavigateLeft,
     NavigateRight,

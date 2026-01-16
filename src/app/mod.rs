@@ -13,6 +13,8 @@ use rusqlite::Connection;
 
 use crate::action::UndoAction;
 use crate::components::{AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView, ViewSelection};
+use crate::components::schedule::ScheduleSection;
+use crate::history::{NavigationHistory, NavigationSnapshot};
 use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
@@ -27,17 +29,19 @@ use crate::picker::AccountPicker;
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum ViewMode {
+    #[default]
     Transactions,
     Budget,
     Schedule,
     Settings,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Focus {
     Accounts,
+    #[default]
     Main,
     CategoryPanel,
 }
@@ -101,6 +105,7 @@ pub struct App {
     pub(crate) undo_stack: Vec<UndoAction>,
     pub(crate) redo_stack: Vec<UndoAction>,
     pub(crate) pending_nav_key: Option<char>,
+    pub(crate) navigation_history: NavigationHistory,
 }
 
 impl App {
@@ -155,6 +160,7 @@ impl App {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             pending_nav_key: None,
+            navigation_history: NavigationHistory::new(50),
         };
 
         s.detect_recurring_suggestions();
@@ -383,6 +389,100 @@ impl App {
     {
         let conn = Connection::open(&self.db_path)?;
         f(&conn)
+    }
+
+    pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
+        let (schedule_section, schedule_selected, schedule_offset, schedule_suggestions_selected, schedule_suggestions_offset) =
+            if let Some(ref sv) = self.schedule_view {
+                (
+                    sv.section,
+                    sv.selected_schedule_index(),
+                    sv.schedule_offset(),
+                    sv.selected_suggestion_index(),
+                    sv.suggestion_offset(),
+                )
+            } else {
+                (ScheduleSection::Schedules, None, 0, None, 0)
+            };
+
+        let (budget_month, budget_category_idx, budget_category_offset) =
+            if let Some(ref bv) = self.budget_view {
+                (
+                    Some(bv.selected_month().to_string()),
+                    bv.table_state.selected(),
+                    bv.table_state.offset(),
+                )
+            } else {
+                (None, None, 0)
+            };
+
+        NavigationSnapshot {
+            view_mode: self.view_mode,
+            focus: self.focus,
+            category_panel_open: self.category_panel_open,
+            selected_account: self.account_panel.selected_account().map(|s| s.to_string()),
+            transaction_selected: self.transactions_view.selected_index(),
+            transaction_offset: self.transactions_view.scroll_offset(),
+            budget_month,
+            budget_category_idx,
+            budget_category_offset,
+            budget_detail_selected: self.category_panel_view.selected_index(),
+            budget_detail_scroll: self.category_panel_view.scroll_offset(),
+            schedule_section,
+            schedule_selected,
+            schedule_offset,
+            schedule_suggestions_selected,
+            schedule_suggestions_offset,
+        }
+    }
+
+    pub(crate) fn restore_navigation_snapshot(&mut self, snapshot: &NavigationSnapshot) {
+        if let Some(ref account) = snapshot.selected_account {
+            self.account_panel.select_account_by_name(account);
+        } else {
+            self.account_panel.select_view(ViewSelection::AllAccounts);
+        }
+
+        self.update_filter();
+
+        self.view_mode = snapshot.view_mode;
+        self.focus = snapshot.focus;
+        self.category_panel_open = snapshot.category_panel_open;
+
+        if let Some(idx) = snapshot.transaction_selected {
+            self.transactions_view.select(idx);
+        }
+        self.transactions_view.set_scroll_offset(snapshot.transaction_offset);
+
+        if let Some(ref bv_month) = snapshot.budget_month {
+            if let Some(ref mut bv) = self.budget_view {
+                bv.go_to_month(bv_month, &self.all_transactions, &self.archived_account_names);
+                if let Some(idx) = snapshot.budget_category_idx {
+                    bv.table_state.select(Some(idx));
+                    *bv.table_state.offset_mut() = snapshot.budget_category_offset;
+                }
+            }
+        }
+
+        if let Some(idx) = snapshot.budget_detail_selected {
+            self.category_panel_view.select(idx);
+        }
+        self.category_panel_view.set_scroll_offset(snapshot.budget_detail_scroll);
+
+        if let Some(ref mut sv) = self.schedule_view {
+            sv.restore_state(
+                snapshot.schedule_section,
+                snapshot.schedule_selected,
+                snapshot.schedule_offset,
+                snapshot.schedule_suggestions_selected,
+                snapshot.schedule_suggestions_offset,
+            );
+        }
+    }
+
+    pub(crate) fn push_navigation_state(&mut self) {
+        let snapshot = self.capture_navigation_snapshot();
+        self.navigation_history.push(snapshot);
     }
 
     fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent, term_width: u16) {
@@ -640,6 +740,7 @@ mod tests {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             pending_nav_key: None,
+            navigation_history: NavigationHistory::new(50),
         }
     }
 

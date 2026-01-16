@@ -91,6 +91,8 @@ impl App {
             KeyCode::Char('?') => Action::OpenHelp,
             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
+            KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpBack,
+            KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpForward,
             _ => {
                 if self.focus == Focus::Accounts {
                     self.handle_account_panel_key(key)
