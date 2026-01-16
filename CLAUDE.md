@@ -43,8 +43,8 @@ src/
 | `j/k` | Navigate up/down (filters immediately in account panel) |
 | `J/K` | Move account up/down in list (persisted) |
 | `Ctrl+d/u` | Half-page down/up |
-| `g/G` | Home/End |
-| `z` | Center view on selected row |
+| `gg/G` | Home/End |
+| `zz` | Center view on selected row |
 | `/` or `-` | Search transactions (fuzzy search by payee/category/amount) |
 | `s` | Find similar transactions (by payee) |
 | `Ctrl+e` | Toggle account panel |
@@ -70,9 +70,10 @@ src/
 | `j/k` | Navigate up/down categories |
 | `J/K` | Move category/header up/down in list (persisted) |
 | `Ctrl+d/u` | Half-page down/up |
+| `gg/G` | Home/End |
 | `←/→` | Navigate left/right between months |
 | `.` | Go to current month |
-| `z` | Center view on selected row |
+| `zz` | Center view on selected row |
 | `/` | Search categories (fuzzy search) |
 | `b` | Set monthly budget for category |
 | `B` | Bulk budget assignment (assign last month, average, or to assign for all categories) |
@@ -101,7 +102,9 @@ src/
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down (between schedules and suggestions) |
-| `z` | Center view on selected row |
+| `Ctrl+d/u` | Half-page down/up |
+| `gg/G` | Home/End |
+| `zz` | Center view on selected row |
 | `n` | Add new scheduled transaction |
 | `e` | Edit selected schedule |
 | `x` | Delete selected schedule (with confirmation) |

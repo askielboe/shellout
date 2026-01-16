@@ -6,7 +6,7 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::navigation::TableNavigator;
+use crate::navigation::{ListNavigable, TableNavigator};
 use crate::state::AppState;
 use crate::utils::truncate;
 
@@ -117,35 +117,37 @@ impl TransactionsView {
         }
     }
 
-    pub fn navigate_down(&mut self) {
-        self.nav.next();
-    }
-
-    pub fn navigate_up(&mut self) {
-        self.nav.previous();
-    }
-
-    pub fn page_down(&mut self, page_size: usize) {
-        self.nav.page_down(page_size);
-    }
-
-    pub fn page_up(&mut self, page_size: usize) {
-        self.nav.page_up(page_size);
-    }
-
-    pub fn home(&mut self) {
-        self.nav.home();
-    }
-
-    pub fn end(&mut self) {
-        self.nav.end();
-    }
-
     pub fn select(&mut self, index: usize) {
         self.nav.select(Some(index));
     }
+}
 
-    pub fn center(&mut self) {
+impl ListNavigable for TransactionsView {
+    fn navigate_down(&mut self) {
+        self.nav.next();
+    }
+
+    fn navigate_up(&mut self) {
+        self.nav.previous();
+    }
+
+    fn page_down(&mut self, page_size: usize) {
+        self.nav.page_down(page_size);
+    }
+
+    fn page_up(&mut self, page_size: usize) {
+        self.nav.page_up(page_size);
+    }
+
+    fn home(&mut self) {
+        self.nav.home();
+    }
+
+    fn end(&mut self) {
+        self.nav.end();
+    }
+
+    fn center(&mut self) {
         self.nav.center(20);
     }
 }

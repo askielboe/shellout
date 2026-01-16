@@ -1,7 +1,108 @@
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::widgets::{ScrollbarState, TableState};
+
+use crate::action::Action;
 
 pub const SCROLLOFF: usize = 3;
 pub const DEFAULT_VIEWPORT: usize = 20;
+
+pub trait ListNavigable {
+    fn navigate_down(&mut self);
+    fn navigate_up(&mut self);
+    fn page_down(&mut self, page_size: usize);
+    fn page_up(&mut self, page_size: usize);
+    fn home(&mut self);
+    fn end(&mut self);
+    fn center(&mut self);
+}
+
+pub struct NavKeyResult {
+    pub action: Option<Action>,
+    pub pending: Option<char>,
+}
+
+impl NavKeyResult {
+    fn handled() -> Self {
+        Self { action: Some(Action::Noop), pending: None }
+    }
+
+    fn not_handled() -> Self {
+        Self { action: None, pending: None }
+    }
+
+    fn pending(c: char) -> Self {
+        Self { action: None, pending: Some(c) }
+    }
+}
+
+pub fn handle_list_navigation_key(
+    nav: &mut impl ListNavigable,
+    key: KeyEvent,
+    pending: Option<char>,
+) -> NavKeyResult {
+    if let Some(pending_char) = pending {
+        match (pending_char, key.code) {
+            ('g', KeyCode::Char('g')) => {
+                nav.home();
+                return NavKeyResult::handled();
+            }
+            ('z', KeyCode::Char('z')) => {
+                nav.center();
+                return NavKeyResult::handled();
+            }
+            _ => {
+                // Sequence failed - retry key without pending state
+                return handle_list_navigation_key(nav, key, None);
+            }
+        }
+    }
+
+    match key.code {
+        KeyCode::Char('j') | KeyCode::Down => {
+            nav.navigate_down();
+            NavKeyResult::handled()
+        }
+        KeyCode::Char('k') | KeyCode::Up => {
+            nav.navigate_up();
+            NavKeyResult::handled()
+        }
+        KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            nav.page_down(10);
+            NavKeyResult::handled()
+        }
+        KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            nav.page_up(10);
+            NavKeyResult::handled()
+        }
+        KeyCode::PageDown => {
+            nav.page_down(10);
+            NavKeyResult::handled()
+        }
+        KeyCode::PageUp => {
+            nav.page_up(10);
+            NavKeyResult::handled()
+        }
+        KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+            NavKeyResult::pending('g')
+        }
+        KeyCode::Home => {
+            nav.home();
+            NavKeyResult::handled()
+        }
+        KeyCode::Char('G') => {
+            nav.end();
+            NavKeyResult::handled()
+        }
+        KeyCode::End => {
+            nav.end();
+            NavKeyResult::handled()
+        }
+        KeyCode::Char('z') => {
+            NavKeyResult::pending('z')
+        }
+        _ => NavKeyResult::not_handled(),
+    }
+}
 
 pub fn adjust_table_offset(table_state: &mut TableState, new_selection: usize, viewport_height: usize) {
     let offset = table_state.offset();
@@ -302,5 +403,191 @@ mod tests {
         *nav.table_state.offset_mut() = 20;
         nav.previous();
         assert!(nav.table_state.offset() < 20 || nav.selected() == Some(24));
+    }
+
+    mod handle_list_navigation_key_tests {
+        use super::*;
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+        struct MockNavigable {
+            down_count: usize,
+            up_count: usize,
+            page_down_size: Option<usize>,
+            page_up_size: Option<usize>,
+            home_called: bool,
+            end_called: bool,
+            center_called: bool,
+        }
+
+        impl MockNavigable {
+            fn new() -> Self {
+                Self {
+                    down_count: 0,
+                    up_count: 0,
+                    page_down_size: None,
+                    page_up_size: None,
+                    home_called: false,
+                    end_called: false,
+                    center_called: false,
+                }
+            }
+        }
+
+        impl ListNavigable for MockNavigable {
+            fn navigate_down(&mut self) { self.down_count += 1; }
+            fn navigate_up(&mut self) { self.up_count += 1; }
+            fn page_down(&mut self, size: usize) { self.page_down_size = Some(size); }
+            fn page_up(&mut self, size: usize) { self.page_up_size = Some(size); }
+            fn home(&mut self) { self.home_called = true; }
+            fn end(&mut self) { self.end_called = true; }
+            fn center(&mut self) { self.center_called = true; }
+        }
+
+        fn key(code: KeyCode) -> KeyEvent {
+            KeyEvent::new(code, KeyModifiers::NONE)
+        }
+
+        fn key_with_ctrl(code: KeyCode) -> KeyEvent {
+            KeyEvent::new(code, KeyModifiers::CONTROL)
+        }
+
+        fn key_with_shift(code: KeyCode) -> KeyEvent {
+            KeyEvent::new(code, KeyModifiers::SHIFT)
+        }
+
+        #[test]
+        fn test_j_navigates_down() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('j')), None);
+            assert!(result.action.is_some());
+            assert_eq!(nav.down_count, 1);
+        }
+
+        #[test]
+        fn test_k_navigates_up() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('k')), None);
+            assert!(result.action.is_some());
+            assert_eq!(nav.up_count, 1);
+        }
+
+        #[test]
+        fn test_ctrl_d_pages_down() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key_with_ctrl(KeyCode::Char('d')), None);
+            assert!(result.action.is_some());
+            assert_eq!(nav.page_down_size, Some(10));
+        }
+
+        #[test]
+        fn test_ctrl_u_pages_up() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key_with_ctrl(KeyCode::Char('u')), None);
+            assert!(result.action.is_some());
+            assert_eq!(nav.page_up_size, Some(10));
+        }
+
+        #[test]
+        fn test_gg_goes_home() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('g')), None);
+            assert!(result.action.is_none());
+            assert_eq!(result.pending, Some('g'));
+            assert!(!nav.home_called);
+
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('g')), Some('g'));
+            assert!(result.action.is_some());
+            assert!(result.pending.is_none());
+            assert!(nav.home_called);
+        }
+
+        #[test]
+        fn test_shift_g_goes_end() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key_with_shift(KeyCode::Char('G')), None);
+            assert!(result.action.is_some());
+            assert!(nav.end_called);
+        }
+
+        #[test]
+        fn test_zz_centers() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('z')), None);
+            assert!(result.action.is_none());
+            assert_eq!(result.pending, Some('z'));
+            assert!(!nav.center_called);
+
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('z')), Some('z'));
+            assert!(result.action.is_some());
+            assert!(result.pending.is_none());
+            assert!(nav.center_called);
+        }
+
+        #[test]
+        fn test_unhandled_key_returns_none() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('x')), None);
+            assert!(result.action.is_none());
+            assert!(result.pending.is_none());
+        }
+
+        #[test]
+        fn test_pending_cancelled_and_key_retried() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('g')), None);
+            assert_eq!(result.pending, Some('g'));
+
+            // 'j' after 'g' should cancel pending and process 'j' as navigation
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('j')), Some('g'));
+            assert!(result.action.is_some());
+            assert!(result.pending.is_none());
+            assert!(!nav.home_called);
+            assert_eq!(nav.down_count, 1);
+        }
+
+        #[test]
+        fn test_pending_cancelled_by_unhandled_key() {
+            let mut nav = MockNavigable::new();
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('g')), None);
+            assert_eq!(result.pending, Some('g'));
+
+            // 'x' after 'g' cancels pending but 'x' is not a navigation key
+            let result = handle_list_navigation_key(&mut nav, key(KeyCode::Char('x')), Some('g'));
+            assert!(result.action.is_none());
+            assert!(result.pending.is_none());
+            assert!(!nav.home_called);
+        }
+
+        #[test]
+        fn test_arrow_keys() {
+            let mut nav = MockNavigable::new();
+            handle_list_navigation_key(&mut nav, key(KeyCode::Down), None);
+            assert_eq!(nav.down_count, 1);
+
+            handle_list_navigation_key(&mut nav, key(KeyCode::Up), None);
+            assert_eq!(nav.up_count, 1);
+        }
+
+        #[test]
+        fn test_page_keys() {
+            let mut nav = MockNavigable::new();
+            handle_list_navigation_key(&mut nav, key(KeyCode::PageDown), None);
+            assert_eq!(nav.page_down_size, Some(10));
+
+            let mut nav = MockNavigable::new();
+            handle_list_navigation_key(&mut nav, key(KeyCode::PageUp), None);
+            assert_eq!(nav.page_up_size, Some(10));
+        }
+
+        #[test]
+        fn test_home_end_keys() {
+            let mut nav = MockNavigable::new();
+            handle_list_navigation_key(&mut nav, key(KeyCode::Home), None);
+            assert!(nav.home_called);
+
+            let mut nav = MockNavigable::new();
+            handle_list_navigation_key(&mut nav, key(KeyCode::End), None);
+            assert!(nav.end_called);
+        }
     }
 }

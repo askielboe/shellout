@@ -12,7 +12,7 @@ use rust_decimal::Decimal;
 
 use crate::action::BulkBudgetOption;
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
-use crate::navigation::{adjust_table_offset, DEFAULT_VIEWPORT};
+use crate::navigation::{adjust_table_offset, ListNavigable, DEFAULT_VIEWPORT};
 use crate::state::AppState;
 use crate::utils::truncate;
 
@@ -716,8 +716,55 @@ impl BudgetView {
         }
     }
 
+    pub fn home(&mut self) {
+        if !self.items.is_empty() {
+            self.table_state.select(Some(0));
+            self.scroll_state = self.scroll_state.position(0);
+            *self.table_state.offset_mut() = 0;
+        }
+    }
+
+    pub fn end(&mut self) {
+        if !self.items.is_empty() {
+            let last = self.items.len() - 1;
+            self.table_state.select(Some(last));
+            self.scroll_state = self.scroll_state.position(last);
+            *self.table_state.offset_mut() = self.items.len().saturating_sub(self.viewport_height);
+        }
+    }
+
     pub fn set_viewport_height(&mut self, height: usize) {
         self.viewport_height = height;
+    }
+}
+
+impl ListNavigable for BudgetView {
+    fn navigate_down(&mut self) {
+        self.next();
+    }
+
+    fn navigate_up(&mut self) {
+        self.previous();
+    }
+
+    fn page_down(&mut self, page_size: usize) {
+        self.page_down(page_size);
+    }
+
+    fn page_up(&mut self, page_size: usize) {
+        self.page_up(page_size);
+    }
+
+    fn home(&mut self) {
+        self.home();
+    }
+
+    fn end(&mut self) {
+        self.end();
+    }
+
+    fn center(&mut self) {
+        self.center();
     }
 }
 

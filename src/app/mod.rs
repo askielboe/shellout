@@ -100,6 +100,7 @@ pub struct App {
     drag_state: DragState,
     pub(crate) undo_stack: Vec<UndoAction>,
     pub(crate) redo_stack: Vec<UndoAction>,
+    pub(crate) pending_nav_key: Option<char>,
 }
 
 impl App {
@@ -153,6 +154,7 @@ impl App {
             drag_state: DragState::None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            pending_nav_key: None,
         };
 
         s.detect_recurring_suggestions();
@@ -365,14 +367,6 @@ impl App {
             .nth(selected)
     }
 
-    pub(crate) fn category_panel_navigate_down(&mut self) {
-        self.category_panel_view.navigate_down();
-    }
-
-    pub(crate) fn category_panel_navigate_up(&mut self) {
-        self.category_panel_view.navigate_up();
-    }
-
     pub(crate) fn reset_category_panel(&mut self) {
         let count = self.category_panel_transactions().len();
         self.category_panel_view.update_count(count);
@@ -579,6 +573,7 @@ mod tests {
     use crate::action::UndoAction;
     use crate::components::budget::BudgetView;
     use crate::models::Transaction;
+    use crate::navigation::ListNavigable;
     use rust_decimal_macros::dec;
     use std::collections::HashMap;
 
@@ -644,6 +639,7 @@ mod tests {
             drag_state: DragState::None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            pending_nav_key: None,
         }
     }
 
@@ -665,9 +661,9 @@ mod tests {
         app.reset_category_panel();
 
         assert_eq!(app.category_panel_view.selected_index(), Some(0));
-        app.category_panel_navigate_down();
+        app.category_panel_view.navigate_down();
         assert_eq!(app.category_panel_view.selected_index(), Some(1));
-        app.category_panel_navigate_down();
+        app.category_panel_view.navigate_down();
         assert_eq!(app.category_panel_view.selected_index(), Some(2.min(count - 1)));
     }
 
@@ -686,7 +682,7 @@ mod tests {
         let count = app.category_panel_transactions().len();
         app.reset_category_panel();
         app.category_panel_view.select(count.saturating_sub(1));
-        app.category_panel_navigate_down();
+        app.category_panel_view.navigate_down();
         assert_eq!(app.category_panel_view.selected_index(), Some(count.saturating_sub(1)));
     }
 
@@ -708,7 +704,7 @@ mod tests {
         app.reset_category_panel();
 
         app.category_panel_view.select(count - 1);
-        app.category_panel_navigate_up();
+        app.category_panel_view.navigate_up();
         assert_eq!(app.category_panel_view.selected_index(), Some(count - 2));
     }
 
@@ -726,7 +722,7 @@ mod tests {
         app.reset_category_panel();
 
         assert_eq!(app.category_panel_view.selected_index(), Some(0));
-        app.category_panel_navigate_up();
+        app.category_panel_view.navigate_up();
         assert_eq!(app.category_panel_view.selected_index(), Some(0));
     }
 
@@ -735,9 +731,9 @@ mod tests {
         let mut app = create_test_app_with_transactions(vec![]);
         app.reset_category_panel();
 
-        app.category_panel_navigate_down();
+        app.category_panel_view.navigate_down();
         assert_eq!(app.category_panel_view.selected_index(), None);
-        app.category_panel_navigate_up();
+        app.category_panel_view.navigate_up();
         assert_eq!(app.category_panel_view.selected_index(), None);
     }
 

@@ -10,6 +10,7 @@ use ratatui::{
 
 use crate::action::Action;
 use crate::modals::{Modal, ModalResult, TextEditorKind};
+use crate::navigation::handle_list_navigation_key;
 use crate::picker::AccountPicker;
 
 use super::{dummy_state, ActiveModal, App, Focus, ViewMode};
@@ -130,6 +131,12 @@ impl App {
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
         let is_visual = self.transactions_view.is_visual_mode();
 
+        let result = handle_list_navigation_key(&mut self.transactions_view, key, self.pending_nav_key);
+        self.pending_nav_key = result.pending;
+        if let Some(action) = result.action {
+            return action;
+        }
+
         match key.code {
             KeyCode::Char('v') => {
                 if is_visual {
@@ -137,50 +144,6 @@ impl App {
                 } else {
                     self.transactions_view.enter_visual_mode();
                 }
-                Action::Noop
-            }
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.transactions_view.navigate_down();
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.transactions_view.navigate_up();
-                Action::Noop
-            }
-            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.transactions_view.page_down(10);
-                Action::Noop
-            }
-            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.transactions_view.page_up(10);
-                Action::Noop
-            }
-            KeyCode::PageDown => {
-                self.transactions_view.page_down(10);
-                Action::Noop
-            }
-            KeyCode::PageUp => {
-                self.transactions_view.page_up(10);
-                Action::Noop
-            }
-            KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
-                self.transactions_view.home();
-                Action::Noop
-            }
-            KeyCode::Home => {
-                self.transactions_view.home();
-                Action::Noop
-            }
-            KeyCode::Char('G') => {
-                self.transactions_view.end();
-                Action::Noop
-            }
-            KeyCode::End => {
-                self.transactions_view.end();
-                Action::Noop
-            }
-            KeyCode::Char('z') => {
-                self.transactions_view.center();
                 Action::Noop
             }
             KeyCode::Char('c') => {
@@ -213,41 +176,16 @@ impl App {
     }
 
     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+        if let Some(ref mut budget) = self.budget_view {
+            let result = handle_list_navigation_key(budget, key, self.pending_nav_key);
+            self.pending_nav_key = result.pending;
+            if result.action.is_some() {
+                self.reset_category_panel();
+                return Action::Noop;
+            }
+        }
+
         match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.next();
-                }
-                self.reset_category_panel();
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.previous();
-                }
-                self.reset_category_panel();
-                Action::Noop
-            }
-            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.page_down(10);
-                }
-                self.reset_category_panel();
-                Action::Noop
-            }
-            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.page_up(10);
-                }
-                self.reset_category_panel();
-                Action::Noop
-            }
-            KeyCode::Char('z') => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.center();
-                }
-                Action::Noop
-            }
             KeyCode::Char('J') => Action::MoveDown,
             KeyCode::Char('K') => Action::MoveUp,
             KeyCode::Char('n') => Action::OpenCategoryEditor,
@@ -288,51 +226,13 @@ impl App {
     }
 
     fn handle_category_panel_key(&mut self, key: event::KeyEvent) -> Action {
+        let result = handle_list_navigation_key(&mut self.category_panel_view, key, self.pending_nav_key);
+        self.pending_nav_key = result.pending;
+        if let Some(action) = result.action {
+            return action;
+        }
+
         match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.category_panel_navigate_down();
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.category_panel_navigate_up();
-                Action::Noop
-            }
-            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.category_panel_view.page_down(10);
-                Action::Noop
-            }
-            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.category_panel_view.page_up(10);
-                Action::Noop
-            }
-            KeyCode::PageDown => {
-                self.category_panel_view.page_down(10);
-                Action::Noop
-            }
-            KeyCode::PageUp => {
-                self.category_panel_view.page_up(10);
-                Action::Noop
-            }
-            KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
-                self.category_panel_view.home();
-                Action::Noop
-            }
-            KeyCode::Home => {
-                self.category_panel_view.home();
-                Action::Noop
-            }
-            KeyCode::Char('G') => {
-                self.category_panel_view.end();
-                Action::Noop
-            }
-            KeyCode::End => {
-                self.category_panel_view.end();
-                Action::Noop
-            }
-            KeyCode::Char('z') => {
-                self.category_panel_view.center();
-                Action::Noop
-            }
             KeyCode::Char(' ') => Action::ToggleCleared,
             KeyCode::Char('m') => Action::ToggleNextMonth,
             KeyCode::Char('c') => Action::OpenCategoryPicker,
@@ -350,25 +250,15 @@ impl App {
     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
         use crate::components::schedule::ScheduleSection;
 
+        if let Some(ref mut schedule) = self.schedule_view {
+            let result = handle_list_navigation_key(schedule, key, self.pending_nav_key);
+            self.pending_nav_key = result.pending;
+            if let Some(action) = result.action {
+                return action;
+            }
+        }
+
         match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                if let Some(ref mut schedule) = self.schedule_view {
-                    schedule.next();
-                }
-                Action::Noop
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                if let Some(ref mut schedule) = self.schedule_view {
-                    schedule.previous();
-                }
-                Action::Noop
-            }
-            KeyCode::Char('z') => {
-                if let Some(ref mut schedule) = self.schedule_view {
-                    schedule.center();
-                }
-                Action::Noop
-            }
             KeyCode::Char('n') => Action::OpenScheduleEditor,
             KeyCode::Char('e') => Action::EditSchedule,
             KeyCode::Char('x') => Action::ConfirmDeleteSchedule,

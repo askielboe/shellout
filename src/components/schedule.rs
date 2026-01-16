@@ -7,7 +7,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 
 use crate::models::ScheduledTransaction;
-use crate::navigation::TableNavigator;
+use crate::navigation::{ListNavigable, TableNavigator};
 use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
 use crate::utils::truncate;
@@ -215,6 +215,82 @@ impl ScheduleView {
             ScheduleSection::Schedules => self.nav.center(20),
             ScheduleSection::Suggestions => self.suggestions_nav.center(20),
         }
+    }
+
+    pub fn page_down(&mut self, page_size: usize) {
+        match self.section {
+            ScheduleSection::Schedules => {
+                self.nav.page_down(page_size);
+                if let Some(selected) = self.nav.selected() {
+                    if selected >= self.schedules.len().saturating_sub(1) && self.total_suggestion_rows() > 0 {
+                        self.section = ScheduleSection::Suggestions;
+                        self.suggestions_nav.select(Some(0));
+                    }
+                }
+            }
+            ScheduleSection::Suggestions => self.suggestions_nav.page_down(page_size),
+        }
+    }
+
+    pub fn page_up(&mut self, page_size: usize) {
+        match self.section {
+            ScheduleSection::Schedules => self.nav.page_up(page_size),
+            ScheduleSection::Suggestions => {
+                if let Some(selected) = self.suggestions_nav.selected() {
+                    if selected < page_size && !self.schedules.is_empty() {
+                        self.section = ScheduleSection::Schedules;
+                        self.nav.select(Some(self.schedules.len().saturating_sub(1)));
+                        return;
+                    }
+                }
+                self.suggestions_nav.page_up(page_size);
+            }
+        }
+    }
+
+    pub fn home(&mut self) {
+        self.section = ScheduleSection::Schedules;
+        self.nav.home();
+    }
+
+    pub fn end(&mut self) {
+        if self.total_suggestion_rows() > 0 {
+            self.section = ScheduleSection::Suggestions;
+            self.suggestions_nav.end();
+        } else {
+            self.section = ScheduleSection::Schedules;
+            self.nav.end();
+        }
+    }
+}
+
+impl ListNavigable for ScheduleView {
+    fn navigate_down(&mut self) {
+        self.next();
+    }
+
+    fn navigate_up(&mut self) {
+        self.previous();
+    }
+
+    fn page_down(&mut self, page_size: usize) {
+        self.page_down(page_size);
+    }
+
+    fn page_up(&mut self, page_size: usize) {
+        self.page_up(page_size);
+    }
+
+    fn home(&mut self) {
+        self.home();
+    }
+
+    fn end(&mut self) {
+        self.end();
+    }
+
+    fn center(&mut self) {
+        self.center();
     }
 }
 
