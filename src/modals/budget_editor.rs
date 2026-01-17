@@ -14,6 +14,7 @@ use crate::utils::{display_width, truncate};
 use super::{render_popup_frame, Modal, ModalResult};
 
 pub enum BudgetOption {
+    Clear,
     Needed(Decimal),
     Net(Decimal),
     LastMonth(Decimal),
@@ -26,6 +27,7 @@ pub enum BudgetOption {
 impl BudgetOption {
     fn label(&self) -> &'static str {
         match self {
+            BudgetOption::Clear => "Clear",
             BudgetOption::Needed(_) => "Needed",
             BudgetOption::Net(_) => "Net",
             BudgetOption::LastMonth(_) => "Last month",
@@ -38,6 +40,7 @@ impl BudgetOption {
 
     fn value(&self) -> Option<Decimal> {
         match self {
+            BudgetOption::Clear => Some(Decimal::ZERO),
             BudgetOption::Needed(v) => Some(*v),
             BudgetOption::Net(v) => Some(*v),
             BudgetOption::LastMonth(v) => Some(*v),
@@ -67,6 +70,7 @@ impl BudgetEditorModal {
         avg_12: Decimal,
     ) -> Self {
         let mut options = Vec::new();
+        options.push(BudgetOption::Clear);
         if let Some(n) = needed {
             if n > Decimal::ZERO {
                 options.push(BudgetOption::Needed(n));
@@ -127,7 +131,9 @@ impl Modal for BudgetEditorModal {
                 ModalResult::Continue
             }
             KeyCode::Enter => {
-                if let Some(amount) = self.selected_value() {
+                if matches!(self.options[self.selected], BudgetOption::Clear) {
+                    ModalResult::Action(Action::ClearBudget(self.category.clone()))
+                } else if let Some(amount) = self.selected_value() {
                     ModalResult::Action(Action::SetBudget(self.category.clone(), amount))
                 } else {
                     ModalResult::Continue
@@ -161,6 +167,9 @@ impl Modal for BudgetEditorModal {
             let prefix = if is_selected { "▶ " } else { "  " };
 
             let line = match opt {
+                BudgetOption::Clear => {
+                    format!("{}{}", prefix, opt.label())
+                }
                 BudgetOption::Manual => {
                     let input_display = if self.manual_input.is_empty() {
                         "".to_string()
@@ -210,35 +219,38 @@ mod tests {
     fn test_new_with_averages() {
         let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
         assert_eq!(modal.category, "Food");
-        assert_eq!(modal.options.len(), 4);
+        assert_eq!(modal.options.len(), 5);
         assert_eq!(modal.selected, 0);
+        assert!(matches!(modal.options[0], BudgetOption::Clear));
     }
 
     #[test]
     fn test_new_with_last_month() {
         let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
-        assert_eq!(modal.options.len(), 5);
+        assert_eq!(modal.options.len(), 6);
     }
 
     #[test]
     fn test_new_with_needed() {
         let modal = BudgetEditorModal::new("Food".into(), Some(dec!(50)), Decimal::ZERO, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
-        assert_eq!(modal.options.len(), 6);
-        assert!(matches!(modal.options[0], BudgetOption::Needed(_)));
+        assert_eq!(modal.options.len(), 7);
+        assert!(matches!(modal.options[0], BudgetOption::Clear));
+        assert!(matches!(modal.options[1], BudgetOption::Needed(_)));
     }
 
     #[test]
     fn test_new_with_zero_needed_excluded() {
         let modal = BudgetEditorModal::new("Food".into(), Some(dec!(0)), Decimal::ZERO, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
-        assert_eq!(modal.options.len(), 5);
+        assert_eq!(modal.options.len(), 6);
     }
 
     #[test]
     fn test_new_with_net() {
         let modal = BudgetEditorModal::new("Food".into(), None, dec!(-100), None, dec!(150), dec!(120), dec!(100));
-        assert_eq!(modal.options.len(), 5);
-        assert!(matches!(modal.options[0], BudgetOption::Net(_)));
-        if let BudgetOption::Net(v) = modal.options[0] {
+        assert_eq!(modal.options.len(), 6);
+        assert!(matches!(modal.options[0], BudgetOption::Clear));
+        assert!(matches!(modal.options[1], BudgetOption::Net(_)));
+        if let BudgetOption::Net(v) = modal.options[1] {
             assert_eq!(v, dec!(100));
         }
     }
@@ -246,14 +258,29 @@ mod tests {
     #[test]
     fn test_new_with_zero_net_excluded() {
         let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
-        assert_eq!(modal.options.len(), 4);
+        assert_eq!(modal.options.len(), 5);
         assert!(!modal.options.iter().any(|o| matches!(o, BudgetOption::Net(_))));
+    }
+
+    #[test]
+    fn test_enter_applies_clear_option() {
+        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        assert!(matches!(modal.options[0], BudgetOption::Clear));
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::ClearBudget(cat)) => {
+                assert_eq!(cat, "Food");
+            }
+            _ => panic!("Expected ClearBudget action"),
+        }
     }
 
     #[test]
     fn test_enter_applies_net_option() {
         let mut modal = BudgetEditorModal::new("Food".into(), None, dec!(-75), None, dec!(150), dec!(120), dec!(100));
-        assert!(matches!(modal.options[0], BudgetOption::Net(_)));
+        modal.selected = 1;
+        assert!(matches!(modal.options[1], BudgetOption::Net(_)));
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
@@ -311,7 +338,7 @@ mod tests {
     #[test]
     fn test_enter_applies_selected_average() {
         let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
-        modal.selected = 1;
+        modal.selected = 2;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
@@ -381,9 +408,9 @@ mod tests {
     }
 
     #[test]
-    fn test_selected_value_returns_average() {
+    fn test_selected_value_returns_clear() {
         let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
-        assert_eq!(modal.selected_value(), Some(dec!(150)));
+        assert_eq!(modal.selected_value(), Some(Decimal::ZERO));
     }
 
     #[test]

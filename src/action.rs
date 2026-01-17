@@ -103,6 +103,7 @@ pub enum Action {
     ApplyCategory(String),
     ApplyCategoryBulk(String),
     SetBudget(String, rust_decimal::Decimal),
+    ClearBudget(String),
     SetTarget(String, rust_decimal::Decimal, String),
     DeleteTarget(String),
     SaveSchedule,

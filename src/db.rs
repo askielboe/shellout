@@ -490,6 +490,14 @@ pub fn save_budget(conn: &Connection, category: &str, month: &str, amount: Decim
     Ok(())
 }
 
+pub fn delete_budget(conn: &Connection, category: &str, month: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
+        params![category, month],
+    )?;
+    Ok(())
+}
+
 pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
     let mut stmt = conn.prepare("SELECT category_name FROM hidden_categories")?;
     let hidden = stmt.query_map([], |row| row.get(0))?

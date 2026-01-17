@@ -736,6 +736,21 @@ impl BudgetView {
         }
     }
 
+    pub fn clear_budget(&mut self, category: &str) {
+        let month = self.selected_month().to_string();
+        if let Some(budgets) = self.all_budgets.get_mut(&month) {
+            budgets.remove(category);
+        }
+        for item in &mut self.items {
+            if let BudgetItem::Category(cs) = item {
+                if cs.category == category {
+                    cs.budget = None;
+                    break;
+                }
+            }
+        }
+    }
+
     pub fn update_budgets(&mut self, all_budgets: HashMap<String, HashMap<String, Decimal>>, transactions: &[Transaction], archived: &[String]) {
         self.all_budgets = all_budgets;
         self.rollover_cache = build_rollover_cache(transactions, archived, &self.all_budgets, self.budget_start_date.as_deref(), &self.rollover_disabled_categories);

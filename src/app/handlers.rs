@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use crate::action::{Action, UndoAction};
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
-    archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
+    archive_account, delete_budget, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
     load_scheduled_transactions, reassign_category, reconcile_account, rename_category, rename_payee,
     rename_schedule_payee, save_account_order, save_budget, save_budget_start_date, save_category_target,
@@ -54,7 +54,7 @@ impl App {
             | Action::OpenCategoryPickerForReassign(_) | Action::DeleteCategoryReassign(_, _)
             | Action::DeleteCategoryUnassign(_) | Action::OpenBudgetEditor | Action::OpenBulkBudgetPicker
             | Action::ApplyBulkBudget(_)
-            | Action::SetBudget(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
+            | Action::SetBudget(_, _) | Action::ClearBudget(_) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
             | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored | Action::ToggleRollover
             | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
@@ -810,6 +810,13 @@ impl App {
                     let month = budget.selected_month().to_string();
                     budget.set_budget(&category, amount);
                     self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
+                }
+            }
+            Action::ClearBudget(category) => {
+                if let Some(ref mut budget) = self.budget_view {
+                    let month = budget.selected_month().to_string();
+                    budget.clear_budget(&category);
+                    self.with_db(|conn| delete_budget(conn, &category, &month))?;
                 }
             }
             Action::OpenBulkBudgetPicker => {
