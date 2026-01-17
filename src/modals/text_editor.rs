@@ -16,6 +16,7 @@ use super::{render_popup_frame, Modal, ModalResult};
 pub enum TextEditorKind {
     Header,
     Category,
+    RenameHeader(String),
     RenameCategory(String),
     RenamePayee(String),
     RenameSchedulePayee(String),
@@ -30,7 +31,8 @@ impl TextEditorModal {
     pub fn new(kind: TextEditorKind) -> Self {
         let mut input = TextInput::new();
         match &kind {
-            TextEditorKind::RenameCategory(old)
+            TextEditorKind::RenameHeader(old)
+            | TextEditorKind::RenameCategory(old)
             | TextEditorKind::RenamePayee(old)
             | TextEditorKind::RenameSchedulePayee(old) => {
                 input.text = old.clone();
@@ -45,6 +47,7 @@ impl TextEditorModal {
         match self.kind {
             TextEditorKind::Header => " New Header ",
             TextEditorKind::Category => " New Category ",
+            TextEditorKind::RenameHeader(_) => " Rename Header ",
             TextEditorKind::RenameCategory(_) => " Rename Category ",
             TextEditorKind::RenamePayee(_) => " Rename Payee ",
             TextEditorKind::RenameSchedulePayee(_) => " Rename Payee ",
@@ -53,7 +56,7 @@ impl TextEditorModal {
 
     fn cursor_offset(&self) -> u16 {
         match self.kind {
-            TextEditorKind::Header => 2,
+            TextEditorKind::Header | TextEditorKind::RenameHeader(_) => 2,
             TextEditorKind::Category
             | TextEditorKind::RenameCategory(_)
             | TextEditorKind::RenamePayee(_)
@@ -73,6 +76,12 @@ impl Modal for TextEditorModal {
                     let action = match &self.kind {
                         TextEditorKind::Header | TextEditorKind::Category => {
                             Action::ApplyCategory(self.input.text.clone())
+                        }
+                        TextEditorKind::RenameHeader(old) => {
+                            if self.input.text == *old {
+                                return ModalResult::Close;
+                            }
+                            Action::RenameHeader(old.clone(), self.input.text.clone())
                         }
                         TextEditorKind::RenameCategory(old) => {
                             if self.input.text == *old {
@@ -107,7 +116,7 @@ impl Modal for TextEditorModal {
         let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
 
         let (text, style) = match &self.kind {
-            TextEditorKind::Header => (
+            TextEditorKind::Header | TextEditorKind::RenameHeader(_) => (
                 format!("= {} =", self.input.text),
                 Style::new().bold().fg(Color::Yellow),
             ),
@@ -132,6 +141,7 @@ impl Modal for TextEditorModal {
         match self.kind {
             TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
             TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",
+            TextEditorKind::RenameHeader(_) => " Edit header name | Enter: rename | Esc: cancel",
             TextEditorKind::RenameCategory(_) => " Edit category name | Enter: rename | Esc: cancel",
             TextEditorKind::RenamePayee(_) | TextEditorKind::RenameSchedulePayee(_) => {
                 " Edit payee name | Enter: rename | Esc: cancel"

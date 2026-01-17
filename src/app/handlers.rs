@@ -81,7 +81,8 @@ impl App {
                 self.handle_save_budget_start_date(date)?;
             }
 
-            Action::OpenRenameCategory(_) | Action::RenameCategory(_, _)
+            Action::OpenRenameHeader(_) | Action::RenameHeader(_, _)
+            | Action::OpenRenameCategory(_) | Action::RenameCategory(_, _)
             | Action::OpenRenamePayee(_) | Action::RenamePayee(_, _)
             | Action::OpenRenameSchedulePayee(_) | Action::RenameSchedulePayee(_, _) => {
                 self.handle_rename_action(action)?;
@@ -1121,6 +1122,25 @@ impl App {
 
     fn handle_rename_action(&mut self, action: Action) -> Result<()> {
         match action {
+            Action::OpenRenameHeader(old_name) => {
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                    TextEditorKind::RenameHeader(old_name),
+                ));
+            }
+            Action::RenameHeader(old_name, new_name) => {
+                let was_folded = self.budget_view.as_ref()
+                    .map(|b| b.folded_headers.contains(&old_name))
+                    .unwrap_or(false);
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.rename_header(&old_name, &new_name);
+                    self.category_order = budget.category_order.clone();
+                }
+                self.save_category_order()?;
+                if was_folded {
+                    self.save_folded_header(&old_name, false)?;
+                    self.save_folded_header(&new_name, true)?;
+                }
+            }
             Action::OpenRenameCategory(old_name) => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
                     TextEditorKind::RenameCategory(old_name),

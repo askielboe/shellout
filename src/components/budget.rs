@@ -656,6 +656,28 @@ impl BudgetView {
         }
     }
 
+    pub fn rename_header(&mut self, old_name: &str, new_name: &str) {
+        let old_key = make_header_entry(old_name);
+        let new_key = make_header_entry(new_name);
+        for item in &mut self.category_order {
+            if *item == old_key {
+                *item = new_key.clone();
+            }
+        }
+        for header in &mut self.folded_headers {
+            if *header == old_name {
+                *header = new_name.to_string();
+            }
+        }
+        for item in &mut self.items {
+            if let BudgetItem::Header(name, _) = item {
+                if *name == old_name {
+                    *name = new_name.to_string();
+                }
+            }
+        }
+    }
+
     pub fn selected_category(&self) -> Option<&str> {
         self.table_state.selected()
             .and_then(|i| self.items.get(i))
@@ -3972,6 +3994,49 @@ mod tests {
         assert!(jan_budgets.contains_key("Groceries"));
         assert!(!jan_budgets.contains_key("Food"));
         assert_eq!(jan_budgets.get("Groceries"), Some(&dec!(500)));
+    }
+
+    #[test]
+    fn test_rename_header_updates_category_order() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let category_order = vec!["=Bills".to_string(), "Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        budget.rename_header("Bills", "Monthly Bills");
+
+        assert!(budget.category_order.contains(&"=Monthly Bills".to_string()));
+        assert!(!budget.category_order.contains(&"=Bills".to_string()));
+    }
+
+    #[test]
+    fn test_rename_header_updates_folded_headers() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let category_order = vec!["=Bills".to_string(), "Food".to_string()];
+        let folded = vec!["Bills".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], folded, vec![], vec![], None);
+
+        budget.rename_header("Bills", "Monthly Bills");
+
+        assert!(budget.folded_headers.contains(&"Monthly Bills".to_string()));
+        assert!(!budget.folded_headers.contains(&"Bills".to_string()));
+    }
+
+    #[test]
+    fn test_rename_header_updates_items() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let category_order = vec!["=Bills".to_string(), "Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        budget.rename_header("Bills", "Monthly Bills");
+
+        let has_new_header = budget.items.iter().any(|item| {
+            matches!(item, BudgetItem::Header(name, _) if name == "Monthly Bills")
+        });
+        let has_old_header = budget.items.iter().any(|item| {
+            matches!(item, BudgetItem::Header(name, _) if name == "Bills")
+        });
+        assert!(has_new_header);
+        assert!(!has_old_header);
     }
 
     #[test]

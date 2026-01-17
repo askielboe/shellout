@@ -51,7 +51,8 @@ impl App {
                         match &editor.kind {
                             TextEditorKind::Header => budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names),
                             TextEditorKind::Category => budget.add_category(name.clone(), &self.all_transactions, &self.archived_account_names),
-                            TextEditorKind::RenameCategory(_)
+                            TextEditorKind::RenameHeader(_)
+                            | TextEditorKind::RenameCategory(_)
                             | TextEditorKind::RenamePayee(_)
                             | TextEditorKind::RenameSchedulePayee(_) => {}
                         }
@@ -225,7 +226,9 @@ impl App {
             KeyCode::Char('/') => Action::OpenCategorySearch,
             KeyCode::Char('r') => {
                 if let Some(ref budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category() {
+                    if let Some(header) = budget.selected_header() {
+                        Action::OpenRenameHeader(header.to_string())
+                    } else if let Some(category) = budget.selected_category() {
                         Action::OpenRenameCategory(category.to_string())
                     } else {
                         Action::Noop

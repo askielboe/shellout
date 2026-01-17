@@ -111,6 +111,8 @@ pub enum Action {
 
     SaveBudgetStartDate(Option<String>),
 
+    OpenRenameHeader(String),
+    RenameHeader(String, String),
     OpenRenameCategory(String),
     RenameCategory(String, String),
     OpenRenamePayee(String),

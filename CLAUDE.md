@@ -84,7 +84,7 @@ src/
 | `t` | Set savings target for category |
 | `n` | Add new category at current position |
 | `N` | Add new header at current position |
-| `r` | Rename selected category (changes category name across all transactions) |
+| `r` | Rename selected category or header |
 | `x` | Delete selected header or category (with confirmation) |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `O` | Toggle category rollover (when disabled, balance rolls into global Rollover) |
