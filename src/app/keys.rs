@@ -84,6 +84,14 @@ impl App {
             return Action::Noop;
         }
 
+        if key.code == KeyCode::Esc
+            && self.focus == Focus::CategoryPanel
+            && self.category_panel_view.is_visual_mode()
+        {
+            self.category_panel_view.exit_visual_mode();
+            return Action::Noop;
+        }
+
         match key.code {
             KeyCode::Char('q') => Action::Quit,
             KeyCode::Esc => Action::ClosePanel,
@@ -253,6 +261,8 @@ impl App {
     }
 
     fn handle_category_panel_key(&mut self, key: event::KeyEvent) -> Action {
+        let is_visual = self.category_panel_view.is_visual_mode();
+
         let result = handle_list_navigation_key(&mut self.category_panel_view, key, self.pending_nav_key);
         self.pending_nav_key = result.pending;
         if let Some(action) = result.action {
@@ -260,9 +270,35 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Char(' ') => Action::ToggleCleared,
-            KeyCode::Char('m') => Action::ToggleNextMonth,
-            KeyCode::Char('c') => Action::OpenCategoryPicker,
+            KeyCode::Char('v') => {
+                if is_visual {
+                    self.category_panel_view.exit_visual_mode();
+                } else {
+                    self.category_panel_view.enter_visual_mode();
+                }
+                Action::Noop
+            }
+            KeyCode::Char(' ') => {
+                if is_visual {
+                    Action::ToggleClearedBulk
+                } else {
+                    Action::ToggleCleared
+                }
+            }
+            KeyCode::Char('m') => {
+                if is_visual {
+                    Action::ToggleNextMonthBulk
+                } else {
+                    Action::ToggleNextMonth
+                }
+            }
+            KeyCode::Char('c') => {
+                if is_visual {
+                    Action::OpenCategoryPickerBulk
+                } else {
+                    Action::OpenCategoryPicker
+                }
+            }
             KeyCode::Enter => {
                 if let Some(t) = self.category_panel_selected_transaction() {
                     Action::NavigateToTransaction(t.id.clone())

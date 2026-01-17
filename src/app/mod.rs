@@ -356,7 +356,16 @@ impl App {
     }
 
     pub(crate) fn get_selected_all_indices(&self) -> Vec<usize> {
-        if let Some((start, end)) = self.transactions_view.selected_range() {
+        if self.focus == Focus::CategoryPanel {
+            if let Some((start, end)) = self.category_panel_view.selected_range() {
+                let panel_indices = self.category_panel_transaction_indices();
+                (start..=end)
+                    .filter_map(|i| panel_indices.get(i).copied())
+                    .collect()
+            } else {
+                vec![]
+            }
+        } else if let Some((start, end)) = self.transactions_view.selected_range() {
             (start..=end)
                 .filter_map(|i| self.filtered_indices.get(i).copied())
                 .collect()
@@ -365,18 +374,27 @@ impl App {
         }
     }
 
-    pub(crate) fn category_panel_transactions(&self) -> Vec<&Transaction> {
+    fn category_panel_transaction_indices(&self) -> Vec<usize> {
         let Some(ref budget) = self.budget_view else { return vec![] };
         let Some(category) = budget.selected_category() else { return vec![] };
         let month = budget.selected_month();
 
         self.all_transactions
             .iter()
-            .filter(|t| {
+            .enumerate()
+            .filter(|(_, t)| {
                 !self.archived_account_names.contains(&t.account_name)
                     && t.display_category() == category
                     && t.effective_month() == month
             })
+            .map(|(idx, _)| idx)
+            .collect()
+    }
+
+    pub(crate) fn category_panel_transactions(&self) -> Vec<&Transaction> {
+        self.category_panel_transaction_indices()
+            .into_iter()
+            .map(|idx| &self.all_transactions[idx])
             .collect()
     }
 

@@ -99,10 +99,13 @@ src/
 | Key | Action |
 |-----|--------|
 | `j/k` | Navigate up/down transactions |
-| `c` | Change category of selected transaction |
+| `v` | Toggle visual selection mode |
+| `c` | Change category of selected transaction (bulk in visual mode) |
+| `Space` | Toggle cleared status (bulk in visual mode) |
+| `m` | Toggle next month (bulk in visual mode) |
 | `Enter` | Navigate to transaction in account view |
 | `h` | Return focus to budget categories |
-| `Esc` | Return focus to budget categories |
+| `Esc` | Exit visual mode, or return focus to budget categories |
 
 ### Schedule View
 | Key | Action |

@@ -329,7 +329,11 @@ impl App {
             Action::OpenCategoryPickerBulk => {
                 let conn = Connection::open(&self.db_path)?;
                 let categories = load_categories(&conn)?;
-                let first_tx = self.selected_transaction();
+                let first_tx = if self.focus == Focus::CategoryPanel {
+                    self.category_panel_selected_transaction()
+                } else {
+                    self.selected_transaction()
+                };
                 self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new_bulk(
                     categories,
                     first_tx,

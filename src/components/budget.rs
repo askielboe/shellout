@@ -4000,7 +4000,7 @@ mod tests {
     fn test_rename_header_updates_category_order() {
         let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
         let category_order = vec!["=Bills".to_string(), "Food".to_string()];
-        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], vec![], None);
 
         budget.rename_header("Bills", "Monthly Bills");
 
@@ -4013,7 +4013,7 @@ mod tests {
         let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
         let category_order = vec!["=Bills".to_string(), "Food".to_string()];
         let folded = vec!["Bills".to_string()];
-        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], folded, vec![], vec![], None);
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], folded, vec![], vec![], None);
 
         budget.rename_header("Bills", "Monthly Bills");
 
@@ -4025,7 +4025,7 @@ mod tests {
     fn test_rename_header_updates_items() {
         let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
         let category_order = vec!["=Bills".to_string(), "Food".to_string()];
-        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], vec![], None);
 
         budget.rename_header("Bills", "Monthly Bills");
 
