@@ -579,6 +579,21 @@ pub fn delete_scheduled_transaction(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn rename_schedule_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM scheduled_transactions WHERE description = ?1"
+    )?;
+    let ids: Vec<String> = stmt.query_map(params![old_payee], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    conn.execute(
+        "UPDATE scheduled_transactions SET description = ?1 WHERE description = ?2",
+        params![new_payee, old_payee],
+    )?;
+
+    Ok(ids)
+}
+
 pub fn update_schedule_next_date(conn: &Connection, id: &str, next_date: &str) -> Result<()> {
     conn.execute(
         "UPDATE scheduled_transactions SET next_date = ?1 WHERE id = ?2",
@@ -1134,6 +1149,56 @@ mod tests {
 
         assert_eq!(desc1, "Netto Store");
         assert_eq!(desc2, "LIDL");
+    }
+
+    #[test]
+    fn test_rename_schedule_payee_returns_affected_ids() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s1', 'Netflix', 'Entertainment', -15.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s2', 'Netflix', 'Entertainment', -15.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s3', 'Spotify', 'Entertainment', -9.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+
+        let affected = rename_schedule_payee(&conn, "Netflix", "Netflix Subscription").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"s1".to_string()));
+        assert!(affected.contains(&"s2".to_string()));
+    }
+
+    #[test]
+    fn test_rename_schedule_payee_updates_description() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s1', 'Netflix', 'Entertainment', -15.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s2', 'Spotify', 'Entertainment', -9.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+
+        rename_schedule_payee(&conn, "Netflix", "Netflix Subscription").unwrap();
+
+        let mut stmt = conn.prepare("SELECT description FROM scheduled_transactions WHERE id = ?1").unwrap();
+        let desc1: String = stmt.query_row(["s1"], |r| r.get(0)).unwrap();
+        let desc2: String = stmt.query_row(["s2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(desc1, "Netflix Subscription");
+        assert_eq!(desc2, "Spotify");
     }
 }
 

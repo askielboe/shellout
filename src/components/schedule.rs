@@ -412,7 +412,7 @@ impl super::Component for ScheduleView {
 
         let header = Row::new(vec![
             Cell::from("Next Date"),
-            Cell::from("Description"),
+            Cell::from("Payee"),
             Cell::from("Category"),
             Cell::from("Amount"),
             Cell::from("Recurrence"),

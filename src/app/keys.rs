@@ -51,7 +51,9 @@ impl App {
                         match &editor.kind {
                             TextEditorKind::Header => budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names),
                             TextEditorKind::Category => budget.add_category(name.clone(), &self.all_transactions, &self.archived_account_names),
-                            TextEditorKind::RenameCategory(_) | TextEditorKind::RenamePayee(_) => {}
+                            TextEditorKind::RenameCategory(_)
+                            | TextEditorKind::RenamePayee(_)
+                            | TextEditorKind::RenameSchedulePayee(_) => {}
                         }
                         self.category_order = budget.category_order.clone();
                         if let Err(e) = self.save_category_order() {
@@ -300,6 +302,16 @@ impl App {
                     if schedule.section == ScheduleSection::Suggestions {
                         if let Some(suggestion) = schedule.selected_suggestion() {
                             return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
+                        }
+                    }
+                }
+                Action::Noop
+            }
+            KeyCode::Char('r') => {
+                if let Some(ref schedule) = self.schedule_view {
+                    if schedule.section == ScheduleSection::Schedules {
+                        if let Some(selected) = schedule.selected() {
+                            return Action::OpenRenameSchedulePayee(selected.description.clone());
                         }
                     }
                 }

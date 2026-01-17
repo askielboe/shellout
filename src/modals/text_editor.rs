@@ -18,6 +18,7 @@ pub enum TextEditorKind {
     Category,
     RenameCategory(String),
     RenamePayee(String),
+    RenameSchedulePayee(String),
 }
 
 pub struct TextEditorModal {
@@ -29,7 +30,9 @@ impl TextEditorModal {
     pub fn new(kind: TextEditorKind) -> Self {
         let mut input = TextInput::new();
         match &kind {
-            TextEditorKind::RenameCategory(old) | TextEditorKind::RenamePayee(old) => {
+            TextEditorKind::RenameCategory(old)
+            | TextEditorKind::RenamePayee(old)
+            | TextEditorKind::RenameSchedulePayee(old) => {
                 input.text = old.clone();
                 input.cursor_pos = old.chars().count();
             }
@@ -44,6 +47,7 @@ impl TextEditorModal {
             TextEditorKind::Category => " New Category ",
             TextEditorKind::RenameCategory(_) => " Rename Category ",
             TextEditorKind::RenamePayee(_) => " Rename Payee ",
+            TextEditorKind::RenameSchedulePayee(_) => " Rename Payee ",
         }
     }
 
@@ -52,7 +56,8 @@ impl TextEditorModal {
             TextEditorKind::Header => 2,
             TextEditorKind::Category
             | TextEditorKind::RenameCategory(_)
-            | TextEditorKind::RenamePayee(_) => 0,
+            | TextEditorKind::RenamePayee(_)
+            | TextEditorKind::RenameSchedulePayee(_) => 0,
         }
     }
 }
@@ -81,6 +86,12 @@ impl Modal for TextEditorModal {
                             }
                             Action::RenamePayee(old.clone(), self.input.text.clone())
                         }
+                        TextEditorKind::RenameSchedulePayee(old) => {
+                            if self.input.text == *old {
+                                return ModalResult::Close;
+                            }
+                            Action::RenameSchedulePayee(old.clone(), self.input.text.clone())
+                        }
                     };
                     ModalResult::Action(action)
                 }
@@ -102,7 +113,8 @@ impl Modal for TextEditorModal {
             ),
             TextEditorKind::Category
             | TextEditorKind::RenameCategory(_)
-            | TextEditorKind::RenamePayee(_) => (
+            | TextEditorKind::RenamePayee(_)
+            | TextEditorKind::RenameSchedulePayee(_) => (
                 self.input.text.clone(),
                 Style::new().fg(Color::White),
             ),
@@ -121,7 +133,9 @@ impl Modal for TextEditorModal {
             TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
             TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",
             TextEditorKind::RenameCategory(_) => " Edit category name | Enter: rename | Esc: cancel",
-            TextEditorKind::RenamePayee(_) => " Edit payee name | Enter: rename | Esc: cancel",
+            TextEditorKind::RenamePayee(_) | TextEditorKind::RenameSchedulePayee(_) => {
+                " Edit payee name | Enter: rename | Esc: cancel"
+            }
         }
     }
 }
@@ -246,6 +260,30 @@ mod tests {
                 assert_eq!(new, "Netto Store");
             }
             _ => panic!("Expected RenamePayee action"),
+        }
+    }
+
+    #[test]
+    fn test_rename_schedule_payee_initializes_with_old_name() {
+        let modal = TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
+        assert_eq!(modal.input.text, "Netflix");
+        assert_eq!(modal.input.cursor_pos, 7);
+        assert_eq!(modal.title(), " Rename Payee ");
+        assert_eq!(modal.help_text(), " Edit payee name | Enter: rename | Esc: cancel");
+    }
+
+    #[test]
+    fn test_rename_schedule_payee_enter_returns_rename_action() {
+        let mut modal = TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
+        modal.input.text = "Netflix Subscription".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::RenameSchedulePayee(old, new)) => {
+                assert_eq!(old, "Netflix");
+                assert_eq!(new, "Netflix Subscription");
+            }
+            _ => panic!("Expected RenameSchedulePayee action"),
         }
     }
 

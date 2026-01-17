@@ -114,4 +114,6 @@ pub enum Action {
     RenameCategory(String, String),
     OpenRenamePayee(String),
     RenamePayee(String, String),
+    OpenRenameSchedulePayee(String),
+    RenameSchedulePayee(String, String),
 }

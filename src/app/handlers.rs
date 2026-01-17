@@ -7,8 +7,8 @@ use crate::db::{
     archive_account, delete_category_target, delete_scheduled_transaction, get_candidate_transactions,
     get_cleared_balance, get_reconciled_balance, ignore_recurring_suggestion, load_categories,
     load_scheduled_transactions, reassign_category, reconcile_account, rename_category, rename_payee,
-    save_account_order, save_budget, save_budget_start_date, save_category_target, save_schedule_match,
-    save_scheduled_transaction, set_transaction_cleared, set_transaction_next_month,
+    rename_schedule_payee, save_account_order, save_budget, save_budget_start_date, save_category_target,
+    save_schedule_match, save_scheduled_transaction, set_transaction_cleared, set_transaction_next_month,
     set_transactions_cleared_bulk, set_transactions_next_month_bulk, unarchive_account, unassign_category,
     update_schedule_next_date, update_user_category, update_user_category_bulk,
 };
@@ -82,7 +82,8 @@ impl App {
             }
 
             Action::OpenRenameCategory(_) | Action::RenameCategory(_, _)
-            | Action::OpenRenamePayee(_) | Action::RenamePayee(_, _) => {
+            | Action::OpenRenamePayee(_) | Action::RenamePayee(_, _)
+            | Action::OpenRenameSchedulePayee(_) | Action::RenameSchedulePayee(_, _) => {
                 self.handle_rename_action(action)?;
             }
 
@@ -1146,6 +1147,21 @@ impl App {
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.description = new_payee.clone();
+                    }
+                }
+            }
+            Action::OpenRenameSchedulePayee(old_payee) => {
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                    TextEditorKind::RenameSchedulePayee(old_payee),
+                ));
+            }
+            Action::RenameSchedulePayee(old_payee, new_payee) => {
+                self.with_db(|conn| rename_schedule_payee(conn, &old_payee, &new_payee))?;
+                if let Some(ref mut schedule_view) = self.schedule_view {
+                    for schedule in &mut schedule_view.schedules {
+                        if schedule.description == old_payee {
+                            schedule.description = new_payee.clone();
+                        }
                     }
                 }
             }

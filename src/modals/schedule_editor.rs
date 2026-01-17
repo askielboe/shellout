@@ -327,7 +327,7 @@ impl ScheduleEditorModal {
 
     fn render_fields(&self, frame: &mut Frame, field_layout: &[Rect]) {
         let fields = [
-            ("Description", &self.description, ScheduleField::Description),
+            ("Payee", &self.description, ScheduleField::Description),
             ("Category", &self.category, ScheduleField::Category),
             ("Amount", &self.amount, ScheduleField::Amount),
             ("Next Date", &self.next_date, ScheduleField::NextDate),

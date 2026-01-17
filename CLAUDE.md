@@ -112,6 +112,7 @@ src/
 | `zz` | Center view on selected row |
 | `n` | Add new scheduled transaction |
 | `e` | Edit selected schedule |
+| `r` | Rename payee of selected schedule |
 | `x` | Delete selected schedule (with confirmation) |
 | `m` | Match transaction to schedule |
 | `Enter` | Create schedule from suggestion (in suggestions section) |
