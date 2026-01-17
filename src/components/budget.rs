@@ -19,6 +19,19 @@ use crate::utils::truncate;
 const MONTH_TAB_WIDTH: usize = 10;
 const AMOUNT_COLUMN_WIDTH: u16 = 12;
 pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
+const EMPTY_AMOUNT: &str = "         -";
+
+fn format_amount(value: Decimal) -> String {
+    format!("{:>10.2}", value)
+}
+
+fn format_amount_or_dash(value: Decimal) -> String {
+    if value == Decimal::ZERO {
+        EMPTY_AMOUNT.to_string()
+    } else {
+        format_amount(value)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NeededUrgency {
@@ -80,8 +93,46 @@ impl CategorySum {
     }
 }
 
+fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
+    let mut rollover = Decimal::ZERO;
+    let mut inflow = Decimal::ZERO;
+    let mut outflow = Decimal::ZERO;
+    let mut budget = Decimal::ZERO;
+    let mut has_budget = false;
+    let mut scheduled_due = Decimal::ZERO;
+    let mut scheduled_savings_needed = Decimal::ZERO;
+    let mut target_needed = Decimal::ZERO;
+    let mut all_cleared = true;
+
+    for sum in sums {
+        rollover += sum.rollover;
+        inflow += sum.inflow;
+        outflow += sum.outflow;
+        if let Some(b) = sum.budget {
+            budget += b;
+            has_budget = true;
+        }
+        scheduled_due += sum.scheduled_due;
+        scheduled_savings_needed += sum.scheduled_savings_needed;
+        target_needed += sum.target_needed;
+        all_cleared = all_cleared && sum.all_cleared;
+    }
+
+    CategorySum {
+        category: String::new(),
+        rollover,
+        inflow,
+        outflow,
+        budget: if has_budget { Some(budget) } else { None },
+        scheduled_due,
+        scheduled_savings_needed,
+        target_needed,
+        all_cleared,
+    }
+}
+
 pub enum BudgetItem {
-    Header(String),
+    Header(String, Option<CategorySum>),
     Category(CategorySum),
 }
 
@@ -436,7 +487,7 @@ impl BudgetView {
 
     fn order_key_for_item(&self, item: &BudgetItem) -> String {
         match item {
-            BudgetItem::Header(name) => make_header_entry(name),
+            BudgetItem::Header(name, _) => make_header_entry(name),
             BudgetItem::Category(sum) => sum.category.clone(),
         }
     }
@@ -486,7 +537,7 @@ impl BudgetView {
     fn ensure_order_complete(&mut self) {
         for item in &self.items {
             let key = match item {
-                BudgetItem::Header(name) => {
+                BudgetItem::Header(name, _) => {
                     if is_auto_generated_header(name) {
                         continue;
                     }
@@ -534,7 +585,7 @@ impl BudgetView {
         let Some(selected) = self.table_state.selected() else { return None };
         let Some(item) = self.items.get(selected) else { return None };
 
-        if let BudgetItem::Header(name) = item {
+        if let BudgetItem::Header(name, _) = item {
             let name = name.clone();
             let key = make_header_entry(&name);
             if let Some(pos) = self.category_order.iter().position(|c| c == &key) {
@@ -583,7 +634,7 @@ impl BudgetView {
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Category(cs) => Some(cs.category.as_str()),
-                BudgetItem::Header(_) => None,
+                BudgetItem::Header(_, _) => None,
             })
     }
 
@@ -591,7 +642,7 @@ impl BudgetView {
         self.table_state.selected()
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
-                BudgetItem::Header(name) => Some(name.as_str()),
+                BudgetItem::Header(name, _) => Some(name.as_str()),
                 BudgetItem::Category(_) => None,
             })
     }
@@ -601,7 +652,7 @@ impl BudgetView {
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Category(cs) => Some(cs),
-                BudgetItem::Header(_) => None,
+                BudgetItem::Header(_, _) => None,
             })
     }
 
@@ -1220,14 +1271,35 @@ fn build_items_from_sums(
         }
     };
 
-    for entry in category_order {
+    for (i, entry) in category_order.iter().enumerate() {
         if is_header_entry(entry) {
             let name = header_name(entry).to_string();
             if is_auto_generated_header(&name) {
                 continue;
             }
-            current_header_folded = folded_headers.contains(&name);
-            items.push(BudgetItem::Header(name));
+            let is_folded = folded_headers.contains(&name);
+
+            let aggregate = if is_folded {
+                let mut folded_sums: Vec<&CategorySum> = Vec::new();
+                for future_entry in category_order.iter().skip(i + 1) {
+                    if is_header_entry(future_entry) {
+                        break;
+                    }
+                    if let Some(sum) = sums.iter().find(|s| &s.category == future_entry) {
+                        folded_sums.push(sum);
+                    }
+                }
+                if !folded_sums.is_empty() {
+                    Some(aggregate_category_sums(&folded_sums))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            current_header_folded = is_folded;
+            items.push(BudgetItem::Header(name, aggregate));
         } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
             used_categories.insert(sum.category.clone());
             if current_header_folded {
@@ -1249,12 +1321,12 @@ fn build_items_from_sums(
     }
 
     if !ignored_items.is_empty() {
-        items.push(BudgetItem::Header("Ignored".to_string()));
+        items.push(BudgetItem::Header("Ignored".to_string(), None));
         items.extend(ignored_items);
     }
 
     if !hidden_items.is_empty() {
-        items.push(BudgetItem::Header("Hidden".to_string()));
+        items.push(BudgetItem::Header("Hidden".to_string(), None));
         items.extend(hidden_items);
     }
 
@@ -1385,6 +1457,36 @@ fn render_category_row(cs: &CategorySum, is_ignored: bool) -> Row<'static> {
     ])
 }
 
+fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'static> {
+    let indicator = if aggregate.is_some() { "▶" } else { "▼" };
+    let header_style = Style::new().bold().fg(Color::Yellow);
+
+    if let Some(agg) = aggregate {
+        let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
+        Row::new(vec![
+            Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+            Cell::from(format_amount_or_dash(agg.rollover)).style(header_style),
+            Cell::from(format_amount(agg.inflow)).style(header_style),
+            Cell::from(format_amount(agg.outflow)).style(header_style),
+            Cell::from(format_amount(agg.net())).style(header_style),
+            Cell::from(format_amount_or_dash(agg.needed())).style(header_style),
+            Cell::from(budget_text).style(header_style),
+            Cell::from(format_amount_or_dash(agg.balance())).style(header_style),
+        ])
+    } else {
+        Row::new(vec![
+            Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+            Cell::from(""),
+            Cell::from(""),
+            Cell::from(""),
+            Cell::from(""),
+            Cell::from(""),
+            Cell::from(""),
+            Cell::from(""),
+        ])
+    }
+}
+
 impl super::Component for BudgetView {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
@@ -1497,23 +1599,9 @@ impl super::Component for BudgetView {
 
         let ignored_categories = &self.ignored_categories;
         let hidden_categories = &self.hidden_categories;
-        let folded_headers = &self.folded_headers;
         let rows: Vec<Row> = self.items.iter().map(|item| {
             match item {
-                BudgetItem::Header(name) => {
-                    let is_folded = folded_headers.contains(name);
-                    let indicator = if is_folded { "▶" } else { "▼" };
-                    Row::new(vec![
-                        Cell::from(format!("{} {} ", indicator, name)).style(Style::new().bold().fg(Color::Yellow)),
-                        Cell::from(""),
-                        Cell::from(""),
-                        Cell::from(""),
-                        Cell::from(""),
-                        Cell::from(""),
-                        Cell::from(""),
-                        Cell::from(""),
-                    ])
-                }
+                BudgetItem::Header(name, aggregate) => render_header_row(name, aggregate),
                 BudgetItem::Category(cs) => {
                     let is_greyed = ignored_categories.contains(&cs.category) || hidden_categories.contains(&cs.category);
                     render_category_row(cs, is_greyed)
@@ -1567,7 +1655,7 @@ fn calculate_category_sums(
         .into_iter()
         .filter_map(|item| match item {
             BudgetItem::Category(sum) => Some(sum),
-            BudgetItem::Header(_) => None,
+            BudgetItem::Header(_, _) => None,
         })
         .collect()
 }
@@ -2782,7 +2870,7 @@ mod tests {
         let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
         let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &[], &[], &[], &rollover_cache, None);
 
-        let header_idx = items.iter().position(|item| matches!(item, BudgetItem::Header(name) if name == "Ignored"));
+        let header_idx = items.iter().position(|item| matches!(item, BudgetItem::Header(name, _) if name == "Ignored"));
         assert!(header_idx.is_some(), "Should have Ignored header");
 
         let header_idx = header_idx.unwrap();
@@ -2891,8 +2979,8 @@ mod tests {
         assert!(!budget.category_order.contains(&"=Hidden".to_string()));
         assert!(!budget.category_order.contains(&"=Ignored".to_string()));
 
-        let hidden_count = budget.items.iter().filter(|i| matches!(i, BudgetItem::Header(n) if n == "Hidden")).count();
-        let ignored_count = budget.items.iter().filter(|i| matches!(i, BudgetItem::Header(n) if n == "Ignored")).count();
+        let hidden_count = budget.items.iter().filter(|i| matches!(i, BudgetItem::Header(n, _) if n == "Hidden")).count();
+        let ignored_count = budget.items.iter().filter(|i| matches!(i, BudgetItem::Header(n, _) if n == "Ignored")).count();
         assert_eq!(hidden_count, 1);
         assert_eq!(ignored_count, 0);
     }
@@ -2939,7 +3027,7 @@ mod tests {
         let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
         let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[], &rollover_cache, None);
 
-        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name, _) if name == "Expenses")));
         assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
         assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
     }
@@ -2960,7 +3048,7 @@ mod tests {
         let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
         let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[], &rollover_cache, None);
 
-        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name, _) if name == "Expenses")));
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")));
         assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")));
     }
@@ -3037,7 +3125,7 @@ mod tests {
         let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
         let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[], &rollover_cache, None);
 
-        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name) if name == "Expenses")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name, _) if name == "Expenses")));
         assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
             "Food should be hidden when header is folded");
         assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")),
@@ -3662,5 +3750,180 @@ mod tests {
         assert!(jan_budgets.contains_key("Groceries"));
         assert!(!jan_budgets.contains_key("Food"));
         assert_eq!(jan_budgets.get("Groceries"), Some(&dec!(500)));
+    }
+
+    #[test]
+    fn test_aggregate_category_sums_empty() {
+        let sums: Vec<&CategorySum> = vec![];
+        let result = aggregate_category_sums(&sums);
+        assert_eq!(result.rollover, Decimal::ZERO);
+        assert_eq!(result.inflow, Decimal::ZERO);
+        assert_eq!(result.outflow, Decimal::ZERO);
+        assert_eq!(result.budget, None);
+        assert!(result.all_cleared);
+    }
+
+    #[test]
+    fn test_aggregate_category_sums_single() {
+        let sum = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(100),
+            inflow: dec!(50),
+            outflow: dec!(30),
+            budget: Some(dec!(200)),
+            scheduled_due: dec!(10),
+            scheduled_savings_needed: dec!(20),
+            target_needed: dec!(30),
+            all_cleared: true,
+        };
+        let sums = vec![&sum];
+        let result = aggregate_category_sums(&sums);
+        assert_eq!(result.rollover, dec!(100));
+        assert_eq!(result.inflow, dec!(50));
+        assert_eq!(result.outflow, dec!(30));
+        assert_eq!(result.budget, Some(dec!(200)));
+        assert_eq!(result.scheduled_due, dec!(10));
+        assert!(result.all_cleared);
+    }
+
+    #[test]
+    fn test_aggregate_category_sums_multiple() {
+        let sum1 = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(100),
+            inflow: dec!(50),
+            outflow: dec!(30),
+            budget: Some(dec!(200)),
+            scheduled_due: dec!(10),
+            scheduled_savings_needed: dec!(20),
+            target_needed: dec!(30),
+            all_cleared: true,
+        };
+        let sum2 = CategorySum {
+            category: "Transport".to_string(),
+            rollover: dec!(50),
+            inflow: dec!(25),
+            outflow: dec!(15),
+            budget: Some(dec!(100)),
+            scheduled_due: dec!(5),
+            scheduled_savings_needed: dec!(10),
+            target_needed: dec!(15),
+            all_cleared: false,
+        };
+        let sums = vec![&sum1, &sum2];
+        let result = aggregate_category_sums(&sums);
+        assert_eq!(result.rollover, dec!(150));
+        assert_eq!(result.inflow, dec!(75));
+        assert_eq!(result.outflow, dec!(45));
+        assert_eq!(result.budget, Some(dec!(300)));
+        assert_eq!(result.scheduled_due, dec!(15));
+        assert!(!result.all_cleared);
+    }
+
+    #[test]
+    fn test_aggregate_category_sums_budget_none_when_all_none() {
+        let sum1 = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(100),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: true,
+        };
+        let sum2 = CategorySum {
+            category: "Transport".to_string(),
+            rollover: dec!(50),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: true,
+        };
+        let sums = vec![&sum1, &sum2];
+        let result = aggregate_category_sums(&sums);
+        assert_eq!(result.budget, None);
+    }
+
+    #[test]
+    fn test_aggregate_category_sums_budget_sums_when_some_none() {
+        let sum1 = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(100)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: true,
+        };
+        let sum2 = CategorySum {
+            category: "Transport".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: true,
+        };
+        let sums = vec![&sum1, &sum2];
+        let result = aggregate_category_sums(&sums);
+        assert_eq!(result.budget, Some(dec!(100)));
+    }
+
+    #[test]
+    fn test_folded_header_has_aggregate_sums() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+            "Food".to_string(),
+            "Transport".to_string(),
+        ];
+        let folded = vec!["Expenses".to_string()];
+
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[], &rollover_cache, None);
+
+        let header = items.iter().find(|item| matches!(item, BudgetItem::Header(name, _) if name == "Expenses"));
+        assert!(header.is_some());
+
+        if let Some(BudgetItem::Header(_, Some(agg))) = header {
+            assert_eq!(agg.outflow, dec!(150));
+            assert_eq!(agg.net(), dec!(-150));
+        } else {
+            panic!("Expected folded header to have aggregate");
+        }
+    }
+
+    #[test]
+    fn test_unfolded_header_has_no_aggregate() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+            "Food".to_string(),
+        ];
+        let folded: Vec<String> = vec![];
+
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &[], &folded, &[], &[], &rollover_cache, None);
+
+        let header = items.iter().find(|item| matches!(item, BudgetItem::Header(name, _) if name == "Expenses"));
+        assert!(header.is_some());
+
+        if let Some(BudgetItem::Header(_, aggregate)) = header {
+            assert!(aggregate.is_none(), "Unfolded header should not have aggregate");
+        }
     }
 }

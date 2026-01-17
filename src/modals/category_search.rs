@@ -44,7 +44,7 @@ impl CategorySearchModal {
                     budget_index: i,
                     name: sum.category.clone(),
                 }),
-                BudgetItem::Header(_) => None,
+                BudgetItem::Header(_, _) => None,
             })
             .collect();
         Self(SearchModal::new(
@@ -104,7 +104,7 @@ mod tests {
     fn test_new_with_categories() {
         let items = vec![
             BudgetItem::Category(make_category_sum("Food")),
-            BudgetItem::Header("Section".to_string()),
+            BudgetItem::Header("Section".to_string(), None),
             BudgetItem::Category(make_category_sum("Transport")),
         ];
         let modal = CategorySearchModal::new(&items);
@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn test_selected_returns_budget_index() {
         let items = vec![
-            BudgetItem::Header("Header".to_string()),
+            BudgetItem::Header("Header".to_string(), None),
             BudgetItem::Category(make_category_sum("Food")),
             BudgetItem::Category(make_category_sum("Transport")),
         ];
@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn test_enter_returns_jump_action() {
         let items = vec![
-            BudgetItem::Header("Header".to_string()),
+            BudgetItem::Header("Header".to_string(), None),
             BudgetItem::Category(make_category_sum("Food")),
         ];
         let mut modal = CategorySearchModal::new(&items);
