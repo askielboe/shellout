@@ -1366,12 +1366,16 @@ fn build_items_from_sums(
 
     if !ignored_items.is_empty() {
         items.push(BudgetItem::Header("Ignored".to_string(), None));
-        items.extend(ignored_items);
+        if !folded_headers.contains(&"Ignored".to_string()) {
+            items.extend(ignored_items);
+        }
     }
 
     if !hidden_items.is_empty() {
         items.push(BudgetItem::Header("Hidden".to_string(), None));
-        items.extend(hidden_items);
+        if !folded_headers.contains(&"Hidden".to_string()) {
+            items.extend(hidden_items);
+        }
     }
 
     items
@@ -3154,6 +3158,82 @@ mod tests {
         assert!(budget.folded_headers.contains(&"Hidden".to_string()));
     }
 
+    #[test]
+    fn test_folded_ignored_header_hides_categories() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let ignored = vec!["Food".to_string()];
+        let folded = vec!["Ignored".to_string()];
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &folded, &[], &[], &rollover_cache, None);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name, _) if name == "Ignored")),
+            "Ignored header should still be shown");
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
+            "Food should be hidden when Ignored header is folded");
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")),
+            "Transport should still be shown");
+    }
+
+    #[test]
+    fn test_folded_hidden_header_hides_categories() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
+        ];
+        let hidden = vec!["Food".to_string()];
+        let folded = vec!["Hidden".to_string()];
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &hidden, &[], &folded, &[], &[], &rollover_cache, None);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name, _) if name == "Hidden")),
+            "Hidden header should still be shown");
+        assert!(!items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
+            "Food should be hidden when Hidden header is folded");
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport")),
+            "Transport should still be shown");
+    }
+
+    #[test]
+    fn test_unfolded_ignored_header_shows_categories() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let ignored = vec!["Food".to_string()];
+        let folded: Vec<String> = vec![];
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &folded, &[], &[], &rollover_cache, None);
+
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Header(name, _) if name == "Ignored")));
+        assert!(items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
+            "Food should be shown when Ignored header is not folded");
+    }
+
+    #[test]
+    fn test_toggle_fold_ignored_header() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+        ];
+        let ignored = vec!["Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], ignored, vec![], vec![], vec![], None);
+
+        assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
+            "Food should be visible initially");
+
+        budget.toggle_fold("Ignored", &transactions, &[]);
+
+        assert!(budget.folded_headers.contains(&"Ignored".to_string()));
+        assert!(!budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
+            "Food should be hidden after folding");
+
+        budget.toggle_fold("Ignored", &transactions, &[]);
+
+        assert!(!budget.folded_headers.contains(&"Ignored".to_string()));
+        assert!(budget.items.iter().any(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Food")),
+            "Food should be visible after unfolding");
+    }
 
     #[test]
     fn test_categories_not_in_order_respect_fold() {
