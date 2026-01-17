@@ -13,6 +13,7 @@ use rusqlite::Connection;
 
 use crate::action::UndoAction;
 use crate::components::{AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView, ViewSelection};
+use crate::components::budget::BudgetClickAction;
 use crate::components::schedule::ScheduleSection;
 use crate::history::{NavigationHistory, NavigationSnapshot};
 use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
@@ -658,8 +659,20 @@ impl App {
                     }
                     ViewMode::Budget => {
                         if let Some(ref mut budget) = self.budget_view {
-                            if budget.handle_mouse_click(row, area) {
+                            if let Some(action) = budget.handle_mouse_click(col, row, area) {
                                 self.focus = Focus::Main;
+                                match action {
+                                    BudgetClickAction::SelectRow => {}
+                                    BudgetClickAction::SelectMonth(idx) => {
+                                        budget.select_month_by_index(idx, &self.all_transactions, &self.archived_account_names);
+                                        self.reload_budgets();
+                                        self.reset_category_panel();
+                                    }
+                                    BudgetClickAction::ToggleFold(header) => {
+                                        let is_now_folded = budget.toggle_fold(&header, &self.all_transactions, &self.archived_account_names);
+                                        let _ = self.save_folded_header(&header, is_now_folded);
+                                    }
+                                }
                             }
                         }
                     }

@@ -136,6 +136,12 @@ pub enum BudgetItem {
     Category(CategorySum),
 }
 
+pub enum BudgetClickAction {
+    SelectRow,
+    SelectMonth(usize),
+    ToggleFold(String),
+}
+
 const HEADER_PREFIX: &str = "=";
 
 pub fn is_header_entry(s: &str) -> bool {
@@ -390,6 +396,13 @@ impl BudgetView {
         if let Some(idx) = self.months.iter().position(|m| m == month) {
             self.selected_month_idx = idx;
             self.month_scroll_offset = idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
+            self.update_items(transactions, archived);
+        }
+    }
+
+    pub fn select_month_by_index(&mut self, idx: usize, transactions: &[Transaction], archived: &[String]) {
+        if idx < self.months.len() {
+            self.selected_month_idx = idx;
             self.update_items(transactions, archived);
         }
     }
@@ -838,11 +851,31 @@ impl BudgetView {
         self.scroll_state = self.scroll_state.position(self.table_state.offset());
     }
 
-    pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+    pub fn handle_mouse_click(&mut self, col: u16, row: u16, area: Rect) -> Option<BudgetClickAction> {
+        let month_tabs_row = area.y + 1;
+        if row == month_tabs_row {
+            let content_x = area.x + 1;
+            if col < content_x {
+                return None;
+            }
+            let rel_col = (col - content_x) as usize;
+            let arrow_width = 3;
+            if rel_col < arrow_width {
+                return None;
+            }
+            let month_area_start = rel_col - arrow_width;
+            let clicked_month_offset = month_area_start / MONTH_TAB_WIDTH;
+            let month_idx = self.month_scroll_offset + clicked_month_offset;
+            if month_idx < self.months.len() {
+                return Some(BudgetClickAction::SelectMonth(month_idx));
+            }
+            return None;
+        }
+
         let header_offset = 6;
         let content_start = area.y + header_offset;
         if row < content_start {
-            return false;
+            return None;
         }
         let relative_row = (row - content_start) as usize;
         let scroll_offset = self.table_state.offset();
@@ -851,9 +884,17 @@ impl BudgetView {
         if clicked_index < self.items.len() {
             self.table_state.select(Some(clicked_index));
             self.scroll_state = self.scroll_state.position(clicked_index);
-            return true;
+
+            if let Some(BudgetItem::Header(name, _)) = self.items.get(clicked_index) {
+                let table_content_x = area.x + 1;
+                if col >= table_content_x && col < table_content_x + 4 {
+                    return Some(BudgetClickAction::ToggleFold(name.clone()));
+                }
+            }
+
+            return Some(BudgetClickAction::SelectRow);
         }
-        false
+        None
     }
 }
 
@@ -3928,5 +3969,133 @@ mod tests {
         if let Some(BudgetItem::Header(_, aggregate)) = header {
             assert!(aggregate.is_none(), "Unfolded header should not have aggregate");
         }
+    }
+
+    #[test]
+    fn test_select_month_by_index() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-02-15", "Food", dec!(-100)),
+        ];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        let jan_idx = budget.months.iter().position(|m| m == "2025-01").unwrap();
+        budget.select_month_by_index(jan_idx, &transactions, &[]);
+
+        assert_eq!(budget.selected_month_idx, jan_idx);
+        assert_eq!(budget.selected_month(), "2025-01");
+    }
+
+    #[test]
+    fn test_select_month_by_index_out_of_bounds() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+        let original_idx = budget.selected_month_idx;
+
+        budget.select_month_by_index(9999, &transactions, &[]);
+
+        assert_eq!(budget.selected_month_idx, original_idx);
+    }
+
+    #[test]
+    fn test_handle_mouse_click_month_tab() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+        budget.month_scroll_offset = 0;
+
+        let area = Rect::new(0, 0, 100, 30);
+        let month_row = area.y + 1;
+        let first_month_col = area.x + 1 + 3 + 1;
+
+        let action = budget.handle_mouse_click(first_month_col, month_row, area);
+
+        assert!(matches!(action, Some(BudgetClickAction::SelectMonth(0))));
+    }
+
+    #[test]
+    fn test_handle_mouse_click_month_tab_with_offset() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+        budget.month_scroll_offset = 2;
+
+        let area = Rect::new(0, 0, 100, 30);
+        let month_row = area.y + 1;
+        let first_month_col = area.x + 1 + 3 + 1;
+
+        let action = budget.handle_mouse_click(first_month_col, month_row, area);
+
+        assert!(matches!(action, Some(BudgetClickAction::SelectMonth(2))));
+    }
+
+    #[test]
+    fn test_handle_mouse_click_fold_arrow() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let category_order = vec!["=MyHeader".to_string(), "Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+        budget.table_state.select(Some(0));
+
+        let area = Rect::new(0, 0, 100, 30);
+        let header_row = area.y + 6;
+        let arrow_col = area.x + 1;
+
+        let action = budget.handle_mouse_click(arrow_col, header_row, area);
+
+        assert!(matches!(action, Some(BudgetClickAction::ToggleFold(ref name)) if name == "MyHeader"));
+    }
+
+    #[test]
+    fn test_handle_mouse_click_header_not_on_arrow() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let category_order = vec!["=MyHeader".to_string(), "Food".to_string()];
+        let mut budget = BudgetView::new(&transactions, &[], category_order, HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        let area = Rect::new(0, 0, 100, 30);
+        let header_row = area.y + 6;
+        let text_col = area.x + 10;
+
+        let action = budget.handle_mouse_click(text_col, header_row, area);
+
+        assert!(matches!(action, Some(BudgetClickAction::SelectRow)));
+    }
+
+    #[test]
+    fn test_handle_mouse_click_category_row() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        let area = Rect::new(0, 0, 100, 30);
+        let category_row = area.y + 6;
+        let col = area.x + 10;
+
+        let action = budget.handle_mouse_click(col, category_row, area);
+
+        assert!(matches!(action, Some(BudgetClickAction::SelectRow)));
+        assert_eq!(budget.table_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_handle_mouse_click_outside_content() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        let area = Rect::new(0, 0, 100, 30);
+        let below_content_row = area.y + 50;
+
+        let action = budget.handle_mouse_click(10, below_content_row, area);
+
+        assert!(action.is_none());
+    }
+
+    #[test]
+    fn test_handle_mouse_click_stats_row_returns_none() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-100))];
+        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], None);
+
+        let area = Rect::new(0, 0, 100, 30);
+        let stats_row = area.y + 4;
+
+        let action = budget.handle_mouse_click(10, stats_row, area);
+
+        assert!(action.is_none());
     }
 }
