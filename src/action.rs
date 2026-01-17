@@ -69,6 +69,7 @@ pub enum Action {
     OpenBudgetEditor,
     ToggleHidden,
     ToggleIgnored,
+    ToggleRollover,
     ToggleCategoryPanel,
     ToggleFold,
 

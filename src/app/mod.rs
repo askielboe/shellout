@@ -16,7 +16,7 @@ use crate::components::{AccountPanel, BudgetView, ColumnVisibility, ScheduleView
 use crate::components::budget::BudgetClickAction;
 use crate::components::schedule::ScheduleSection;
 use crate::history::{NavigationHistory, NavigationSnapshot};
-use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header};
+use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header, disable_category_rollover, enable_category_rollover};
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
 use crate::modals::{
@@ -88,6 +88,7 @@ pub struct App {
     pub(crate) category_order: Vec<String>,
     pub(crate) hidden_categories: Vec<String>,
     pub(crate) ignored_categories: Vec<String>,
+    pub(crate) rollover_disabled_categories: Vec<String>,
     pub(crate) folded_headers: Vec<String>,
     pub(crate) db_path: PathBuf,
     pub(crate) budget_start_date: Option<String>,
@@ -127,6 +128,7 @@ impl App {
         category_order: Vec<String>,
         hidden_categories: Vec<String>,
         ignored_categories: Vec<String>,
+        rollover_disabled_categories: Vec<String>,
         folded_headers: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         db_path: PathBuf,
@@ -144,6 +146,7 @@ impl App {
             category_order,
             hidden_categories,
             ignored_categories,
+            rollover_disabled_categories,
             folded_headers,
             db_path,
             budget_start_date: budget_start_date.clone(),
@@ -228,6 +231,7 @@ impl App {
                 all_budgets,
                 self.hidden_categories.clone(),
                 self.ignored_categories.clone(),
+                self.rollover_disabled_categories.clone(),
                 self.folded_headers.clone(),
                 schedules,
                 targets,
@@ -325,6 +329,16 @@ impl App {
             fold_header(&conn, header)?;
         } else {
             unfold_header(&conn, header)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn save_rollover_disabled(&self, category: &str, disabled: bool) -> Result<()> {
+        let conn = Connection::open(&self.db_path)?;
+        if disabled {
+            disable_category_rollover(&conn, category)?;
+        } else {
+            enable_category_rollover(&conn, category)?;
         }
         Ok(())
     }
@@ -880,6 +894,7 @@ mod tests {
             vec![],
             vec![],
             vec![],
+            vec![],
             None,
         );
 
@@ -890,6 +905,7 @@ mod tests {
             category_order: vec![],
             hidden_categories: vec![],
             ignored_categories: vec![],
+            rollover_disabled_categories: vec![],
             folded_headers: vec![],
             db_path: PathBuf::new(),
             budget_start_date: None,

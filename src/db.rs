@@ -110,6 +110,12 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         [],
     )?;
     conn.execute(
+        "CREATE TABLE IF NOT EXISTS rollover_disabled_categories (
+            category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )?;
+    conn.execute(
         "CREATE TABLE IF NOT EXISTS scheduled_transactions (
             id TEXT PRIMARY KEY,
             description TEXT NOT NULL,
@@ -352,6 +358,11 @@ pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Res
     )?;
 
     conn.execute(
+        "UPDATE rollover_disabled_categories SET category_name = ?1 WHERE category_name = ?2",
+        params![new_name, old_name],
+    )?;
+
+    conn.execute(
         "UPDATE category_targets SET category_name = ?1, id = ?3 WHERE category_name = ?2",
         params![new_name, old_name, format!("target-{}", new_name)],
     )?;
@@ -521,6 +532,29 @@ pub fn ignore_category(conn: &Connection, category: &str) -> Result<()> {
 pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
     conn.execute(
         "DELETE FROM ignored_categories WHERE category_name = ?1",
+        params![category],
+    )?;
+    Ok(())
+}
+
+pub fn load_rollover_disabled_categories(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT category_name FROM rollover_disabled_categories")?;
+    let disabled = stmt.query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(disabled)
+}
+
+pub fn disable_category_rollover(conn: &Connection, category: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO rollover_disabled_categories (category_name) VALUES (?1)",
+        params![category],
+    )?;
+    Ok(())
+}
+
+pub fn enable_category_rollover(conn: &Connection, category: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM rollover_disabled_categories WHERE category_name = ?1",
         params![category],
     )?;
     Ok(())

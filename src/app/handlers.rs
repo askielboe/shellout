@@ -55,7 +55,7 @@ impl App {
             | Action::DeleteCategoryUnassign(_) | Action::OpenBudgetEditor | Action::OpenBulkBudgetPicker
             | Action::ApplyBulkBudget(_)
             | Action::SetBudget(_, _) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
-            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored
+            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored | Action::ToggleRollover
             | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
             }
@@ -876,6 +876,15 @@ impl App {
                         if was_hidden && is_now_ignored {
                             self.save_hidden_category(&category, false)?;
                         }
+                    }
+                }
+            }
+            Action::ToggleRollover => {
+                if let Some(ref mut budget) = self.budget_view {
+                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
+                        let is_now_disabled = budget.toggle_rollover(&category, &self.all_transactions, &self.archived_account_names);
+                        self.rollover_disabled_categories = budget.rollover_disabled_categories.clone();
+                        self.save_rollover_disabled(&category, is_now_disabled)?;
                     }
                 }
             }

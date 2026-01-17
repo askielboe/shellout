@@ -87,6 +87,7 @@ src/
 | `r` | Rename selected category (changes category name across all transactions) |
 | `x` | Delete selected header or category (with confirmation) |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
+| `O` | Toggle category rollover (when disabled, balance rolls into global Rollover) |
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
@@ -176,9 +177,23 @@ The "Rollover" column shows the cumulative balance carried forward from all prio
 
 **Important**: Negative balances do not roll forward to individual categories. Instead, when a category's cumulative balance goes negative, the rollover resets to zero and the negative amount is absorbed into a global "Overspent" pool. This prevents categories from accumulating debt while ensuring the overall budget remains balanced.
 
-### Overspent
+**Per-category rollover toggle**: Press `O` to disable rollover for a category. When disabled:
+- The category shows a `Ø` indicator next to its name
+- Its rollover column shows 0
+- Its balance contributes to a global "Rollover" total in the stats line
+- The stats line shows "Available" (Rollover + Inflow) representing total funds available to budget
 
-The header shows the cumulative "Overspent" amount, which represents the total historical overspending across all categories. This amount is subtracted from the available funds calculation: `Diff = Inflow - Budgeted - Overspent`. When overspent is greater than zero, it is displayed in red.
+This is useful for categories where you don't want to track accumulated savings (e.g., monthly bills).
+
+### Stats Line
+
+The header shows budget statistics for the selected month:
+- **Inflow**: Total income for the month
+- **Rollover**: Sum of balances from categories with rollover disabled (see above)
+- **Available**: Rollover + Inflow (total funds available to budget)
+- **Budgeted**: Total amount budgeted across all categories
+- **Overspent**: Cumulative historical overspending across all categories (red when > 0)
+- **Diff**: Inflow - Budgeted - Overspent (remaining unbudgeted funds)
 
 ### Budget
 
