@@ -240,12 +240,15 @@ impl App {
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
             self.budget_view = None;
+            self.close_category_panel();
         } else if self.account_panel.is_settings_selected() {
             self.view_mode = ViewMode::Settings;
             self.budget_view = None;
+            self.close_category_panel();
         } else {
             self.view_mode = ViewMode::Transactions;
             self.budget_view = None;
+            self.close_category_panel();
 
             let account_filter = self.account_panel.selected_account();
             let hide_cleared = self.hide_cleared;
@@ -386,6 +389,13 @@ impl App {
     pub(crate) fn reset_category_panel(&mut self) {
         let count = self.category_panel_transactions().len();
         self.category_panel_view.update_count(count);
+    }
+
+    pub(crate) fn close_category_panel(&mut self) {
+        self.category_panel_open = false;
+        if self.focus == Focus::CategoryPanel {
+            self.focus = Focus::Main;
+        }
     }
 
     pub(crate) fn toggle_panel(&mut self) {
