@@ -1288,6 +1288,38 @@ fn get_category_placement(
     }
 }
 
+fn append_special_header(
+    name: &str,
+    special_items: Vec<BudgetItem>,
+    folded_headers: &[String],
+    items: &mut Vec<BudgetItem>,
+) {
+    if special_items.is_empty() {
+        return;
+    }
+    let is_folded = folded_headers.contains(&name.to_string());
+    let aggregate = if is_folded {
+        let sums: Vec<&CategorySum> = special_items
+            .iter()
+            .filter_map(|item| match item {
+                BudgetItem::Category(cs) => Some(cs),
+                _ => None,
+            })
+            .collect();
+        if !sums.is_empty() {
+            Some(aggregate_category_sums(&sums))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    items.push(BudgetItem::Header(name.to_string(), aggregate));
+    if !is_folded {
+        items.extend(special_items);
+    }
+}
+
 fn build_items_from_sums(
     sums: Vec<CategorySum>,
     category_order: &[String],
@@ -1330,7 +1362,9 @@ fn build_items_from_sums(
                         break;
                     }
                     if let Some(sum) = sums.iter().find(|s| &s.category == future_entry) {
-                        folded_sums.push(sum);
+                        if matches!(get_category_placement(future_entry, hidden_categories, ignored_categories), CategoryPlacement::Normal) {
+                            folded_sums.push(sum);
+                        }
                     }
                 }
                 if !folded_sums.is_empty() {
@@ -1364,19 +1398,8 @@ fn build_items_from_sums(
         }
     }
 
-    if !ignored_items.is_empty() {
-        items.push(BudgetItem::Header("Ignored".to_string(), None));
-        if !folded_headers.contains(&"Ignored".to_string()) {
-            items.extend(ignored_items);
-        }
-    }
-
-    if !hidden_items.is_empty() {
-        items.push(BudgetItem::Header("Hidden".to_string(), None));
-        if !folded_headers.contains(&"Hidden".to_string()) {
-            items.extend(hidden_items);
-        }
-    }
+    append_special_header("Ignored", ignored_items, folded_headers, &mut items);
+    append_special_header("Hidden", hidden_items, folded_headers, &mut items);
 
     items
 }
@@ -4048,6 +4071,79 @@ mod tests {
 
         if let Some(BudgetItem::Header(_, aggregate)) = header {
             assert!(aggregate.is_none(), "Unfolded header should not have aggregate");
+        }
+    }
+
+    #[test]
+    fn test_folded_header_excludes_ignored_categories_from_aggregate() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Transport", dec!(-50)),
+            tx("Checking", "2025-01-15", "Subscriptions", dec!(-200)),
+        ];
+        let category_order = vec![
+            "=Expenses".to_string(),
+            "Food".to_string(),
+            "Transport".to_string(),
+            "Subscriptions".to_string(),
+        ];
+        let ignored = vec!["Subscriptions".to_string()];
+        let folded = vec!["Expenses".to_string()];
+
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &category_order, &HashMap::new(), &[], &ignored, &folded, &[], &[], &rollover_cache, None);
+
+        let header = items.iter().find(|item| matches!(item, BudgetItem::Header(name, _) if name == "Expenses"));
+        assert!(header.is_some());
+
+        if let Some(BudgetItem::Header(_, Some(agg))) = header {
+            assert_eq!(agg.outflow, dec!(150), "Aggregate should exclude ignored Subscriptions (-200)");
+        } else {
+            panic!("Expected folded header to have aggregate");
+        }
+    }
+
+    #[test]
+    fn test_folded_ignored_header_has_aggregate() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Subscriptions", dec!(-200)),
+        ];
+        let ignored = vec!["Food".to_string(), "Subscriptions".to_string()];
+        let folded = vec!["Ignored".to_string()];
+
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &[], &ignored, &folded, &[], &[], &rollover_cache, None);
+
+        let header = items.iter().find(|item| matches!(item, BudgetItem::Header(name, _) if name == "Ignored"));
+        assert!(header.is_some(), "Ignored header should exist");
+
+        if let Some(BudgetItem::Header(_, Some(agg))) = header {
+            assert_eq!(agg.outflow, dec!(300), "Aggregate should include all ignored categories");
+        } else {
+            panic!("Expected folded Ignored header to have aggregate");
+        }
+    }
+
+    #[test]
+    fn test_folded_hidden_header_has_aggregate() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-100)),
+            tx("Checking", "2025-01-15", "Internal", dec!(-50)),
+        ];
+        let hidden = vec!["Food".to_string(), "Internal".to_string()];
+        let folded = vec!["Hidden".to_string()];
+
+        let rollover_cache = build_rollover_cache(&transactions, &[], &HashMap::new(), None);
+        let (items, _) = build_budget_items(&transactions, "2025-01", &[], &[], &HashMap::new(), &hidden, &[], &folded, &[], &[], &rollover_cache, None);
+
+        let header = items.iter().find(|item| matches!(item, BudgetItem::Header(name, _) if name == "Hidden"));
+        assert!(header.is_some(), "Hidden header should exist");
+
+        if let Some(BudgetItem::Header(_, Some(agg))) = header {
+            assert_eq!(agg.outflow, dec!(150), "Aggregate should include all hidden categories");
+        } else {
+            panic!("Expected folded Hidden header to have aggregate");
         }
     }
 
