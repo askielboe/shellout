@@ -8,7 +8,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
-use crate::components::{Component, Footer};
+use crate::components::{CategorySum, Component, Footer};
 use crate::models::Transaction;
 use crate::modals::Modal;
 use crate::utils::{calculate_category_stats, truncate};
@@ -69,11 +69,14 @@ impl App {
 
         let stats = calculate_category_stats(&self.all_transactions, &category, &self.archived_account_names, self.budget_start_date.as_deref());
 
+        let category_sum = budget.selected_category_sum().cloned();
+
         let layout = Layout::vertical([
             Constraint::Length(7),
             Constraint::Length(5),
             Constraint::Length(4),
             Constraint::Length(4),
+            Constraint::Length(6),
             Constraint::Min(5),
         ]).split(area);
 
@@ -81,7 +84,8 @@ impl App {
         self.render_category_sparkline(frame, layout[1], &stats);
         self.render_category_schedule(frame, layout[2], next_schedule.as_ref());
         self.render_category_target(frame, layout[3], target.as_ref());
-        self.render_category_transactions(frame, layout[4], &month);
+        self.render_category_needed(frame, layout[4], category_sum.as_ref());
+        self.render_category_transactions(frame, layout[5], &month);
     }
 
     fn render_category_stats(&self, frame: &mut Frame, area: Rect, category: &str, stats: &crate::utils::CategoryStats) {
@@ -210,6 +214,27 @@ impl App {
             ]
         } else {
             vec![Line::from(" No target set".fg(Color::DarkGray))]
+        };
+
+        frame.render_widget(Paragraph::new(text).block(block), area);
+    }
+
+    fn render_category_needed(&self, frame: &mut Frame, area: Rect, category_sum: Option<&CategorySum>) {
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Needed Breakdown ")
+            .title_style(Style::new().bold());
+
+        let text = if let Some(cs) = category_sum {
+            vec![
+                Line::from(format!(" Net:        {:>10.2}", cs.net())),
+                Line::from(format!(" Scheduled:  {:>10.2}", cs.scheduled_due.max(cs.scheduled_savings_needed))),
+                Line::from(format!(" Target:     {:>10.2}", cs.target_needed)),
+                Line::from(format!(" Needed:     {:>10.2}", cs.needed())),
+            ]
+        } else {
+            vec![Line::from(" No data".fg(Color::DarkGray))]
         };
 
         frame.render_widget(Paragraph::new(text).block(block), area);

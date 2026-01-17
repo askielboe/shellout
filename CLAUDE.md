@@ -225,6 +225,7 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 - **Spending History**: Sparkline visualization of the last 12 months
 - **Next Scheduled**: The next upcoming scheduled transaction for this category (date, amount, description)
 - **Target**: Progress towards any savings target with a visual progress bar showing percentage complete
+- **Needed Breakdown**: Shows the components of the Needed calculation (Net, Scheduled, Target, and resulting Needed value)
 - **Transactions**: List of transactions in this category for the selected month
 
 ## Reconciliation
