@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::Datelike;
 use ratatui::{
@@ -208,6 +208,39 @@ pub fn is_future_month(month: &str, current: &str) -> bool {
     month > current
 }
 
+fn calculate_cleared_months(
+    transactions: &[Transaction],
+    months: &[String],
+    archived: &[String],
+    budget_start_date: Option<&str>,
+) -> HashSet<String> {
+    let mut cleared = HashSet::new();
+    for month in months {
+        let mut has_transactions = false;
+        let mut all_cleared = true;
+        for t in transactions {
+            if archived.contains(&t.account_name) {
+                continue;
+            }
+            if !t.is_on_or_after(budget_start_date) {
+                continue;
+            }
+            if t.effective_month() != *month {
+                continue;
+            }
+            has_transactions = true;
+            if !t.cleared && !t.reconciled {
+                all_cleared = false;
+                break;
+            }
+        }
+        if has_transactions && all_cleared {
+            cleared.insert(month.clone());
+        }
+    }
+    cleared
+}
+
 fn calculate_month_stats(
     transactions: &[Transaction],
     month: &str,
@@ -301,6 +334,7 @@ pub struct BudgetView {
     pub budget_start_date: Option<String>,
     viewport_height: usize,
     rollover_cache: HashMap<String, RolloverResult>,
+    cleared_months: HashSet<String>,
 }
 
 impl BudgetView {
@@ -357,6 +391,7 @@ impl BudgetView {
         let current_budgets = all_budgets.get(selected_month).cloned().unwrap_or_default();
         let total_rollover = rollover_cache.get(selected_month).map(|r| r.total_rollover).unwrap_or(Decimal::ZERO);
         let stats = calculate_complete_stats(transactions, selected_month, archived, &current_budgets, &ignored_categories, &items, total_overspent, total_rollover, budget_start_date.as_deref());
+        let cleared_months = calculate_cleared_months(transactions, &months, archived, budget_start_date.as_deref());
 
         Self {
             months,
@@ -378,6 +413,7 @@ impl BudgetView {
             budget_start_date,
             viewport_height: DEFAULT_VIEWPORT,
             rollover_cache,
+            cleared_months,
         }
     }
 
@@ -421,6 +457,7 @@ impl BudgetView {
 
     pub fn refresh(&mut self, transactions: &[Transaction], archived: &[String]) {
         self.rollover_cache = build_rollover_cache(transactions, archived, &self.all_budgets, self.budget_start_date.as_deref(), &self.rollover_disabled_categories);
+        self.cleared_months = calculate_cleared_months(transactions, &self.months, archived, self.budget_start_date.as_deref());
         self.update_items(transactions, archived);
     }
 
@@ -1688,6 +1725,7 @@ impl super::Component for BudgetView {
         for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
             let is_future = is_future_month(month, &self.current_month);
             let is_current = month == &self.current_month;
+            let is_cleared = self.cleared_months.contains(month);
             let style = if month == selected_month {
                 if is_future {
                     Style::new().fg(Color::Magenta).add_modifier(Modifier::REVERSED)
@@ -1701,7 +1739,8 @@ impl super::Component for BudgetView {
             } else {
                 Style::new().fg(Color::Gray)
             };
-            spans.push(ratatui::text::Span::styled(format!(" {} ", month), style));
+            let cleared_indicator = if is_cleared { "✓" } else { " " };
+            spans.push(ratatui::text::Span::styled(format!("{}{} ", cleared_indicator, month), style));
         }
 
         if show_right_arrow {
@@ -3667,6 +3706,91 @@ mod tests {
         let totals = calculate_monthly_totals(&transactions, "2025-01", &[], None);
         let food = totals.get("Food").unwrap();
         assert!(food.all_cleared);
+    }
+
+    #[test]
+    fn test_cleared_months_all_cleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-20")
+                .category("Transport")
+                .amount(dec!(-30))
+                .reconciled(true)
+                .build(),
+        ];
+        let months = vec!["2025-01".to_string()];
+        let cleared = calculate_cleared_months(&transactions, &months, &[], None);
+        assert!(cleared.contains("2025-01"));
+    }
+
+    #[test]
+    fn test_cleared_months_some_uncleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-20")
+                .category("Transport")
+                .amount(dec!(-30))
+                .build(),
+        ];
+        let months = vec!["2025-01".to_string()];
+        let cleared = calculate_cleared_months(&transactions, &months, &[], None);
+        assert!(!cleared.contains("2025-01"));
+    }
+
+    #[test]
+    fn test_cleared_months_empty_month_not_cleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+        ];
+        let months = vec!["2025-01".to_string(), "2025-02".to_string()];
+        let cleared = calculate_cleared_months(&transactions, &months, &[], None);
+        assert!(cleared.contains("2025-01"));
+        assert!(!cleared.contains("2025-02"));
+    }
+
+    #[test]
+    fn test_cleared_months_excludes_archived_accounts() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .category("Food")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Archived")
+                .date("2025-01-20")
+                .category("Transport")
+                .amount(dec!(-30))
+                .build(),
+        ];
+        let months = vec!["2025-01".to_string()];
+        let archived = vec!["Archived".to_string()];
+        let cleared = calculate_cleared_months(&transactions, &months, &archived, None);
+        assert!(cleared.contains("2025-01"));
     }
 
     #[test]

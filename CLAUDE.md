@@ -161,6 +161,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 - A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been cleared or reconciled
+- A checkmark (✓) appears to the left of a month name when all transactions in all categories for that month have been cleared or reconciled
 
 ### Column Definitions
 
