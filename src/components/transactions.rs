@@ -134,10 +134,7 @@ impl TransactionsView {
     }
 
     pub fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            if down { self.navigate_down(); } else { self.navigate_up(); }
-        }
+        self.nav.scroll_viewport(delta);
     }
 
     pub fn handle_mouse_click(&mut self, index: usize) {

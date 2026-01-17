@@ -226,10 +226,12 @@ impl Modal for SimilarTransactionsModal {
     }
 
     fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            if down { self.next(); } else { self.previous(); }
-        }
+        crate::navigation::scroll_list_viewport(
+            &mut self.list_state,
+            delta,
+            self.transactions.len(),
+            17,
+        );
     }
 
     fn help_text(&self) -> &'static str {

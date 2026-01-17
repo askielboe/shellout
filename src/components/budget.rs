@@ -829,10 +829,13 @@ impl BudgetView {
     }
 
     pub fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            if down { self.next(); } else { self.previous(); }
-        }
+        crate::navigation::scroll_table_viewport(
+            &mut self.table_state,
+            delta,
+            self.items.len(),
+            self.viewport_height,
+        );
+        self.scroll_state = self.scroll_state.position(self.table_state.offset());
     }
 
     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {

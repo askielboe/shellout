@@ -192,10 +192,12 @@ impl<T: SearchItem> Modal for SearchModal<T> {
     }
 
     fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            if down { self.next(); } else { self.previous(); }
-        }
+        crate::navigation::scroll_list_viewport(
+            &mut self.list_state,
+            delta,
+            self.filtered.len(),
+            self.height.saturating_sub(6) as usize,
+        );
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {

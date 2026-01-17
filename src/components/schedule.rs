@@ -296,9 +296,9 @@ impl ScheduleView {
     }
 
     pub fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            if down { self.next(); } else { self.previous(); }
+        match self.section {
+            ScheduleSection::Schedules => self.nav.scroll_viewport(delta),
+            ScheduleSection::Suggestions => self.suggestions_nav.scroll_viewport(delta),
         }
     }
 

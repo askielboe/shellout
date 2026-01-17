@@ -102,16 +102,12 @@ impl Modal for TransactionMatcherModal {
     }
 
     fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            let current = self.list_state.selected().unwrap_or(0);
-            if down {
-                let next = (current + 1).min(self.candidates.len().saturating_sub(1));
-                self.list_state.select(Some(next));
-            } else {
-                self.list_state.select(Some(current.saturating_sub(1)));
-            }
-        }
+        crate::navigation::scroll_list_viewport(
+            &mut self.list_state,
+            delta,
+            self.candidates.len(),
+            12,
+        );
     }
 
     fn help_text(&self) -> &'static str {

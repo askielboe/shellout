@@ -1,6 +1,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
-use ratatui::widgets::{ScrollbarState, TableState};
+use ratatui::widgets::{ListState, ScrollbarState, TableState};
 
 use crate::action::Action;
 
@@ -34,6 +34,68 @@ pub fn point_in_rect(x: u16, y: u16, rect: Rect) -> bool {
 
 pub fn scroll_direction(delta: i16) -> (usize, bool) {
     (delta.unsigned_abs() as usize, delta > 0)
+}
+
+pub fn scroll_list_viewport(
+    list_state: &mut ListState,
+    delta: i16,
+    len: usize,
+    viewport_height: usize,
+) {
+    if len == 0 {
+        return;
+    }
+
+    let offset = list_state.offset();
+    let max_offset = len.saturating_sub(1);
+    let new_offset = if delta > 0 {
+        (offset + delta as usize).min(max_offset)
+    } else {
+        offset.saturating_sub((-delta) as usize)
+    };
+    *list_state.offset_mut() = new_offset;
+
+    if let Some(selected) = list_state.selected() {
+        let visible_start = new_offset;
+        let visible_end = (new_offset + viewport_height).saturating_sub(1).min(len - 1);
+
+        if selected < visible_start {
+            list_state.select(Some(visible_start));
+        } else if selected > visible_end {
+            list_state.select(Some(visible_end));
+        }
+    }
+}
+
+pub fn scroll_table_viewport(
+    table_state: &mut TableState,
+    delta: i16,
+    len: usize,
+    viewport_height: usize,
+) {
+    if len == 0 {
+        return;
+    }
+
+    let offset = table_state.offset();
+    let max_offset = len.saturating_sub(1);
+    let new_offset = if delta > 0 {
+        (offset + delta as usize).min(max_offset)
+    } else {
+        offset.saturating_sub((-delta) as usize)
+    };
+    *table_state.offset_mut() = new_offset;
+
+    if let Some(selected) = table_state.selected() {
+        let visible_start = new_offset;
+        let visible_end = (new_offset + viewport_height).saturating_sub(1).min(len - 1);
+
+        if selected < visible_start {
+            table_state.select(Some(visible_start));
+        } else if selected > visible_end {
+            table_state.select(Some(visible_end));
+        }
+    }
 }
 
 pub trait ListNavigable {
@@ -273,6 +335,33 @@ impl TableNavigator {
 
     pub fn set_viewport_height(&mut self, height: usize) {
         self.viewport_height = height;
+    }
+
+    pub fn scroll_viewport(&mut self, delta: i16) {
+        if self.len == 0 {
+            return;
+        }
+
+        let offset = self.table_state.offset();
+        let max_offset = self.len.saturating_sub(1);
+        let new_offset = if delta > 0 {
+            (offset + delta as usize).min(max_offset)
+        } else {
+            offset.saturating_sub((-delta) as usize)
+        };
+        *self.table_state.offset_mut() = new_offset;
+        self.scroll_state = self.scroll_state.position(new_offset);
+
+        if let Some(selected) = self.table_state.selected() {
+            let visible_start = new_offset;
+            let visible_end = (new_offset + self.viewport_height).saturating_sub(1).min(self.len - 1);
+
+            if selected < visible_start {
+                self.table_state.select(Some(visible_start));
+            } else if selected > visible_end {
+                self.table_state.select(Some(visible_end));
+            }
+        }
     }
 }
 
@@ -693,5 +782,136 @@ mod tests {
         let (count, down) = scroll_direction(0);
         assert_eq!(count, 0);
         assert!(!down);
+    }
+
+    #[test]
+    fn test_scroll_viewport_empty() {
+        let mut nav = TableNavigator::new(0);
+        nav.scroll_viewport(3);
+        assert_eq!(nav.selected(), None);
+        assert_eq!(nav.offset(), 0);
+    }
+
+    #[test]
+    fn test_scroll_viewport_down() {
+        let mut nav = TableNavigator::new(50);
+        nav.set_viewport_height(10);
+        nav.scroll_viewport(5);
+        assert_eq!(nav.offset(), 5);
+        assert_eq!(nav.selected(), Some(5));
+    }
+
+    #[test]
+    fn test_scroll_viewport_up() {
+        let mut nav = TableNavigator::new(50);
+        nav.set_viewport_height(10);
+        *nav.table_state.offset_mut() = 20;
+        nav.select(Some(25));
+        nav.scroll_viewport(-5);
+        assert_eq!(nav.offset(), 15);
+        assert_eq!(nav.selected(), Some(24));
+    }
+
+    #[test]
+    fn test_scroll_viewport_selection_stays_in_view() {
+        let mut nav = TableNavigator::new(50);
+        nav.set_viewport_height(10);
+        nav.select(Some(5));
+        nav.scroll_viewport(3);
+        assert_eq!(nav.offset(), 3);
+        assert_eq!(nav.selected(), Some(5));
+    }
+
+    #[test]
+    fn test_scroll_viewport_pushes_selection_down() {
+        let mut nav = TableNavigator::new(50);
+        nav.set_viewport_height(10);
+        nav.select(Some(2));
+        nav.scroll_viewport(5);
+        assert_eq!(nav.offset(), 5);
+        assert_eq!(nav.selected(), Some(5));
+    }
+
+    #[test]
+    fn test_scroll_viewport_pushes_selection_up() {
+        let mut nav = TableNavigator::new(50);
+        nav.set_viewport_height(10);
+        *nav.table_state.offset_mut() = 20;
+        nav.select(Some(28));
+        nav.scroll_viewport(-10);
+        assert_eq!(nav.offset(), 10);
+        assert_eq!(nav.selected(), Some(19));
+    }
+
+    #[test]
+    fn test_scroll_viewport_clamps_at_bottom() {
+        let mut nav = TableNavigator::new(20);
+        nav.set_viewport_height(10);
+        nav.scroll_viewport(100);
+        assert_eq!(nav.offset(), 19);
+    }
+
+    #[test]
+    fn test_scroll_viewport_clamps_at_top() {
+        let mut nav = TableNavigator::new(20);
+        nav.set_viewport_height(10);
+        *nav.table_state.offset_mut() = 5;
+        nav.scroll_viewport(-100);
+        assert_eq!(nav.offset(), 0);
+    }
+
+    #[test]
+    fn test_scroll_list_viewport_empty() {
+        let mut state = ListState::default();
+        scroll_list_viewport(&mut state, 3, 0, 10);
+        assert_eq!(state.selected(), None);
+        assert_eq!(state.offset(), 0);
+    }
+
+    #[test]
+    fn test_scroll_list_viewport_down() {
+        let mut state = ListState::default();
+        state.select(Some(0));
+        scroll_list_viewport(&mut state, 5, 50, 10);
+        assert_eq!(state.offset(), 5);
+        assert_eq!(state.selected(), Some(5));
+    }
+
+    #[test]
+    fn test_scroll_list_viewport_up() {
+        let mut state = ListState::default();
+        *state.offset_mut() = 20;
+        state.select(Some(25));
+        scroll_list_viewport(&mut state, -5, 50, 10);
+        assert_eq!(state.offset(), 15);
+        assert_eq!(state.selected(), Some(24));
+    }
+
+    #[test]
+    fn test_scroll_list_viewport_selection_stays() {
+        let mut state = ListState::default();
+        state.select(Some(5));
+        scroll_list_viewport(&mut state, 3, 50, 10);
+        assert_eq!(state.offset(), 3);
+        assert_eq!(state.selected(), Some(5));
+    }
+
+    #[test]
+    fn test_scroll_list_viewport_pushes_selection_down() {
+        let mut state = ListState::default();
+        state.select(Some(2));
+        scroll_list_viewport(&mut state, 5, 50, 10);
+        assert_eq!(state.offset(), 5);
+        assert_eq!(state.selected(), Some(5));
+    }
+
+    #[test]
+    fn test_scroll_list_viewport_pushes_selection_up() {
+        let mut state = ListState::default();
+        *state.offset_mut() = 20;
+        state.select(Some(28));
+        scroll_list_viewport(&mut state, -10, 50, 10);
+        assert_eq!(state.offset(), 10);
+        assert_eq!(state.selected(), Some(19));
     }
 }

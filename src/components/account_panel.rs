@@ -235,9 +235,39 @@ impl AccountPanel {
     }
 
     pub fn handle_mouse_scroll(&mut self, delta: i16) {
-        let (count, down) = crate::navigation::scroll_direction(delta);
-        for _ in 0..count {
-            if down { self.next(); } else { self.previous(); }
+        if self.rows.is_empty() {
+            return;
+        }
+
+        let offset = self.list_state.offset();
+        let max_offset = self.rows.len().saturating_sub(1);
+        let new_offset = if delta > 0 {
+            (offset + delta as usize).min(max_offset)
+        } else {
+            offset.saturating_sub((-delta) as usize)
+        };
+        *self.list_state.offset_mut() = new_offset;
+
+        if let Some(selected) = self.list_state.selected() {
+            let viewport_height = 20;
+            let visible_start = new_offset;
+            let visible_end = (new_offset + viewport_height).saturating_sub(1).min(self.rows.len() - 1);
+
+            if selected < visible_start {
+                for i in visible_start..=visible_end {
+                    if self.is_selectable(i) {
+                        self.list_state.select(Some(i));
+                        break;
+                    }
+                }
+            } else if selected > visible_end {
+                for i in (visible_start..=visible_end).rev() {
+                    if self.is_selectable(i) {
+                        self.list_state.select(Some(i));
+                        break;
+                    }
+                }
+            }
         }
     }
 
