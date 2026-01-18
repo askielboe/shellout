@@ -173,7 +173,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 | **Net** | Inflow minus Outflow |
 | **Needed** | Amount needed to meet scheduled payments or targets (does not change when budgeting) |
 | **Budget** | Amount budgeted for this category this month |
-| **Balance** | Net + Budget (what remains after this month's activity plus budget) |
+| **Balance** | Rollover + Net + Budget (total available after this month's activity plus budget) |
 
 ### Rollover
 

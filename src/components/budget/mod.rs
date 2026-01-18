@@ -76,7 +76,7 @@ impl CategorySum {
     }
 
     pub fn balance(&self) -> Decimal {
-        self.net() + self.budget.unwrap_or(Decimal::ZERO)
+        self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
     }
 
     pub fn needed(&self) -> Decimal {
@@ -1204,7 +1204,7 @@ mod tests {
     }
 
     #[test]
-    fn test_balance_is_net_plus_budget() {
+    fn test_balance_includes_rollover_net_and_budget() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: dec!(50),
@@ -1216,7 +1216,23 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.balance(), dec!(70));
+        assert_eq!(cs.balance(), dec!(120));
+    }
+
+    #[test]
+    fn test_balance_with_negative_rollover() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(-20),
+            inflow: Decimal::ZERO,
+            outflow: dec!(30),
+            budget: Some(dec!(100)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance(), dec!(50));
     }
 
     #[test]
