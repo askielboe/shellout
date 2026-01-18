@@ -13,7 +13,7 @@ use crate::db::{
     update_schedule_next_date, update_user_category, update_user_category_bulk,
 };
 use crate::modals::{
-    BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
+    bulk_budget_picker, category_delete_picker, BudgetEditorModal, CategoryPickerModal,
     CategorySearchModal, ConfirmModal, HelpModal, ReconciliationModal, ScheduleEditorModal,
     SimilarTransactionsModal, TargetEditorModal, TextEditorKind, TextEditorModal,
     TransactionMatcherModal, TransactionSearchModal,
@@ -743,7 +743,7 @@ impl App {
                 if let Some(ref budget) = self.budget_view {
                     if let Some(category) = budget.selected_category() {
                         self.active_modal = ActiveModal::CategoryDeletePicker(
-                            CategoryDeletePickerModal::new(category.to_string())
+                            category_delete_picker::new(category.to_string())
                         );
                     }
                 }
@@ -820,7 +820,7 @@ impl App {
                 }
             }
             Action::OpenBulkBudgetPicker => {
-                self.active_modal = ActiveModal::BulkBudgetPicker(BulkBudgetPickerModal::new());
+                self.active_modal = ActiveModal::BulkBudgetPicker(bulk_budget_picker::new());
             }
             Action::ApplyBulkBudget(option) => {
                 let assignments_and_month = if let Some(ref budget) = self.budget_view {

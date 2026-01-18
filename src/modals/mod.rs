@@ -275,6 +275,126 @@ pub fn render_popup_frame(
     inner
 }
 
+pub struct OptionPickerModal<F>
+where
+    F: Fn(usize) -> Action,
+{
+    selected: usize,
+    options: &'static [&'static str],
+    title: String,
+    color: Color,
+    width: u16,
+    height: u16,
+    make_action: F,
+    help: &'static str,
+}
+
+impl<F> OptionPickerModal<F>
+where
+    F: Fn(usize) -> Action,
+{
+    pub fn new(
+        options: &'static [&'static str],
+        title: String,
+        color: Color,
+        width: u16,
+        height: u16,
+        help: &'static str,
+        make_action: F,
+    ) -> Self {
+        Self {
+            selected: 0,
+            options,
+            title,
+            color,
+            width,
+            height,
+            make_action,
+            help,
+        }
+    }
+
+    fn next(&mut self) {
+        if self.selected + 1 < self.options.len() {
+            self.selected += 1;
+        }
+    }
+
+    fn previous(&mut self) {
+        if self.selected > 0 {
+            self.selected -= 1;
+        }
+    }
+
+    #[cfg(test)]
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    #[cfg(test)]
+    pub fn set_selected(&mut self, selected: usize) {
+        self.selected = selected;
+    }
+}
+
+impl<F> Modal for OptionPickerModal<F>
+where
+    F: Fn(usize) -> Action,
+{
+    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+        match key.code {
+            KeyCode::Esc => ModalResult::Close,
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.previous();
+                ModalResult::Continue
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.next();
+                ModalResult::Continue
+            }
+            KeyCode::Char(c) if c.is_ascii_digit() => {
+                let idx = c.to_digit(10).unwrap() as usize;
+                if idx >= 1 && idx <= self.options.len() {
+                    return ModalResult::Action((self.make_action)(idx - 1));
+                }
+                ModalResult::Continue
+            }
+            KeyCode::Enter => ModalResult::Action((self.make_action)(self.selected)),
+            _ => ModalResult::Continue,
+        }
+    }
+
+    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+        let inner = render_popup_frame(frame, area, self.width, self.height, &self.title, self.color);
+
+        for (i, label) in self.options.iter().enumerate() {
+            let style = if i == self.selected {
+                Style::new()
+                    .fg(Color::Black)
+                    .bg(self.color)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::new().fg(Color::White)
+            };
+
+            let text = format!(" {}. {} ", i + 1, label);
+            frame.render_widget(
+                Paragraph::new(text).style(style),
+                Rect {
+                    x: inner.x,
+                    y: inner.y + i as u16,
+                    width: inner.width,
+                    height: 1,
+                },
+            );
+        }
+    }
+
+    fn help_text(&self) -> &'static str {
+        self.help
+    }
+}
+
 pub mod category_picker;
 pub mod reconciliation;
 pub mod text_editor;

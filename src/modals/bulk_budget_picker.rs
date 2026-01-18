@@ -1,152 +1,91 @@
-use crossterm::event::{KeyCode, KeyEvent};
-use ratatui::{
-    layout::Rect,
-    style::{Color, Modifier, Style},
-    widgets::Paragraph,
-    Frame,
-};
+use ratatui::style::Color;
 
 use crate::action::{Action, BulkBudgetOption};
-use crate::state::AppState;
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::OptionPickerModal;
 
-const OPTIONS: [(&str, BulkBudgetOption); 4] = [
-    ("Assigned Last Month", BulkBudgetOption::AssignedLastMonth),
-    ("Average Assigned", BulkBudgetOption::AverageAssigned),
-    ("Needed", BulkBudgetOption::Needed),
-    ("Net", BulkBudgetOption::Net),
+const OPTIONS: &[&str] = &[
+    "Assigned Last Month",
+    "Average Assigned",
+    "Needed",
+    "Net",
 ];
 
-#[derive(Default)]
-pub struct BulkBudgetPickerModal {
-    selected: usize,
-}
+const VALUES: [BulkBudgetOption; 4] = [
+    BulkBudgetOption::AssignedLastMonth,
+    BulkBudgetOption::AverageAssigned,
+    BulkBudgetOption::Needed,
+    BulkBudgetOption::Net,
+];
 
-impl BulkBudgetPickerModal {
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
+pub type BulkBudgetPickerModal = OptionPickerModal<fn(usize) -> Action>;
 
-impl Modal for BulkBudgetPickerModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
-        match key.code {
-            KeyCode::Esc => ModalResult::Close,
-            KeyCode::Up | KeyCode::Char('k') => {
-                if self.selected > 0 {
-                    self.selected -= 1;
-                }
-                ModalResult::Continue
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if self.selected < OPTIONS.len() - 1 {
-                    self.selected += 1;
-                }
-                ModalResult::Continue
-            }
-            KeyCode::Char('1') => {
-                ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[0].1))
-            }
-            KeyCode::Char('2') => {
-                ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[1].1))
-            }
-            KeyCode::Char('3') => {
-                ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[2].1))
-            }
-            KeyCode::Char('4') => {
-                ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[3].1))
-            }
-            KeyCode::Enter => {
-                ModalResult::Action(Action::ApplyBulkBudget(OPTIONS[self.selected].1))
-            }
-            _ => ModalResult::Continue,
-        }
-    }
-
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let inner = render_popup_frame(frame, area, 32, 8, " Bulk Budget ", Color::Green);
-
-        for (i, (label, _)) in OPTIONS.iter().enumerate() {
-            let style = if i == self.selected {
-                Style::new()
-                    .fg(Color::Black)
-                    .bg(Color::Green)
-                    .add_modifier(Modifier::BOLD)
-            } else {
-                Style::new().fg(Color::White)
-            };
-
-            let text = format!(" {}. {} ", i + 1, label);
-            frame.render_widget(
-                Paragraph::new(text).style(style),
-                Rect {
-                    x: inner.x,
-                    y: inner.y + i as u16,
-                    width: inner.width,
-                    height: 1,
-                },
-            );
-        }
-    }
-
-    fn help_text(&self) -> &'static str {
-        " j/k: select | 1-4: quick select | Enter: confirm | Esc: cancel"
-    }
+pub fn new() -> BulkBudgetPickerModal {
+    OptionPickerModal::new(
+        OPTIONS,
+        " Bulk Budget ".to_string(),
+        Color::Green,
+        32,
+        8,
+        " j/k: select | 1-4: quick select | Enter: confirm | Esc: cancel",
+        |i| Action::ApplyBulkBudget(VALUES[i]),
+    )
 }
 
 #[cfg(test)]
 mod tests {
+    use crossterm::event::KeyCode;
     use super::*;
+    use crate::modals::{Modal, ModalResult};
     use crate::test_utils::{key, test_state};
 
     #[test]
     fn test_new_starts_at_first_option() {
-        let modal = BulkBudgetPickerModal::new();
-        assert_eq!(modal.selected, 0);
+        let modal = new();
+        assert_eq!(modal.selected(), 0);
     }
 
     #[test]
     fn test_escape_closes() {
-        let mut modal = BulkBudgetPickerModal::new();
+        let mut modal = new();
         let result = modal.handle_key(key(KeyCode::Esc), &test_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_j_moves_down() {
-        let mut modal = BulkBudgetPickerModal::new();
+        let mut modal = new();
         modal.handle_key(key(KeyCode::Char('j')), &test_state());
-        assert_eq!(modal.selected, 1);
+        assert_eq!(modal.selected(), 1);
     }
 
     #[test]
     fn test_k_moves_up() {
-        let mut modal = BulkBudgetPickerModal::new();
-        modal.selected = 1;
+        let mut modal = new();
+        modal.set_selected(1);
         modal.handle_key(key(KeyCode::Char('k')), &test_state());
-        assert_eq!(modal.selected, 0);
+        assert_eq!(modal.selected(), 0);
     }
 
     #[test]
     fn test_k_at_top_stays_at_zero() {
-        let mut modal = BulkBudgetPickerModal::new();
+        let mut modal = new();
         modal.handle_key(key(KeyCode::Char('k')), &test_state());
-        assert_eq!(modal.selected, 0);
+        assert_eq!(modal.selected(), 0);
     }
 
     #[test]
     fn test_j_at_bottom_stays_at_last() {
-        let mut modal = BulkBudgetPickerModal::new();
-        modal.selected = 3;
+        let mut modal = new();
+        modal.set_selected(3);
         modal.handle_key(key(KeyCode::Char('j')), &test_state());
-        assert_eq!(modal.selected, 3);
+        assert_eq!(modal.selected(), 3);
     }
 
     #[test]
     fn test_enter_returns_selected_action() {
-        let mut modal = BulkBudgetPickerModal::new();
-        modal.selected = 1;
+        let mut modal = new();
+        modal.set_selected(1);
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         assert!(matches!(
             result,
@@ -156,7 +95,7 @@ mod tests {
 
     #[test]
     fn test_number_keys_quick_select() {
-        let mut modal = BulkBudgetPickerModal::new();
+        let mut modal = new();
 
         let result = modal.handle_key(key(KeyCode::Char('1')), &test_state());
         assert!(matches!(
@@ -185,12 +124,22 @@ mod tests {
 
     #[test]
     fn test_up_down_navigation() {
-        let mut modal = BulkBudgetPickerModal::new();
+        let mut modal = new();
 
         modal.handle_key(key(KeyCode::Down), &test_state());
-        assert_eq!(modal.selected, 1);
+        assert_eq!(modal.selected(), 1);
 
         modal.handle_key(key(KeyCode::Up), &test_state());
-        assert_eq!(modal.selected, 0);
+        assert_eq!(modal.selected(), 0);
+    }
+
+    #[test]
+    fn test_out_of_range_number_ignored() {
+        let mut modal = new();
+        let result = modal.handle_key(key(KeyCode::Char('5')), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
+
+        let result = modal.handle_key(key(KeyCode::Char('0')), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
     }
 }
