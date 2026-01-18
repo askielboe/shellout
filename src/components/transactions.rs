@@ -90,8 +90,11 @@ impl TransactionsView {
     }
 
     pub fn update_count(&mut self, count: usize) {
+        let old_count = self.nav.len();
         self.nav.update_len(count);
-        self.selection_mode = SelectionMode::Normal;
+        if count != old_count {
+            self.selection_mode = SelectionMode::Normal;
+        }
     }
 
     pub fn enter_visual_mode(&mut self) {
@@ -482,13 +485,23 @@ mod tests {
     }
 
     #[test]
-    fn test_update_count_exits_visual_mode() {
+    fn test_update_count_exits_visual_mode_on_change() {
         let mut view = TransactionsView::new(10);
         view.enter_visual_mode();
         assert!(view.is_visual_mode());
 
         view.update_count(5);
         assert!(!view.is_visual_mode());
+    }
+
+    #[test]
+    fn test_update_count_preserves_visual_mode_when_unchanged() {
+        let mut view = TransactionsView::new(10);
+        view.enter_visual_mode();
+        assert!(view.is_visual_mode());
+
+        view.update_count(10);
+        assert!(view.is_visual_mode());
     }
 
     #[test]
