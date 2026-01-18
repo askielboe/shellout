@@ -11,7 +11,7 @@ use crate::action::Action;
 use crate::models::Transaction;
 use crate::picker::payee_similarity;
 use crate::state::AppState;
-use crate::utils::truncate;
+use crate::utils::{transaction_to_spans, truncate, TransactionDisplayConfig};
 
 use super::{render_popup_frame, Modal, ModalResult};
 
@@ -172,44 +172,15 @@ impl Modal for SimilarTransactionsModal {
         let count_para = Paragraph::new(count_text).style(Style::new().fg(Color::DarkGray));
         frame.render_widget(count_para, layout[0]);
 
+        let config = TransactionDisplayConfig::default();
+
         let items: Vec<ListItem> = self
             .transactions
             .iter()
             .map(|(_, t, score)| {
-                let date = &t.date[..10.min(t.date.len())];
-                let cat = t.display_category();
-
-                let status = if t.reconciled {
-                    "🔒"
-                } else if t.cleared {
-                    "✓ "
-                } else if t.next_month {
-                    "→ "
-                } else {
-                    "  "
-                };
-
+                let mut spans = transaction_to_spans(t, &config);
                 let score_display = format!("{:>3}%", score / 10);
-
-                let spans = vec![
-                    Span::styled(status, Style::new().fg(Color::Green)),
-                    Span::raw(format!("{} ", date)),
-                    Span::styled(
-                        format!("{:>10.2} ", t.amount),
-                        if t.amount.is_sign_negative() {
-                            Style::new().fg(Color::Red)
-                        } else {
-                            Style::new().fg(Color::Green)
-                        },
-                    ),
-                    Span::raw(format!("{:<30} ", truncate(&t.description, 30))),
-                    Span::styled(
-                        format!("{:<15} ", truncate(cat, 15)),
-                        Style::new().fg(Color::DarkGray),
-                    ),
-                    Span::styled(score_display, Style::new().fg(Color::DarkGray)),
-                ];
-
+                spans.push(Span::styled(score_display, Style::new().fg(Color::DarkGray)));
                 ListItem::new(Line::from(spans))
             })
             .collect();

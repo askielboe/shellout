@@ -6,12 +6,11 @@ use ratatui::{
     widgets::{List, ListItem, ListState, Paragraph},
     Frame,
 };
-use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::models::Transaction;
 use crate::state::AppState;
-use crate::utils::truncate;
+use crate::utils::{transaction_to_spans, TransactionDisplayConfig};
 
 use super::{render_popup_frame, Modal, ModalResult};
 
@@ -75,22 +74,18 @@ impl Modal for TransactionMatcherModal {
             return;
         }
 
+        let config = TransactionDisplayConfig {
+            show_status: false,
+            show_category: false,
+            show_account: true,
+            payee_width: 35,
+            ..Default::default()
+        };
+
         let items: Vec<ListItem> = self.candidates.iter()
             .map(|t| {
-                let date = t.date.get(0..10).unwrap_or(&t.date);
-                let amount_style = if t.amount < Decimal::ZERO {
-                    Style::new().fg(Color::Red)
-                } else {
-                    Style::new().fg(Color::Green)
-                };
-                let line = Line::from(vec![
-                    ratatui::text::Span::raw(format!("{} ", date)),
-                    ratatui::text::Span::styled(format!("{:>10.2} ", t.amount), amount_style),
-                    ratatui::text::Span::raw(truncate(&t.description, 35)),
-                    ratatui::text::Span::raw(" "),
-                    ratatui::text::Span::styled(truncate(&t.account_name, 15), Style::new().fg(Color::DarkGray)),
-                ]);
-                ListItem::new(line)
+                let spans = transaction_to_spans(t, &config);
+                ListItem::new(Line::from(spans))
             })
             .collect();
 
@@ -119,6 +114,7 @@ impl Modal for TransactionMatcherModal {
 mod tests {
     use super::*;
     use crate::test_utils::{key, test_state, TestTransaction};
+    use rust_decimal::Decimal;
     use rust_decimal_macros::dec;
 
     fn tx(id: &str, desc: &str, amount: Decimal) -> Transaction {

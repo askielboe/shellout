@@ -113,6 +113,104 @@ pub fn calculate_category_stats(transactions: &[Transaction], category: &str, ar
     }
 }
 
+
+pub struct TransactionDisplayConfig {
+    pub show_status: bool,
+    pub show_category: bool,
+    pub show_account: bool,
+    pub date_width: usize,
+    pub payee_width: usize,
+    pub category_width: usize,
+    pub amount_width: usize,
+}
+
+impl Default for TransactionDisplayConfig {
+    fn default() -> Self {
+        Self {
+            show_status: true,
+            show_category: true,
+            show_account: false,
+            date_width: 10,
+            payee_width: 30,
+            category_width: 15,
+            amount_width: 10,
+        }
+    }
+}
+
+pub fn transaction_status_icon(t: &Transaction) -> &'static str {
+    if t.reconciled {
+        "🔒"
+    } else if t.cleared {
+        "✓ "
+    } else if t.next_month {
+        "→ "
+    } else {
+        "  "
+    }
+}
+
+pub fn amount_style(amount: Decimal) -> ratatui::style::Style {
+    use ratatui::style::{Color, Style};
+    if amount.is_sign_negative() {
+        Style::new().fg(Color::Red)
+    } else {
+        Style::new().fg(Color::Green)
+    }
+}
+
+pub fn transaction_to_spans(
+    t: &Transaction,
+    config: &TransactionDisplayConfig,
+) -> Vec<ratatui::text::Span<'static>> {
+    use ratatui::style::{Color, Style};
+    use ratatui::text::Span;
+
+    let mut spans = Vec::new();
+
+    if config.show_status {
+        spans.push(Span::styled(
+            transaction_status_icon(t).to_string(),
+            Style::new().fg(Color::Green),
+        ));
+    }
+
+    let date = &t.date[..config.date_width.min(t.date.len())];
+    spans.push(Span::raw(format!("{} ", date)));
+
+    spans.push(Span::styled(
+        format!("{:>width$.2} ", t.amount, width = config.amount_width),
+        amount_style(t.amount),
+    ));
+
+    spans.push(Span::raw(format!(
+        "{:<width$} ",
+        truncate(&t.description, config.payee_width),
+        width = config.payee_width
+    )));
+
+    if config.show_category {
+        let cat = t.display_category();
+        spans.push(Span::styled(
+            format!(
+                "{:<width$} ",
+                truncate(cat, config.category_width),
+                width = config.category_width
+            ),
+            Style::new().fg(Color::DarkGray),
+        ));
+    }
+
+    if config.show_account {
+        spans.push(Span::styled(
+            truncate(&t.account_name, 15),
+            Style::new().fg(Color::DarkGray),
+        ));
+    }
+
+    spans
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,5 +432,189 @@ mod tests {
         let stats = calculate_category_stats(&transactions, "Groceries", &[], None);
         assert_eq!(stats.monthly_data.len(), 3);
         assert_eq!(stats.avg_all_time, dec!(300));
+    }
+
+    #[test]
+    fn test_transaction_status_icon_reconciled() {
+        let t = TestTransaction::new().reconciled(true).cleared(true).next_month(true).build();
+        assert_eq!(transaction_status_icon(&t), "🔒");
+    }
+
+    #[test]
+    fn test_transaction_status_icon_cleared() {
+        let t = TestTransaction::new().cleared(true).build();
+        assert_eq!(transaction_status_icon(&t), "✓ ");
+    }
+
+    #[test]
+    fn test_transaction_status_icon_next_month() {
+        let t = TestTransaction::new().next_month(true).build();
+        assert_eq!(transaction_status_icon(&t), "→ ");
+    }
+
+    #[test]
+    fn test_transaction_status_icon_default() {
+        let t = TestTransaction::new().build();
+        assert_eq!(transaction_status_icon(&t), "  ");
+    }
+
+    #[test]
+    fn test_amount_style_negative() {
+        use ratatui::style::Color;
+        let style = amount_style(dec!(-50));
+        assert_eq!(style.fg, Some(Color::Red));
+    }
+
+    #[test]
+    fn test_amount_style_positive() {
+        use ratatui::style::Color;
+        let style = amount_style(dec!(50));
+        assert_eq!(style.fg, Some(Color::Green));
+    }
+
+    #[test]
+    fn test_amount_style_zero() {
+        use ratatui::style::Color;
+        let style = amount_style(dec!(0));
+        assert_eq!(style.fg, Some(Color::Green));
+    }
+
+    #[test]
+    fn test_transaction_display_config_default() {
+        let config = TransactionDisplayConfig::default();
+        assert!(config.show_status);
+        assert!(config.show_category);
+        assert!(!config.show_account);
+        assert_eq!(config.date_width, 10);
+        assert_eq!(config.payee_width, 30);
+        assert_eq!(config.category_width, 15);
+        assert_eq!(config.amount_width, 10);
+    }
+
+    #[test]
+    fn test_transaction_to_spans_basic() {
+        let t = TestTransaction::new()
+            .date("2024-01-15")
+            .description("Test Payee")
+            .amount(dec!(-50))
+            .category("Groceries")
+            .build();
+        let config = TransactionDisplayConfig::default();
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 5);
+    }
+
+    #[test]
+    fn test_transaction_to_spans_with_account() {
+        let t = TestTransaction::new()
+            .date("2024-01-15")
+            .description("Test Payee")
+            .amount(dec!(-50))
+            .category("Groceries")
+            .account("Checking")
+            .build();
+        let config = TransactionDisplayConfig {
+            show_account: true,
+            ..Default::default()
+        };
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 6);
+    }
+
+    #[test]
+    fn test_transaction_to_spans_without_status() {
+        let t = TestTransaction::new()
+            .date("2024-01-15")
+            .description("Test Payee")
+            .amount(dec!(-50))
+            .category("Groceries")
+            .build();
+        let config = TransactionDisplayConfig {
+            show_status: false,
+            ..Default::default()
+        };
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 4);
+    }
+
+
+    #[test]
+    fn test_transaction_to_spans_without_category() {
+        let t = TestTransaction::new()
+            .date("2024-01-15")
+            .description("Test Payee")
+            .amount(dec!(-50))
+            .category("Groceries")
+            .build();
+        let config = TransactionDisplayConfig {
+            show_category: false,
+            ..Default::default()
+        };
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 4);
+    }
+
+    #[test]
+    fn test_transaction_to_spans_matcher_config() {
+        let t = TestTransaction::new()
+            .date("2024-01-15")
+            .description("Test Payee")
+            .amount(dec!(-50))
+            .category("Groceries")
+            .account("Checking")
+            .build();
+        let config = TransactionDisplayConfig {
+            show_status: false,
+            show_category: false,
+            show_account: true,
+            payee_width: 35,
+            ..Default::default()
+        };
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 4);
+    }
+
+
+    #[test]
+    fn test_transaction_to_spans_short_date() {
+        let t = TestTransaction::new()
+            .date("2024")
+            .description("Test")
+            .amount(dec!(-50))
+            .build();
+        let config = TransactionDisplayConfig::default();
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 5);
+    }
+
+    #[test]
+    fn test_transaction_to_spans_empty_date() {
+        let t = TestTransaction::new()
+            .date("")
+            .description("Test")
+            .amount(dec!(-50))
+            .build();
+        let config = TransactionDisplayConfig::default();
+        let spans = transaction_to_spans(&t, &config);
+        assert_eq!(spans.len(), 5);
+    }
+
+    #[test]
+    fn test_transaction_to_spans_amount_colors() {
+        use ratatui::style::Color;
+        
+        let negative = TestTransaction::new().amount(dec!(-100)).build();
+        let positive = TestTransaction::new().amount(dec!(100)).build();
+        let config = TransactionDisplayConfig {
+            show_status: false,
+            show_category: false,
+            ..Default::default()
+        };
+        
+        let neg_spans = transaction_to_spans(&negative, &config);
+        let pos_spans = transaction_to_spans(&positive, &config);
+        
+        assert_eq!(neg_spans[1].style.fg, Some(Color::Red));
+        assert_eq!(pos_spans[1].style.fg, Some(Color::Green));
     }
 }
