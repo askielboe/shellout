@@ -34,7 +34,7 @@ pub fn format_amount_or_dash(value: Decimal) -> String {
 
 fn amount_style(value: Decimal) -> Style {
     if value == Decimal::ZERO {
-        Style::new()
+        Style::new().fg(Color::DarkGray)
     } else if value < Decimal::ZERO {
         Style::new().fg(Color::Red)
     } else {
@@ -624,10 +624,8 @@ pub fn render_category_row(
 
     let balance_cell = if is_ignored {
         Cell::from(format!("{:>10.2}", balance)).style(grey_style)
-    } else if cs.budget.is_some() {
-        Cell::from(format!("{:>10.2}", balance)).style(amount_style(balance))
     } else {
-        Cell::from(EMPTY_AMOUNT)
+        Cell::from(format!("{:>10.2}", balance)).style(amount_style(balance))
     };
 
     let needed_cell = if is_ignored {
@@ -647,17 +645,13 @@ pub fn render_category_row(
     let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
     let rollover_indicator = if rollover_disabled { "Ø" } else { " " };
 
-    let inflow_style = if is_ignored {
+    let inflow_style = if is_ignored || cs.inflow == Decimal::ZERO {
         grey_style
-    } else if cs.inflow == Decimal::ZERO {
-        Style::new()
     } else {
         Style::new().fg(Color::Green)
     };
-    let outflow_style = if is_ignored {
+    let outflow_style = if is_ignored || cs.outflow == Decimal::ZERO {
         grey_style
-    } else if cs.outflow == Decimal::ZERO {
-        Style::new()
     } else {
         Style::new().fg(Color::Red)
     };

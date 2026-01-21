@@ -1614,6 +1614,22 @@ mod tests {
     }
 
     #[test]
+    fn test_balance_with_no_budget() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(50),
+            inflow: Decimal::ZERO,
+            outflow: dec!(100),
+            budget: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance(), dec!(-50));
+    }
+
+    #[test]
     fn test_aggregate_category_sums_empty() {
         let sums: Vec<&CategorySum> = vec![];
         let result = aggregate_category_sums(&sums);

@@ -252,7 +252,7 @@ The "Balance" column shows the total available funds for a category after this m
 Color coding:
 - Green: Positive balance
 - Red: Negative balance
-- White: Zero balance
+- Grey: Zero balance
 
 ### Status Indicator
 
