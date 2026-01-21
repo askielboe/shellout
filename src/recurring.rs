@@ -5,7 +5,9 @@ use rust_decimal::Decimal;
 use rust_decimal::prelude::*;
 
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
-use crate::picker::fuzzy_score;
+use crate::picker::payee_similarity;
+
+const PAYEE_SIMILARITY_THRESHOLD: u32 = 800;
 
 #[derive(Clone, Debug)]
 pub struct RecurringSuggestion {
@@ -172,7 +174,7 @@ impl<'a> RecurringDetector<'a> {
                     continue;
                 }
 
-                if calculate_fuzzy_similarity(key, other_key) >= 80 {
+                if payee_similarity(key, other_key) >= PAYEE_SIMILARITY_THRESHOLD {
                     if let Some(other_txns) = groups.get(other_key) {
                         combined.extend(other_txns.iter().copied());
                     }
@@ -375,13 +377,8 @@ impl<'a> RecurringDetector<'a> {
     }
 
     fn matches_existing_schedule(&self, description: &str) -> bool {
-        let normalized = normalize_payee(description);
         for schedule in self.existing_schedules {
-            let schedule_normalized = normalize_payee(&schedule.description);
-            if normalized == schedule_normalized {
-                return true;
-            }
-            if calculate_fuzzy_similarity(&normalized, &schedule_normalized) >= 80 {
+            if payee_similarity(description, &schedule.description) >= PAYEE_SIMILARITY_THRESHOLD {
                 return true;
             }
         }
@@ -396,20 +393,6 @@ fn normalize_payee(payee: &str) -> String {
 fn parse_date(date_str: &str) -> Option<NaiveDate> {
     let date_part = date_str.get(..10)?;
     NaiveDate::parse_from_str(date_part, "%Y-%m-%d").ok()
-}
-
-fn calculate_fuzzy_similarity(a: &str, b: &str) -> u32 {
-    match fuzzy_score(a, b) {
-        Some(score) => {
-            let max_len = a.len().max(b.len()) as u32;
-            if max_len > 0 {
-                (score as f64 / max_len as f64 * 100.0) as u32
-            } else {
-                0
-            }
-        }
-        None => 0,
-    }
 }
 
 fn most_common_value<'a>(iter: impl Iterator<Item = &'a str>) -> String {
@@ -555,6 +538,32 @@ mod tests {
     }
 
     #[test]
+    fn test_excludes_existing_schedules_fuzzy_match() {
+        let txns = vec![
+            tx("1", "2025-10-15", "Volkswagen Semler Finans", dec!(-2500)),
+            tx("2", "2025-11-15", "Volkswagen Semler Finans", dec!(-2500)),
+            tx("3", "2025-12-15", "Volkswagen Semler Finans", dec!(-2500)),
+        ];
+
+        let schedules = vec![ScheduledTransaction {
+            id: "s1".to_string(),
+            description: "VOLKSWAGEN SEMLER FINANS".to_string(),
+            category: "Car".to_string(),
+            amount: dec!(-2500),
+            currency: "DKK".to_string(),
+            recurrence: Recurrence::Monthly(15),
+            next_date: "2026-01-15".to_string(),
+            created_at: "2025-01-01".to_string(),
+        }];
+
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new());
+        let (suggestions, ignored) = detector.detect();
+
+        assert!(suggestions.is_empty(), "Should exclude suggestions matching existing schedules (case-insensitive)");
+        assert!(ignored.is_empty());
+    }
+
+    #[test]
     fn test_returns_ignored_suggestions() {
         let txns = vec![
             tx("1", "2025-10-15", "Netflix", dec!(-99)),
@@ -674,23 +683,6 @@ mod tests {
     #[test]
     fn test_parse_date_invalid() {
         assert_eq!(parse_date("not-a-date"), None);
-    }
-
-    #[test]
-    fn test_calculate_fuzzy_similarity_exact() {
-        assert!(calculate_fuzzy_similarity("netflix", "netflix") > 80);
-    }
-
-    #[test]
-    fn test_calculate_fuzzy_similarity_contains() {
-        let similarity = calculate_fuzzy_similarity("netto", "netto store 123");
-        assert!(similarity > 0);
-    }
-
-    #[test]
-    fn test_calculate_fuzzy_similarity_different() {
-        let similarity = calculate_fuzzy_similarity("netflix", "spotify");
-        assert!(similarity < 50);
     }
 
     #[test]
