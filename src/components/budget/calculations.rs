@@ -683,7 +683,9 @@ pub fn render_category_row(
         Style::new().fg(Color::Red)
     };
 
-    let rollover_cell = if is_ignored {
+    let rollover_cell = if rollover_disabled {
+        Cell::from(DASH_CELL)
+    } else if is_ignored {
         Cell::from(format!("{:>10.2}", cs.rollover)).style(grey_style)
     } else if cs.rollover == Decimal::ZERO {
         Cell::from(EMPTY_AMOUNT)
@@ -692,7 +694,7 @@ pub fn render_category_row(
     };
 
     let status_cell = if rollover_disabled {
-        Cell::from("●").style(Style::new().fg(Color::White))
+        Cell::from("●").style(amount_style(net))
     } else if is_ignored {
         Cell::from("●").style(grey_style)
     } else {

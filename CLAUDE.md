@@ -194,9 +194,8 @@ The "Rollover" column shows the cumulative balance carried forward from all prio
 
 **Per-category rollover toggle**: Press `O` to disable rollover for a category. When disabled:
 - The category shows a `Ø` indicator next to its name
-- Its rollover column shows 0
-- The Needed, Budget, and Balance columns show `-` (not tracked)
-- The status indicator (●) is white
+- The Rollover, Needed, Budget, and Balance columns show `-` (not tracked)
+- The status indicator (●) uses Net color (green/red/grey)
 - Its balance contributes to the "Inflow" total in the stats line
 
 This is useful for categories where you don't want to track accumulated savings (e.g., monthly bills).
