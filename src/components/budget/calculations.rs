@@ -673,7 +673,19 @@ pub fn render_category_row(
     } else {
         Style::new().fg(Color::Red)
     };
-    let budget_style = if is_ignored { grey_style } else { Style::new() };
+    let budget_style = if is_ignored {
+        grey_style
+    } else if let Some(budget) = cs.budget {
+        if budget < needed {
+            Style::new().fg(Color::Red)
+        } else if budget > needed {
+            Style::new().fg(Color::Green)
+        } else {
+            Style::new()
+        }
+    } else {
+        Style::new()
+    };
 
     let rollover_cell = if is_ignored {
         Cell::from(format!("{:>10.2}", cs.rollover)).style(grey_style)

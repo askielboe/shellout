@@ -245,6 +245,15 @@ Color coding:
 - Yellow: Future shortfall (only future scheduled payments or targets not covered)
 - Green: Fully covered (no additional assignment needed)
 
+### Budget Column
+
+The "Budget" column shows the amount budgeted for this category this month.
+
+Color coding:
+- Red: Budget is less than Needed
+- White: Budget equals Needed
+- Green: Budget exceeds Needed
+
 ### Balance Column
 
 The "Balance" column shows the total available funds for a category after this month's activity and budget assignment. It is calculated as `Rollover + Net + Budget`.
