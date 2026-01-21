@@ -111,7 +111,8 @@ src/
 ### Schedule View
 | Key | Action |
 |-----|--------|
-| `j/k` | Navigate up/down (between schedules and suggestions) |
+| `j/k` | Navigate up/down within current section |
+| `Tab` | Switch between schedules and suggestions sections |
 | `Ctrl+d/u` | Half-page down/up |
 | `gg/G` | Home/End |
 | `zz` | Center view on selected row |
@@ -125,6 +126,8 @@ src/
 | `Ctrl+e` | Toggle account panel |
 | `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
 | `q` | Quit |
+
+The schedule table shows a **Monthly Total** footer row that sums all scheduled transactions, accounting for their recurrence frequency (e.g., weekly transactions contribute ~4.33× their amount, yearly contribute 1/12).
 
 ### Settings View
 | Key | Action |

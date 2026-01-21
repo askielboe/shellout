@@ -42,6 +42,13 @@ impl ScheduleView {
         }
     }
 
+    pub fn monthly_sum(&self) -> Decimal {
+        self.schedules
+            .iter()
+            .map(|s| s.amount * s.recurrence.occurrences_per_month())
+            .sum()
+    }
+
     pub fn set_suggestions(
         &mut self,
         suggestions: Vec<RecurringSuggestion>,
@@ -91,14 +98,6 @@ impl ScheduleView {
     pub fn next(&mut self) {
         match self.section {
             ScheduleSection::Schedules => {
-                let has_suggestions = self.total_suggestion_rows() > 0;
-                if let Some(selected) = self.nav.selected() {
-                    if selected >= self.schedules.len().saturating_sub(1) && has_suggestions {
-                        self.section = ScheduleSection::Suggestions;
-                        self.suggestions_nav.select(Some(0));
-                        return;
-                    }
-                }
                 self.nav.next();
             }
             ScheduleSection::Suggestions => {
@@ -113,15 +112,29 @@ impl ScheduleView {
                 self.nav.previous();
             }
             ScheduleSection::Suggestions => {
-                if let Some(selected) = self.suggestions_nav.selected() {
-                    if selected == 0 && !self.schedules.is_empty() {
-                        self.section = ScheduleSection::Schedules;
-                        self.nav
-                            .select(Some(self.schedules.len().saturating_sub(1)));
-                        return;
+                self.suggestions_nav.previous();
+            }
+        }
+    }
+
+    pub fn toggle_section(&mut self) {
+        let has_suggestions = self.total_suggestion_rows() > 0;
+        match self.section {
+            ScheduleSection::Schedules => {
+                if has_suggestions {
+                    self.section = ScheduleSection::Suggestions;
+                    if self.suggestions_nav.selected().is_none() {
+                        self.suggestions_nav.select(Some(0));
                     }
                 }
-                self.suggestions_nav.previous();
+            }
+            ScheduleSection::Suggestions => {
+                if !self.schedules.is_empty() {
+                    self.section = ScheduleSection::Schedules;
+                    if self.nav.selected().is_none() {
+                        self.nav.select(Some(0));
+                    }
+                }
             }
         }
     }
@@ -244,17 +257,7 @@ impl ScheduleView {
 
     pub fn page_down(&mut self, page_size: usize) {
         match self.section {
-            ScheduleSection::Schedules => {
-                self.nav.page_down(page_size);
-                if let Some(selected) = self.nav.selected() {
-                    if selected >= self.schedules.len().saturating_sub(1)
-                        && self.total_suggestion_rows() > 0
-                    {
-                        self.section = ScheduleSection::Suggestions;
-                        self.suggestions_nav.select(Some(0));
-                    }
-                }
-            }
+            ScheduleSection::Schedules => self.nav.page_down(page_size),
             ScheduleSection::Suggestions => self.suggestions_nav.page_down(page_size),
         }
     }
@@ -262,17 +265,7 @@ impl ScheduleView {
     pub fn page_up(&mut self, page_size: usize) {
         match self.section {
             ScheduleSection::Schedules => self.nav.page_up(page_size),
-            ScheduleSection::Suggestions => {
-                if let Some(selected) = self.suggestions_nav.selected() {
-                    if selected < page_size && !self.schedules.is_empty() {
-                        self.section = ScheduleSection::Schedules;
-                        self.nav
-                            .select(Some(self.schedules.len().saturating_sub(1)));
-                        return;
-                    }
-                }
-                self.suggestions_nav.page_up(page_size);
-            }
+            ScheduleSection::Suggestions => self.suggestions_nav.page_up(page_size),
         }
     }
 
@@ -483,6 +476,33 @@ impl super::Component for ScheduleView {
             })
             .collect();
 
+        let footer = if !self.schedules.is_empty() {
+            let monthly_sum = self.monthly_sum();
+            let currency = self
+                .schedules
+                .first()
+                .map(|s| s.currency.as_str())
+                .unwrap_or("");
+            let sum_style = if monthly_sum < Decimal::ZERO {
+                Style::new().fg(Color::Red).bold()
+            } else {
+                Style::new().fg(Color::Green).bold()
+            };
+
+            Some(
+                Row::new(vec![
+                    Cell::from(""),
+                    Cell::from(""),
+                    Cell::from("Monthly Total").style(Style::new().bold()),
+                    Cell::from(format!("{:>10.2} {}", monthly_sum, currency)).style(sum_style),
+                    Cell::from(""),
+                ])
+                .style(Style::new().fg(Color::DarkGray)),
+            )
+        } else {
+            None
+        };
+
         let widths = [
             Constraint::Length(12),
             Constraint::Fill(max_payee),
@@ -494,7 +514,7 @@ impl super::Component for ScheduleView {
         let count = self.schedules.len();
         let title = format!(" Schedule ({}) ", count);
 
-        let table = Table::new(rows, widths)
+        let mut table = Table::new(rows, widths)
             .header(header)
             .row_highlight_style(
                 Style::new()
@@ -508,6 +528,10 @@ impl super::Component for ScheduleView {
                     .title(title)
                     .title_style(Style::new().bold()),
             );
+
+        if let Some(footer_row) = footer {
+            table = table.footer(footer_row);
+        }
 
         frame.render_stateful_widget(table, schedule_area, &mut self.nav.table_state);
 
@@ -691,6 +715,60 @@ mod tests {
         }
     }
 
+    fn create_schedule_with_recurrence(
+        id: &str,
+        amount: Decimal,
+        recurrence: Recurrence,
+    ) -> ScheduledTransaction {
+        ScheduledTransaction {
+            id: id.to_string(),
+            description: "Test".to_string(),
+            category: "Test".to_string(),
+            amount,
+            currency: "DKK".to_string(),
+            recurrence,
+            next_date: "2025-01-15".to_string(),
+            created_at: "2025-01-01".to_string(),
+        }
+    }
+
+    #[test]
+    fn test_monthly_sum_empty() {
+        let view = ScheduleView::new(vec![]);
+        assert_eq!(view.monthly_sum(), dec!(0));
+    }
+
+    #[test]
+    fn test_monthly_sum_with_monthly_recurrence() {
+        let schedules = vec![
+            create_schedule_with_recurrence("1", dec!(-100), Recurrence::Monthly(15)),
+            create_schedule_with_recurrence("2", dec!(-200), Recurrence::Monthly(1)),
+        ];
+        let view = ScheduleView::new(schedules);
+        assert_eq!(view.monthly_sum(), dec!(-300));
+    }
+
+    #[test]
+    fn test_monthly_sum_with_mixed_recurrences() {
+        let schedules = vec![
+            create_schedule_with_recurrence("1", dec!(-120), Recurrence::Monthly(15)),
+            create_schedule_with_recurrence("2", dec!(-1200), Recurrence::Yearly),
+        ];
+        let view = ScheduleView::new(schedules);
+        let sum = view.monthly_sum().round_dp(2);
+        assert_eq!(sum, dec!(-220));
+    }
+
+    #[test]
+    fn test_monthly_sum_with_once_recurrence() {
+        let schedules = vec![
+            create_schedule_with_recurrence("1", dec!(-100), Recurrence::Once),
+            create_schedule_with_recurrence("2", dec!(-200), Recurrence::Monthly(15)),
+        ];
+        let view = ScheduleView::new(schedules);
+        assert_eq!(view.monthly_sum(), dec!(-200));
+    }
+
     #[test]
     fn test_schedule_view_initialization() {
         let schedules = vec![
@@ -741,6 +819,43 @@ mod tests {
 
         view.previous();
         assert_eq!(view.nav.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_toggle_section() {
+        let schedules = vec![create_test_schedule("1", "2025-01-15", dec!(-100))];
+        let mut view = ScheduleView::new(schedules);
+        view.set_suggestions(vec![create_test_suggestion("s1", "Netflix")], vec![]);
+
+        assert_eq!(view.section, ScheduleSection::Schedules);
+
+        view.toggle_section();
+        assert_eq!(view.section, ScheduleSection::Suggestions);
+        assert_eq!(view.suggestions_nav.selected(), Some(0));
+
+        view.toggle_section();
+        assert_eq!(view.section, ScheduleSection::Schedules);
+    }
+
+    #[test]
+    fn test_toggle_section_no_suggestions() {
+        let schedules = vec![create_test_schedule("1", "2025-01-15", dec!(-100))];
+        let mut view = ScheduleView::new(schedules);
+
+        assert_eq!(view.section, ScheduleSection::Schedules);
+        view.toggle_section();
+        assert_eq!(view.section, ScheduleSection::Schedules);
+    }
+
+    #[test]
+    fn test_toggle_section_no_schedules() {
+        let mut view = ScheduleView::new(vec![]);
+        view.set_suggestions(vec![create_test_suggestion("s1", "Netflix")], vec![]);
+        view.section = ScheduleSection::Suggestions;
+        view.suggestions_nav.select(Some(0));
+
+        view.toggle_section();
+        assert_eq!(view.section, ScheduleSection::Suggestions);
     }
 
     #[test]

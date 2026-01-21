@@ -344,6 +344,12 @@ impl App {
         }
 
         match key.code {
+            KeyCode::Tab => {
+                if let Some(ref mut schedule) = self.schedule_view {
+                    schedule.toggle_section();
+                }
+                Action::Noop
+            }
             KeyCode::Char('n') => Action::OpenScheduleEditor,
             KeyCode::Char('e') => Action::EditSchedule,
             KeyCode::Char('x') => Action::ConfirmDeleteSchedule,

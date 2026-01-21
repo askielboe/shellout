@@ -170,6 +170,22 @@ impl Recurrence {
             Recurrence::Yearly,
         ]
     }
+
+    pub fn occurrences_per_month(&self) -> rust_decimal::Decimal {
+        use rust_decimal::Decimal;
+        use rust_decimal_macros::dec;
+
+        match self {
+            Recurrence::Once => dec!(0),
+            Recurrence::Weekly => Decimal::from(52) / Decimal::from(12),
+            Recurrence::Biweekly => Decimal::from(26) / Decimal::from(12),
+            Recurrence::Monthly(_) | Recurrence::MonthlyLast => dec!(1),
+            Recurrence::Bimonthly => Decimal::from(1) / Decimal::from(2),
+            Recurrence::Quarterly => Decimal::from(1) / Decimal::from(3),
+            Recurrence::Semiannual => Decimal::from(1) / Decimal::from(6),
+            Recurrence::Yearly => Decimal::from(1) / Decimal::from(12),
+        }
+    }
 }
 
 fn days_in_month(year: i32, month: u32) -> u32 {
@@ -686,6 +702,38 @@ mod tests {
         assert_eq!(Recurrence::Quarterly.display(), "Every 3 months");
         assert_eq!(Recurrence::Semiannual.display(), "Every 6 months");
         assert_eq!(Recurrence::Yearly.display(), "Yearly");
+    }
+
+    #[test]
+    fn test_recurrence_occurrences_per_month() {
+        assert_eq!(Recurrence::Once.occurrences_per_month(), dec!(0));
+        assert_eq!(
+            Recurrence::Weekly.occurrences_per_month(),
+            dec!(52) / dec!(12)
+        );
+        assert_eq!(
+            Recurrence::Biweekly.occurrences_per_month(),
+            dec!(26) / dec!(12)
+        );
+        assert_eq!(Recurrence::Monthly(1).occurrences_per_month(), dec!(1));
+        assert_eq!(Recurrence::Monthly(15).occurrences_per_month(), dec!(1));
+        assert_eq!(Recurrence::MonthlyLast.occurrences_per_month(), dec!(1));
+        assert_eq!(
+            Recurrence::Bimonthly.occurrences_per_month(),
+            dec!(1) / dec!(2)
+        );
+        assert_eq!(
+            Recurrence::Quarterly.occurrences_per_month(),
+            dec!(1) / dec!(3)
+        );
+        assert_eq!(
+            Recurrence::Semiannual.occurrences_per_month(),
+            dec!(1) / dec!(6)
+        );
+        assert_eq!(
+            Recurrence::Yearly.occurrences_per_month(),
+            dec!(1) / dec!(12)
+        );
     }
 
     #[test]
