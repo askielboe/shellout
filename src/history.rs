@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn test_default_snapshot() {
         let snap = NavigationSnapshot::default();
-        assert_eq!(snap.view_mode, ViewMode::Transactions);
+        assert_eq!(snap.view_mode, ViewMode::Budget);
         assert_eq!(snap.focus, Focus::Main);
         assert!(!snap.category_panel_open);
         assert!(snap.selected_account.is_none());
@@ -221,7 +221,7 @@ mod tests {
         assert_eq!(snap1, snap2);
 
         let snap3 = NavigationSnapshot {
-            view_mode: ViewMode::Budget,
+            view_mode: ViewMode::Transactions,
             ..Default::default()
         };
         assert_ne!(snap1, snap3);

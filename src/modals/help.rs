@@ -56,7 +56,7 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(
         &mut lines,
         "Ctrl+1/2/3/4",
-        "Switch to All/Budget/Schedule/Settings",
+        "Switch to Budget/Transactions/Schedule/Settings",
     );
     add_key(&mut lines, "h/l", "Focus left/right panels");
     add_key(&mut lines, "?", "Show this help");

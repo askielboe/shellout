@@ -12,7 +12,7 @@ use crate::utils::{pad_to_width, truncate};
 
 #[derive(Clone)]
 pub enum AccountRow {
-    AllAccounts,
+    Transactions,
     Budget,
     Schedule,
     Settings,
@@ -24,7 +24,7 @@ pub enum AccountRow {
 
 #[derive(Clone, Copy)]
 pub enum ViewSelection {
-    AllAccounts,
+    Transactions,
     Budget,
     Schedule,
     Settings,
@@ -86,8 +86,8 @@ impl AccountPanel {
 
     fn rebuild_rows(&mut self) {
         self.rows.clear();
-        self.rows.push(AccountRow::AllAccounts);
         self.rows.push(AccountRow::Budget);
+        self.rows.push(AccountRow::Transactions);
         self.rows.push(AccountRow::Schedule);
         self.rows.push(AccountRow::Settings);
         self.rows.push(AccountRow::Separator);
@@ -113,8 +113,8 @@ impl AccountPanel {
         matches!(
             self.rows.get(idx),
             Some(
-                AccountRow::AllAccounts
-                    | AccountRow::Budget
+                AccountRow::Budget
+                    | AccountRow::Transactions
                     | AccountRow::Schedule
                     | AccountRow::Settings
                     | AccountRow::Active(_)
@@ -146,7 +146,7 @@ impl AccountPanel {
 
     pub fn selected_account(&self) -> Option<&str> {
         match self.selected_row() {
-            Some(AccountRow::AllAccounts) => None,
+            Some(AccountRow::Transactions) => None,
             Some(AccountRow::Active(i)) => Some(&self.active_accounts[*i].name),
             Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
             _ => None,
@@ -193,7 +193,7 @@ impl AccountPanel {
 
     pub fn select_view(&mut self, view: ViewSelection) {
         let target_row = match view {
-            ViewSelection::AllAccounts => AccountRow::AllAccounts,
+            ViewSelection::Transactions => AccountRow::Transactions,
             ViewSelection::Budget => AccountRow::Budget,
             ViewSelection::Schedule => AccountRow::Schedule,
             ViewSelection::Settings => AccountRow::Settings,
@@ -348,8 +348,8 @@ impl super::Component for AccountPanel {
             .rows
             .iter()
             .map(|row| match row {
-                AccountRow::AllAccounts => ListItem::new(Line::from("  1. All Accounts")),
-                AccountRow::Budget => ListItem::new(Line::from("  2. Budget")),
+                AccountRow::Budget => ListItem::new(Line::from("  1. Budget")),
+                AccountRow::Transactions => ListItem::new(Line::from("  2. Transactions")),
                 AccountRow::Schedule => ListItem::new(Line::from("  3. Schedule")),
                 AccountRow::Settings => ListItem::new(Line::from("  4. Settings")),
                 AccountRow::Separator => ListItem::new(Line::from(format!("  {}", separator_line)))
@@ -520,9 +520,9 @@ mod tests {
         let accounts = vec![make_account("Checking")];
         let mut panel = AccountPanel::new(accounts, vec![], vec![]);
 
-        assert!(!panel.is_budget_selected());
-        panel.next();
         assert!(panel.is_budget_selected());
+        panel.next();
+        assert!(!panel.is_budget_selected());
     }
 
     #[test]
@@ -596,13 +596,13 @@ mod tests {
         panel.select_view(ViewSelection::Settings);
         assert!(panel.is_settings_selected());
 
-        panel.select_view(ViewSelection::AllAccounts);
+        panel.select_view(ViewSelection::Transactions);
         assert!(!panel.is_budget_selected());
         assert!(!panel.is_schedule_selected());
         assert!(!panel.is_settings_selected());
         assert!(matches!(
             panel.selected_row(),
-            Some(AccountRow::AllAccounts)
+            Some(AccountRow::Transactions)
         ));
     }
 

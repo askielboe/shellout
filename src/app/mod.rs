@@ -46,8 +46,8 @@ const MAX_PANEL_WIDTH: u16 = 60;
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum ViewMode {
     #[default]
-    Transactions,
     Budget,
+    Transactions,
     Schedule,
     Settings,
 }
@@ -558,7 +558,7 @@ impl App {
             self.account_panel.select_account_by_name(account);
         } else {
             let view = match snapshot.view_mode {
-                ViewMode::Transactions => ViewSelection::AllAccounts,
+                ViewMode::Transactions => ViewSelection::Transactions,
                 ViewMode::Budget => ViewSelection::Budget,
                 ViewMode::Schedule => ViewSelection::Schedule,
                 ViewMode::Settings => ViewSelection::Settings,
@@ -850,8 +850,8 @@ impl App {
 
                     if key.modifiers.contains(KeyModifiers::CONTROL) {
                         let view = match key.code {
-                            KeyCode::Char('1') => Some(ViewSelection::AllAccounts),
-                            KeyCode::Char('2') => Some(ViewSelection::Budget),
+                            KeyCode::Char('1') => Some(ViewSelection::Budget),
+                            KeyCode::Char('2') => Some(ViewSelection::Transactions),
                             KeyCode::Char('3') => Some(ViewSelection::Schedule),
                             KeyCode::Char('4') => Some(ViewSelection::Settings),
                             _ => None,

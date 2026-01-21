@@ -50,7 +50,7 @@ src/
 | `s` | Find similar transactions (by payee) |
 | `S` | Make recurring (create schedule from transaction) |
 | `Ctrl+e` | Toggle account panel |
-| `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
+| `Ctrl+1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Tab` | Switch focus between panels |
 | `h/l` | Focus left/right panels |
 | `Enter` | Select account/budget, or fold/unfold Archived header (in account panel) |
@@ -94,7 +94,7 @@ src/
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
-| `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
+| `Ctrl+1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Esc` | Close panel/unfocus details |
 | `q` | Quit |
 
@@ -126,7 +126,7 @@ src/
 | `Enter` | Create schedule from suggestion (in suggestions section) |
 | `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
-| `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
+| `Ctrl+1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `o` | Cycle sort column (Next Date → Payee → Category → Amount → Recurrence) |
 | `O` | Toggle sort direction (ascending/descending) |
 | `q` | Quit |
