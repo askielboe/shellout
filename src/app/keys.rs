@@ -148,7 +148,14 @@ impl App {
             }
             KeyCode::Char('J') => Action::MoveDown,
             KeyCode::Char('K') => Action::MoveUp,
-            KeyCode::Enter => Action::SelectItem,
+            KeyCode::Enter => {
+                if self.account_panel.is_archived_header_selected() {
+                    self.account_panel.toggle_archived_fold();
+                    Action::Noop
+                } else {
+                    Action::SelectItem
+                }
+            }
             KeyCode::Char('a') => Action::ToggleArchive,
             _ => Action::Noop,
         }

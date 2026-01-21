@@ -35,6 +35,7 @@ pub struct AccountPanel {
     pub archived_accounts: Vec<Account>,
     pub rows: Vec<AccountRow>,
     pub list_state: ListState,
+    pub archived_folded: bool,
 }
 
 impl AccountPanel {
@@ -76,6 +77,7 @@ impl AccountPanel {
             archived_accounts,
             rows: Vec::new(),
             list_state: ListState::default(),
+            archived_folded: true,
         };
         panel.rebuild_rows();
         panel.list_state.select(Some(0));
@@ -95,8 +97,10 @@ impl AccountPanel {
         if !self.archived_accounts.is_empty() {
             self.rows.push(AccountRow::Separator);
             self.rows.push(AccountRow::ArchivedHeader);
-            for i in 0..self.archived_accounts.len() {
-                self.rows.push(AccountRow::Archived(i));
+            if !self.archived_folded {
+                for i in 0..self.archived_accounts.len() {
+                    self.rows.push(AccountRow::Archived(i));
+                }
             }
         }
     }
@@ -114,6 +118,7 @@ impl AccountPanel {
                     | AccountRow::Schedule
                     | AccountRow::Settings
                     | AccountRow::Active(_)
+                    | AccountRow::ArchivedHeader
                     | AccountRow::Archived(_)
             )
         )
@@ -175,6 +180,15 @@ impl AccountPanel {
 
     pub fn is_settings_selected(&self) -> bool {
         matches!(self.selected_row(), Some(AccountRow::Settings))
+    }
+
+    pub fn is_archived_header_selected(&self) -> bool {
+        matches!(self.selected_row(), Some(AccountRow::ArchivedHeader))
+    }
+
+    pub fn toggle_archived_fold(&mut self) {
+        self.archived_folded = !self.archived_folded;
+        self.rebuild_rows();
     }
 
     pub fn select_view(&mut self, view: ViewSelection) {
@@ -351,11 +365,11 @@ impl super::Component for AccountPanel {
                     let line = format!("  {} {}", padded_name, balance_str);
                     ListItem::new(Line::from(line))
                 }
-                AccountRow::ArchivedHeader => ListItem::new(Line::from("  Archived")).style(
-                    Style::new()
-                        .fg(Color::DarkGray)
-                        .add_modifier(Modifier::ITALIC),
-                ),
+                AccountRow::ArchivedHeader => {
+                    let indicator = if self.archived_folded { "▶" } else { "▼" };
+                    ListItem::new(Line::from(format!("  {} Archived", indicator)))
+                        .style(Style::new().bold().fg(Color::Yellow))
+                }
                 AccountRow::Archived(i) => {
                     let account = &self.archived_accounts[*i];
                     let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
@@ -495,6 +509,8 @@ mod tests {
         let accounts = vec![make_account("Active"), make_account("Archived")];
         let mut panel = AccountPanel::new(accounts, vec!["Archived".to_string()], vec![]);
 
+        panel.toggle_archived_fold();
+
         assert!(panel.select_account_by_name("Archived"));
         assert_eq!(panel.selected_account(), Some("Archived"));
     }
@@ -517,6 +533,53 @@ mod tests {
         panel.next();
         panel.next();
         assert!(panel.is_schedule_selected());
+    }
+
+    #[test]
+    fn test_is_archived_header_selected() {
+        let accounts = vec![make_account("Active"), make_account("Archived")];
+        let mut panel = AccountPanel::new(accounts, vec!["Archived".to_string()], vec![]);
+
+        assert!(!panel.is_archived_header_selected());
+
+        while !panel.is_archived_header_selected() {
+            panel.next();
+        }
+        assert!(panel.is_archived_header_selected());
+    }
+
+    #[test]
+    fn test_toggle_archived_fold() {
+        let accounts = vec![make_account("Active"), make_account("Archived")];
+        let mut panel = AccountPanel::new(accounts, vec!["Archived".to_string()], vec![]);
+
+        assert!(panel.archived_folded);
+        assert!(
+            !panel
+                .rows
+                .iter()
+                .any(|r| matches!(r, AccountRow::Archived(_)))
+        );
+
+        panel.toggle_archived_fold();
+
+        assert!(!panel.archived_folded);
+        assert!(
+            panel
+                .rows
+                .iter()
+                .any(|r| matches!(r, AccountRow::Archived(_)))
+        );
+
+        panel.toggle_archived_fold();
+
+        assert!(panel.archived_folded);
+        assert!(
+            !panel
+                .rows
+                .iter()
+                .any(|r| matches!(r, AccountRow::Archived(_)))
+        );
     }
 
     #[test]
@@ -565,6 +628,8 @@ mod tests {
         let accounts = vec![make_account("Checking"), make_account("Old")];
         let archived = vec!["Old".to_string()];
         let mut panel = AccountPanel::new(accounts, archived, vec![]);
+
+        panel.toggle_archived_fold();
 
         let archived_idx = panel
             .rows

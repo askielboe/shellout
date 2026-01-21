@@ -53,7 +53,7 @@ src/
 | `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
 | `Tab` | Switch focus between panels |
 | `h/l` | Focus left/right panels |
-| `Enter` | Select account/budget (in account panel) |
+| `Enter` | Select account/budget, or fold/unfold Archived header (in account panel) |
 | `a` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
 | `r` | Rename payee (changes payee name across all matching transactions) |
