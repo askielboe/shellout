@@ -110,12 +110,13 @@ impl CategorySum {
 
     pub fn balance_urgency(&self) -> BalanceUrgency {
         let balance = self.balance();
+        let needed = self.needed();
         if balance < Decimal::ZERO || balance < self.scheduled_due {
             BalanceUrgency::Critical
-        } else if balance < self.needed() {
-            BalanceUrgency::Warning
-        } else {
+        } else if balance >= needed || self.budget.map_or(false, |b| b >= needed) {
             BalanceUrgency::Funded
+        } else {
+            BalanceUrgency::Warning
         }
     }
 }
@@ -1477,6 +1478,24 @@ mod tests {
             all_cleared: false,
         };
         assert_eq!(cs.balance_urgency(), BalanceUrgency::Critical);
+    }
+
+    #[test]
+    fn test_balance_urgency_funded_when_budget_gte_needed() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(100),
+            budget: Some(dec!(100)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance(), Decimal::ZERO);
+        assert_eq!(cs.needed(), dec!(100));
+        assert_eq!(cs.balance_urgency(), BalanceUrgency::Funded);
     }
 
     #[test]
