@@ -152,6 +152,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Account panel shows accounts with most recent balance, supports filtering
 - Archived accounts stored in `archived_accounts` table, shown in separate section
 - Custom account order stored in `account_order` table
+- **Always run `cargo fmt` before committing** to maintain consistent formatting
 
 ## Budget View
 
