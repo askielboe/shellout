@@ -74,16 +74,17 @@ impl HelpModal {
         add_key(&mut lines, "j/k", "Navigate up/down");
         add_key(&mut lines, "Ctrl+d/u", "Half-page down/up");
         add_key(&mut lines, "PgDn/PgUp", "Page down/up");
-        add_key(&mut lines, "g/G", "Go to first/last transaction");
+        add_key(&mut lines, "gg/G", "Go to first/last transaction");
         add_key(&mut lines, "Home/End", "Go to first/last transaction");
-        add_key(&mut lines, "z", "Center view on selection");
-        add_key(&mut lines, "/", "Search transactions");
+        add_key(&mut lines, "zz", "Center view on selection");
+        add_key(&mut lines, "/ or -", "Search transactions");
         add_key(&mut lines, "s", "Find similar transactions");
         add_key(&mut lines, "S", "Make recurring (create schedule)");
         add_key(&mut lines, "c", "Change category");
         add_key(&mut lines, "r", "Rename payee");
         add_key(&mut lines, "Space", "Toggle cleared status (✓)");
         add_key(&mut lines, "m", "Toggle next month (→)");
+        add_key(&mut lines, "v", "Toggle visual selection mode");
         add_key(&mut lines, "H", "Hide/show cleared transactions");
         add_key(&mut lines, "R", "Start reconciliation");
 
@@ -93,7 +94,7 @@ impl HelpModal {
         add_key(&mut lines, "J/K", "Move category/header up/down");
         add_key(&mut lines, "←/→", "Navigate between months");
         add_key(&mut lines, ".", "Go to current month");
-        add_key(&mut lines, "z", "Center view on selection");
+        add_key(&mut lines, "zz", "Center view on selection");
         add_key(&mut lines, "/", "Search categories");
         add_key(&mut lines, "b", "Set monthly budget");
         add_key(&mut lines, "B", "Bulk budget assignment");
@@ -104,15 +105,19 @@ impl HelpModal {
         add_key(&mut lines, "x", "Delete selected header/category");
         add_key(&mut lines, "H", "Toggle category hidden");
         add_key(&mut lines, "I", "Toggle category ignored");
+        add_key(&mut lines, "O", "Toggle category rollover");
         add_key(&mut lines, "Enter", "Fold/unfold header or show details");
 
         add_header(&mut lines, "Schedule View");
         add_key(&mut lines, "j/k", "Navigate up/down");
-        add_key(&mut lines, "z", "Center view on selection");
+        add_key(&mut lines, "zz", "Center view on selection");
         add_key(&mut lines, "n", "Add new scheduled transaction");
         add_key(&mut lines, "e", "Edit selected schedule");
         add_key(&mut lines, "x", "Delete selected schedule");
         add_key(&mut lines, "m", "Match transaction to schedule");
+        add_key(&mut lines, "r", "Rename schedule payee");
+        add_key(&mut lines, "Enter", "Create schedule from suggestion");
+        add_key(&mut lines, "I", "Ignore suggestion");
 
         lines.push(Line::from(""));
 
