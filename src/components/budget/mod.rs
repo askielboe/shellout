@@ -1093,12 +1093,18 @@ impl super::Component for BudgetView {
             Style::new().fg(Color::DarkGray)
         };
 
+        let padded_area = Rect {
+            x: area.x + 1,
+            width: area.width.saturating_sub(2),
+            ..area
+        };
+
         let layout = Layout::vertical([
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Min(0),
         ])
-        .split(area);
+        .split(padded_area);
 
         let viewport_height = layout[2].height.saturating_sub(3) as usize;
         self.set_viewport_height(viewport_height);
