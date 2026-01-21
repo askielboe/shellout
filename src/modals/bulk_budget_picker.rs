@@ -4,12 +4,7 @@ use crate::action::{Action, BulkBudgetOption};
 
 use super::OptionPickerModal;
 
-const OPTIONS: &[&str] = &[
-    "Assigned Last Month",
-    "Average Assigned",
-    "Needed",
-    "Net",
-];
+const OPTIONS: &[&str] = &["Assigned Last Month", "Average Assigned", "Needed", "Net"];
 
 const VALUES: [BulkBudgetOption; 4] = [
     BulkBudgetOption::AssignedLastMonth,
@@ -34,10 +29,10 @@ pub fn new() -> BulkBudgetPickerModal {
 
 #[cfg(test)]
 mod tests {
-    use crossterm::event::KeyCode;
     use super::*;
     use crate::modals::{Modal, ModalResult};
     use crate::test_utils::{key, test_state};
+    use crossterm::event::KeyCode;
 
     #[test]
     fn test_new_starts_at_first_option() {

@@ -1,9 +1,9 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph},
-    Frame,
 };
 
 use crate::action::Action;
@@ -201,10 +201,16 @@ impl<T: SearchItem> Modal for SearchModal<T> {
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let inner = render_popup_frame(frame, area, self.width, self.height, self.title, Color::Cyan);
+        let inner = render_popup_frame(
+            frame,
+            area,
+            self.width,
+            self.height,
+            self.title,
+            Color::Cyan,
+        );
 
-        let layout =
-            Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
+        let layout = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
 
         let input_block = Block::default()
             .borders(Borders::ALL)
@@ -365,7 +371,14 @@ where
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
-        let inner = render_popup_frame(frame, area, self.width, self.height, &self.title, self.color);
+        let inner = render_popup_frame(
+            frame,
+            area,
+            self.width,
+            self.height,
+            &self.title,
+            self.color,
+        );
 
         for (i, label) in self.options.iter().enumerate() {
             let style = if i == self.selected {
@@ -395,35 +408,35 @@ where
     }
 }
 
-pub mod category_picker;
-pub mod reconciliation;
-pub mod text_editor;
 pub mod budget_editor;
-pub mod schedule_editor;
-pub mod transaction_matcher;
-pub mod target_editor;
-pub mod transaction_search;
-pub mod category_search;
-pub mod similar_transactions;
-pub mod help;
-pub mod confirm;
 pub mod bulk_budget_picker;
 pub mod category_delete_picker;
+pub mod category_picker;
+pub mod category_search;
+pub mod confirm;
+pub mod help;
+pub mod reconciliation;
+pub mod schedule_editor;
+pub mod similar_transactions;
+pub mod target_editor;
+pub mod text_editor;
+pub mod transaction_matcher;
+pub mod transaction_search;
 
-pub use category_picker::CategoryPickerModal;
-pub use reconciliation::ReconciliationModal;
-pub use text_editor::{TextEditorModal, TextEditorKind};
 pub use budget_editor::BudgetEditorModal;
-pub use schedule_editor::ScheduleEditorModal;
-pub use transaction_matcher::TransactionMatcherModal;
-pub use target_editor::TargetEditorModal;
-pub use transaction_search::TransactionSearchModal;
-pub use category_search::CategorySearchModal;
-pub use similar_transactions::SimilarTransactionsModal;
-pub use help::HelpModal;
-pub use confirm::ConfirmModal;
 pub use bulk_budget_picker::BulkBudgetPickerModal;
 pub use category_delete_picker::CategoryDeletePickerModal;
+pub use category_picker::CategoryPickerModal;
+pub use category_search::CategorySearchModal;
+pub use confirm::ConfirmModal;
+pub use help::HelpModal;
+pub use reconciliation::ReconciliationModal;
+pub use schedule_editor::ScheduleEditorModal;
+pub use similar_transactions::SimilarTransactionsModal;
+pub use target_editor::TargetEditorModal;
+pub use text_editor::{TextEditorKind, TextEditorModal};
+pub use transaction_matcher::TransactionMatcherModal;
+pub use transaction_search::TransactionSearchModal;
 
 #[cfg(test)]
 mod tests {
@@ -450,7 +463,10 @@ mod tests {
     }
 
     fn make_item(index: usize, text: &str) -> TestItem {
-        TestItem { index, text: text.to_string() }
+        TestItem {
+            index,
+            text: text.to_string(),
+        }
     }
 
     fn make_modal(items: Vec<TestItem>) -> SearchModal<TestItem> {
@@ -494,10 +510,7 @@ mod tests {
 
     #[test]
     fn test_filter_empty_query_shows_all() {
-        let mut modal = make_modal(vec![
-            make_item(0, "Apple"),
-            make_item(1, "Banana"),
-        ]);
+        let mut modal = make_modal(vec![make_item(0, "Apple"), make_item(1, "Banana")]);
         modal.set_query("ap");
         assert_eq!(modal.filtered().len(), 1);
         modal.set_query("");
@@ -618,7 +631,10 @@ mod tests {
     fn test_handle_key_enter_returns_action() {
         let mut modal = make_modal(vec![make_item(42, "Test")]);
         let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
-        assert!(matches!(result, ModalResult::Action(Action::JumpToTransaction(42))));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::JumpToTransaction(42))
+        ));
     }
 
     #[test]
@@ -659,12 +675,12 @@ mod tests {
 
     #[test]
     fn test_handle_key_char_updates_filter() {
-        let mut modal = make_modal(vec![
-            make_item(0, "Apple"),
-            make_item(1, "Banana"),
-        ]);
+        let mut modal = make_modal(vec![make_item(0, "Apple"), make_item(1, "Banana")]);
         assert_eq!(modal.filtered().len(), 2);
-        modal.handle_key(KeyEvent::from(KeyCode::Char('b')), &crate::app::dummy_state());
+        modal.handle_key(
+            KeyEvent::from(KeyCode::Char('b')),
+            &crate::app::dummy_state(),
+        );
         assert_eq!(modal.filtered().len(), 1);
         assert_eq!(modal.filtered()[0], 1);
     }

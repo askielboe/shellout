@@ -15,7 +15,9 @@ impl App {
                 ));
             }
             Action::RenameHeader(old_name, new_name) => {
-                let was_folded = self.budget_view.as_ref()
+                let was_folded = self
+                    .budget_view
+                    .as_ref()
                     .map(|b| b.folded_headers.contains(&old_name))
                     .unwrap_or(false);
                 if let Some(ref mut budget) = self.budget_view {
@@ -34,7 +36,8 @@ impl App {
                 ));
             }
             Action::RenameCategory(old_name, new_name) => {
-                let affected_ids = self.with_db(|conn| rename_category(conn, &old_name, &new_name))?;
+                let affected_ids =
+                    self.with_db(|conn| rename_category(conn, &old_name, &new_name))?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_name.clone());
@@ -59,7 +62,8 @@ impl App {
                 ));
             }
             Action::RenamePayee(old_payee, new_payee) => {
-                let affected_ids = self.with_db(|conn| rename_payee(conn, &old_payee, &new_payee))?;
+                let affected_ids =
+                    self.with_db(|conn| rename_payee(conn, &old_payee, &new_payee))?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.description = new_payee.clone();

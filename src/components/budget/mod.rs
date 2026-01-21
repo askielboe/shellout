@@ -4,26 +4,29 @@ pub mod rollover;
 use std::collections::{HashMap, HashSet};
 
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Text},
-    widgets::{Block, Borders, Cell, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Table, TableState},
-    Frame,
+    widgets::{
+        Block, Borders, Cell, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState,
+        Table, TableState,
+    },
 };
 use rust_decimal::Decimal;
 
 use crate::action::BulkBudgetOption;
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
-use crate::navigation::{adjust_table_offset, ListNavigable, DEFAULT_VIEWPORT};
+use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
 
 pub use calculations::{
-    build_budget_items, calculate_cleared_months, calculate_complete_stats,
-    current_month, extract_month, generate_future_months, is_auto_generated_header,
-    is_future_month, render_category_row, render_header_row, AMOUNT_COLUMN_WIDTH,
-    DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH,
+    AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, build_budget_items,
+    calculate_cleared_months, calculate_complete_stats, current_month, extract_month,
+    generate_future_months, is_auto_generated_header, is_future_month, render_category_row,
+    render_header_row,
 };
-pub use rollover::{build_rollover_cache, RolloverResult};
+pub use rollover::{RolloverResult, build_rollover_cache};
 
 #[cfg(test)]
 pub use calculations::calculate_category_sums;
@@ -80,7 +83,10 @@ impl CategorySum {
     }
 
     pub fn needed(&self) -> Decimal {
-        let required = self.scheduled_due.max(self.scheduled_savings_needed).max(self.target_needed);
+        let required = self
+            .scheduled_due
+            .max(self.scheduled_savings_needed)
+            .max(self.target_needed);
         (required - self.net()).max(Decimal::ZERO)
     }
 
@@ -208,7 +214,11 @@ impl BudgetView {
         let mut months: Vec<String> = transactions
             .iter()
             .filter(|t| !archived.contains(&t.account_name))
-            .filter(|t| budget_start_date.as_ref().map_or(true, |start| t.date.as_str() >= start.as_str()))
+            .filter(|t| {
+                budget_start_date
+                    .as_ref()
+                    .map_or(true, |start| t.date.as_str() >= start.as_str())
+            })
             .map(|t| extract_month(&t.date))
             .collect();
         months.push(cur_month.clone());
@@ -222,9 +232,31 @@ impl BudgetView {
 
         let selected_month_idx = months.iter().position(|m| m == &cur_month).unwrap_or(0);
         let month_scroll_offset = selected_month_idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
-        let selected_month = months.get(selected_month_idx).map(|s| s.as_str()).unwrap_or("");
-        let rollover_cache = build_rollover_cache(transactions, archived, &all_budgets, budget_start_date.as_deref(), &rollover_disabled_categories);
-        let (items, total_overspent) = build_budget_items(transactions, selected_month, archived, &category_order, &all_budgets, &hidden_categories, &ignored_categories, &folded_headers, &schedules, &targets, &rollover_cache, budget_start_date.as_deref());
+        let selected_month = months
+            .get(selected_month_idx)
+            .map(|s| s.as_str())
+            .unwrap_or("");
+        let rollover_cache = build_rollover_cache(
+            transactions,
+            archived,
+            &all_budgets,
+            budget_start_date.as_deref(),
+            &rollover_disabled_categories,
+        );
+        let (items, total_overspent) = build_budget_items(
+            transactions,
+            selected_month,
+            archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &rollover_cache,
+            budget_start_date.as_deref(),
+        );
 
         let mut table_state = TableState::default();
         if !items.is_empty() {
@@ -233,9 +265,27 @@ impl BudgetView {
 
         let len = items.len();
         let current_budgets = all_budgets.get(selected_month).cloned().unwrap_or_default();
-        let total_rollover = rollover_cache.get(selected_month).map(|r| r.total_rollover).unwrap_or(Decimal::ZERO);
-        let stats = calculate_complete_stats(transactions, selected_month, archived, &current_budgets, &ignored_categories, &items, total_overspent, total_rollover, budget_start_date.as_deref());
-        let cleared_months = calculate_cleared_months(transactions, &months, archived, budget_start_date.as_deref());
+        let total_rollover = rollover_cache
+            .get(selected_month)
+            .map(|r| r.total_rollover)
+            .unwrap_or(Decimal::ZERO);
+        let stats = calculate_complete_stats(
+            transactions,
+            selected_month,
+            archived,
+            &current_budgets,
+            &ignored_categories,
+            &items,
+            total_overspent,
+            total_rollover,
+            budget_start_date.as_deref(),
+        );
+        let cleared_months = calculate_cleared_months(
+            transactions,
+            &months,
+            archived,
+            budget_start_date.as_deref(),
+        );
 
         Self {
             months,
@@ -276,7 +326,10 @@ impl BudgetView {
     }
 
     pub fn selected_month(&self) -> &str {
-        self.months.get(self.selected_month_idx).map(|s| s.as_str()).unwrap_or("")
+        self.months
+            .get(self.selected_month_idx)
+            .map(|s| s.as_str())
+            .unwrap_or("")
     }
 
     pub fn go_to_current_month(&mut self, transactions: &[Transaction], archived: &[String]) {
@@ -292,7 +345,12 @@ impl BudgetView {
         }
     }
 
-    pub fn select_month_by_index(&mut self, idx: usize, transactions: &[Transaction], archived: &[String]) {
+    pub fn select_month_by_index(
+        &mut self,
+        idx: usize,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         if idx < self.months.len() {
             self.selected_month_idx = idx;
             self.update_items(transactions, archived);
@@ -300,22 +358,61 @@ impl BudgetView {
     }
 
     pub fn refresh(&mut self, transactions: &[Transaction], archived: &[String]) {
-        self.rollover_cache = build_rollover_cache(transactions, archived, &self.all_budgets, self.budget_start_date.as_deref(), &self.rollover_disabled_categories);
-        self.cleared_months = calculate_cleared_months(transactions, &self.months, archived, self.budget_start_date.as_deref());
+        self.rollover_cache = build_rollover_cache(
+            transactions,
+            archived,
+            &self.all_budgets,
+            self.budget_start_date.as_deref(),
+            &self.rollover_disabled_categories,
+        );
+        self.cleared_months = calculate_cleared_months(
+            transactions,
+            &self.months,
+            archived,
+            self.budget_start_date.as_deref(),
+        );
         self.update_items(transactions, archived);
     }
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
-        let (items, total_overspent) = build_budget_items(transactions, &month, archived, &self.category_order, &self.all_budgets, &self.hidden_categories, &self.ignored_categories, &self.folded_headers, &self.schedules, &self.targets, &self.rollover_cache, self.budget_start_date.as_deref());
+        let (items, total_overspent) = build_budget_items(
+            transactions,
+            &month,
+            archived,
+            &self.category_order,
+            &self.all_budgets,
+            &self.hidden_categories,
+            &self.ignored_categories,
+            &self.folded_headers,
+            &self.schedules,
+            &self.targets,
+            &self.rollover_cache,
+            self.budget_start_date.as_deref(),
+        );
         self.items = items;
         let current_budgets = self.all_budgets.get(&month).cloned().unwrap_or_default();
-        let total_rollover = self.rollover_cache.get(&month).map(|r| r.total_rollover).unwrap_or(Decimal::ZERO);
-        self.stats = calculate_complete_stats(transactions, &month, archived, &current_budgets, &self.ignored_categories, &self.items, total_overspent, total_rollover, self.budget_start_date.as_deref());
+        let total_rollover = self
+            .rollover_cache
+            .get(&month)
+            .map(|r| r.total_rollover)
+            .unwrap_or(Decimal::ZERO);
+        self.stats = calculate_complete_stats(
+            transactions,
+            &month,
+            archived,
+            &current_budgets,
+            &self.ignored_categories,
+            &self.items,
+            total_overspent,
+            total_rollover,
+            self.budget_start_date.as_deref(),
+        );
         self.scroll_state = ScrollbarState::new(self.items.len());
         let selected = self.table_state.selected().unwrap_or(0);
         if !self.items.is_empty() {
-            self.table_state.select(Some(selected.min(self.items.len() - 1)));
+            self.table_state
+                .select(Some(selected.min(self.items.len() - 1)));
         } else {
             self.table_state.select(None);
         }
@@ -400,7 +497,9 @@ impl BudgetView {
     }
 
     pub fn move_down(&mut self, transactions: &[Transaction], archived: &[String]) {
-        let Some(selected) = self.table_state.selected() else { return };
+        let Some(selected) = self.table_state.selected() else {
+            return;
+        };
         if selected + 1 >= self.items.len() {
             return;
         }
@@ -421,7 +520,9 @@ impl BudgetView {
     }
 
     pub fn move_up(&mut self, transactions: &[Transaction], archived: &[String]) {
-        let Some(selected) = self.table_state.selected() else { return };
+        let Some(selected) = self.table_state.selected() else {
+            return;
+        };
         if selected == 0 {
             return;
         }
@@ -462,7 +563,12 @@ impl BudgetView {
         self.add_item(make_header_entry(&name), transactions, archived);
     }
 
-    pub fn add_category(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
+    pub fn add_category(
+        &mut self,
+        name: String,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         self.add_item(name, transactions, archived);
     }
 
@@ -488,9 +594,17 @@ impl BudgetView {
         self.update_items(transactions, archived);
     }
 
-    pub fn delete_header(&mut self, transactions: &[Transaction], archived: &[String]) -> Option<String> {
-        let Some(selected) = self.table_state.selected() else { return None };
-        let Some(item) = self.items.get(selected) else { return None };
+    pub fn delete_header(
+        &mut self,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) -> Option<String> {
+        let Some(selected) = self.table_state.selected() else {
+            return None;
+        };
+        let Some(item) = self.items.get(selected) else {
+            return None;
+        };
 
         if let BudgetItem::Header(name, _) = item {
             let name = name.clone();
@@ -505,7 +619,12 @@ impl BudgetView {
         None
     }
 
-    pub fn delete_category(&mut self, category: &str, transactions: &[Transaction], archived: &[String]) {
+    pub fn delete_category(
+        &mut self,
+        category: &str,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         self.category_order.retain(|c| c != category);
         self.hidden_categories.retain(|c| c != category);
         self.ignored_categories.retain(|c| c != category);
@@ -560,7 +679,8 @@ impl BudgetView {
     }
 
     pub fn selected_category(&self) -> Option<&str> {
-        self.table_state.selected()
+        self.table_state
+            .selected()
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Category(cs) => Some(cs.category.as_str()),
@@ -569,7 +689,8 @@ impl BudgetView {
     }
 
     pub fn selected_header(&self) -> Option<&str> {
-        self.table_state.selected()
+        self.table_state
+            .selected()
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Header(name, _) => Some(name.as_str()),
@@ -578,7 +699,8 @@ impl BudgetView {
     }
 
     pub fn selected_category_sum(&self) -> Option<&CategorySum> {
-        self.table_state.selected()
+        self.table_state
+            .selected()
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Category(cs) => Some(cs),
@@ -591,7 +713,12 @@ impl BudgetView {
         self.folded_headers.contains(&name.to_string())
     }
 
-    pub fn toggle_fold(&mut self, header: &str, transactions: &[Transaction], archived: &[String]) -> bool {
+    pub fn toggle_fold(
+        &mut self,
+        header: &str,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) -> bool {
         let header = header.to_string();
         if let Some(pos) = self.folded_headers.iter().position(|h| h == &header) {
             self.folded_headers.remove(pos);
@@ -606,7 +733,10 @@ impl BudgetView {
 
     pub fn set_budget(&mut self, category: &str, amount: Decimal) {
         let month = self.selected_month().to_string();
-        self.all_budgets.entry(month).or_default().insert(category.to_string(), amount);
+        self.all_budgets
+            .entry(month)
+            .or_default()
+            .insert(category.to_string(), amount);
         for item in &mut self.items {
             if let BudgetItem::Category(cs) = item {
                 if cs.category == category {
@@ -632,18 +762,39 @@ impl BudgetView {
         }
     }
 
-    pub fn update_budgets(&mut self, all_budgets: HashMap<String, HashMap<String, Decimal>>, transactions: &[Transaction], archived: &[String]) {
+    pub fn update_budgets(
+        &mut self,
+        all_budgets: HashMap<String, HashMap<String, Decimal>>,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         self.all_budgets = all_budgets;
-        self.rollover_cache = build_rollover_cache(transactions, archived, &self.all_budgets, self.budget_start_date.as_deref(), &self.rollover_disabled_categories);
+        self.rollover_cache = build_rollover_cache(
+            transactions,
+            archived,
+            &self.all_budgets,
+            self.budget_start_date.as_deref(),
+            &self.rollover_disabled_categories,
+        );
         self.update_items(transactions, archived);
     }
 
-    pub fn update_targets(&mut self, targets: Vec<CategoryTarget>, transactions: &[Transaction], archived: &[String]) {
+    pub fn update_targets(
+        &mut self,
+        targets: Vec<CategoryTarget>,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         self.targets = targets;
         self.update_items(transactions, archived);
     }
 
-    pub fn toggle_hidden(&mut self, category: &str, transactions: &[Transaction], archived: &[String]) -> bool {
+    pub fn toggle_hidden(
+        &mut self,
+        category: &str,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) -> bool {
         let category = category.to_string();
         if let Some(pos) = self.hidden_categories.iter().position(|c| c == &category) {
             self.hidden_categories.remove(pos);
@@ -656,7 +807,12 @@ impl BudgetView {
         }
     }
 
-    pub fn toggle_ignored(&mut self, category: &str, transactions: &[Transaction], archived: &[String]) -> bool {
+    pub fn toggle_ignored(
+        &mut self,
+        category: &str,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) -> bool {
         let category = category.to_string();
         if let Some(pos) = self.ignored_categories.iter().position(|c| c == &category) {
             self.ignored_categories.remove(pos);
@@ -672,16 +828,37 @@ impl BudgetView {
         }
     }
 
-    pub fn toggle_rollover(&mut self, category: &str, transactions: &[Transaction], archived: &[String]) -> bool {
+    pub fn toggle_rollover(
+        &mut self,
+        category: &str,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) -> bool {
         let category = category.to_string();
-        if let Some(pos) = self.rollover_disabled_categories.iter().position(|c| c == &category) {
+        if let Some(pos) = self
+            .rollover_disabled_categories
+            .iter()
+            .position(|c| c == &category)
+        {
             self.rollover_disabled_categories.remove(pos);
-            self.rollover_cache = build_rollover_cache(transactions, archived, &self.all_budgets, self.budget_start_date.as_deref(), &self.rollover_disabled_categories);
+            self.rollover_cache = build_rollover_cache(
+                transactions,
+                archived,
+                &self.all_budgets,
+                self.budget_start_date.as_deref(),
+                &self.rollover_disabled_categories,
+            );
             self.update_items(transactions, archived);
             false
         } else {
             self.rollover_disabled_categories.push(category);
-            self.rollover_cache = build_rollover_cache(transactions, archived, &self.all_budgets, self.budget_start_date.as_deref(), &self.rollover_disabled_categories);
+            self.rollover_cache = build_rollover_cache(
+                transactions,
+                archived,
+                &self.all_budgets,
+                self.budget_start_date.as_deref(),
+                &self.rollover_disabled_categories,
+            );
             self.update_items(transactions, archived);
             true
         }
@@ -709,7 +886,9 @@ impl BudgetView {
                 let mut category_totals: HashMap<String, (Decimal, usize)> = HashMap::new();
                 for budgets in self.all_budgets.values() {
                     for (cat, amount) in budgets {
-                        let entry = category_totals.entry(cat.clone()).or_insert((Decimal::ZERO, 0));
+                        let entry = category_totals
+                            .entry(cat.clone())
+                            .or_insert((Decimal::ZERO, 0));
                         entry.0 += amount;
                         entry.1 += 1;
                     }
@@ -717,45 +896,41 @@ impl BudgetView {
                 category_totals
                     .into_iter()
                     .filter(|(_, (_, count))| *count > 0)
-                    .map(|(cat, (total, count))| {
-                        (cat, (total / Decimal::from(count)).round_dp(2))
-                    })
+                    .map(|(cat, (total, count))| (cat, (total / Decimal::from(count)).round_dp(2)))
                     .collect()
             }
-            BulkBudgetOption::Needed => {
-                self.items
-                    .iter()
-                    .filter_map(|item| {
-                        if let BudgetItem::Category(cs) = item {
-                            let needed = cs.needed();
-                            if needed > Decimal::ZERO {
-                                Some((cs.category.clone(), needed))
-                            } else {
-                                None
-                            }
+            BulkBudgetOption::Needed => self
+                .items
+                .iter()
+                .filter_map(|item| {
+                    if let BudgetItem::Category(cs) = item {
+                        let needed = cs.needed();
+                        if needed > Decimal::ZERO {
+                            Some((cs.category.clone(), needed))
                         } else {
                             None
                         }
-                    })
-                    .collect()
-            }
-            BulkBudgetOption::Net => {
-                self.items
-                    .iter()
-                    .filter_map(|item| {
-                        if let BudgetItem::Category(cs) = item {
-                            let net = cs.net();
-                            if net != Decimal::ZERO {
-                                Some((cs.category.clone(), -net))
-                            } else {
-                                None
-                            }
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
+            BulkBudgetOption::Net => self
+                .items
+                .iter()
+                .filter_map(|item| {
+                    if let BudgetItem::Category(cs) = item {
+                        let net = cs.net();
+                        if net != Decimal::ZERO {
+                            Some((cs.category.clone(), -net))
                         } else {
                             None
                         }
-                    })
-                    .collect()
-            }
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
         }
     }
 
@@ -798,7 +973,12 @@ impl BudgetView {
         self.scroll_state = self.scroll_state.position(self.table_state.offset());
     }
 
-    pub fn handle_mouse_click(&mut self, col: u16, row: u16, area: Rect) -> Option<BudgetClickAction> {
+    pub fn handle_mouse_click(
+        &mut self,
+        col: u16,
+        row: u16,
+        area: Rect,
+    ) -> Option<BudgetClickAction> {
         let month_tabs_row = area.y + 1;
         if row == month_tabs_row {
             let content_x = area.x + 1;
@@ -887,7 +1067,8 @@ impl super::Component for BudgetView {
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Min(0),
-        ]).split(area);
+        ])
+        .split(area);
 
         let viewport_height = layout[2].height.saturating_sub(3) as usize;
         self.set_viewport_height(viewport_height);
@@ -906,7 +1087,10 @@ impl super::Component for BudgetView {
         let selected_month = self.selected_month();
         let mut spans = Vec::new();
         if show_left_arrow {
-            spans.push(ratatui::text::Span::styled(" ← ", Style::new().fg(Color::Yellow)));
+            spans.push(ratatui::text::Span::styled(
+                " ← ",
+                Style::new().fg(Color::Yellow),
+            ));
         } else {
             spans.push(ratatui::text::Span::raw("   "));
         }
@@ -917,28 +1101,45 @@ impl super::Component for BudgetView {
             let is_cleared = self.cleared_months.contains(month);
             let style = if month == selected_month {
                 if is_future {
-                    Style::new().fg(Color::Magenta).add_modifier(Modifier::REVERSED)
+                    Style::new()
+                        .fg(Color::Magenta)
+                        .add_modifier(Modifier::REVERSED)
                 } else {
-                    Style::new().fg(Color::Cyan).add_modifier(Modifier::REVERSED)
+                    Style::new()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::REVERSED)
                 }
             } else if is_current {
-                Style::new().fg(Color::White).add_modifier(Modifier::UNDERLINED)
+                Style::new()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::UNDERLINED)
             } else if is_future {
                 Style::new().fg(Color::Rgb(140, 110, 170))
             } else {
                 Style::new().fg(Color::Gray)
             };
             let cleared_indicator = if is_cleared { "✓" } else { " " };
-            spans.push(ratatui::text::Span::styled(format!("{}{} ", cleared_indicator, month), style));
+            spans.push(ratatui::text::Span::styled(
+                format!("{}{} ", cleared_indicator, month),
+                style,
+            ));
         }
 
         if show_right_arrow {
-            spans.push(ratatui::text::Span::styled(" → ", Style::new().fg(Color::Yellow)));
+            spans.push(ratatui::text::Span::styled(
+                " → ",
+                Style::new().fg(Color::Yellow),
+            ));
         }
 
         let tabs_text = Text::from(Line::from(spans));
-        let tabs = Paragraph::new(tabs_text)
-            .block(Block::default().borders(Borders::ALL).border_style(border_style).title(" Budget ").title_style(Style::new().bold()));
+        let tabs = Paragraph::new(tabs_text).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(border_style)
+                .title(" Budget ")
+                .title_style(Style::new().bold()),
+        );
         frame.render_widget(tabs, layout[0]);
 
         let diff = self.stats.difference();
@@ -965,15 +1166,24 @@ impl super::Component for BudgetView {
         let available = self.stats.available();
         let stats_spans = vec![
             ratatui::text::Span::styled(" Rollover: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_rollover), rollover_style),
+            ratatui::text::Span::styled(
+                format!("{:.2}", self.stats.total_rollover),
+                rollover_style,
+            ),
             ratatui::text::Span::styled("  Inflow: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_inflow), Style::new().fg(Color::Green)),
+            ratatui::text::Span::styled(
+                format!("{:.2}", self.stats.total_inflow),
+                Style::new().fg(Color::Green),
+            ),
             ratatui::text::Span::styled("  Available: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", available), Style::new().fg(Color::Green)),
             ratatui::text::Span::styled("  Budgeted: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", self.stats.total_budgeted), Style::new()),
             ratatui::text::Span::styled("  Overspent: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_overspent), overspent_style),
+            ratatui::text::Span::styled(
+                format!("{:.2}", self.stats.total_overspent),
+                overspent_style,
+            ),
             ratatui::text::Span::styled("  Diff: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(format!("{:.2}", diff), diff_style),
             ratatui::text::Span::styled("  Needed: ", Style::new().fg(Color::DarkGray)),
@@ -999,16 +1209,20 @@ impl super::Component for BudgetView {
 
         let ignored_categories = &self.ignored_categories;
         let hidden_categories = &self.hidden_categories;
-        let rows: Vec<Row> = self.items.iter().map(|item| {
-            match item {
+        let rows: Vec<Row> = self
+            .items
+            .iter()
+            .map(|item| match item {
                 BudgetItem::Header(name, aggregate) => render_header_row(name, aggregate),
                 BudgetItem::Category(cs) => {
-                    let is_greyed = ignored_categories.contains(&cs.category) || hidden_categories.contains(&cs.category);
-                    let rollover_disabled = self.rollover_disabled_categories.contains(&cs.category);
+                    let is_greyed = ignored_categories.contains(&cs.category)
+                        || hidden_categories.contains(&cs.category);
+                    let rollover_disabled =
+                        self.rollover_disabled_categories.contains(&cs.category);
                     render_category_row(cs, is_greyed, rollover_disabled)
                 }
-            }
-        }).collect();
+            })
+            .collect();
 
         let widths = [
             Constraint::Min(20),
@@ -1023,8 +1237,16 @@ impl super::Component for BudgetView {
 
         let table = Table::new(rows, widths)
             .header(header)
-            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
-            .block(Block::default().borders(Borders::ALL).border_style(border_style));
+            .row_highlight_style(
+                Style::new()
+                    .add_modifier(Modifier::REVERSED)
+                    .fg(Color::Cyan),
+            )
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(border_style),
+            );
 
         frame.render_stateful_widget(table, layout[2], &mut self.table_state);
 
@@ -1169,7 +1391,19 @@ mod tests {
             tx("Checking", "2025-02-15", "Food", dec!(-30)),
         ];
 
-        let budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], vec![], None);
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
 
         assert!(budget.months.contains(&"2025-01".to_string()));
         assert!(budget.months.contains(&"2025-02".to_string()));
@@ -1186,7 +1420,19 @@ mod tests {
             tx("Checking", "2025-03-15", "Food", dec!(-20)),
         ];
 
-        let mut budget = BudgetView::new(&transactions, &[], vec![], HashMap::new(), vec![], vec![], vec![], vec![], vec![], vec![], None);
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
 
         let start_idx = budget.selected_month_idx;
         let start_month = budget.selected_month().to_string();

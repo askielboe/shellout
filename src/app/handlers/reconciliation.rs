@@ -12,7 +12,9 @@ impl App {
     pub(crate) fn handle_reconciliation_action(&mut self, action: Action) -> Result<()> {
         match action {
             Action::OpenReconciliation => {
-                let accounts: Vec<String> = self.account_panel.active_accounts
+                let accounts: Vec<String> = self
+                    .account_panel
+                    .active_accounts
                     .iter()
                     .map(|a| a.name.clone())
                     .collect();

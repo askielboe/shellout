@@ -1,10 +1,10 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Style, Stylize},
     text::Line,
     widgets::Paragraph,
-    Frame,
 };
 use rust_decimal::Decimal;
 
@@ -12,7 +12,7 @@ use crate::action::Action;
 use crate::state::AppState;
 use crate::utils::truncate;
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 pub struct ReconciliationModal {
     pub account_name: String,
@@ -22,7 +22,11 @@ pub struct ReconciliationModal {
 }
 
 impl ReconciliationModal {
-    pub fn new(account_name: String, cleared_balance: Decimal, reconciled_balance: Decimal) -> Self {
+    pub fn new(
+        account_name: String,
+        cleared_balance: Decimal,
+        reconciled_balance: Decimal,
+    ) -> Self {
         Self {
             account_name,
             input: String::new(),
@@ -75,20 +79,39 @@ impl Modal for ReconciliationModal {
         let lines = vec![
             Line::from(vec![
                 ratatui::text::Span::raw(" Reconciled balance:  "),
-                ratatui::text::Span::styled(format!("{:>12.2}", self.reconciled_balance), Style::new().fg(Color::DarkGray)),
+                ratatui::text::Span::styled(
+                    format!("{:>12.2}", self.reconciled_balance),
+                    Style::new().fg(Color::DarkGray),
+                ),
             ]),
             Line::from(vec![
                 ratatui::text::Span::raw(" + Cleared balance:   "),
-                ratatui::text::Span::styled(format!("{:>12.2}", self.cleared_balance), Style::new().fg(Color::Green)),
+                ratatui::text::Span::styled(
+                    format!("{:>12.2}", self.cleared_balance),
+                    Style::new().fg(Color::Green),
+                ),
             ]),
             Line::from(vec![
                 ratatui::text::Span::raw(" = Expected balance:  "),
-                ratatui::text::Span::styled(format!("{:>12.2}", expected_balance), Style::new().bold()),
+                ratatui::text::Span::styled(
+                    format!("{:>12.2}", expected_balance),
+                    Style::new().bold(),
+                ),
             ]),
             Line::from(""),
             Line::from(vec![
                 ratatui::text::Span::raw(" Statement balance:   "),
-                ratatui::text::Span::styled(format!("{:>12}", if self.input.is_empty() { "_".to_string() } else { self.input.clone() }), Style::new().bold().fg(Color::Yellow)),
+                ratatui::text::Span::styled(
+                    format!(
+                        "{:>12}",
+                        if self.input.is_empty() {
+                            "_".to_string()
+                        } else {
+                            self.input.clone()
+                        }
+                    ),
+                    Style::new().bold().fg(Color::Yellow),
+                ),
             ]),
             Line::from(""),
             Line::from(vec![
@@ -97,9 +120,15 @@ impl Modal for ReconciliationModal {
             ]),
             Line::from(""),
             if difference.abs() < Decimal::new(1, 2) {
-                Line::from(ratatui::text::Span::styled(" Press Enter to reconcile", Style::new().fg(Color::Green)))
+                Line::from(ratatui::text::Span::styled(
+                    " Press Enter to reconcile",
+                    Style::new().fg(Color::Green),
+                ))
             } else {
-                Line::from(ratatui::text::Span::styled(" Balances must match to reconcile", Style::new().fg(Color::DarkGray)))
+                Line::from(ratatui::text::Span::styled(
+                    " Balances must match to reconcile",
+                    Style::new().fg(Color::DarkGray),
+                ))
             },
         ];
 
@@ -169,7 +198,10 @@ mod tests {
         modal.input = "600".into();
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
-        assert!(matches!(result, ModalResult::Action(Action::FinishReconciliation)));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::FinishReconciliation)
+        ));
     }
 
     #[test]

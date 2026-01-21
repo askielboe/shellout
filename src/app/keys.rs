@@ -1,11 +1,11 @@
 use color_eyre::Result;
 use crossterm::event::{self, KeyCode, KeyModifiers};
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::Line,
     widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
-    Frame,
 };
 
 use crate::action::Action;
@@ -13,7 +13,7 @@ use crate::modals::{Modal, ModalResult, TextEditorKind};
 use crate::navigation::handle_list_navigation_key;
 use crate::picker::AccountPicker;
 
-use super::{dummy_state, ActiveModal, App, Focus, ViewMode};
+use super::{ActiveModal, App, Focus, ViewMode, dummy_state};
 
 impl App {
     pub(crate) fn handle_modal_key(&mut self, key: event::KeyEvent) -> Result<bool> {
@@ -45,12 +45,22 @@ impl App {
                 self.active_modal = ActiveModal::None;
                 Ok(false)
             }
-            ModalResult::Action(Action::ApplyCategory(ref name)) if matches!(self.active_modal, ActiveModal::TextEditor(_)) => {
+            ModalResult::Action(Action::ApplyCategory(ref name))
+                if matches!(self.active_modal, ActiveModal::TextEditor(_)) =>
+            {
                 if let ActiveModal::TextEditor(ref editor) = self.active_modal {
                     if let Some(ref mut budget) = self.budget_view {
                         match &editor.kind {
-                            TextEditorKind::Header => budget.add_header(name.clone(), &self.all_transactions, &self.archived_account_names),
-                            TextEditorKind::Category => budget.add_category(name.clone(), &self.all_transactions, &self.archived_account_names),
+                            TextEditorKind::Header => budget.add_header(
+                                name.clone(),
+                                &self.all_transactions,
+                                &self.archived_account_names,
+                            ),
+                            TextEditorKind::Category => budget.add_category(
+                                name.clone(),
+                                &self.all_transactions,
+                                &self.archived_account_names,
+                            ),
                             TextEditorKind::RenameHeader(_)
                             | TextEditorKind::RenameCategory(_)
                             | TextEditorKind::RenamePayee(_)
@@ -104,7 +114,9 @@ impl App {
             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
             KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpBack,
-            KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpForward,
+            KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                Action::JumpForward
+            }
             _ => {
                 if self.focus == Focus::Accounts {
                     self.handle_account_panel_key(key)
@@ -145,7 +157,8 @@ impl App {
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
         let is_visual = self.transactions_view.is_visual_mode();
 
-        let result = handle_list_navigation_key(&mut self.transactions_view, key, self.pending_nav_key);
+        let result =
+            handle_list_navigation_key(&mut self.transactions_view, key, self.pending_nav_key);
         self.pending_nav_key = result.pending;
         if let Some(action) = result.action {
             return action;
@@ -263,7 +276,8 @@ impl App {
     fn handle_category_panel_key(&mut self, key: event::KeyEvent) -> Action {
         let is_visual = self.category_panel_view.is_visual_mode();
 
-        let result = handle_list_navigation_key(&mut self.category_panel_view, key, self.pending_nav_key);
+        let result =
+            handle_list_navigation_key(&mut self.category_panel_view, key, self.pending_nav_key);
         self.pending_nav_key = result.pending;
         if let Some(action) = result.action {
             return action;
@@ -367,7 +381,11 @@ impl App {
                 match key.code {
                     KeyCode::Enter => {
                         if let Some(date) = settings.confirm_editing() {
-                            return Action::SaveBudgetStartDate(if date.is_empty() { None } else { Some(date) });
+                            return Action::SaveBudgetStartDate(if date.is_empty() {
+                                None
+                            } else {
+                                Some(date)
+                            });
                         }
                         return Action::Noop;
                     }
@@ -393,7 +411,11 @@ impl App {
                     }
                     KeyCode::Char('x') => {
                         if let Some(date) = settings.clear_value() {
-                            return Action::SaveBudgetStartDate(if date.is_empty() { None } else { Some(date) });
+                            return Action::SaveBudgetStartDate(if date.is_empty() {
+                                None
+                            } else {
+                                Some(date)
+                            });
                         }
                         return Action::Noop;
                     }
@@ -405,7 +427,10 @@ impl App {
     }
 }
 
-pub(crate) fn handle_account_picker_key(picker: &mut AccountPicker, key: event::KeyEvent) -> ModalResult {
+pub(crate) fn handle_account_picker_key(
+    picker: &mut AccountPicker,
+    key: event::KeyEvent,
+) -> ModalResult {
     match key.code {
         KeyCode::Esc => ModalResult::Close,
         KeyCode::Enter => {
@@ -430,7 +455,11 @@ pub(crate) fn handle_account_picker_key(picker: &mut AccountPicker, key: event::
     }
 }
 
-pub(crate) fn render_account_picker_popup(frame: &mut Frame, area: Rect, picker: &mut AccountPicker) {
+pub(crate) fn render_account_picker_popup(
+    frame: &mut Frame,
+    area: Rect,
+    picker: &mut AccountPicker,
+) {
     let popup_width = 50.min(area.width.saturating_sub(4));
     let popup_height = 15.min(area.height.saturating_sub(4));
 
@@ -452,32 +481,33 @@ pub(crate) fn render_account_picker_popup(frame: &mut Frame, area: Rect, picker:
     let inner = block.inner(popup_area);
     frame.render_widget(block, popup_area);
 
-    let layout = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Min(1),
-    ]).split(inner);
+    let layout = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
 
     let input_block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::new().fg(Color::Yellow))
         .title(" Search ");
 
-    let input_text = Paragraph::new(picker.input.text.as_str())
-        .block(input_block);
+    let input_text = Paragraph::new(picker.input.text.as_str()).block(input_block);
     frame.render_widget(input_text, layout[0]);
 
     let cursor_x = layout[0].x + 1 + picker.input.cursor_display_offset() as u16;
     let cursor_y = layout[0].y + 1;
     frame.set_cursor_position((cursor_x, cursor_y));
 
-    let items: Vec<ListItem> = picker.filtered
+    let items: Vec<ListItem> = picker
+        .filtered
         .iter()
         .take(popup_height.saturating_sub(5) as usize)
         .map(|acc| ListItem::new(Line::from(acc.as_str())))
         .collect();
 
     let list = List::new(items)
-        .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+        .highlight_style(
+            Style::new()
+                .add_modifier(Modifier::REVERSED)
+                .fg(Color::Cyan),
+        )
         .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, layout[1], &mut picker.list_state);

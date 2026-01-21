@@ -1,10 +1,5 @@
 use crossterm::event::KeyEvent;
-use ratatui::{
-    layout::Rect,
-    text::Line,
-    widgets::ListItem,
-    Frame,
-};
+use ratatui::{Frame, layout::Rect, text::Line, widgets::ListItem};
 
 use crate::action::Action;
 use crate::components::budget::BudgetItem;
@@ -165,20 +160,17 @@ mod tests {
             BudgetItem::Category(make_category_sum("Food")),
         ];
         let mut modal = CategorySearchModal::new(&items);
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Enter),
-            &crate::app::dummy_state(),
-        );
-        assert!(matches!(result, ModalResult::Action(Action::JumpToCategory(1))));
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::JumpToCategory(1))
+        ));
     }
 
     #[test]
     fn test_esc_closes() {
         let mut modal = CategorySearchModal::new(&[]);
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Esc),
-            &crate::app::dummy_state(),
-        );
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Esc), &crate::app::dummy_state());
         assert!(matches!(result, ModalResult::Close));
     }
 }

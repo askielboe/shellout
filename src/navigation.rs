@@ -57,7 +57,9 @@ pub fn scroll_list_viewport(
 
     if let Some(selected) = list_state.selected() {
         let visible_start = new_offset;
-        let visible_end = (new_offset + viewport_height).saturating_sub(1).min(len - 1);
+        let visible_end = (new_offset + viewport_height)
+            .saturating_sub(1)
+            .min(len - 1);
 
         if selected < visible_start {
             list_state.select(Some(visible_start));
@@ -88,7 +90,9 @@ pub fn scroll_table_viewport(
 
     if let Some(selected) = table_state.selected() {
         let visible_start = new_offset;
-        let visible_end = (new_offset + viewport_height).saturating_sub(1).min(len - 1);
+        let visible_end = (new_offset + viewport_height)
+            .saturating_sub(1)
+            .min(len - 1);
 
         if selected < visible_start {
             table_state.select(Some(visible_start));
@@ -115,15 +119,24 @@ pub struct NavKeyResult {
 
 impl NavKeyResult {
     fn handled() -> Self {
-        Self { action: Some(Action::Noop), pending: None }
+        Self {
+            action: Some(Action::Noop),
+            pending: None,
+        }
     }
 
     fn not_handled() -> Self {
-        Self { action: None, pending: None }
+        Self {
+            action: None,
+            pending: None,
+        }
     }
 
     fn pending(c: char) -> Self {
-        Self { action: None, pending: Some(c) }
+        Self {
+            action: None,
+            pending: Some(c),
+        }
     }
 }
 
@@ -189,14 +202,16 @@ pub fn handle_list_navigation_key(
             nav.end();
             NavKeyResult::handled()
         }
-        KeyCode::Char('z') => {
-            NavKeyResult::pending('z')
-        }
+        KeyCode::Char('z') => NavKeyResult::pending('z'),
         _ => NavKeyResult::not_handled(),
     }
 }
 
-pub fn adjust_table_offset(table_state: &mut TableState, new_selection: usize, viewport_height: usize) {
+pub fn adjust_table_offset(
+    table_state: &mut TableState,
+    new_selection: usize,
+    viewport_height: usize,
+) {
     let offset = table_state.offset();
     if new_selection < offset + SCROLLOFF {
         *table_state.offset_mut() = new_selection.saturating_sub(SCROLLOFF);
@@ -354,7 +369,9 @@ impl TableNavigator {
 
         if let Some(selected) = self.table_state.selected() {
             let visible_start = new_offset;
-            let visible_end = (new_offset + self.viewport_height).saturating_sub(1).min(self.len - 1);
+            let visible_end = (new_offset + self.viewport_height)
+                .saturating_sub(1)
+                .min(self.len - 1);
 
             if selected < visible_start {
                 self.table_state.select(Some(visible_start));
@@ -561,13 +578,27 @@ mod tests {
         }
 
         impl ListNavigable for MockNavigable {
-            fn navigate_down(&mut self) { self.down_count += 1; }
-            fn navigate_up(&mut self) { self.up_count += 1; }
-            fn page_down(&mut self, size: usize) { self.page_down_size = Some(size); }
-            fn page_up(&mut self, size: usize) { self.page_up_size = Some(size); }
-            fn home(&mut self) { self.home_called = true; }
-            fn end(&mut self) { self.end_called = true; }
-            fn center(&mut self) { self.center_called = true; }
+            fn navigate_down(&mut self) {
+                self.down_count += 1;
+            }
+            fn navigate_up(&mut self) {
+                self.up_count += 1;
+            }
+            fn page_down(&mut self, size: usize) {
+                self.page_down_size = Some(size);
+            }
+            fn page_up(&mut self, size: usize) {
+                self.page_up_size = Some(size);
+            }
+            fn home(&mut self) {
+                self.home_called = true;
+            }
+            fn end(&mut self) {
+                self.end_called = true;
+            }
+            fn center(&mut self) {
+                self.center_called = true;
+            }
         }
 
         fn key(code: KeyCode) -> KeyEvent {
@@ -601,7 +632,8 @@ mod tests {
         #[test]
         fn test_ctrl_d_pages_down() {
             let mut nav = MockNavigable::new();
-            let result = handle_list_navigation_key(&mut nav, key_with_ctrl(KeyCode::Char('d')), None);
+            let result =
+                handle_list_navigation_key(&mut nav, key_with_ctrl(KeyCode::Char('d')), None);
             assert!(result.action.is_some());
             assert_eq!(nav.page_down_size, Some(10));
         }
@@ -609,7 +641,8 @@ mod tests {
         #[test]
         fn test_ctrl_u_pages_up() {
             let mut nav = MockNavigable::new();
-            let result = handle_list_navigation_key(&mut nav, key_with_ctrl(KeyCode::Char('u')), None);
+            let result =
+                handle_list_navigation_key(&mut nav, key_with_ctrl(KeyCode::Char('u')), None);
             assert!(result.action.is_some());
             assert_eq!(nav.page_up_size, Some(10));
         }
@@ -631,7 +664,8 @@ mod tests {
         #[test]
         fn test_shift_g_goes_end() {
             let mut nav = MockNavigable::new();
-            let result = handle_list_navigation_key(&mut nav, key_with_shift(KeyCode::Char('G')), None);
+            let result =
+                handle_list_navigation_key(&mut nav, key_with_shift(KeyCode::Char('G')), None);
             assert!(result.action.is_some());
             assert!(nav.end_called);
         }

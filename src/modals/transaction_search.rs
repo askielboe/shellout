@@ -1,10 +1,5 @@
 use crossterm::event::KeyEvent;
-use ratatui::{
-    layout::Rect,
-    text::Line,
-    widgets::ListItem,
-    Frame,
-};
+use ratatui::{Frame, layout::Rect, text::Line, widgets::ListItem};
 
 use crate::action::Action;
 use crate::models::Transaction;
@@ -166,10 +161,7 @@ mod tests {
 
     #[test]
     fn test_selected_returns_original_index() {
-        let txns = vec![
-            (5, tx("1", "A", None)),
-            (10, tx("2", "B", None)),
-        ];
+        let txns = vec![(5, tx("1", "A", None)), (10, tx("2", "B", None))];
         let mut modal = TransactionSearchModal::new(txns);
         assert_eq!(modal.0.selected_original_index(), Some(5));
         modal.0.nav_next();
@@ -180,29 +172,47 @@ mod tests {
     fn test_enter_returns_jump_action() {
         let txns = vec![(7, tx("1", "Test", None))];
         let mut modal = TransactionSearchModal::new(txns);
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Enter),
-            &crate::app::dummy_state(),
-        );
-        assert!(matches!(result, ModalResult::Action(Action::JumpToTransaction(7))));
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::JumpToTransaction(7))
+        ));
     }
 
     #[test]
     fn test_esc_closes() {
         let mut modal = TransactionSearchModal::new(vec![]);
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Esc),
-            &crate::app::dummy_state(),
-        );
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Esc), &crate::app::dummy_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_filter_by_amount() {
         let txns = vec![
-            (0, TestTransaction::new().id("1").description("A").amount(Decimal::new(-1234, 2)).build()),
-            (1, TestTransaction::new().id("2").description("B").amount(Decimal::new(-5678, 2)).build()),
-            (2, TestTransaction::new().id("3").description("C").amount(Decimal::new(-1200, 2)).build()),
+            (
+                0,
+                TestTransaction::new()
+                    .id("1")
+                    .description("A")
+                    .amount(Decimal::new(-1234, 2))
+                    .build(),
+            ),
+            (
+                1,
+                TestTransaction::new()
+                    .id("2")
+                    .description("B")
+                    .amount(Decimal::new(-5678, 2))
+                    .build(),
+            ),
+            (
+                2,
+                TestTransaction::new()
+                    .id("3")
+                    .description("C")
+                    .amount(Decimal::new(-1200, 2))
+                    .build(),
+            ),
         ];
         let mut modal = TransactionSearchModal::new(txns);
         modal.0.set_query("12.34");

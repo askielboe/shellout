@@ -1,16 +1,16 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Style, Stylize},
     widgets::Paragraph,
-    Frame,
 };
 
 use crate::action::Action;
 use crate::input::TextInput;
 use crate::state::AppState;
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TextEditorKind {
@@ -123,14 +123,20 @@ impl Modal for TextEditorModal {
             TextEditorKind::Category
             | TextEditorKind::RenameCategory(_)
             | TextEditorKind::RenamePayee(_)
-            | TextEditorKind::RenameSchedulePayee(_) => (
-                self.input.text.clone(),
-                Style::new().fg(Color::White),
-            ),
+            | TextEditorKind::RenameSchedulePayee(_) => {
+                (self.input.text.clone(), Style::new().fg(Color::White))
+            }
         };
 
         let input_text = Paragraph::new(text).style(style);
-        frame.render_widget(input_text, Rect { y: inner.y + 1, height: 1, ..inner });
+        frame.render_widget(
+            input_text,
+            Rect {
+                y: inner.y + 1,
+                height: 1,
+                ..inner
+            },
+        );
 
         let cursor_x = inner.x + self.cursor_offset() + self.input.cursor_display_offset() as u16;
         let cursor_y = inner.y + 1;
@@ -142,7 +148,9 @@ impl Modal for TextEditorModal {
             TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
             TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",
             TextEditorKind::RenameHeader(_) => " Edit header name | Enter: rename | Esc: cancel",
-            TextEditorKind::RenameCategory(_) => " Edit category name | Enter: rename | Esc: cancel",
+            TextEditorKind::RenameCategory(_) => {
+                " Edit category name | Enter: rename | Esc: cancel"
+            }
             TextEditorKind::RenamePayee(_) | TextEditorKind::RenameSchedulePayee(_) => {
                 " Edit payee name | Enter: rename | Esc: cancel"
             }
@@ -214,7 +222,10 @@ mod tests {
         let modal = TextEditorModal::new(TextEditorKind::Header);
         assert_eq!(modal.title(), " New Header ");
         assert_eq!(modal.cursor_offset(), 2);
-        assert_eq!(modal.help_text(), " Type header name | Enter: add | Esc: cancel");
+        assert_eq!(
+            modal.help_text(),
+            " Type header name | Enter: add | Esc: cancel"
+        );
     }
 
     #[test]
@@ -222,7 +233,10 @@ mod tests {
         let modal = TextEditorModal::new(TextEditorKind::Category);
         assert_eq!(modal.title(), " New Category ");
         assert_eq!(modal.cursor_offset(), 0);
-        assert_eq!(modal.help_text(), " Type category name | Enter: add | Esc: cancel");
+        assert_eq!(
+            modal.help_text(),
+            " Type category name | Enter: add | Esc: cancel"
+        );
     }
 
     #[test]
@@ -231,7 +245,10 @@ mod tests {
         assert_eq!(modal.input.text, "Food");
         assert_eq!(modal.input.cursor_pos, 4);
         assert_eq!(modal.title(), " Rename Category ");
-        assert_eq!(modal.help_text(), " Edit category name | Enter: rename | Esc: cancel");
+        assert_eq!(
+            modal.help_text(),
+            " Edit category name | Enter: rename | Esc: cancel"
+        );
     }
 
     #[test]
@@ -240,7 +257,10 @@ mod tests {
         assert_eq!(modal.input.text, "NETTO");
         assert_eq!(modal.input.cursor_pos, 5);
         assert_eq!(modal.title(), " Rename Payee ");
-        assert_eq!(modal.help_text(), " Edit payee name | Enter: rename | Esc: cancel");
+        assert_eq!(
+            modal.help_text(),
+            " Edit payee name | Enter: rename | Esc: cancel"
+        );
     }
 
     #[test]
@@ -275,16 +295,21 @@ mod tests {
 
     #[test]
     fn test_rename_schedule_payee_initializes_with_old_name() {
-        let modal = TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
+        let modal =
+            TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
         assert_eq!(modal.input.text, "Netflix");
         assert_eq!(modal.input.cursor_pos, 7);
         assert_eq!(modal.title(), " Rename Payee ");
-        assert_eq!(modal.help_text(), " Edit payee name | Enter: rename | Esc: cancel");
+        assert_eq!(
+            modal.help_text(),
+            " Edit payee name | Enter: rename | Esc: cancel"
+        );
     }
 
     #[test]
     fn test_rename_schedule_payee_enter_returns_rename_action() {
-        let mut modal = TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
+        let mut modal =
+            TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
         modal.input.text = "Netflix Subscription".into();
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());

@@ -15,7 +15,9 @@ impl App {
     pub(crate) fn handle_category_action(&mut self, action: Action) -> Result<()> {
         match action {
             Action::OpenCategoryPicker => self.open_category_picker(None)?,
-            Action::OpenCategoryPickerForTransaction(idx) => self.open_category_picker(Some(idx))?,
+            Action::OpenCategoryPickerForTransaction(idx) => {
+                self.open_category_picker(Some(idx))?
+            }
             Action::OpenCategoryPickerBulk => {
                 let conn = Connection::open(&self.db_path)?;
                 let categories = load_categories(&conn)?;
@@ -60,9 +62,9 @@ impl App {
             Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
             Action::ToggleClearedBulk => {
                 let selected_indices = self.get_selected_all_indices();
-                let any_uncleared = selected_indices
-                    .iter()
-                    .any(|&idx| !self.all_transactions[idx].cleared && !self.all_transactions[idx].reconciled);
+                let any_uncleared = selected_indices.iter().any(|&idx| {
+                    !self.all_transactions[idx].cleared && !self.all_transactions[idx].reconciled
+                });
                 let new_cleared = any_uncleared;
 
                 let undo_actions: Vec<UndoAction> = selected_indices
@@ -172,7 +174,9 @@ impl App {
     }
 
     fn apply_category_to_index(&mut self, idx: usize, category: &str) -> Result<()> {
-        let undo_data = self.all_transactions.get(idx)
+        let undo_data = self
+            .all_transactions
+            .get(idx)
             .map(|t| (t.id.clone(), t.user_category.clone()));
         if let Some((id, old_category)) = undo_data {
             self.push_undo(UndoAction::SetCategory {
@@ -189,7 +193,8 @@ impl App {
     }
 
     fn apply_category_to_category_panel(&mut self, category: &str) -> Result<()> {
-        let undo_data = self.category_panel_selected_transaction()
+        let undo_data = self
+            .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.user_category.clone()));
         if let Some((id, old_category)) = undo_data {
             self.push_undo(UndoAction::SetCategory {
@@ -209,7 +214,8 @@ impl App {
     }
 
     fn apply_category_to_selected(&mut self, category: &str) -> Result<()> {
-        let undo_data = self.selected_transaction()
+        let undo_data = self
+            .selected_transaction()
             .map(|t| (t.id.clone(), t.user_category.clone()));
         if let Some((id, old_category)) = undo_data {
             self.push_undo(UndoAction::SetCategory {
@@ -229,7 +235,8 @@ impl App {
         if self.focus == Focus::CategoryPanel {
             return self.toggle_cleared_category_panel();
         }
-        let undo_data = self.selected_transaction()
+        let undo_data = self
+            .selected_transaction()
             .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
         if let Some((id, old_cleared)) = undo_data {
@@ -250,7 +257,8 @@ impl App {
     }
 
     fn toggle_cleared_category_panel(&mut self) -> Result<()> {
-        let undo_data = self.category_panel_selected_transaction()
+        let undo_data = self
+            .category_panel_selected_transaction()
             .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
         if let Some((id, old_cleared)) = undo_data {
@@ -274,7 +282,9 @@ impl App {
     }
 
     fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
-        let undo_data = self.all_transactions.get(idx)
+        let undo_data = self
+            .all_transactions
+            .get(idx)
             .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
         if let Some((id, old_cleared)) = undo_data {
@@ -299,7 +309,8 @@ impl App {
         if self.focus == Focus::CategoryPanel {
             return self.toggle_next_month_category_panel();
         }
-        let undo_data = self.selected_transaction()
+        let undo_data = self
+            .selected_transaction()
             .map(|t| (t.id.clone(), t.next_month));
         if let Some((id, old_next_month)) = undo_data {
             self.push_undo(UndoAction::SetNextMonth {
@@ -317,7 +328,8 @@ impl App {
     }
 
     fn toggle_next_month_category_panel(&mut self) -> Result<()> {
-        let undo_data = self.category_panel_selected_transaction()
+        let undo_data = self
+            .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.next_month));
         if let Some((id, old_next_month)) = undo_data {
             self.push_undo(UndoAction::SetNextMonth {
@@ -338,7 +350,9 @@ impl App {
     }
 
     fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
-        let undo_data = self.all_transactions.get(idx)
+        let undo_data = self
+            .all_transactions
+            .get(idx)
             .map(|t| (t.id.clone(), t.next_month));
         if let Some((id, old_next_month)) = undo_data {
             self.push_undo(UndoAction::SetNextMonth {

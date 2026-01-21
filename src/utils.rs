@@ -65,15 +65,25 @@ pub struct CategoryStats {
     pub monthly_data: Vec<(String, Decimal, Decimal)>,
 }
 
-pub fn calculate_category_stats(transactions: &[Transaction], category: &str, archived: &[String], budget_start_date: Option<&str>) -> CategoryStats {
+pub fn calculate_category_stats(
+    transactions: &[Transaction],
+    category: &str,
+    archived: &[String],
+    budget_start_date: Option<&str>,
+) -> CategoryStats {
     let mut monthly_data: HashMap<String, (Decimal, Decimal)> = HashMap::new();
 
     for t in transactions {
-        if archived.contains(&t.account_name) || !t.is_on_or_after(budget_start_date) || t.display_category() != category {
+        if archived.contains(&t.account_name)
+            || !t.is_on_or_after(budget_start_date)
+            || t.display_category() != category
+        {
             continue;
         }
         let month = t.date.get(0..7).unwrap_or("").to_string();
-        let (income, spending) = monthly_data.entry(month).or_insert((Decimal::ZERO, Decimal::ZERO));
+        let (income, spending) = monthly_data
+            .entry(month)
+            .or_insert((Decimal::ZERO, Decimal::ZERO));
         if t.amount >= Decimal::ZERO {
             *income += t.amount;
         } else {
@@ -87,7 +97,10 @@ pub fn calculate_category_stats(transactions: &[Transaction], category: &str, ar
     let monthly_spending: Vec<(String, Decimal, Decimal)> = months
         .iter()
         .map(|m| {
-            let (income, spending) = monthly_data.get(m).copied().unwrap_or((Decimal::ZERO, Decimal::ZERO));
+            let (income, spending) = monthly_data
+                .get(m)
+                .copied()
+                .unwrap_or((Decimal::ZERO, Decimal::ZERO));
             (m.clone(), income, spending)
         })
         .collect();
@@ -112,7 +125,6 @@ pub fn calculate_category_stats(transactions: &[Transaction], category: &str, ar
         monthly_data: monthly_spending,
     }
 }
-
 
 pub struct TransactionDisplayConfig {
     pub show_status: bool,
@@ -436,7 +448,11 @@ mod tests {
 
     #[test]
     fn test_transaction_status_icon_reconciled() {
-        let t = TestTransaction::new().reconciled(true).cleared(true).next_month(true).build();
+        let t = TestTransaction::new()
+            .reconciled(true)
+            .cleared(true)
+            .next_month(true)
+            .build();
         assert_eq!(transaction_status_icon(&t), "🔒");
     }
 
@@ -537,7 +553,6 @@ mod tests {
         assert_eq!(spans.len(), 4);
     }
 
-
     #[test]
     fn test_transaction_to_spans_without_category() {
         let t = TestTransaction::new()
@@ -574,7 +589,6 @@ mod tests {
         assert_eq!(spans.len(), 4);
     }
 
-
     #[test]
     fn test_transaction_to_spans_short_date() {
         let t = TestTransaction::new()
@@ -602,7 +616,7 @@ mod tests {
     #[test]
     fn test_transaction_to_spans_amount_colors() {
         use ratatui::style::Color;
-        
+
         let negative = TestTransaction::new().amount(dec!(-100)).build();
         let positive = TestTransaction::new().amount(dec!(100)).build();
         let config = TransactionDisplayConfig {
@@ -610,10 +624,10 @@ mod tests {
             show_category: false,
             ..Default::default()
         };
-        
+
         let neg_spans = transaction_to_spans(&negative, &config);
         let pos_spans = transaction_to_spans(&positive, &config);
-        
+
         assert_eq!(neg_spans[1].style.fg, Some(Color::Red));
         assert_eq!(pos_spans[1].style.fg, Some(Color::Green));
     }

@@ -14,9 +14,7 @@ impl App {
                     .filtered_indices
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, &idx)| {
-                        self.all_transactions.get(idx).map(|t| (i, t.clone()))
-                    })
+                    .filter_map(|(i, &idx)| self.all_transactions.get(idx).map(|t| (i, t.clone())))
                     .collect();
                 self.active_modal =
                     ActiveModal::TransactionSearch(TransactionSearchModal::new(transactions));
@@ -39,9 +37,11 @@ impl App {
                     let account_name = t.account_name.clone();
                     self.account_panel.select_account_by_name(&account_name);
                     self.update_filter();
-                    if let Some(idx) = self.filtered_indices.iter().position(|&i| {
-                        self.all_transactions.get(i).map_or(false, |t| t.id == id)
-                    }) {
+                    if let Some(idx) = self
+                        .filtered_indices
+                        .iter()
+                        .position(|&i| self.all_transactions.get(i).map_or(false, |t| t.id == id))
+                    {
                         self.transactions_view.select(idx);
                     }
                     self.category_panel_open = false;
@@ -68,9 +68,7 @@ impl App {
     }
 
     pub(crate) fn handle_save_budget_start_date(&mut self, date: Option<String>) -> Result<()> {
-        self.with_db(|conn| {
-            save_budget_start_date(conn, date.as_deref())
-        })?;
+        self.with_db(|conn| save_budget_start_date(conn, date.as_deref()))?;
         self.budget_start_date = date.clone();
         if let Some(ref mut settings) = self.settings_view {
             settings.budget_start_date = date;

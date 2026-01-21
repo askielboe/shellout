@@ -1,15 +1,15 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Modifier, Style},
     widgets::Paragraph,
-    Frame,
 };
 
 use crate::action::Action;
 use crate::state::AppState;
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 pub struct ConfirmModal {
     pub title: String,
@@ -69,19 +69,22 @@ impl Modal for ConfirmModal {
             width: inner.width,
             height: 2,
         };
-        frame.render_widget(
-            Paragraph::new(self.message.as_str()),
-            message_area,
-        );
+        frame.render_widget(Paragraph::new(self.message.as_str()), message_area);
 
         let button_y = inner.y + 3;
         let yes_style = if self.selected == 0 {
-            Style::new().fg(Color::Black).bg(Color::Green).add_modifier(Modifier::BOLD)
+            Style::new()
+                .fg(Color::Black)
+                .bg(Color::Green)
+                .add_modifier(Modifier::BOLD)
         } else {
             Style::new().fg(Color::Green)
         };
         let no_style = if self.selected == 1 {
-            Style::new().fg(Color::Black).bg(Color::Red).add_modifier(Modifier::BOLD)
+            Style::new()
+                .fg(Color::Black)
+                .bg(Color::Red)
+                .add_modifier(Modifier::BOLD)
         } else {
             Style::new().fg(Color::Red)
         };
@@ -91,11 +94,21 @@ impl Modal for ConfirmModal {
 
         frame.render_widget(
             Paragraph::new(" Yes ").style(yes_style),
-            Rect { x: yes_x, y: button_y, width: 5, height: 1 },
+            Rect {
+                x: yes_x,
+                y: button_y,
+                width: 5,
+                height: 1,
+            },
         );
         frame.render_widget(
             Paragraph::new(" No ").style(no_style),
-            Rect { x: no_x, y: button_y, width: 4, height: 1 },
+            Rect {
+                x: no_x,
+                y: button_y,
+                width: 4,
+                height: 1,
+            },
         );
     }
 
@@ -135,7 +148,10 @@ mod tests {
     fn test_y_confirms() {
         let mut modal = create_test_modal();
         let result = modal.handle_key(key(KeyCode::Char('y')), &test_state());
-        assert!(matches!(result, ModalResult::Action(Action::DeleteSchedule)));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::DeleteSchedule)
+        ));
     }
 
     #[test]
@@ -143,7 +159,10 @@ mod tests {
         let mut modal = create_test_modal();
         modal.selected = 0;
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
-        assert!(matches!(result, ModalResult::Action(Action::DeleteSchedule)));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::DeleteSchedule)
+        ));
     }
 
     #[test]
@@ -194,7 +213,10 @@ mod tests {
     fn test_uppercase_y_confirms() {
         let mut modal = create_test_modal();
         let result = modal.handle_key(key(KeyCode::Char('Y')), &test_state());
-        assert!(matches!(result, ModalResult::Action(Action::DeleteSchedule)));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::DeleteSchedule)
+        ));
     }
 
     #[test]

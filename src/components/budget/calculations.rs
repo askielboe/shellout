@@ -12,8 +12,8 @@ use crate::utils::truncate;
 
 use super::rollover::RolloverResult;
 use super::{
-    aggregate_category_sums, header_name, is_header_entry, BudgetItem, CategorySum, MonthStats,
-    NeededUrgency,
+    BudgetItem, CategorySum, MonthStats, NeededUrgency, aggregate_category_sums, header_name,
+    is_header_entry,
 };
 
 pub const MONTH_TAB_WIDTH: usize = 10;
@@ -167,7 +167,14 @@ pub fn calculate_complete_stats(
     total_rollover: Decimal,
     budget_start_date: Option<&str>,
 ) -> MonthStats {
-    let mut stats = calculate_month_stats(transactions, month, archived, budgets, ignored_categories, budget_start_date);
+    let mut stats = calculate_month_stats(
+        transactions,
+        month,
+        archived,
+        budgets,
+        ignored_categories,
+        budget_start_date,
+    );
     stats.total_overspent = total_overspent;
     stats.total_rollover = total_rollover;
     stats.total_needed = items
@@ -182,7 +189,11 @@ pub fn calculate_complete_stats(
     stats
 }
 
-fn calculate_scheduled_due(schedules: &[ScheduledTransaction], category: &str, month: &str) -> Decimal {
+fn calculate_scheduled_due(
+    schedules: &[ScheduledTransaction],
+    category: &str,
+    month: &str,
+) -> Decimal {
     schedules
         .iter()
         .filter(|s| s.category == category && s.next_date.starts_with(month))
@@ -235,13 +246,21 @@ fn calculate_scheduled_savings_needed(
 }
 
 pub fn months_between(from: &str, to: &str) -> i32 {
-    let Some((from_year, from_month)) = parse_month(from) else { return 0 };
-    let Some((to_year, to_month)) = parse_month(to) else { return 0 };
+    let Some((from_year, from_month)) = parse_month(from) else {
+        return 0;
+    };
+    let Some((to_year, to_month)) = parse_month(to) else {
+        return 0;
+    };
 
     (to_year - from_year) * 12 + (to_month as i32 - from_month as i32)
 }
 
-fn calculate_target_needed(targets: &[CategoryTarget], category: &str, current_month: &str) -> Decimal {
+fn calculate_target_needed(
+    targets: &[CategoryTarget],
+    category: &str,
+    current_month: &str,
+) -> Decimal {
     let Some(target) = targets.iter().find(|t| t.category_name == category) else {
         return Decimal::ZERO;
     };
@@ -297,11 +316,16 @@ pub fn calculate_monthly_totals(
     }
 
     for t in transactions {
-        if archived.contains(&t.account_name) || t.effective_month() != month || !t.is_on_or_after(budget_start_date) {
+        if archived.contains(&t.account_name)
+            || t.effective_month() != month
+            || !t.is_on_or_after(budget_start_date)
+        {
             continue;
         }
         let category = t.display_category().to_string();
-        let totals = category_map.entry(category).or_insert_with(CategoryTotals::new);
+        let totals = category_map
+            .entry(category)
+            .or_insert_with(CategoryTotals::new);
         if t.amount >= Decimal::ZERO {
             totals.inflow += t.amount;
         } else {
@@ -464,7 +488,14 @@ fn build_items_from_sums(
                         break;
                     }
                     if let Some(sum) = sums.iter().find(|s| &s.category == future_entry) {
-                        if matches!(get_category_placement(future_entry, hidden_categories, ignored_categories), CategoryPlacement::Normal) {
+                        if matches!(
+                            get_category_placement(
+                                future_entry,
+                                hidden_categories,
+                                ignored_categories
+                            ),
+                            CategoryPlacement::Normal
+                        ) {
                             folded_sums.push(sum);
                         }
                     }
@@ -486,7 +517,13 @@ fn build_items_from_sums(
                 continue;
             }
             let item = BudgetItem::Category(sum.clone());
-            place_item(item, &sum.category, &mut items, &mut ignored_items, &mut hidden_items);
+            place_item(
+                item,
+                &sum.category,
+                &mut items,
+                &mut ignored_items,
+                &mut hidden_items,
+            );
         }
     }
 
@@ -496,7 +533,13 @@ fn build_items_from_sums(
                 continue;
             }
             let category = sum.category.clone();
-            place_item(BudgetItem::Category(sum), &category, &mut items, &mut ignored_items, &mut hidden_items);
+            place_item(
+                BudgetItem::Category(sum),
+                &category,
+                &mut items,
+                &mut ignored_items,
+                &mut hidden_items,
+            );
         }
     }
 
@@ -520,7 +563,8 @@ pub fn build_budget_items(
     rollover_cache: &HashMap<String, RolloverResult>,
     budget_start_date: Option<&str>,
 ) -> (Vec<BudgetItem>, Decimal) {
-    let mut category_map = calculate_monthly_totals(transactions, month, archived, budget_start_date);
+    let mut category_map =
+        calculate_monthly_totals(transactions, month, archived, budget_start_date);
     for entry in category_order {
         if !is_header_entry(entry) && !category_map.contains_key(entry) {
             category_map.insert(entry.clone(), CategoryTotals::new());
@@ -528,13 +572,30 @@ pub fn build_budget_items(
     }
     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
     let rollover_result = rollover_cache.get(month).cloned().unwrap_or_default();
-    let mut sums = create_category_sums(category_map, month, &budgets, &rollover_result.rollovers, schedules, targets);
+    let mut sums = create_category_sums(
+        category_map,
+        month,
+        &budgets,
+        &rollover_result.rollovers,
+        schedules,
+        targets,
+    );
     sort_category_sums(&mut sums, category_order);
-    let items = build_items_from_sums(sums, category_order, hidden_categories, ignored_categories, folded_headers);
+    let items = build_items_from_sums(
+        sums,
+        category_order,
+        hidden_categories,
+        ignored_categories,
+        folded_headers,
+    );
     (items, rollover_result.total_overspent)
 }
 
-pub fn render_category_row(cs: &CategorySum, is_ignored: bool, rollover_disabled: bool) -> Row<'static> {
+pub fn render_category_row(
+    cs: &CategorySum,
+    is_ignored: bool,
+    rollover_disabled: bool,
+) -> Row<'static> {
     let grey_style = Style::new().fg(Color::DarkGray);
 
     let net = cs.net();
@@ -546,7 +607,8 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, rollover_disabled
         Style::new().fg(Color::Green)
     };
 
-    let budget_text = cs.budget
+    let budget_text = cs
+        .budget
         .map(|a| format!("{:>10.2}", a))
         .unwrap_or_else(|| "         -".to_string());
 
@@ -602,8 +664,16 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, rollover_disabled
     let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
     let rollover_indicator = if rollover_disabled { "Ø" } else { " " };
 
-    let inflow_style = if is_ignored { grey_style } else { Style::new().fg(Color::Green) };
-    let outflow_style = if is_ignored { grey_style } else { Style::new().fg(Color::Red) };
+    let inflow_style = if is_ignored {
+        grey_style
+    } else {
+        Style::new().fg(Color::Green)
+    };
+    let outflow_style = if is_ignored {
+        grey_style
+    } else {
+        Style::new().fg(Color::Red)
+    };
     let budget_style = if is_ignored { grey_style } else { Style::new() };
 
     let rollover_cell = if is_ignored {
@@ -620,7 +690,13 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, rollover_disabled
     };
 
     Row::new(vec![
-        Cell::from(format!("{}{} {}", cleared_indicator, rollover_indicator, truncate(category_name, 27))).style(category_style),
+        Cell::from(format!(
+            "{}{} {}",
+            cleared_indicator,
+            rollover_indicator,
+            truncate(category_name, 27)
+        ))
+        .style(category_style),
         rollover_cell,
         Cell::from(format!("{:>10.2}", cs.inflow)).style(inflow_style),
         Cell::from(format!("{:>10.2}", cs.outflow)).style(outflow_style),
@@ -670,7 +746,20 @@ pub fn calculate_category_sums(
 ) -> Vec<CategorySum> {
     use super::rollover::build_rollover_cache;
     let rollover_cache = build_rollover_cache(transactions, archived, &HashMap::new(), None, &[]);
-    let (items, _) = build_budget_items(transactions, month, archived, category_order, &HashMap::new(), &[], &[], &[], &[], &[], &rollover_cache, None);
+    let (items, _) = build_budget_items(
+        transactions,
+        month,
+        archived,
+        category_order,
+        &HashMap::new(),
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        &rollover_cache,
+        None,
+    );
     items
         .into_iter()
         .filter_map(|item| match item {

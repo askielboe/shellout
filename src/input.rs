@@ -10,7 +10,10 @@ pub struct TextInput {
 
 impl TextInput {
     pub fn new() -> Self {
-        Self { text: String::new(), cursor_pos: 0 }
+        Self {
+            text: String::new(),
+            cursor_pos: 0,
+        }
     }
 
     #[allow(dead_code)]
@@ -24,7 +27,8 @@ impl TextInput {
     }
 
     pub(crate) fn byte_index(&self, char_pos: usize) -> usize {
-        self.text.char_indices()
+        self.text
+            .char_indices()
             .nth(char_pos)
             .map(|(i, _)| i)
             .unwrap_or(self.text.len())

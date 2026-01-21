@@ -6,26 +6,39 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use color_eyre::Result;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::{layout::{Constraint, Layout, Rect}, DefaultTerminal, Frame};
-use rust_decimal::Decimal;
+use crossterm::event::{
+    self, Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
+use ratatui::{
+    DefaultTerminal, Frame,
+    layout::{Constraint, Layout, Rect},
+};
 use rusqlite::Connection;
+use rust_decimal::Decimal;
 
 use crate::action::UndoAction;
-use crate::components::{AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView, ViewSelection};
 use crate::components::budget::BudgetClickAction;
 use crate::components::schedule::ScheduleSection;
+use crate::components::{
+    AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView,
+    ViewSelection,
+};
+use crate::db::{
+    disable_category_rollover, enable_category_rollover, fold_header, hide_category,
+    ignore_category, load_all_budgets, load_category_targets, load_ignored_recurring_suggestions,
+    load_matched_transaction_ids, save_category_order, save_panel_sizes, unfold_header,
+    unhide_category, unignore_category,
+};
 use crate::history::{NavigationHistory, NavigationSnapshot};
-use crate::db::{load_all_budgets, load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids, save_category_order, save_panel_sizes, hide_category, unhide_category, ignore_category, unignore_category, fold_header, unfold_header, disable_category_rollover, enable_category_rollover};
-use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
-use crate::recurring::RecurringDetector;
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
     CategorySearchModal, ConfirmModal, HelpModal, Modal, ReconciliationModal, ScheduleEditorModal,
     SimilarTransactionsModal, TargetEditorModal, TextEditorModal, TransactionMatcherModal,
     TransactionSearchModal,
 };
+use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::picker::AccountPicker;
+use crate::recurring::RecurringDetector;
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
@@ -195,12 +208,8 @@ impl App {
         let matched_ids = load_matched_transaction_ids(&conn).unwrap_or_default();
         let ignored_ids = load_ignored_recurring_suggestions(&conn).unwrap_or_default();
 
-        let detector = RecurringDetector::new(
-            &self.all_transactions,
-            matched_ids,
-            &schedules,
-            ignored_ids,
-        );
+        let detector =
+            RecurringDetector::new(&self.all_transactions, matched_ids, &schedules, ignored_ids);
         let (suggestions, ignored) = detector.detect();
 
         if let Some(ref mut schedule_view) = self.schedule_view {
@@ -211,8 +220,12 @@ impl App {
     pub(crate) fn update_filter(&mut self) {
         if self.account_panel.is_budget_selected() {
             self.view_mode = ViewMode::Budget;
-            let previous_month = self.budget_view.as_ref().map(|bv| bv.selected_month().to_string());
-            let months: Vec<String> = self.all_transactions
+            let previous_month = self
+                .budget_view
+                .as_ref()
+                .map(|bv| bv.selected_month().to_string());
+            let months: Vec<String> = self
+                .all_transactions
                 .iter()
                 .filter(|t| !self.archived_account_names.contains(&t.account_name))
                 .map(|t| t.date.get(0..7).unwrap_or("").to_string())
@@ -222,7 +235,11 @@ impl App {
             sorted_months.dedup();
             sorted_months.reverse();
             let all_budgets = self.load_all_budgets();
-            let schedules = self.schedule_view.as_ref().map(|sv| sv.schedules.clone()).unwrap_or_default();
+            let schedules = self
+                .schedule_view
+                .as_ref()
+                .map(|sv| sv.schedules.clone())
+                .unwrap_or_default();
             let targets = self.load_targets();
             self.budget_view = Some(BudgetView::new(
                 &self.all_transactions,
@@ -239,7 +256,11 @@ impl App {
             ));
             if let Some(ref prev_month) = previous_month {
                 if let Some(ref mut bv) = self.budget_view {
-                    bv.go_to_month(prev_month, &self.all_transactions, &self.archived_account_names);
+                    bv.go_to_month(
+                        prev_month,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
                 }
             }
         } else if self.account_panel.is_schedule_selected() {
@@ -257,7 +278,8 @@ impl App {
 
             let account_filter = self.account_panel.selected_account();
             let hide_cleared = self.hide_cleared;
-            self.filtered_indices = self.all_transactions
+            self.filtered_indices = self
+                .all_transactions
                 .iter()
                 .enumerate()
                 .filter(|(_, t)| account_filter.map_or(true, |a| t.account_name == a))
@@ -265,7 +287,8 @@ impl App {
                 .map(|(i, _)| i)
                 .collect();
 
-            self.transactions_view.update_count(self.filtered_indices.len());
+            self.transactions_view
+                .update_count(self.filtered_indices.len());
         }
     }
 
@@ -286,14 +309,22 @@ impl App {
     pub(crate) fn reload_budgets(&mut self) {
         let all_budgets = self.load_all_budgets();
         if let Some(ref mut budget) = self.budget_view {
-            budget.update_budgets(all_budgets, &self.all_transactions, &self.archived_account_names);
+            budget.update_budgets(
+                all_budgets,
+                &self.all_transactions,
+                &self.archived_account_names,
+            );
         }
     }
 
     pub(crate) fn reload_targets(&mut self) {
         let targets = self.load_targets();
         if let Some(ref mut budget) = self.budget_view {
-            budget.update_targets(targets, &self.all_transactions, &self.archived_account_names);
+            budget.update_targets(
+                targets,
+                &self.all_transactions,
+                &self.archived_account_names,
+            );
         }
     }
 
@@ -344,13 +375,15 @@ impl App {
     }
 
     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
-        self.transactions_view.selected_index()
+        self.transactions_view
+            .selected_index()
             .and_then(|i| self.filtered_indices.get(i))
             .map(|&idx| &self.all_transactions[idx])
     }
 
     pub(crate) fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        self.transactions_view.selected_index()
+        self.transactions_view
+            .selected_index()
             .and_then(|i| self.filtered_indices.get(i).copied())
             .map(|idx| &mut self.all_transactions[idx])
     }
@@ -375,8 +408,12 @@ impl App {
     }
 
     fn category_panel_transaction_indices(&self) -> Vec<usize> {
-        let Some(ref budget) = self.budget_view else { return vec![] };
-        let Some(category) = budget.selected_category() else { return vec![] };
+        let Some(ref budget) = self.budget_view else {
+            return vec![];
+        };
+        let Some(category) = budget.selected_category() else {
+            return vec![];
+        };
         let month = budget.selected_month();
 
         self.all_transactions
@@ -404,8 +441,12 @@ impl App {
     }
 
     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let Some(ref budget) = self.budget_view else { return None };
-        let Some(category) = budget.selected_category() else { return None };
+        let Some(ref budget) = self.budget_view else {
+            return None;
+        };
+        let Some(category) = budget.selected_category() else {
+            return None;
+        };
         let month = budget.selected_month().to_string();
         let selected = self.category_panel_view.selected_index()?;
 
@@ -433,7 +474,11 @@ impl App {
 
     pub(crate) fn toggle_panel(&mut self) {
         self.panel_open = !self.panel_open;
-        self.focus = if self.panel_open { Focus::Accounts } else { Focus::Main };
+        self.focus = if self.panel_open {
+            Focus::Accounts
+        } else {
+            Focus::Main
+        };
     }
 
     pub(crate) fn with_db<F, T>(&self, f: F) -> Result<T>
@@ -445,18 +490,23 @@ impl App {
     }
 
     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
-        let (schedule_section, schedule_selected, schedule_offset, schedule_suggestions_selected, schedule_suggestions_offset) =
-            if let Some(ref sv) = self.schedule_view {
-                (
-                    sv.section,
-                    sv.selected_schedule_index(),
-                    sv.schedule_offset(),
-                    sv.selected_suggestion_index(),
-                    sv.suggestion_offset(),
-                )
-            } else {
-                (ScheduleSection::Schedules, None, 0, None, 0)
-            };
+        let (
+            schedule_section,
+            schedule_selected,
+            schedule_offset,
+            schedule_suggestions_selected,
+            schedule_suggestions_offset,
+        ) = if let Some(ref sv) = self.schedule_view {
+            (
+                sv.section,
+                sv.selected_schedule_index(),
+                sv.schedule_offset(),
+                sv.selected_suggestion_index(),
+                sv.suggestion_offset(),
+            )
+        } else {
+            (ScheduleSection::Schedules, None, 0, None, 0)
+        };
 
         let (budget_month, budget_category_idx, budget_category_offset) =
             if let Some(ref bv) = self.budget_view {
@@ -511,11 +561,16 @@ impl App {
         if let Some(idx) = snapshot.transaction_selected {
             self.transactions_view.select(idx);
         }
-        self.transactions_view.set_scroll_offset(snapshot.transaction_offset);
+        self.transactions_view
+            .set_scroll_offset(snapshot.transaction_offset);
 
         if let Some(ref bv_month) = snapshot.budget_month {
             if let Some(ref mut bv) = self.budget_view {
-                bv.go_to_month(bv_month, &self.all_transactions, &self.archived_account_names);
+                bv.go_to_month(
+                    bv_month,
+                    &self.all_transactions,
+                    &self.archived_account_names,
+                );
                 if let Some(idx) = snapshot.budget_category_idx {
                     bv.table_state.select(Some(idx));
                     *bv.table_state.offset_mut() = snapshot.budget_category_offset;
@@ -526,7 +581,8 @@ impl App {
         if let Some(idx) = snapshot.budget_detail_selected {
             self.category_panel_view.select(idx);
         }
-        self.category_panel_view.set_scroll_offset(snapshot.budget_detail_scroll);
+        self.category_panel_view
+            .set_scroll_offset(snapshot.budget_detail_scroll);
 
         if let Some(ref mut sv) = self.schedule_view {
             sv.restore_state(
@@ -547,7 +603,11 @@ impl App {
     fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent, term_width: u16) {
         use crate::navigation::MOUSE_SCROLL_LINES;
 
-        let left_border = if self.panel_open { self.left_panel_width } else { 0 };
+        let left_border = if self.panel_open {
+            self.left_panel_width
+        } else {
+            0
+        };
         let right_border = if self.category_panel_open {
             term_width.saturating_sub(self.right_panel_width)
         } else {
@@ -564,29 +624,36 @@ impl App {
                 self.handle_mouse_scroll(mouse.column, mouse.row, delta);
             }
             MouseEventKind::Down(MouseButton::Left) => {
-                if self.panel_open && (mouse.column == left_border || mouse.column == left_border.saturating_sub(1)) {
+                if self.panel_open
+                    && (mouse.column == left_border
+                        || mouse.column == left_border.saturating_sub(1))
+                {
                     self.drag_state = DragState::LeftPanel;
-                } else if self.category_panel_open && (mouse.column == right_border || mouse.column == right_border + 1) {
+                } else if self.category_panel_open
+                    && (mouse.column == right_border || mouse.column == right_border + 1)
+                {
                     self.drag_state = DragState::RightPanel;
                 } else if self.drag_state == DragState::None {
                     self.handle_mouse_click(mouse.column, mouse.row);
                 }
             }
-            MouseEventKind::Drag(MouseButton::Left) => {
-                match self.drag_state {
-                    DragState::LeftPanel => {
-                        self.left_panel_width = mouse.column.max(MIN_PANEL_WIDTH).min(MAX_PANEL_WIDTH);
-                    }
-                    DragState::RightPanel => {
-                        self.right_panel_width = term_width.saturating_sub(mouse.column).max(MIN_PANEL_WIDTH).min(MAX_PANEL_WIDTH);
-                    }
-                    DragState::None => {}
+            MouseEventKind::Drag(MouseButton::Left) => match self.drag_state {
+                DragState::LeftPanel => {
+                    self.left_panel_width = mouse.column.max(MIN_PANEL_WIDTH).min(MAX_PANEL_WIDTH);
                 }
-            }
+                DragState::RightPanel => {
+                    self.right_panel_width = term_width
+                        .saturating_sub(mouse.column)
+                        .max(MIN_PANEL_WIDTH)
+                        .min(MAX_PANEL_WIDTH);
+                }
+                DragState::None => {}
+            },
             MouseEventKind::Up(MouseButton::Left) => {
                 if self.drag_state != DragState::None {
                     if let Ok(conn) = Connection::open(&self.db_path) {
-                        let _ = save_panel_sizes(&conn, self.left_panel_width, self.right_panel_width);
+                        let _ =
+                            save_panel_sizes(&conn, self.left_panel_width, self.right_panel_width);
                     }
                 }
                 self.drag_state = DragState::None;
@@ -669,7 +736,9 @@ impl App {
                 let header_offset = 2;
                 let scroll_offset = self.category_panel_view.scroll_offset();
                 let item_count = self.category_panel_view.item_count();
-                if let Some(index) = mouse_to_list_index(row, area, scroll_offset, header_offset, item_count) {
+                if let Some(index) =
+                    mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
+                {
                     self.category_panel_view.handle_mouse_click(index);
                     self.focus = Focus::CategoryPanel;
                 }
@@ -684,7 +753,9 @@ impl App {
                         let header_offset = 2;
                         let scroll_offset = self.transactions_view.scroll_offset();
                         let item_count = self.transactions_view.item_count();
-                        if let Some(index) = mouse_to_list_index(row, area, scroll_offset, header_offset, item_count) {
+                        if let Some(index) =
+                            mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
+                        {
                             self.transactions_view.handle_mouse_click(index);
                             self.focus = Focus::Main;
                         }
@@ -696,12 +767,20 @@ impl App {
                                 match action {
                                     BudgetClickAction::SelectRow => {}
                                     BudgetClickAction::SelectMonth(idx) => {
-                                        budget.select_month_by_index(idx, &self.all_transactions, &self.archived_account_names);
+                                        budget.select_month_by_index(
+                                            idx,
+                                            &self.all_transactions,
+                                            &self.archived_account_names,
+                                        );
                                         self.reload_budgets();
                                         self.reset_category_panel();
                                     }
                                     BudgetClickAction::ToggleFold(header) => {
-                                        let is_now_folded = budget.toggle_fold(&header, &self.all_transactions, &self.archived_account_names);
+                                        let is_now_folded = budget.toggle_fold(
+                                            &header,
+                                            &self.all_transactions,
+                                            &self.archived_account_names,
+                                        );
                                         let _ = self.save_folded_header(&header, is_now_folded);
                                     }
                                 }
@@ -748,7 +827,9 @@ impl App {
                         continue;
                     }
 
-                    if key.code == KeyCode::Char('e') && key.modifiers.contains(KeyModifiers::CONTROL) {
+                    if key.code == KeyCode::Char('e')
+                        && key.modifiers.contains(KeyModifiers::CONTROL)
+                    {
                         self.toggle_panel();
                         continue;
                     }
@@ -790,52 +871,55 @@ impl App {
                     let h_layout = Layout::horizontal([
                         Constraint::Length(self.left_panel_width),
                         Constraint::Min(0),
-                    ]).split(main_layout[0]);
+                    ])
+                    .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_transactions(frame, h_layout[1]);
                 } else {
                     self.render_transactions(frame, main_layout[0]);
                 }
             }
-            ViewMode::Budget => {
-                match (self.panel_open, self.category_panel_open) {
-                    (true, true) => {
-                        let h_layout = Layout::horizontal([
-                            Constraint::Length(self.left_panel_width),
-                            Constraint::Min(0),
-                            Constraint::Length(self.right_panel_width),
-                        ]).split(main_layout[0]);
-                        self.render_account_panel(frame, h_layout[0]);
-                        self.render_budget(frame, h_layout[1]);
-                        self.render_category_detail(frame, h_layout[2]);
-                    }
-                    (true, false) => {
-                        let h_layout = Layout::horizontal([
-                            Constraint::Length(self.left_panel_width),
-                            Constraint::Min(0),
-                        ]).split(main_layout[0]);
-                        self.render_account_panel(frame, h_layout[0]);
-                        self.render_budget(frame, h_layout[1]);
-                    }
-                    (false, true) => {
-                        let h_layout = Layout::horizontal([
-                            Constraint::Min(0),
-                            Constraint::Length(self.right_panel_width),
-                        ]).split(main_layout[0]);
-                        self.render_budget(frame, h_layout[0]);
-                        self.render_category_detail(frame, h_layout[1]);
-                    }
-                    (false, false) => {
-                        self.render_budget(frame, main_layout[0]);
-                    }
+            ViewMode::Budget => match (self.panel_open, self.category_panel_open) {
+                (true, true) => {
+                    let h_layout = Layout::horizontal([
+                        Constraint::Length(self.left_panel_width),
+                        Constraint::Min(0),
+                        Constraint::Length(self.right_panel_width),
+                    ])
+                    .split(main_layout[0]);
+                    self.render_account_panel(frame, h_layout[0]);
+                    self.render_budget(frame, h_layout[1]);
+                    self.render_category_detail(frame, h_layout[2]);
                 }
-            }
+                (true, false) => {
+                    let h_layout = Layout::horizontal([
+                        Constraint::Length(self.left_panel_width),
+                        Constraint::Min(0),
+                    ])
+                    .split(main_layout[0]);
+                    self.render_account_panel(frame, h_layout[0]);
+                    self.render_budget(frame, h_layout[1]);
+                }
+                (false, true) => {
+                    let h_layout = Layout::horizontal([
+                        Constraint::Min(0),
+                        Constraint::Length(self.right_panel_width),
+                    ])
+                    .split(main_layout[0]);
+                    self.render_budget(frame, h_layout[0]);
+                    self.render_category_detail(frame, h_layout[1]);
+                }
+                (false, false) => {
+                    self.render_budget(frame, main_layout[0]);
+                }
+            },
             ViewMode::Schedule => {
                 if self.panel_open {
                     let h_layout = Layout::horizontal([
                         Constraint::Length(self.left_panel_width),
                         Constraint::Min(0),
-                    ]).split(main_layout[0]);
+                    ])
+                    .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_schedule(frame, h_layout[1]);
                 } else {
@@ -847,7 +931,8 @@ impl App {
                     let h_layout = Layout::horizontal([
                         Constraint::Length(self.left_panel_width),
                         Constraint::Min(0),
-                    ]).split(main_layout[0]);
+                    ])
+                    .split(main_layout[0]);
                     self.render_account_panel(frame, h_layout[0]);
                     self.render_settings(frame, h_layout[1]);
                 } else {
@@ -862,11 +947,36 @@ impl App {
 }
 
 pub(crate) fn dummy_state() -> crate::state::AppState {
-    crate::state::AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new())
+    crate::state::AppState::new(
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        PathBuf::new(),
+    )
 }
 
-pub(crate) fn create_temp_state(transactions: &[Transaction], filtered: &[usize]) -> crate::state::AppState {
-    let mut state = crate::state::AppState::new(transactions.to_vec(), vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], PathBuf::new());
+pub(crate) fn create_temp_state(
+    transactions: &[Transaction],
+    filtered: &[usize],
+) -> crate::state::AppState {
+    let mut state = crate::state::AppState::new(
+        transactions.to_vec(),
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        PathBuf::new(),
+    );
     state.filtered_indices = filtered.to_vec();
     state
 }
@@ -879,12 +989,18 @@ mod tests {
     use crate::db::init_db;
     use crate::models::Transaction;
     use crate::navigation::ListNavigable;
+    use rusqlite::{Connection, params};
     use rust_decimal_macros::dec;
-    use rusqlite::{params, Connection};
     use std::collections::HashMap;
     use tempfile::TempDir;
 
-    fn create_test_transaction(id: &str, account: &str, date: &str, category: &str, amount: rust_decimal::Decimal) -> Transaction {
+    fn create_test_transaction(
+        id: &str,
+        account: &str,
+        date: &str,
+        category: &str,
+        amount: rust_decimal::Decimal,
+    ) -> Transaction {
         Transaction {
             id: id.to_string(),
             account_name: account.to_string(),
@@ -901,7 +1017,12 @@ mod tests {
         }
     }
 
-    fn build_test_app(transactions: Vec<Transaction>, db_path: PathBuf, view_mode: ViewMode, focus: Focus) -> App {
+    fn build_test_app(
+        transactions: Vec<Transaction>,
+        db_path: PathBuf,
+        view_mode: ViewMode,
+        focus: Focus,
+    ) -> App {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
         let budget_view = BudgetView::new(
@@ -936,8 +1057,13 @@ mod tests {
             category_panel_open,
             hide_cleared: false,
             transactions_view: crate::components::transactions::TransactionsView::new(len),
-            category_panel_view: crate::components::transactions::TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
-            account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
+            category_panel_view: crate::components::transactions::TransactionsView::new(0)
+                .with_columns(ColumnVisibility::compact()),
+            account_panel: crate::components::account_panel::AccountPanel::new(
+                vec![],
+                vec![],
+                vec![],
+            ),
             budget_view: Some(budget_view),
             schedule_view: None,
             settings_view: None,
@@ -955,7 +1081,12 @@ mod tests {
     }
 
     fn create_test_app_with_transactions(transactions: Vec<Transaction>) -> App {
-        build_test_app(transactions, PathBuf::new(), ViewMode::Budget, Focus::CategoryPanel)
+        build_test_app(
+            transactions,
+            PathBuf::new(),
+            ViewMode::Budget,
+            Focus::CategoryPanel,
+        )
     }
 
     fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, TempDir) {
@@ -992,7 +1123,11 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
         let count = app.category_panel_transactions().len();
@@ -1003,7 +1138,10 @@ mod tests {
         app.category_panel_view.navigate_down();
         assert_eq!(app.category_panel_view.selected_index(), Some(1));
         app.category_panel_view.navigate_down();
-        assert_eq!(app.category_panel_view.selected_index(), Some(2.min(count - 1)));
+        assert_eq!(
+            app.category_panel_view.selected_index(),
+            Some(2.min(count - 1))
+        );
     }
 
     #[test]
@@ -1015,14 +1153,21 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
         let count = app.category_panel_transactions().len();
         app.reset_category_panel();
         app.category_panel_view.select(count.saturating_sub(1));
         app.category_panel_view.navigate_down();
-        assert_eq!(app.category_panel_view.selected_index(), Some(count.saturating_sub(1)));
+        assert_eq!(
+            app.category_panel_view.selected_index(),
+            Some(count.saturating_sub(1))
+        );
     }
 
     #[test]
@@ -1035,7 +1180,11 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
         let count = app.category_panel_transactions().len();
@@ -1056,7 +1205,11 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
         app.reset_category_panel();
 
@@ -1086,7 +1239,11 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
         let panel_transactions = app.category_panel_transactions();
@@ -1102,19 +1259,27 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
         let count = app.category_panel_transactions().len();
         if count > 0 {
             app.reset_category_panel();
             app.category_panel_view.select(0);
-            let first_id = app.category_panel_selected_transaction().map(|t| t.id.clone());
+            let first_id = app
+                .category_panel_selected_transaction()
+                .map(|t| t.id.clone());
             assert!(first_id.is_some());
 
             if count > 1 {
                 app.category_panel_view.select(1);
-                let second_id = app.category_panel_selected_transaction().map(|t| t.id.clone());
+                let second_id = app
+                    .category_panel_selected_transaction()
+                    .map(|t| t.id.clone());
                 assert!(second_id.is_some());
                 assert_ne!(first_id, second_id);
             }
@@ -1130,7 +1295,11 @@ mod tests {
         let mut app = create_test_app_with_transactions(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
         let food_spending_before = app.budget_view.as_ref()
@@ -1152,9 +1321,13 @@ mod tests {
 
     #[test]
     fn test_undo_empty_stack_is_noop() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         assert!(app.undo_stack.is_empty());
@@ -1164,9 +1337,13 @@ mod tests {
 
     #[test]
     fn test_undo_category_change() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         app.all_transactions[0].user_category = Some("Transport".to_string());
@@ -1175,11 +1352,22 @@ mod tests {
             old_category: None,
         });
 
-        assert_eq!(app.all_transactions[0].user_category, Some("Transport".to_string()));
+        assert_eq!(
+            app.all_transactions[0].user_category,
+            Some("Transport".to_string())
+        );
 
         let undo_action = app.undo_stack.pop().unwrap();
-        if let UndoAction::SetCategory { transaction_id, old_category } = undo_action {
-            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+        if let UndoAction::SetCategory {
+            transaction_id,
+            old_category,
+        } = undo_action
+        {
+            if let Some(tx) = app
+                .all_transactions
+                .iter_mut()
+                .find(|t| t.id == transaction_id)
+            {
                 tx.user_category = old_category;
             }
         }
@@ -1189,9 +1377,13 @@ mod tests {
 
     #[test]
     fn test_undo_cleared_toggle() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         app.all_transactions[0].cleared = true;
@@ -1203,8 +1395,16 @@ mod tests {
         assert!(app.all_transactions[0].cleared);
 
         let undo_action = app.undo_stack.pop().unwrap();
-        if let UndoAction::SetCleared { transaction_id, old_cleared } = undo_action {
-            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+        if let UndoAction::SetCleared {
+            transaction_id,
+            old_cleared,
+        } = undo_action
+        {
+            if let Some(tx) = app
+                .all_transactions
+                .iter_mut()
+                .find(|t| t.id == transaction_id)
+            {
                 tx.cleared = old_cleared;
             }
         }
@@ -1214,9 +1414,13 @@ mod tests {
 
     #[test]
     fn test_undo_next_month_toggle() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         app.all_transactions[0].next_month = true;
@@ -1228,8 +1432,16 @@ mod tests {
         assert!(app.all_transactions[0].next_month);
 
         let undo_action = app.undo_stack.pop().unwrap();
-        if let UndoAction::SetNextMonth { transaction_id, old_next_month } = undo_action {
-            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+        if let UndoAction::SetNextMonth {
+            transaction_id,
+            old_next_month,
+        } = undo_action
+        {
+            if let Some(tx) = app
+                .all_transactions
+                .iter_mut()
+                .find(|t| t.id == transaction_id)
+            {
                 tx.next_month = old_next_month;
             }
         }
@@ -1248,8 +1460,14 @@ mod tests {
         app.all_transactions[0].cleared = true;
         app.all_transactions[1].cleared = true;
         app.undo_stack.push(UndoAction::Batch(vec![
-            UndoAction::SetCleared { transaction_id: "1".to_string(), old_cleared: false },
-            UndoAction::SetCleared { transaction_id: "2".to_string(), old_cleared: false },
+            UndoAction::SetCleared {
+                transaction_id: "1".to_string(),
+                old_cleared: false,
+            },
+            UndoAction::SetCleared {
+                transaction_id: "2".to_string(),
+                old_cleared: false,
+            },
         ]));
 
         assert!(app.all_transactions[0].cleared);
@@ -1258,8 +1476,16 @@ mod tests {
         let undo_action = app.undo_stack.pop().unwrap();
         if let UndoAction::Batch(actions) = undo_action {
             for action in actions.into_iter().rev() {
-                if let UndoAction::SetCleared { transaction_id, old_cleared } = action {
-                    if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+                if let UndoAction::SetCleared {
+                    transaction_id,
+                    old_cleared,
+                } = action
+                {
+                    if let Some(tx) = app
+                        .all_transactions
+                        .iter_mut()
+                        .find(|t| t.id == transaction_id)
+                    {
                         tx.cleared = old_cleared;
                     }
                 }
@@ -1272,9 +1498,13 @@ mod tests {
 
     #[test]
     fn test_redo_empty_stack_is_noop() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         assert!(app.redo_stack.is_empty());
@@ -1284,9 +1514,13 @@ mod tests {
 
     #[test]
     fn test_redo_restores_change() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         app.all_transactions[0].cleared = false;
@@ -1298,8 +1532,16 @@ mod tests {
         assert!(!app.all_transactions[0].cleared);
 
         let redo_action = app.redo_stack.pop().unwrap();
-        if let UndoAction::SetCleared { transaction_id, old_cleared } = redo_action {
-            if let Some(tx) = app.all_transactions.iter_mut().find(|t| t.id == transaction_id) {
+        if let UndoAction::SetCleared {
+            transaction_id,
+            old_cleared,
+        } = redo_action
+        {
+            if let Some(tx) = app
+                .all_transactions
+                .iter_mut()
+                .find(|t| t.id == transaction_id)
+            {
                 tx.cleared = old_cleared;
             }
         }
@@ -1309,9 +1551,13 @@ mod tests {
 
     #[test]
     fn test_new_change_clears_redo_stack() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let mut app = create_test_app_with_transactions(transactions);
 
         app.redo_stack.push(UndoAction::SetCleared {
@@ -1331,33 +1577,48 @@ mod tests {
 
     #[test]
     fn test_handle_action_apply_category_updates_memory() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
 
-        assert_eq!(app.all_transactions[0].user_category, Some("Transport".to_string()));
+        assert_eq!(
+            app.all_transactions[0].user_category,
+            Some("Transport".to_string())
+        );
     }
 
     #[test]
     fn test_handle_action_apply_category_persists_to_db() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
 
         let conn = Connection::open(&app.db_path).unwrap();
-        let category: Option<String> = conn.query_row(
-            "SELECT user_category FROM transactions WHERE id = ?1",
-            params!["1"],
-            |row| row.get(0),
-        ).unwrap();
+        let category: Option<String> = conn
+            .query_row(
+                "SELECT user_category FROM transactions WHERE id = ?1",
+                params!["1"],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(category, Some("Transport".to_string()));
     }
 
@@ -1368,11 +1629,15 @@ mod tests {
         let (mut app, _temp) = create_test_app_with_db(vec![t]);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
 
         assert_eq!(app.undo_stack.len(), 1);
         match &app.undo_stack[0] {
-            UndoAction::SetCategory { transaction_id, old_category } => {
+            UndoAction::SetCategory {
+                transaction_id,
+                old_category,
+            } => {
                 assert_eq!(transaction_id, "1");
                 assert_eq!(old_category, &Some("Original".to_string()));
             }
@@ -1382,9 +1647,13 @@ mod tests {
 
     #[test]
     fn test_handle_action_toggle_cleared_updates_memory() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
@@ -1407,9 +1676,13 @@ mod tests {
 
     #[test]
     fn test_handle_action_toggle_cleared_creates_undo_entry() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
@@ -1417,7 +1690,10 @@ mod tests {
 
         assert_eq!(app.undo_stack.len(), 1);
         match &app.undo_stack[0] {
-            UndoAction::SetCleared { transaction_id, old_cleared } => {
+            UndoAction::SetCleared {
+                transaction_id,
+                old_cleared,
+            } => {
                 assert_eq!(transaction_id, "1");
                 assert!(!old_cleared);
             }
@@ -1427,9 +1703,13 @@ mod tests {
 
     #[test]
     fn test_handle_action_toggle_next_month_updates_memory() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
@@ -1440,9 +1720,13 @@ mod tests {
 
     #[test]
     fn test_handle_action_toggle_next_month_creates_undo_entry() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
@@ -1450,7 +1734,10 @@ mod tests {
 
         assert_eq!(app.undo_stack.len(), 1);
         match &app.undo_stack[0] {
-            UndoAction::SetNextMonth { transaction_id, old_next_month } => {
+            UndoAction::SetNextMonth {
+                transaction_id,
+                old_next_month,
+            } => {
                 assert_eq!(transaction_id, "1");
                 assert!(!old_next_month);
             }
@@ -1460,14 +1747,22 @@ mod tests {
 
     #[test]
     fn test_handle_action_undo_reverses_category_change() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
-        assert_eq!(app.all_transactions[0].user_category, Some("Transport".to_string()));
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
+        assert_eq!(
+            app.all_transactions[0].user_category,
+            Some("Transport".to_string())
+        );
 
         app.handle_action(Action::Undo).unwrap();
         assert_eq!(app.all_transactions[0].user_category, None);
@@ -1475,9 +1770,13 @@ mod tests {
 
     #[test]
     fn test_handle_action_undo_reverses_cleared_toggle() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
@@ -1490,9 +1789,13 @@ mod tests {
 
     #[test]
     fn test_handle_action_undo_reverses_next_month_toggle() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
@@ -1505,41 +1808,59 @@ mod tests {
 
     #[test]
     fn test_handle_action_redo_restores_category_change() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
         app.handle_action(Action::Undo).unwrap();
         assert_eq!(app.all_transactions[0].user_category, None);
 
         app.handle_action(Action::Redo).unwrap();
-        assert_eq!(app.all_transactions[0].user_category, Some("Transport".to_string()));
+        assert_eq!(
+            app.all_transactions[0].user_category,
+            Some("Transport".to_string())
+        );
     }
 
     #[test]
     fn test_handle_action_new_change_clears_redo_stack() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
         app.handle_action(Action::Undo).unwrap();
         assert_eq!(app.redo_stack.len(), 1);
 
-        app.handle_action(Action::ApplyCategory("Utilities".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Utilities".to_string()))
+            .unwrap();
         assert!(app.redo_stack.is_empty());
     }
 
     #[test]
     fn test_handle_action_undo_empty_stack_is_noop() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
 
         app.handle_action(Action::Undo).unwrap();
@@ -1548,38 +1869,56 @@ mod tests {
 
     #[test]
     fn test_handle_action_undo_persists_to_db() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
-        app.handle_action(Action::ApplyCategory("Transport".to_string())).unwrap();
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
         app.handle_action(Action::Undo).unwrap();
 
         let conn = Connection::open(&app.db_path).unwrap();
-        let category: String = conn.query_row(
-            "SELECT COALESCE(user_category, '') FROM transactions WHERE id = ?1",
-            params!["1"],
-            |row| row.get(0),
-        ).unwrap();
+        let category: String = conn
+            .query_row(
+                "SELECT COALESCE(user_category, '') FROM transactions WHERE id = ?1",
+                params!["1"],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert!(category.is_empty());
     }
 
     #[test]
     fn test_handle_action_set_budget_updates_budget_view() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
-        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500))).unwrap();
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
 
-        let budget = app.budget_view.as_ref()
+        let budget = app
+            .budget_view
+            .as_ref()
             .and_then(|b| b.all_budgets.get("2025-01"))
             .and_then(|m| m.get("Food"));
         assert_eq!(budget, Some(&dec!(500)));
@@ -1587,43 +1926,72 @@ mod tests {
 
     #[test]
     fn test_handle_action_set_budget_persists_to_db() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
-        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500))).unwrap();
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
 
         let conn = Connection::open(&app.db_path).unwrap();
-        let amount: f64 = conn.query_row(
-            "SELECT amount FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
-            params!["Food", "2025-01"],
-            |row| row.get(0),
-        ).unwrap();
+        let amount: f64 = conn
+            .query_row(
+                "SELECT amount FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
+                params!["Food", "2025-01"],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert!((amount - 500.0).abs() < 0.01);
     }
 
     #[test]
     fn test_handle_action_clear_budget_removes_budget() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
-        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500))).unwrap();
-        assert!(app.budget_view.as_ref().and_then(|b| b.all_budgets.get("2025-01")).and_then(|m| m.get("Food")).is_some());
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        assert!(
+            app.budget_view
+                .as_ref()
+                .and_then(|b| b.all_budgets.get("2025-01"))
+                .and_then(|m| m.get("Food"))
+                .is_some()
+        );
 
-        app.handle_action(Action::ClearBudget("Food".to_string())).unwrap();
+        app.handle_action(Action::ClearBudget("Food".to_string()))
+            .unwrap();
 
-        let budget = app.budget_view.as_ref()
+        let budget = app
+            .budget_view
+            .as_ref()
             .and_then(|b| b.all_budgets.get("2025-01"))
             .and_then(|m| m.get("Food"));
         assert!(budget.is_none());
@@ -1631,24 +1999,36 @@ mod tests {
 
     #[test]
     fn test_handle_action_clear_budget_persists_to_db() {
-        let transactions = vec![
-            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
-        ];
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
         let (mut app, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
-            budget.go_to_month("2025-01", &app.all_transactions, &app.archived_account_names);
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
         }
 
-        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500))).unwrap();
-        app.handle_action(Action::ClearBudget("Food".to_string())).unwrap();
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        app.handle_action(Action::ClearBudget("Food".to_string()))
+            .unwrap();
 
         let conn = Connection::open(&app.db_path).unwrap();
-        let count: i32 = conn.query_row(
-            "SELECT COUNT(*) FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
-            params!["Food", "2025-01"],
-            |row| row.get(0),
-        ).unwrap();
+        let count: i32 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
+                params!["Food", "2025-01"],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(count, 0);
     }
 }

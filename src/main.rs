@@ -24,8 +24,8 @@ use app::App;
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
     load_archived_accounts, load_budget_start_date, load_category_order, load_folded_headers,
-    load_hidden_categories, load_ignored_categories, load_panel_sizes, load_rollover_disabled_categories,
-    load_scheduled_transactions, load_transactions,
+    load_hidden_categories, load_ignored_categories, load_panel_sizes,
+    load_rollover_disabled_categories, load_scheduled_transactions, load_transactions,
 };
 
 fn print_usage() {
@@ -48,12 +48,15 @@ fn main() -> Result<()> {
 
     match command {
         Some("import") => {
-            let file = args.get(2).ok_or_else(|| {
-                color_eyre::eyre::eyre!("Usage: shellout import <file>")
-            })?;
+            let file = args
+                .get(2)
+                .ok_or_else(|| color_eyre::eyre::eyre!("Usage: shellout import <file>"))?;
             let path = PathBuf::from(file);
             let (imported, skipped) = import_transactions(&conn, &path)?;
-            println!("Imported {} transactions ({} duplicates skipped)", imported, skipped);
+            println!(
+                "Imported {} transactions ({} duplicates skipped)",
+                imported, skipped
+            );
             println!("Database: {}", db_path.display());
         }
         Some("view") | None => {

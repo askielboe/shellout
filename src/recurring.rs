@@ -192,19 +192,13 @@ impl<'a> RecurringDetector<'a> {
         let mut sorted: Vec<_> = txns.to_vec();
         sorted.sort_by(|a, b| a.date.cmp(&b.date));
 
-        let dates: Vec<NaiveDate> = sorted
-            .iter()
-            .filter_map(|t| parse_date(&t.date))
-            .collect();
+        let dates: Vec<NaiveDate> = sorted.iter().filter_map(|t| parse_date(&t.date)).collect();
 
         if dates.len() < 3 {
             return None;
         }
 
-        let intervals: Vec<i64> = dates
-            .windows(2)
-            .map(|w| (w[1] - w[0]).num_days())
-            .collect();
+        let intervals: Vec<i64> = dates.windows(2).map(|w| (w[1] - w[0]).num_days()).collect();
 
         let (pattern, interval_confidence) = self.detect_pattern(&intervals)?;
         let confidence = self.calculate_confidence(&sorted, &dates, interval_confidence);
@@ -245,9 +239,11 @@ impl<'a> RecurringDetector<'a> {
         avg_day: u8,
     ) -> Option<RecurringSuggestion> {
         let (mean_amount, amount_variance) = self.calculate_amount_stats(sorted);
-        let category = most_common_value(sorted.iter().map(|t| {
-            t.user_category.as_deref().unwrap_or(&t.category_name)
-        }));
+        let category = most_common_value(
+            sorted
+                .iter()
+                .map(|t| t.user_category.as_deref().unwrap_or(&t.category_name)),
+        );
         let description = most_common_value(sorted.iter().map(|t| t.description.as_str()));
         let id = generate_suggestion_id(&description, &pattern);
 
@@ -566,9 +562,10 @@ mod tests {
             tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
-        let ignored_ids: HashSet<String> = vec![generate_suggestion_id("Netflix", &IntervalPattern::Monthly)]
-            .into_iter()
-            .collect();
+        let ignored_ids: HashSet<String> =
+            vec![generate_suggestion_id("Netflix", &IntervalPattern::Monthly)]
+                .into_iter()
+                .collect();
 
         let detector = RecurringDetector::new(&txns, HashSet::new(), &[], ignored_ids);
         let (suggestions, ignored) = detector.detect();

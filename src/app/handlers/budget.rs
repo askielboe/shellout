@@ -3,12 +3,12 @@ use color_eyre::Result;
 use crate::action::Action;
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
-    delete_budget, delete_category_target, reassign_category, save_budget,
-    save_category_target, unassign_category,
+    delete_budget, delete_category_target, reassign_category, save_budget, save_category_target,
+    unassign_category,
 };
 use crate::modals::{
-    bulk_budget_picker, category_delete_picker, BudgetEditorModal, CategoryPickerModal,
-    ConfirmModal, TargetEditorModal, TextEditorKind, TextEditorModal,
+    BudgetEditorModal, CategoryPickerModal, ConfirmModal, TargetEditorModal, TextEditorKind,
+    TextEditorModal, bulk_budget_picker, category_delete_picker,
 };
 use crate::utils::calculate_category_stats;
 
@@ -18,10 +18,12 @@ impl App {
     pub(crate) fn handle_budget_action(&mut self, action: Action) -> Result<()> {
         match action {
             Action::OpenHeaderEditor => {
-                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Header));
+                self.active_modal =
+                    ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Header));
             }
             Action::OpenCategoryEditor => {
-                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
+                self.active_modal =
+                    ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
             }
             Action::ConfirmDeleteHeader => {
                 if let Some(ref budget) = self.budget_view {
@@ -36,7 +38,9 @@ impl App {
             }
             Action::DeleteHeader => {
                 if let Some(ref mut budget) = self.budget_view {
-                    if let Some(deleted_header) = budget.delete_header(&self.all_transactions, &self.archived_account_names) {
+                    if let Some(deleted_header) =
+                        budget.delete_header(&self.all_transactions, &self.archived_account_names)
+                    {
                         self.category_order = budget.category_order.clone();
                         self.save_category_order()?;
                         self.save_folded_header(&deleted_header, false)?;
@@ -47,22 +51,24 @@ impl App {
                 if let Some(ref budget) = self.budget_view {
                     if let Some(category) = budget.selected_category() {
                         self.active_modal = ActiveModal::CategoryDeletePicker(
-                            category_delete_picker::new(category.to_string())
+                            category_delete_picker::new(category.to_string()),
                         );
                     }
                 }
             }
             Action::OpenCategoryPickerForReassign(old_category) => {
                 let categories = self.load_categories_or_empty();
-                let categories_filtered: Vec<String> = categories.into_iter()
+                let categories_filtered: Vec<String> = categories
+                    .into_iter()
                     .filter(|c| c != &old_category)
                     .collect();
                 self.active_modal = ActiveModal::CategoryPicker(
-                    CategoryPickerModal::new_for_reassign(categories_filtered, old_category)
+                    CategoryPickerModal::new_for_reassign(categories_filtered, old_category),
                 );
             }
             Action::DeleteCategoryReassign(old_category, new_category) => {
-                let affected_ids = self.with_db(|conn| reassign_category(conn, &old_category, &new_category))?;
+                let affected_ids =
+                    self.with_db(|conn| reassign_category(conn, &old_category, &new_category))?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_category.clone());
@@ -90,12 +96,17 @@ impl App {
                             self.budget_start_date.as_deref(),
                         );
                         let selected_month = budget.selected_month().to_string();
-                        let last_month_budget = budget.all_budgets
+                        let last_month_budget = budget
+                            .all_budgets
                             .get(&selected_month)
                             .and_then(|m| m.get(&category))
                             .copied();
                         let needed = cs.needed();
-                        let needed_opt = if needed > rust_decimal::Decimal::ZERO { Some(needed) } else { None };
+                        let needed_opt = if needed > rust_decimal::Decimal::ZERO {
+                            Some(needed)
+                        } else {
+                            None
+                        };
                         let net = cs.net();
                         self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
                             category,
@@ -175,7 +186,11 @@ impl App {
             Action::ToggleHidden => {
                 if let Some(ref mut budget) = self.budget_view {
                     if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                        let is_now_hidden = budget.toggle_hidden(&category, &self.all_transactions, &self.archived_account_names);
+                        let is_now_hidden = budget.toggle_hidden(
+                            &category,
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        );
                         self.hidden_categories = budget.hidden_categories.clone();
                         self.save_hidden_category(&category, is_now_hidden)?;
                     }
@@ -185,7 +200,11 @@ impl App {
                 if let Some(ref mut budget) = self.budget_view {
                     if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
                         let was_hidden = self.hidden_categories.contains(&category);
-                        let is_now_ignored = budget.toggle_ignored(&category, &self.all_transactions, &self.archived_account_names);
+                        let is_now_ignored = budget.toggle_ignored(
+                            &category,
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        );
                         self.ignored_categories = budget.ignored_categories.clone();
                         self.hidden_categories = budget.hidden_categories.clone();
                         self.save_ignored_category(&category, is_now_ignored)?;
@@ -198,14 +217,24 @@ impl App {
             Action::ToggleRollover => {
                 if let Some(ref mut budget) = self.budget_view {
                     if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                        let is_now_disabled = budget.toggle_rollover(&category, &self.all_transactions, &self.archived_account_names);
-                        self.rollover_disabled_categories = budget.rollover_disabled_categories.clone();
+                        let is_now_disabled = budget.toggle_rollover(
+                            &category,
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        );
+                        self.rollover_disabled_categories =
+                            budget.rollover_disabled_categories.clone();
                         self.save_rollover_disabled(&category, is_now_disabled)?;
                     }
                 }
             }
             Action::ToggleCategoryPanel => {
-                if self.budget_view.as_ref().and_then(|b| b.selected_category()).is_some() {
+                if self
+                    .budget_view
+                    .as_ref()
+                    .and_then(|b| b.selected_category())
+                    .is_some()
+                {
                     self.category_panel_open = !self.category_panel_open;
                     self.reset_category_panel();
                 }
@@ -213,7 +242,10 @@ impl App {
             Action::GoToCurrentMonth => {
                 if let ViewMode::Budget = self.view_mode {
                     if let Some(ref mut budget) = self.budget_view {
-                        budget.go_to_current_month(&self.all_transactions, &self.archived_account_names);
+                        budget.go_to_current_month(
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        );
                         budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                         self.reload_budgets();
                         self.reset_category_panel();
@@ -223,7 +255,11 @@ impl App {
             Action::ToggleFold => {
                 if let Some(ref mut budget) = self.budget_view {
                     if let Some(header) = budget.selected_header().map(|s| s.to_string()) {
-                        let is_now_folded = budget.toggle_fold(&header, &self.all_transactions, &self.archived_account_names);
+                        let is_now_folded = budget.toggle_fold(
+                            &header,
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        );
                         self.save_folded_header(&header, is_now_folded)?;
                     }
                 }
@@ -235,7 +271,11 @@ impl App {
 
     fn finalize_category_deletion(&mut self, category: &str) -> Result<()> {
         if let Some(ref mut budget) = self.budget_view {
-            budget.delete_category(category, &self.all_transactions, &self.archived_account_names);
+            budget.delete_category(
+                category,
+                &self.all_transactions,
+                &self.archived_account_names,
+            );
             self.category_order = budget.category_order.clone();
             self.hidden_categories = budget.hidden_categories.clone();
             self.ignored_categories = budget.ignored_categories.clone();

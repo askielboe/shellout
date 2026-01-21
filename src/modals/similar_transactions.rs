@@ -1,19 +1,19 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{List, ListItem, ListState, Paragraph},
-    Frame,
 };
 
 use crate::action::Action;
 use crate::models::Transaction;
 use crate::picker::payee_similarity;
 use crate::state::AppState;
-use crate::utils::{transaction_to_spans, truncate, TransactionDisplayConfig};
+use crate::utils::{TransactionDisplayConfig, transaction_to_spans, truncate};
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 const SIMILARITY_THRESHOLD: u32 = 100;
 
@@ -24,10 +24,7 @@ pub struct SimilarTransactionsModal {
 }
 
 impl SimilarTransactionsModal {
-    pub fn new(
-        reference_transaction: &Transaction,
-        all_transactions: &[Transaction],
-    ) -> Self {
+    pub fn new(reference_transaction: &Transaction, all_transactions: &[Transaction]) -> Self {
         let reference_payee = reference_transaction.description.clone();
         let reference_id = &reference_transaction.id;
 
@@ -167,7 +164,11 @@ impl Modal for SimilarTransactionsModal {
         let count_text = format!(
             " {} similar transaction{}",
             self.transactions.len(),
-            if self.transactions.len() == 1 { "" } else { "s" }
+            if self.transactions.len() == 1 {
+                ""
+            } else {
+                "s"
+            }
         );
         let count_para = Paragraph::new(count_text).style(Style::new().fg(Color::DarkGray));
         frame.render_widget(count_para, layout[0]);
@@ -180,7 +181,10 @@ impl Modal for SimilarTransactionsModal {
             .map(|(_, t, score)| {
                 let mut spans = transaction_to_spans(t, &config);
                 let score_display = format!("{:>3}%", score / 10);
-                spans.push(Span::styled(score_display, Style::new().fg(Color::DarkGray)));
+                spans.push(Span::styled(
+                    score_display,
+                    Style::new().fg(Color::DarkGray),
+                ));
                 ListItem::new(Line::from(spans))
             })
             .collect();
@@ -276,10 +280,7 @@ mod tests {
     #[test]
     fn test_empty_when_no_similar() {
         let ref_tx = tx("ref", "UNIQUE PAYEE", None);
-        let all = vec![
-            ref_tx.clone(),
-            tx("1", "COMPLETELY DIFFERENT", None),
-        ];
+        let all = vec![ref_tx.clone(), tx("1", "COMPLETELY DIFFERENT", None)];
         let modal = SimilarTransactionsModal::new(&ref_tx, &all);
         assert!(modal.is_empty());
     }
@@ -307,10 +308,7 @@ mod tests {
     #[test]
     fn test_update_transaction_nonexistent_index() {
         let ref_tx = tx("ref", "NETTO", None);
-        let all = vec![
-            ref_tx.clone(),
-            tx("1", "NETTO 1", None),
-        ];
+        let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
         let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
         let updated = tx("99", "NETTO 99", Some("Food"));
@@ -325,10 +323,7 @@ mod tests {
         let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
         let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Esc),
-            &crate::app::dummy_state(),
-        );
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Esc), &crate::app::dummy_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
@@ -377,11 +372,10 @@ mod tests {
         let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
         let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Enter),
-            &crate::app::dummy_state(),
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
+        assert!(
+            matches!(result, ModalResult::Action(Action::NavigateToTransaction(ref id)) if id == "1")
         );
-        assert!(matches!(result, ModalResult::Action(Action::NavigateToTransaction(ref id)) if id == "1"));
     }
 
     #[test]
@@ -394,7 +388,10 @@ mod tests {
             KeyEvent::from(KeyCode::Char('c')),
             &crate::app::dummy_state(),
         );
-        assert!(matches!(result, ModalResult::Action(Action::OpenCategoryPickerForTransaction(1))));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::OpenCategoryPickerForTransaction(1))
+        ));
     }
 
     #[test]
@@ -407,7 +404,10 @@ mod tests {
             KeyEvent::from(KeyCode::Char(' ')),
             &crate::app::dummy_state(),
         );
-        assert!(matches!(result, ModalResult::Action(Action::ToggleClearedForTransaction(1))));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::ToggleClearedForTransaction(1))
+        ));
     }
 
     #[test]
@@ -420,7 +420,10 @@ mod tests {
             KeyEvent::from(KeyCode::Char('m')),
             &crate::app::dummy_state(),
         );
-        assert!(matches!(result, ModalResult::Action(Action::ToggleNextMonthForTransaction(1))));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::ToggleNextMonthForTransaction(1))
+        ));
     }
 
     #[test]
@@ -436,10 +439,7 @@ mod tests {
         );
         assert!(matches!(result, ModalResult::Continue));
 
-        let result = modal.handle_key(
-            KeyEvent::from(KeyCode::Enter),
-            &crate::app::dummy_state(),
-        );
+        let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
         assert!(matches!(result, ModalResult::Close));
     }
 }

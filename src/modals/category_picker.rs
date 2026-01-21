@@ -1,10 +1,10 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
-    Frame,
 };
 
 use crate::action::Action;
@@ -14,7 +14,7 @@ use crate::picker::fuzzy_score;
 use crate::state::AppState;
 use crate::suggestion::CategorySuggester;
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 pub struct CategoryPickerModal {
     input: TextInput,
@@ -216,7 +216,10 @@ impl Modal for CategoryPickerModal {
             KeyCode::Enter => {
                 let category = self.result_category();
                 if let Some(ref old_category) = self.reassign_from {
-                    ModalResult::Action(Action::DeleteCategoryReassign(old_category.clone(), category))
+                    ModalResult::Action(Action::DeleteCategoryReassign(
+                        old_category.clone(),
+                        category,
+                    ))
                 } else if self.bulk {
                     ModalResult::Action(Action::ApplyCategoryBulk(category))
                 } else {
@@ -248,11 +251,14 @@ impl Modal for CategoryPickerModal {
         } else {
             " Set Category "
         };
-        let border_color = if self.reassign_from.is_some() { Color::Red } else { Color::Cyan };
+        let border_color = if self.reassign_from.is_some() {
+            Color::Red
+        } else {
+            Color::Cyan
+        };
         let inner = render_popup_frame(frame, area, 50, 15, title, border_color);
 
-        let layout =
-            Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
+        let layout = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
 
         let input_block = Block::default()
             .borders(Borders::ALL)
@@ -333,7 +339,7 @@ impl Modal for CategoryPickerModal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{key, test_state, TestTransaction};
+    use crate::test_utils::{TestTransaction, key, test_state};
     use rust_decimal_macros::dec;
 
     fn tx(desc: &str, category: &str) -> Transaction {
@@ -492,10 +498,7 @@ mod tests {
     #[test]
     fn test_suggestion_ordered_first() {
         let current = tx("Netto", "");
-        let history = vec![
-            tx("Netto", "Groceries"),
-            tx("Shell", "Transport"),
-        ];
+        let history = vec![tx("Netto", "Groceries"), tx("Shell", "Transport")];
 
         let modal = CategoryPickerModal::new(
             vec!["Transport".into(), "Groceries".into(), "Other".into()],
@@ -521,10 +524,7 @@ mod tests {
     #[test]
     fn test_search_reranks_suggestions() {
         let current = tx("Store", "");
-        let history = vec![
-            tx("Store", "Groceries"),
-            tx("Gas", "Transport"),
-        ];
+        let history = vec![tx("Store", "Groceries"), tx("Gas", "Transport")];
 
         let mut modal = CategoryPickerModal::new(
             vec!["Groceries".into(), "Transport".into()],
@@ -585,8 +585,7 @@ mod tests {
 
     #[test]
     fn test_navigate_to_create_new() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
         modal.input.text = "A".into();
         modal.update_filter();
 
@@ -600,8 +599,7 @@ mod tests {
 
     #[test]
     fn test_navigate_back_from_create_new() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
         modal.input.text = "A".into();
         modal.update_filter();
 
@@ -615,8 +613,7 @@ mod tests {
 
     #[test]
     fn test_create_new_selected_returns_input() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
         modal.input.text = "New Category".into();
         modal.update_filter();
         modal.create_new_selected = true;
@@ -626,8 +623,7 @@ mod tests {
 
     #[test]
     fn test_create_new_trims_whitespace() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
         modal.input.text = "  New Category  ".into();
         modal.create_new_selected = true;
 
@@ -636,8 +632,7 @@ mod tests {
 
     #[test]
     fn test_enter_creates_new_category() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
         modal.input.text = "New Category".into();
         modal.update_filter();
 
@@ -655,8 +650,7 @@ mod tests {
 
     #[test]
     fn test_update_filter_resets_create_new() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
         modal.input.text = "A".into();
         modal.update_filter();
         modal.create_new_selected = true;
@@ -669,8 +663,7 @@ mod tests {
 
     #[test]
     fn test_navigate_to_create_new_with_no_matches() {
-        let mut modal =
-            CategoryPickerModal::new(vec!["Food".into()], None, &[]);
+        let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
         modal.input.text = "xyz".into();
         modal.update_filter();
 
@@ -699,8 +692,7 @@ mod tests {
 
     #[test]
     fn test_reassign_mode_create_new_returns_reassign_action() {
-        let mut modal =
-            CategoryPickerModal::new_for_reassign(vec!["Food".into()], "Old".into());
+        let mut modal = CategoryPickerModal::new_for_reassign(vec!["Food".into()], "Old".into());
         modal.input.text = "New Category".into();
         modal.update_filter();
         modal.create_new_selected = true;

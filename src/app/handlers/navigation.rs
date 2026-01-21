@@ -81,7 +81,9 @@ impl App {
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_down() {
-                        self.with_db(|conn| save_account_order(conn, &self.account_panel.get_order()))?;
+                        self.with_db(|conn| {
+                            save_account_order(conn, &self.account_panel.get_order())
+                        })?;
                     }
                     self.update_filter();
                 }
@@ -95,7 +97,9 @@ impl App {
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_up() {
-                        self.with_db(|conn| save_account_order(conn, &self.account_panel.get_order()))?;
+                        self.with_db(|conn| {
+                            save_account_order(conn, &self.account_panel.get_order())
+                        })?;
                     }
                     self.update_filter();
                 }
@@ -109,7 +113,8 @@ impl App {
         if self.focus != Focus::Accounts {
             return Ok(());
         }
-        let Some(account_name) = self.account_panel.selected_account().map(|s| s.to_string()) else {
+        let Some(account_name) = self.account_panel.selected_account().map(|s| s.to_string())
+        else {
             return Ok(());
         };
         let conn = Connection::open(&self.db_path)?;

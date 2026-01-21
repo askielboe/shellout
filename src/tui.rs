@@ -1,7 +1,7 @@
 use color_eyre::Result;
 use crossterm::event::{
-    DisableMouseCapture, EnableMouseCapture, KeyboardEnhancementFlags,
-    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    DisableMouseCapture, EnableMouseCapture, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
 use ratatui::DefaultTerminal;
@@ -9,7 +9,11 @@ use ratatui::DefaultTerminal;
 pub fn init() -> Result<DefaultTerminal> {
     let panic_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let _ = execute!(std::io::stdout(), DisableMouseCapture, PopKeyboardEnhancementFlags);
+        let _ = execute!(
+            std::io::stdout(),
+            DisableMouseCapture,
+            PopKeyboardEnhancementFlags
+        );
         let _ = ratatui::restore();
         panic_hook(info);
     }));
@@ -31,6 +35,10 @@ pub fn init() -> Result<DefaultTerminal> {
 }
 
 pub fn restore() {
-    let _ = execute!(std::io::stdout(), DisableMouseCapture, PopKeyboardEnhancementFlags);
+    let _ = execute!(
+        std::io::stdout(),
+        DisableMouseCapture,
+        PopKeyboardEnhancementFlags
+    );
     ratatui::restore();
 }

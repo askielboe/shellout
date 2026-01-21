@@ -1,9 +1,9 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
-    Frame,
 };
 
 use crate::state::AppState;
@@ -75,8 +75,7 @@ impl SettingsView {
         Some(String::new())
     }
 
-    pub fn handle_mouse_scroll(&mut self, _delta: i16) {
-    }
+    pub fn handle_mouse_scroll(&mut self, _delta: i16) {}
 
     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
         let header_offset = 1;
@@ -106,9 +105,7 @@ fn is_valid_date(s: &str) -> bool {
     let day = parts[2].parse::<u32>();
 
     match (year, month, day) {
-        (Ok(y), Ok(m), Ok(d)) => {
-            y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31
-        }
+        (Ok(y), Ok(m), Ok(d)) => y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31,
         _ => false,
     }
 }
@@ -155,34 +152,40 @@ impl super::Component for SettingsView {
 
             let cursor_line = Line::from(vec![
                 Span::raw(&self.input),
-                Span::styled("│", Style::new().fg(Color::Yellow).add_modifier(Modifier::SLOW_BLINK)),
+                Span::styled(
+                    "│",
+                    Style::new()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::SLOW_BLINK),
+                ),
             ]);
             frame.render_widget(Paragraph::new(cursor_line), input_area);
         } else {
-            let items = vec![
-                ListItem::new(Line::from(vec![
-                    Span::styled("Budget Start Date: ", Style::new().bold()),
-                    Span::styled(
-                        date_display,
-                        if self.budget_start_date.is_some() {
-                            Style::new().fg(Color::Green)
-                        } else {
-                            Style::new().fg(Color::DarkGray)
-                        },
-                    ),
-                ])),
-            ];
+            let items = vec![ListItem::new(Line::from(vec![
+                Span::styled("Budget Start Date: ", Style::new().bold()),
+                Span::styled(
+                    date_display,
+                    if self.budget_start_date.is_some() {
+                        Style::new().fg(Color::Green)
+                    } else {
+                        Style::new().fg(Color::DarkGray)
+                    },
+                ),
+            ]))];
 
             let list = List::new(items)
-                .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+                .highlight_style(
+                    Style::new()
+                        .add_modifier(Modifier::REVERSED)
+                        .fg(Color::Cyan),
+                )
                 .highlight_symbol("> ");
 
             frame.render_stateful_widget(list, layout[0], &mut self.list_state);
         }
 
         if let Some(ref error) = self.error_message {
-            let error_text = Paragraph::new(error.as_str())
-                .style(Style::new().fg(Color::Red));
+            let error_text = Paragraph::new(error.as_str()).style(Style::new().fg(Color::Red));
             frame.render_widget(error_text, layout[1]);
         }
 
@@ -192,8 +195,7 @@ impl super::Component for SettingsView {
             "Enter: edit | x: clear | Transactions before this date are excluded from budget calculations"
         };
 
-        let help = Paragraph::new(help_text)
-            .style(Style::new().fg(Color::DarkGray));
+        let help = Paragraph::new(help_text).style(Style::new().fg(Color::DarkGray));
         frame.render_widget(help, layout[2]);
     }
 }

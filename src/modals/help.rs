@@ -1,15 +1,15 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Style, Stylize},
     text::{Line, Span},
     widgets::{Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
-    Frame,
 };
 
 use crate::state::AppState;
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 pub struct HelpModal {
     scroll: usize,
@@ -52,7 +52,11 @@ impl HelpModal {
         add_key(&mut lines, "Esc", "Close panel/modal");
         add_key(&mut lines, "Tab", "Switch focus between panels");
         add_key(&mut lines, "Ctrl+e", "Toggle account panel");
-        add_key(&mut lines, "Ctrl+1/2/3/4", "Switch to All/Budget/Schedule/Settings");
+        add_key(
+            &mut lines,
+            "Ctrl+1/2/3/4",
+            "Switch to All/Budget/Schedule/Settings",
+        );
         add_key(&mut lines, "h/l", "Focus left/right panels");
         add_key(&mut lines, "?", "Show this help");
         add_key(&mut lines, "u", "Undo last change");
@@ -156,8 +160,7 @@ impl Modal for HelpModal {
             let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
                 .begin_symbol(None)
                 .end_symbol(None);
-            let mut scrollbar_state =
-                ScrollbarState::new(content_height).position(self.scroll);
+            let mut scrollbar_state = ScrollbarState::new(content_height).position(self.scroll);
             frame.render_stateful_widget(
                 scrollbar,
                 inner.inner(ratatui::layout::Margin {
@@ -198,7 +201,18 @@ mod tests {
     }
 
     fn dummy_state() -> AppState {
-        AppState::new(vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], std::path::PathBuf::new())
+        AppState::new(
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            std::path::PathBuf::new(),
+        )
     }
 
     #[test]

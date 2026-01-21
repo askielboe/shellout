@@ -1,9 +1,9 @@
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Modifier, Style, Stylize},
     text::Line,
     widgets::{Block, Borders, List, ListItem, ListState},
-    Frame,
 };
 
 use crate::models::Account;
@@ -52,9 +52,23 @@ impl AccountPanel {
         }
 
         if !order.is_empty() {
-            let order_map: std::collections::HashMap<_, _> = order.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
-            active_accounts.sort_by_key(|a| order_map.get(a.name.as_str()).copied().unwrap_or(usize::MAX));
-            archived_accounts.sort_by_key(|a| order_map.get(a.name.as_str()).copied().unwrap_or(usize::MAX));
+            let order_map: std::collections::HashMap<_, _> = order
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.as_str(), i))
+                .collect();
+            active_accounts.sort_by_key(|a| {
+                order_map
+                    .get(a.name.as_str())
+                    .copied()
+                    .unwrap_or(usize::MAX)
+            });
+            archived_accounts.sort_by_key(|a| {
+                order_map
+                    .get(a.name.as_str())
+                    .copied()
+                    .unwrap_or(usize::MAX)
+            });
         }
 
         let mut panel = Self {
@@ -94,7 +108,14 @@ impl AccountPanel {
     fn is_selectable(&self, idx: usize) -> bool {
         matches!(
             self.rows.get(idx),
-            Some(AccountRow::AllAccounts | AccountRow::Budget | AccountRow::Schedule | AccountRow::Settings | AccountRow::Active(_) | AccountRow::Archived(_))
+            Some(
+                AccountRow::AllAccounts
+                    | AccountRow::Budget
+                    | AccountRow::Schedule
+                    | AccountRow::Settings
+                    | AccountRow::Active(_)
+                    | AccountRow::Archived(_)
+            )
         )
     }
 
@@ -228,7 +249,8 @@ impl AccountPanel {
     }
 
     pub fn get_order(&self) -> Vec<String> {
-        self.active_accounts.iter()
+        self.active_accounts
+            .iter()
             .chain(self.archived_accounts.iter())
             .map(|a| a.name.clone())
             .collect()
@@ -251,7 +273,9 @@ impl AccountPanel {
         if let Some(selected) = self.list_state.selected() {
             let viewport_height = 20;
             let visible_start = new_offset;
-            let visible_end = (new_offset + viewport_height).saturating_sub(1).min(self.rows.len() - 1);
+            let visible_end = (new_offset + viewport_height)
+                .saturating_sub(1)
+                .min(self.rows.len() - 1);
 
             if selected < visible_start {
                 for i in visible_start..=visible_end {
@@ -306,52 +330,53 @@ impl super::Component for AccountPanel {
         let inner_width = area.width.saturating_sub(4) as usize;
         let separator_line: String = "─".repeat(inner_width);
 
-        let items: Vec<ListItem> = self.rows.iter().map(|row| {
-            match row {
-                AccountRow::AllAccounts => {
-                    ListItem::new(Line::from("  1. All Accounts"))
-                }
-                AccountRow::Budget => {
-                    ListItem::new(Line::from("  2. Budget"))
-                }
-                AccountRow::Schedule => {
-                    ListItem::new(Line::from("  3. Schedule"))
-                }
-                AccountRow::Settings => {
-                    ListItem::new(Line::from("  4. Settings"))
-                }
-                AccountRow::Separator => {
-                    ListItem::new(Line::from(format!("  {}", separator_line)))
-                        .style(Style::new().fg(Color::DarkGray))
-                }
+        let items: Vec<ListItem> = self
+            .rows
+            .iter()
+            .map(|row| match row {
+                AccountRow::AllAccounts => ListItem::new(Line::from("  1. All Accounts")),
+                AccountRow::Budget => ListItem::new(Line::from("  2. Budget")),
+                AccountRow::Schedule => ListItem::new(Line::from("  3. Schedule")),
+                AccountRow::Settings => ListItem::new(Line::from("  4. Settings")),
+                AccountRow::Separator => ListItem::new(Line::from(format!("  {}", separator_line)))
+                    .style(Style::new().fg(Color::DarkGray)),
                 AccountRow::Active(i) => {
                     let account = &self.active_accounts[*i];
                     let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
-                    let name_width = inner_width.saturating_sub(balance_str.len()).saturating_sub(3);
+                    let name_width = inner_width
+                        .saturating_sub(balance_str.len())
+                        .saturating_sub(3);
                     let truncated_name = truncate(&account.name, name_width);
                     let padded_name = pad_to_width(&truncated_name, name_width);
                     let line = format!("  {} {}", padded_name, balance_str);
                     ListItem::new(Line::from(line))
                 }
-                AccountRow::ArchivedHeader => {
-                    ListItem::new(Line::from("  Archived"))
-                        .style(Style::new().fg(Color::DarkGray).add_modifier(Modifier::ITALIC))
-                }
+                AccountRow::ArchivedHeader => ListItem::new(Line::from("  Archived")).style(
+                    Style::new()
+                        .fg(Color::DarkGray)
+                        .add_modifier(Modifier::ITALIC),
+                ),
                 AccountRow::Archived(i) => {
                     let account = &self.archived_accounts[*i];
                     let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
-                    let name_width = inner_width.saturating_sub(balance_str.len()).saturating_sub(3);
+                    let name_width = inner_width
+                        .saturating_sub(balance_str.len())
+                        .saturating_sub(3);
                     let truncated_name = truncate(&account.name, name_width);
                     let padded_name = pad_to_width(&truncated_name, name_width);
                     let line = format!("  {} {}", padded_name, balance_str);
                     ListItem::new(Line::from(line)).style(Style::new().fg(Color::DarkGray))
                 }
-            }
-        }).collect();
+            })
+            .collect();
 
         let list = List::new(items)
             .block(block)
-            .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .highlight_style(
+                Style::new()
+                    .add_modifier(Modifier::REVERSED)
+                    .fg(Color::Cyan),
+            )
             .highlight_symbol("> ");
 
         frame.render_stateful_widget(list, area, &mut self.list_state);
@@ -406,7 +431,11 @@ mod tests {
             make_account("Savings"),
             make_account("Credit"),
         ];
-        let order = vec!["Credit".to_string(), "Savings".to_string(), "Checking".to_string()];
+        let order = vec![
+            "Credit".to_string(),
+            "Savings".to_string(),
+            "Checking".to_string(),
+        ];
         let panel = AccountPanel::new(accounts, vec![], order);
 
         assert_eq!(panel.active_accounts[0].name, "Credit");
@@ -508,7 +537,10 @@ mod tests {
         assert!(!panel.is_budget_selected());
         assert!(!panel.is_schedule_selected());
         assert!(!panel.is_settings_selected());
-        assert!(matches!(panel.selected_row(), Some(AccountRow::AllAccounts)));
+        assert!(matches!(
+            panel.selected_row(),
+            Some(AccountRow::AllAccounts)
+        ));
     }
 
     #[test]
@@ -534,7 +566,9 @@ mod tests {
         let archived = vec!["Old".to_string()];
         let mut panel = AccountPanel::new(accounts, archived, vec![]);
 
-        let archived_idx = panel.rows.iter()
+        let archived_idx = panel
+            .rows
+            .iter()
             .position(|r| matches!(r, AccountRow::Archived(0)))
             .unwrap();
         panel.list_state.select(Some(archived_idx));
@@ -546,11 +580,7 @@ mod tests {
 
     #[test]
     fn test_move_down() {
-        let accounts = vec![
-            make_account("A"),
-            make_account("B"),
-            make_account("C"),
-        ];
+        let accounts = vec![make_account("A"), make_account("B"), make_account("C")];
         let mut panel = AccountPanel::new(accounts, vec![], vec![]);
 
         panel.next();
@@ -567,11 +597,7 @@ mod tests {
 
     #[test]
     fn test_move_up() {
-        let accounts = vec![
-            make_account("A"),
-            make_account("B"),
-            make_account("C"),
-        ];
+        let accounts = vec![make_account("A"), make_account("B"), make_account("C")];
         let mut panel = AccountPanel::new(accounts, vec![], vec![]);
 
         panel.next();

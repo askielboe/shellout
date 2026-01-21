@@ -1,18 +1,18 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Modifier, Style},
     text::Line,
     widgets::{List, ListItem, ListState, Paragraph},
-    Frame,
 };
 
 use crate::action::Action;
 use crate::models::Transaction;
 use crate::state::AppState;
-use crate::utils::{transaction_to_spans, TransactionDisplayConfig};
+use crate::utils::{TransactionDisplayConfig, transaction_to_spans};
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 pub struct TransactionMatcherModal {
     pub schedule_id: String,
@@ -82,7 +82,9 @@ impl Modal for TransactionMatcherModal {
             ..Default::default()
         };
 
-        let items: Vec<ListItem> = self.candidates.iter()
+        let items: Vec<ListItem> = self
+            .candidates
+            .iter()
             .map(|t| {
                 let spans = transaction_to_spans(t, &config);
                 ListItem::new(Line::from(spans))
@@ -90,7 +92,11 @@ impl Modal for TransactionMatcherModal {
             .collect();
 
         let list = List::new(items)
-            .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .highlight_style(
+                Style::new()
+                    .add_modifier(Modifier::REVERSED)
+                    .fg(Color::Cyan),
+            )
             .highlight_symbol("> ");
 
         frame.render_stateful_widget(list, inner, &mut self.list_state.clone());
@@ -113,7 +119,7 @@ impl Modal for TransactionMatcherModal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{key, test_state, TestTransaction};
+    use crate::test_utils::{TestTransaction, key, test_state};
     use rust_decimal::Decimal;
     use rust_decimal_macros::dec;
 

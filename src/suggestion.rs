@@ -20,10 +20,15 @@ impl CategorySuggester {
     }
 
     pub fn empty() -> Self {
-        Self { suggestions: vec![] }
+        Self {
+            suggestions: vec![],
+        }
     }
 
-    fn compute_suggestions(current: &Transaction, all_transactions: &[Transaction]) -> Vec<CategorySuggestion> {
+    fn compute_suggestions(
+        current: &Transaction,
+        all_transactions: &[Transaction],
+    ) -> Vec<CategorySuggestion> {
         let mut category_scores: HashMap<String, u32> = HashMap::new();
 
         let now_days = Self::parse_date_to_days(&current.date);
@@ -55,7 +60,11 @@ impl CategorySuggester {
         suggestions
     }
 
-    fn score_transaction(current: &Transaction, historical: &Transaction, current_days: i64) -> u32 {
+    fn score_transaction(
+        current: &Transaction,
+        historical: &Transaction,
+        current_days: i64,
+    ) -> u32 {
         let payee_score = Self::payee_score(&current.description, &historical.description);
         let account_score = Self::account_score(&current.account_name, &historical.account_name);
         let amount_score = Self::amount_score(current.amount, historical.amount);
@@ -74,11 +83,7 @@ impl CategorySuggester {
     }
 
     fn account_score(current: &str, historical: &str) -> u32 {
-        if current == historical {
-            1000
-        } else {
-            0
-        }
+        if current == historical { 1000 } else { 0 }
     }
 
     fn amount_score(current: Decimal, historical: Decimal) -> u32 {
@@ -136,7 +141,10 @@ impl CategorySuggester {
     }
 
     pub fn sorted_categories(&self) -> Vec<String> {
-        self.suggestions.iter().map(|s| s.category.clone()).collect()
+        self.suggestions
+            .iter()
+            .map(|s| s.category.clone())
+            .collect()
     }
 
     pub fn rerank_with_query(&self, query: &str) -> Vec<String> {
@@ -165,7 +173,14 @@ mod tests {
     use super::*;
     use rust_decimal_macros::dec;
 
-    fn make_tx(id: &str, desc: &str, category: &str, account: &str, amount: Decimal, date: &str) -> Transaction {
+    fn make_tx(
+        id: &str,
+        desc: &str,
+        category: &str,
+        account: &str,
+        amount: Decimal,
+        date: &str,
+    ) -> Transaction {
         Transaction {
             id: id.into(),
             account_name: account.into(),
@@ -186,8 +201,22 @@ mod tests {
     fn test_exact_payee_match_scores_highest() {
         let current = make_tx("1", "Netto", "", "Checking", dec!(-100), "2024-01-15");
         let transactions = vec![
-            make_tx("2", "Netto", "Groceries", "Checking", dec!(-80), "2024-01-10"),
-            make_tx("3", "Shell", "Transport", "Checking", dec!(-50), "2024-01-12"),
+            make_tx(
+                "2",
+                "Netto",
+                "Groceries",
+                "Checking",
+                dec!(-80),
+                "2024-01-10",
+            ),
+            make_tx(
+                "3",
+                "Shell",
+                "Transport",
+                "Checking",
+                dec!(-50),
+                "2024-01-12",
+            ),
         ];
 
         let suggester = CategorySuggester::new(&current, &transactions);
@@ -196,10 +225,31 @@ mod tests {
 
     #[test]
     fn test_fuzzy_payee_match() {
-        let current = make_tx("1", "NETTO STORE 123", "", "Checking", dec!(-100), "2024-01-15");
+        let current = make_tx(
+            "1",
+            "NETTO STORE 123",
+            "",
+            "Checking",
+            dec!(-100),
+            "2024-01-15",
+        );
         let transactions = vec![
-            make_tx("2", "Netto", "Groceries", "Checking", dec!(-80), "2024-01-10"),
-            make_tx("3", "Shell Station", "Transport", "Checking", dec!(-50), "2024-01-12"),
+            make_tx(
+                "2",
+                "Netto",
+                "Groceries",
+                "Checking",
+                dec!(-80),
+                "2024-01-10",
+            ),
+            make_tx(
+                "3",
+                "Shell Station",
+                "Transport",
+                "Checking",
+                dec!(-50),
+                "2024-01-12",
+            ),
         ];
 
         let suggester = CategorySuggester::new(&current, &transactions);
@@ -222,8 +272,22 @@ mod tests {
     fn test_amount_similarity() {
         let current = make_tx("1", "Store", "", "Checking", dec!(-50), "2024-01-15");
         let transactions = vec![
-            make_tx("2", "Store", "Small Purchase", "Checking", dec!(-45), "2024-01-10"),
-            make_tx("3", "Store", "Big Purchase", "Checking", dec!(-500), "2024-01-10"),
+            make_tx(
+                "2",
+                "Store",
+                "Small Purchase",
+                "Checking",
+                dec!(-45),
+                "2024-01-10",
+            ),
+            make_tx(
+                "3",
+                "Store",
+                "Big Purchase",
+                "Checking",
+                dec!(-500),
+                "2024-01-10",
+            ),
         ];
 
         let suggester = CategorySuggester::new(&current, &transactions);
@@ -247,9 +311,23 @@ mod tests {
     fn test_rerank_with_query() {
         let current = make_tx("1", "Shop", "", "Checking", dec!(-100), "2024-01-15");
         let transactions = vec![
-            make_tx("2", "Shop", "Groceries", "Checking", dec!(-100), "2024-01-10"),
+            make_tx(
+                "2",
+                "Shop",
+                "Groceries",
+                "Checking",
+                dec!(-100),
+                "2024-01-10",
+            ),
             make_tx("3", "Gas", "Transport", "Checking", dec!(-50), "2024-01-12"),
-            make_tx("4", "Train", "Transport", "Checking", dec!(-30), "2024-01-13"),
+            make_tx(
+                "4",
+                "Train",
+                "Transport",
+                "Checking",
+                dec!(-30),
+                "2024-01-13",
+            ),
         ];
 
         let suggester = CategorySuggester::new(&current, &transactions);

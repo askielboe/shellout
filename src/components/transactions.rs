@@ -1,8 +1,8 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
-    Frame,
 };
 use rust_decimal::Decimal;
 
@@ -14,7 +14,9 @@ use crate::utils::truncate;
 pub enum SelectionMode {
     #[default]
     Normal,
-    Visual { anchor: usize },
+    Visual {
+        anchor: usize,
+    },
 }
 
 #[derive(Clone, Copy, Default)]
@@ -114,9 +116,10 @@ impl TransactionsView {
     pub fn selected_range(&self) -> Option<(usize, usize)> {
         match self.selection_mode {
             SelectionMode::Normal => self.nav.selected().map(|i| (i, i)),
-            SelectionMode::Visual { anchor } => self.nav.selected().map(|cursor| {
-                (anchor.min(cursor), anchor.max(cursor))
-            }),
+            SelectionMode::Visual { anchor } => self
+                .nav
+                .selected()
+                .map(|cursor| (anchor.min(cursor), anchor.max(cursor))),
         }
     }
 
@@ -230,77 +233,98 @@ impl super::Component for TransactionsView {
 
         let selection_range = self.selected_range();
 
-        let rows: Vec<Row> = state.visible_transactions().enumerate().map(|(idx, t)| {
-            let date = t.date.split('T').next().unwrap_or(&t.date);
-            let is_before_cutoff = self.budget_start_date.as_ref()
-                .map(|start| t.date.as_str() < start.as_str())
-                .unwrap_or(false);
+        let rows: Vec<Row> = state
+            .visible_transactions()
+            .enumerate()
+            .map(|(idx, t)| {
+                let date = t.date.split('T').next().unwrap_or(&t.date);
+                let is_before_cutoff = self
+                    .budget_start_date
+                    .as_ref()
+                    .map(|start| t.date.as_str() < start.as_str())
+                    .unwrap_or(false);
 
-            let amount_style = if is_before_cutoff {
-                Style::new().fg(Color::DarkGray)
-            } else if t.amount < Decimal::ZERO {
-                Style::new().fg(Color::Red)
-            } else {
-                Style::new().fg(Color::Green)
-            };
-
-            let base_style = if is_before_cutoff {
-                Style::new().fg(Color::DarkGray)
-            } else {
-                Style::new()
-            };
-
-            let mut cells = Vec::new();
-
-            if cols.status {
-                let status_cell = if t.reconciled {
-                    Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
-                } else if t.cleared {
-                    Cell::from("✓").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Green) })
+                let amount_style = if is_before_cutoff {
+                    Style::new().fg(Color::DarkGray)
+                } else if t.amount < Decimal::ZERO {
+                    Style::new().fg(Color::Red)
                 } else {
-                    Cell::from(" ")
+                    Style::new().fg(Color::Green)
                 };
-                cells.push(status_cell);
-            }
-            if cols.next_month {
-                let next_month_cell = if t.next_month {
-                    Cell::from("→").style(if is_before_cutoff { Style::new().fg(Color::DarkGray) } else { Style::new().fg(Color::Cyan) })
+
+                let base_style = if is_before_cutoff {
+                    Style::new().fg(Color::DarkGray)
                 } else {
-                    Cell::from(" ")
+                    Style::new()
                 };
-                cells.push(next_month_cell);
-            }
-            if cols.date {
-                cells.push(Cell::from(date.to_string()).style(base_style));
-            }
-            if cols.payee {
-                cells.push(Cell::from(t.description.clone()).style(base_style));
-            }
-            if cols.category {
-                cells.push(Cell::from(t.display_category().to_string()).style(base_style));
-            }
-            if cols.amount {
-                cells.push(Cell::from(format!("{:>10.2} {}", t.amount, t.currency)).style(amount_style));
-            }
-            if cols.balance {
-                cells.push(Cell::from(format!("{:>12.2}", t.balance)).style(base_style));
-            }
-            if cols.account {
-                cells.push(Cell::from(truncate(&t.account_name, 20)).style(base_style));
-            }
 
-            let row = Row::new(cells);
+                let mut cells = Vec::new();
 
-            if let Some((start, end)) = selection_range {
-                if self.is_visual_mode() && idx >= start && idx <= end && Some(idx) != self.nav.selected() {
-                    row.style(Style::new().bg(Color::DarkGray))
+                if cols.status {
+                    let status_cell = if t.reconciled {
+                        Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
+                    } else if t.cleared {
+                        Cell::from("✓").style(if is_before_cutoff {
+                            Style::new().fg(Color::DarkGray)
+                        } else {
+                            Style::new().fg(Color::Green)
+                        })
+                    } else {
+                        Cell::from(" ")
+                    };
+                    cells.push(status_cell);
+                }
+                if cols.next_month {
+                    let next_month_cell = if t.next_month {
+                        Cell::from("→").style(if is_before_cutoff {
+                            Style::new().fg(Color::DarkGray)
+                        } else {
+                            Style::new().fg(Color::Cyan)
+                        })
+                    } else {
+                        Cell::from(" ")
+                    };
+                    cells.push(next_month_cell);
+                }
+                if cols.date {
+                    cells.push(Cell::from(date.to_string()).style(base_style));
+                }
+                if cols.payee {
+                    cells.push(Cell::from(t.description.clone()).style(base_style));
+                }
+                if cols.category {
+                    cells.push(Cell::from(t.display_category().to_string()).style(base_style));
+                }
+                if cols.amount {
+                    cells.push(
+                        Cell::from(format!("{:>10.2} {}", t.amount, t.currency))
+                            .style(amount_style),
+                    );
+                }
+                if cols.balance {
+                    cells.push(Cell::from(format!("{:>12.2}", t.balance)).style(base_style));
+                }
+                if cols.account {
+                    cells.push(Cell::from(truncate(&t.account_name, 20)).style(base_style));
+                }
+
+                let row = Row::new(cells);
+
+                if let Some((start, end)) = selection_range {
+                    if self.is_visual_mode()
+                        && idx >= start
+                        && idx <= end
+                        && Some(idx) != self.nav.selected()
+                    {
+                        row.style(Style::new().bg(Color::DarkGray))
+                    } else {
+                        row
+                    }
                 } else {
                     row
                 }
-            } else {
-                row
-            }
-        }).collect();
+            })
+            .collect();
 
         let title = if let Some(ref custom_title) = self.title {
             format!(" {} ", custom_title)
@@ -316,7 +340,11 @@ impl super::Component for TransactionsView {
 
         let table = Table::new(rows, widths)
             .header(header)
-            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .row_highlight_style(
+                Style::new()
+                    .add_modifier(Modifier::REVERSED)
+                    .fg(Color::Cyan),
+            )
             .block(
                 Block::default()
                     .borders(Borders::ALL)

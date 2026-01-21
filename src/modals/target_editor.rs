@@ -1,9 +1,9 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Modifier, Style},
     widgets::Paragraph,
-    Frame,
 };
 use rust_decimal::Decimal;
 
@@ -12,7 +12,7 @@ use crate::state::AppState;
 use crate::test_utils::is_valid_month;
 use crate::utils::{display_width, truncate};
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Field {
@@ -28,10 +28,16 @@ pub struct TargetEditorModal {
 }
 
 impl TargetEditorModal {
-    pub fn new(category: String, existing_amount: Option<Decimal>, existing_date: Option<&str>) -> Self {
+    pub fn new(
+        category: String,
+        existing_amount: Option<Decimal>,
+        existing_date: Option<&str>,
+    ) -> Self {
         Self {
             category,
-            amount_input: existing_amount.map(|a| format!("{:.2}", a)).unwrap_or_default(),
+            amount_input: existing_amount
+                .map(|a| format!("{:.2}", a))
+                .unwrap_or_default(),
             date_input: existing_date.unwrap_or("").to_string(),
             field: Field::Amount,
         }
@@ -139,7 +145,12 @@ impl Modal for TargetEditorModal {
 
             frame.render_widget(
                 Paragraph::new(*label).style(label_style),
-                Rect { x: inner.x + 1, y, width: inner.width - 2, height: 1 },
+                Rect {
+                    x: inner.x + 1,
+                    y,
+                    width: inner.width - 2,
+                    height: 1,
+                },
             );
 
             if y + 1 < inner.y + inner.height {
@@ -152,7 +163,12 @@ impl Modal for TargetEditorModal {
 
                 frame.render_widget(
                     Paragraph::new(value_display).style(value_style),
-                    Rect { x: inner.x + 1, y: y + 1, width: inner.width - 2, height: 1 },
+                    Rect {
+                        x: inner.x + 1,
+                        y: y + 1,
+                        width: inner.width - 2,
+                        height: 1,
+                    },
                 );
 
                 if is_selected {
@@ -282,7 +298,10 @@ mod tests {
         modal.date_input = "2025-12".into();
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
-        assert!(matches!(result, ModalResult::Action(Action::DeleteTarget(_))));
+        assert!(matches!(
+            result,
+            ModalResult::Action(Action::DeleteTarget(_))
+        ));
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
-    Frame,
 };
 use rust_decimal::Decimal;
 
@@ -41,10 +41,19 @@ impl ScheduleView {
         }
     }
 
-    pub fn set_suggestions(&mut self, suggestions: Vec<RecurringSuggestion>, ignored: Vec<RecurringSuggestion>) {
+    pub fn set_suggestions(
+        &mut self,
+        suggestions: Vec<RecurringSuggestion>,
+        ignored: Vec<RecurringSuggestion>,
+    ) {
         self.suggestions = suggestions;
         self.ignored_suggestions = ignored;
-        let total = self.suggestions.len() + if self.ignored_suggestions.is_empty() { 0 } else { 1 + self.ignored_suggestions.len() };
+        let total = self.suggestions.len()
+            + if self.ignored_suggestions.is_empty() {
+                0
+            } else {
+                1 + self.ignored_suggestions.len()
+            };
         self.suggestions_nav.update_len(total);
         if !self.suggestions.is_empty() && self.suggestions_nav.selected().is_none() {
             self.suggestions_nav.select(Some(0));
@@ -52,7 +61,12 @@ impl ScheduleView {
     }
 
     fn total_suggestion_rows(&self) -> usize {
-        self.suggestions.len() + if self.ignored_suggestions.is_empty() { 0 } else { 1 + self.ignored_suggestions.len() }
+        self.suggestions.len()
+            + if self.ignored_suggestions.is_empty() {
+                0
+            } else {
+                1 + self.ignored_suggestions.len()
+            }
     }
 
     fn suggestion_at_index(&self, index: usize) -> Option<(&RecurringSuggestion, bool)> {
@@ -60,7 +74,9 @@ impl ScheduleView {
             self.suggestions.get(index).map(|s| (s, false))
         } else if !self.ignored_suggestions.is_empty() && index > self.suggestions.len() {
             let ignored_index = index - self.suggestions.len() - 1;
-            self.ignored_suggestions.get(ignored_index).map(|s| (s, true))
+            self.ignored_suggestions
+                .get(ignored_index)
+                .map(|s| (s, true))
         } else {
             None
         }
@@ -99,7 +115,8 @@ impl ScheduleView {
                 if let Some(selected) = self.suggestions_nav.selected() {
                     if selected == 0 && !self.schedules.is_empty() {
                         self.section = ScheduleSection::Schedules;
-                        self.nav.select(Some(self.schedules.len().saturating_sub(1)));
+                        self.nav
+                            .select(Some(self.schedules.len().saturating_sub(1)));
                         return;
                     }
                 }
@@ -118,9 +135,9 @@ impl ScheduleView {
 
     pub fn selected_suggestion(&self) -> Option<&RecurringSuggestion> {
         if self.section == ScheduleSection::Suggestions {
-            self.suggestions_nav.selected().and_then(|i| {
-                self.suggestion_at_index(i).map(|(s, _)| s)
-            })
+            self.suggestions_nav
+                .selected()
+                .and_then(|i| self.suggestion_at_index(i).map(|(s, _)| s))
         } else {
             None
         }
@@ -130,7 +147,10 @@ impl ScheduleView {
     pub fn is_selected_suggestion_ignored(&self) -> bool {
         if self.section == ScheduleSection::Suggestions {
             if let Some(i) = self.suggestions_nav.selected() {
-                return self.suggestion_at_index(i).map(|(_, ignored)| ignored).unwrap_or(false);
+                return self
+                    .suggestion_at_index(i)
+                    .map(|(_, ignored)| ignored)
+                    .unwrap_or(false);
             }
         }
         false
@@ -178,7 +198,8 @@ impl ScheduleView {
         if self.suggestions.is_empty() && self.ignored_suggestions.is_empty() {
             self.section = ScheduleSection::Schedules;
             if !self.schedules.is_empty() {
-                self.nav.select(Some(self.schedules.len().saturating_sub(1)));
+                self.nav
+                    .select(Some(self.schedules.len().saturating_sub(1)));
             }
         } else {
             let new_selection = selected.min(total.saturating_sub(1));
@@ -201,7 +222,9 @@ impl ScheduleView {
     }
 
     pub fn add(&mut self, schedule: ScheduledTransaction) {
-        let insert_pos = self.schedules.iter()
+        let insert_pos = self
+            .schedules
+            .iter()
             .position(|s| s.next_date > schedule.next_date)
             .unwrap_or(self.schedules.len());
 
@@ -223,7 +246,9 @@ impl ScheduleView {
             ScheduleSection::Schedules => {
                 self.nav.page_down(page_size);
                 if let Some(selected) = self.nav.selected() {
-                    if selected >= self.schedules.len().saturating_sub(1) && self.total_suggestion_rows() > 0 {
+                    if selected >= self.schedules.len().saturating_sub(1)
+                        && self.total_suggestion_rows() > 0
+                    {
                         self.section = ScheduleSection::Suggestions;
                         self.suggestions_nav.select(Some(0));
                     }
@@ -240,7 +265,8 @@ impl ScheduleView {
                 if let Some(selected) = self.suggestions_nav.selected() {
                     if selected < page_size && !self.schedules.is_empty() {
                         self.section = ScheduleSection::Schedules;
-                        self.nav.select(Some(self.schedules.len().saturating_sub(1)));
+                        self.nav
+                            .select(Some(self.schedules.len().saturating_sub(1)));
                         return;
                     }
                 }
@@ -389,11 +415,8 @@ impl super::Component for ScheduleView {
         };
 
         let layout = if has_suggestions {
-            Layout::vertical([
-                Constraint::Min(5),
-                Constraint::Length(suggestions_height),
-            ])
-            .split(area)
+            Layout::vertical([Constraint::Min(5), Constraint::Length(suggestions_height)])
+                .split(area)
         } else {
             Layout::vertical([Constraint::Min(5)]).split(area)
         };
@@ -420,28 +443,32 @@ impl super::Component for ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let rows: Vec<Row> = self.schedules.iter().map(|s| {
-            let is_overdue = s.next_date < today;
-            let date_style = if is_overdue {
-                Style::new().fg(Color::Red)
-            } else {
-                Style::new()
-            };
+        let rows: Vec<Row> = self
+            .schedules
+            .iter()
+            .map(|s| {
+                let is_overdue = s.next_date < today;
+                let date_style = if is_overdue {
+                    Style::new().fg(Color::Red)
+                } else {
+                    Style::new()
+                };
 
-            let amount_style = if s.amount < Decimal::ZERO {
-                Style::new().fg(Color::Red)
-            } else {
-                Style::new().fg(Color::Green)
-            };
+                let amount_style = if s.amount < Decimal::ZERO {
+                    Style::new().fg(Color::Red)
+                } else {
+                    Style::new().fg(Color::Green)
+                };
 
-            Row::new(vec![
-                Cell::from(s.next_date.clone()).style(date_style),
-                Cell::from(truncate(&s.description, 30)),
-                Cell::from(truncate(&s.category, 20)),
-                Cell::from(format!("{:>10.2} {}", s.amount, s.currency)).style(amount_style),
-                Cell::from(s.recurrence.display()),
-            ])
-        }).collect();
+                Row::new(vec![
+                    Cell::from(s.next_date.clone()).style(date_style),
+                    Cell::from(truncate(&s.description, 30)),
+                    Cell::from(truncate(&s.category, 20)),
+                    Cell::from(format!("{:>10.2} {}", s.amount, s.currency)).style(amount_style),
+                    Cell::from(s.recurrence.display()),
+                ])
+            })
+            .collect();
 
         let widths = [
             Constraint::Length(12),
@@ -456,7 +483,11 @@ impl super::Component for ScheduleView {
 
         let table = Table::new(rows, widths)
             .header(header)
-            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .row_highlight_style(
+                Style::new()
+                    .add_modifier(Modifier::REVERSED)
+                    .fg(Color::Cyan),
+            )
             .block(
                 Block::default()
                     .borders(Borders::ALL)
@@ -543,14 +574,18 @@ impl ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let max_category_width = self.suggestions.iter()
+        let max_category_width = self
+            .suggestions
+            .iter()
             .chain(self.ignored_suggestions.iter())
             .map(|s| s.category.len())
             .max()
             .unwrap_or(8)
             .max(8) as u16;
 
-        let mut rows: Vec<Row> = self.suggestions.iter()
+        let mut rows: Vec<Row> = self
+            .suggestions
+            .iter()
             .map(|s| Self::render_suggestion_row(s, false))
             .collect();
 
@@ -583,7 +618,11 @@ impl ScheduleView {
 
         let table = Table::new(rows, widths)
             .header(header)
-            .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
+            .row_highlight_style(
+                Style::new()
+                    .add_modifier(Modifier::REVERSED)
+                    .fg(Color::Cyan),
+            )
             .block(
                 Block::default()
                     .borders(Borders::ALL)
@@ -605,7 +644,11 @@ impl ScheduleView {
             height: area.height.saturating_sub(2),
         };
 
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.suggestions_nav.scroll_state);
+        frame.render_stateful_widget(
+            scrollbar,
+            scrollbar_area,
+            &mut self.suggestions_nav.scroll_state,
+        );
     }
 }
 
@@ -769,7 +812,10 @@ mod tests {
     fn test_total_suggestion_rows_only_active() {
         let mut view = ScheduleView::new(vec![]);
         view.set_suggestions(
-            vec![create_test_suggestion("1", "A"), create_test_suggestion("2", "B")],
+            vec![
+                create_test_suggestion("1", "A"),
+                create_test_suggestion("2", "B"),
+            ],
             vec![],
         );
         assert_eq!(view.total_suggestion_rows(), 2);
@@ -826,7 +872,10 @@ mod tests {
     fn test_ignore_selected_suggestion_moves_to_ignored() {
         let mut view = ScheduleView::new(vec![]);
         view.set_suggestions(
-            vec![create_test_suggestion("1", "Netflix"), create_test_suggestion("2", "Spotify")],
+            vec![
+                create_test_suggestion("1", "Netflix"),
+                create_test_suggestion("2", "Spotify"),
+            ],
             vec![],
         );
         view.section = ScheduleSection::Suggestions;

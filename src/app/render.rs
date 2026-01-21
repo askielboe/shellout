@@ -1,32 +1,34 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Style, Stylize},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph, Sparkline},
-    Frame,
 };
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
 use crate::components::{CategorySum, Component, Footer};
-use crate::models::Transaction;
 use crate::modals::Modal;
+use crate::models::Transaction;
 use crate::utils::{calculate_category_stats, truncate};
 
 use super::keys::render_account_picker_popup;
-use super::{create_temp_state, dummy_state, ActiveModal, App, Focus, ViewMode};
+use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
 
 impl App {
     pub(crate) fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.account_panel = Some(area);
-        self.account_panel.render(frame, area, &dummy_state(), self.focus == Focus::Accounts);
+        self.account_panel
+            .render(frame, area, &dummy_state(), self.focus == Focus::Accounts);
     }
 
     pub(crate) fn render_transactions(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         let state = create_temp_state(&self.all_transactions, &self.filtered_indices);
         self.transactions_view.budget_start_date = self.budget_start_date.clone();
-        self.transactions_view.render(frame, area, &state, self.focus == Focus::Main);
+        self.transactions_view
+            .render(frame, area, &state, self.focus == Focus::Main);
     }
 
     pub(crate) fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
@@ -43,7 +45,6 @@ impl App {
         }
     }
 
-
     pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         if let Some(ref mut settings) = self.settings_view {
@@ -53,21 +54,34 @@ impl App {
 
     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.category_panel = Some(area);
-        let Some(ref budget) = self.budget_view else { return };
-        let Some(category) = budget.selected_category() else { return };
+        let Some(ref budget) = self.budget_view else {
+            return;
+        };
+        let Some(category) = budget.selected_category() else {
+            return;
+        };
         let category = category.to_string();
         let month = budget.selected_month().to_string();
 
-        let next_schedule = budget.schedules.iter()
+        let next_schedule = budget
+            .schedules
+            .iter()
             .filter(|s| s.category == category)
             .min_by(|a, b| a.next_date.cmp(&b.next_date))
             .cloned();
 
-        let target = budget.targets.iter()
+        let target = budget
+            .targets
+            .iter()
             .find(|t| t.category_name == category)
             .cloned();
 
-        let stats = calculate_category_stats(&self.all_transactions, &category, &self.archived_account_names, self.budget_start_date.as_deref());
+        let stats = calculate_category_stats(
+            &self.all_transactions,
+            &category,
+            &self.archived_account_names,
+            self.budget_start_date.as_deref(),
+        );
 
         let category_sum = budget.selected_category_sum().cloned();
 
@@ -78,7 +92,8 @@ impl App {
             Constraint::Length(4),
             Constraint::Length(6),
             Constraint::Min(5),
-        ]).split(area);
+        ])
+        .split(area);
 
         self.render_category_stats(frame, layout[0], &category, &stats);
         self.render_category_sparkline(frame, layout[1], &stats);
@@ -88,7 +103,13 @@ impl App {
         self.render_category_transactions(frame, layout[5], &month);
     }
 
-    fn render_category_stats(&self, frame: &mut Frame, area: Rect, category: &str, stats: &crate::utils::CategoryStats) {
+    fn render_category_stats(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        category: &str,
+        stats: &crate::utils::CategoryStats,
+    ) {
         let (display_name, title_style) = if category.is_empty() {
             ("Uncategorized", Style::new().bold().fg(Color::Red))
         } else {
@@ -111,10 +132,16 @@ impl App {
         frame.render_widget(Paragraph::new(text).block(block), area);
     }
 
-    fn render_category_sparkline(&self, frame: &mut Frame, area: Rect, stats: &crate::utils::CategoryStats) {
+    fn render_category_sparkline(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        stats: &crate::utils::CategoryStats,
+    ) {
         let inner_width = area.width.saturating_sub(2) as usize;
 
-        let displayed_months: Vec<_> = stats.monthly_data
+        let displayed_months: Vec<_> = stats
+            .monthly_data
             .iter()
             .rev()
             .take(inner_width)
@@ -123,7 +150,9 @@ impl App {
             .rev()
             .collect();
 
-        let range_label = if let (Some(first), Some(last)) = (displayed_months.first(), displayed_months.last()) {
+        let range_label = if let (Some(first), Some(last)) =
+            (displayed_months.first(), displayed_months.last())
+        {
             format!(" {} → {} ", first.0, last.0)
         } else {
             String::new()
@@ -149,7 +178,12 @@ impl App {
         frame.render_widget(sparkline, area);
     }
 
-    fn render_category_schedule(&self, frame: &mut Frame, area: Rect, schedule: Option<&crate::models::ScheduledTransaction>) {
+    fn render_category_schedule(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        schedule: Option<&crate::models::ScheduledTransaction>,
+    ) {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
@@ -164,13 +198,11 @@ impl App {
             } else {
                 Style::new().fg(Color::Green)
             };
-            vec![
-                Line::from(vec![
-                    Span::raw(format!(" {}  ", s.next_date)),
-                    Span::styled(format!("{:>8.2}", s.amount), amount_style),
-                    Span::raw(format!("  {}", truncate(&s.description, desc_width))),
-                ]),
-            ]
+            vec![Line::from(vec![
+                Span::raw(format!(" {}  ", s.next_date)),
+                Span::styled(format!("{:>8.2}", s.amount), amount_style),
+                Span::raw(format!("  {}", truncate(&s.description, desc_width))),
+            ])]
         } else {
             vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
         };
@@ -178,7 +210,12 @@ impl App {
         frame.render_widget(Paragraph::new(text).block(block), area);
     }
 
-    fn render_category_target(&self, frame: &mut Frame, area: Rect, target: Option<&crate::models::CategoryTarget>) {
+    fn render_category_target(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        target: Option<&crate::models::CategoryTarget>,
+    ) {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
@@ -195,7 +232,7 @@ impl App {
             let bar_width = 20;
             let filled = (progress_pct * bar_width) / 100;
             let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));
-            
+
             let progress_style = if progress_pct >= 100 {
                 Style::new().fg(Color::Green)
             } else if progress_pct >= 50 {
@@ -205,7 +242,10 @@ impl App {
             };
 
             vec![
-                Line::from(format!(" {} of {} by {}", t.saved_amount, t.target_amount, t.target_date)),
+                Line::from(format!(
+                    " {} of {} by {}",
+                    t.saved_amount, t.target_amount, t.target_date
+                )),
                 Line::from(vec![
                     Span::raw(" "),
                     Span::styled(bar, progress_style),
@@ -219,7 +259,12 @@ impl App {
         frame.render_widget(Paragraph::new(text).block(block), area);
     }
 
-    fn render_category_needed(&self, frame: &mut Frame, area: Rect, category_sum: Option<&CategorySum>) {
+    fn render_category_needed(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        category_sum: Option<&CategorySum>,
+    ) {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
@@ -229,7 +274,10 @@ impl App {
         let text = if let Some(cs) = category_sum {
             vec![
                 Line::from(format!(" Net:        {:>10.2}", cs.net())),
-                Line::from(format!(" Scheduled:  {:>10.2}", cs.scheduled_due.max(cs.scheduled_savings_needed))),
+                Line::from(format!(
+                    " Scheduled:  {:>10.2}",
+                    cs.scheduled_due.max(cs.scheduled_savings_needed)
+                )),
                 Line::from(format!(" Target:     {:>10.2}", cs.target_needed)),
                 Line::from(format!(" Needed:     {:>10.2}", cs.needed())),
             ]
@@ -243,7 +291,8 @@ impl App {
     fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
         let focused = self.focus == Focus::CategoryPanel;
 
-        let transactions: Vec<Transaction> = self.category_panel_transactions()
+        let transactions: Vec<Transaction> = self
+            .category_panel_transactions()
             .iter()
             .map(|t| (*t).clone())
             .collect();
@@ -252,11 +301,13 @@ impl App {
         let indices: Vec<usize> = (0..count).collect();
 
         self.category_panel_view.update_count(count);
-        self.category_panel_view.set_title(format!("Transactions ({})", month));
+        self.category_panel_view
+            .set_title(format!("Transactions ({})", month));
         self.category_panel_view.budget_start_date = self.budget_start_date.clone();
 
         let state = create_temp_state(&transactions, &indices);
-        self.category_panel_view.render(frame, area, &state, focused);
+        self.category_panel_view
+            .render(frame, area, &state, focused);
     }
 
     pub(crate) fn render_footer(&self, frame: &mut Frame, area: Rect) {
@@ -287,12 +338,8 @@ impl App {
                 ViewMode::Budget => {
                     " /: search | Enter: details | b: budget | B: bulk | t: target | n: category | q: quit"
                 }
-                ViewMode::Schedule => {
-                    " n: new | e: edit | x: delete | m: match | q: quit"
-                }
-                ViewMode::Settings => {
-                    " Enter: edit | x: clear | q: quit"
-                }
+                ViewMode::Schedule => " n: new | e: edit | x: delete | m: match | q: quit",
+                ViewMode::Settings => " Enter: edit | x: clear | q: quit",
             }
         };
         Footer::render(frame, area, help_text);

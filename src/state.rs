@@ -55,22 +55,30 @@ impl AppState {
     }
 
     pub fn visible_transactions(&self) -> impl Iterator<Item = &Transaction> {
-        self.filtered_indices.iter().map(|&i| &self.all_transactions[i])
+        self.filtered_indices
+            .iter()
+            .map(|&i| &self.all_transactions[i])
     }
 
     #[allow(dead_code)]
     pub fn selected_transaction(&self, index: usize) -> Option<&Transaction> {
-        self.filtered_indices.get(index).map(|&i| &self.all_transactions[i])
+        self.filtered_indices
+            .get(index)
+            .map(|&i| &self.all_transactions[i])
     }
 
     #[allow(dead_code)]
     pub fn selected_transaction_mut(&mut self, index: usize) -> Option<&mut Transaction> {
-        self.filtered_indices.get(index).copied().map(|i| &mut self.all_transactions[i])
+        self.filtered_indices
+            .get(index)
+            .copied()
+            .map(|i| &mut self.all_transactions[i])
     }
 
     #[allow(dead_code)]
     pub fn update_filter(&mut self, account: Option<&str>) {
-        self.filtered_indices = self.all_transactions
+        self.filtered_indices = self
+            .all_transactions
             .iter()
             .enumerate()
             .filter(|(_, t)| account.map_or(true, |a| t.account_name == a))

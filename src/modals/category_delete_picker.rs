@@ -30,10 +30,10 @@ pub fn new(category: String) -> CategoryDeletePickerModal {
 
 #[cfg(test)]
 mod tests {
-    use crossterm::event::KeyCode;
     use super::*;
     use crate::modals::{Modal, ModalResult};
     use crate::test_utils::{key, test_state};
+    use crossterm::event::KeyCode;
 
     #[test]
     fn test_new_starts_at_first_option() {

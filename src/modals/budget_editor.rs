@@ -1,9 +1,9 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::Rect,
     style::{Color, Modifier, Style},
     widgets::Paragraph,
-    Frame,
 };
 use rust_decimal::Decimal;
 
@@ -11,7 +11,7 @@ use crate::action::Action;
 use crate::state::AppState;
 use crate::utils::{display_width, truncate};
 
-use super::{render_popup_frame, Modal, ModalResult};
+use super::{Modal, ModalResult, render_popup_frame};
 
 pub enum BudgetOption {
     Clear,
@@ -179,7 +179,12 @@ impl Modal for BudgetEditorModal {
                     format!("{}{:<12} {}", prefix, opt.label(), input_display)
                 }
                 _ => {
-                    format!("{}{:<12} {:>10.2}", prefix, opt.label(), opt.value().unwrap_or(Decimal::ZERO))
+                    format!(
+                        "{}{:<12} {:>10.2}",
+                        prefix,
+                        opt.label(),
+                        opt.value().unwrap_or(Decimal::ZERO)
+                    )
                 }
             };
 
@@ -193,7 +198,12 @@ impl Modal for BudgetEditorModal {
             if y < inner.y + inner.height {
                 frame.render_widget(
                     Paragraph::new(line).style(style),
-                    Rect { x: inner.x, y, width: inner.width, height: 1 },
+                    Rect {
+                        x: inner.x,
+                        y,
+                        width: inner.width,
+                        height: 1,
+                    },
                 );
 
                 if is_selected && matches!(opt, BudgetOption::Manual) {
@@ -217,7 +227,15 @@ mod tests {
 
     #[test]
     fn test_new_with_averages() {
-        let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.category, "Food");
         assert_eq!(modal.options.len(), 5);
         assert_eq!(modal.selected, 0);
@@ -226,13 +244,29 @@ mod tests {
 
     #[test]
     fn test_new_with_last_month() {
-        let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            Some(dec!(200)),
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.options.len(), 6);
     }
 
     #[test]
     fn test_new_with_needed() {
-        let modal = BudgetEditorModal::new("Food".into(), Some(dec!(50)), Decimal::ZERO, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            Some(dec!(50)),
+            Decimal::ZERO,
+            Some(dec!(200)),
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.options.len(), 7);
         assert!(matches!(modal.options[0], BudgetOption::Clear));
         assert!(matches!(modal.options[1], BudgetOption::Needed(_)));
@@ -240,13 +274,29 @@ mod tests {
 
     #[test]
     fn test_new_with_zero_needed_excluded() {
-        let modal = BudgetEditorModal::new("Food".into(), Some(dec!(0)), Decimal::ZERO, Some(dec!(200)), dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            Some(dec!(0)),
+            Decimal::ZERO,
+            Some(dec!(200)),
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.options.len(), 6);
     }
 
     #[test]
     fn test_new_with_net() {
-        let modal = BudgetEditorModal::new("Food".into(), None, dec!(-100), None, dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            dec!(-100),
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.options.len(), 6);
         assert!(matches!(modal.options[0], BudgetOption::Clear));
         assert!(matches!(modal.options[1], BudgetOption::Net(_)));
@@ -257,14 +307,35 @@ mod tests {
 
     #[test]
     fn test_new_with_zero_net_excluded() {
-        let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.options.len(), 5);
-        assert!(!modal.options.iter().any(|o| matches!(o, BudgetOption::Net(_))));
+        assert!(
+            !modal
+                .options
+                .iter()
+                .any(|o| matches!(o, BudgetOption::Net(_)))
+        );
     }
 
     #[test]
     fn test_enter_applies_clear_option() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert!(matches!(modal.options[0], BudgetOption::Clear));
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -278,7 +349,15 @@ mod tests {
 
     #[test]
     fn test_enter_applies_net_option() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, dec!(-75), None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            dec!(-75),
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.selected = 1;
         assert!(matches!(modal.options[1], BudgetOption::Net(_)));
 
@@ -294,14 +373,30 @@ mod tests {
 
     #[test]
     fn test_escape_closes() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         let result = modal.handle_key(key(KeyCode::Esc), &test_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_navigation_down() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Down), &test_state());
@@ -313,7 +408,15 @@ mod tests {
 
     #[test]
     fn test_navigation_up() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.selected = 2;
 
         modal.handle_key(key(KeyCode::Up), &test_state());
@@ -325,7 +428,15 @@ mod tests {
 
     #[test]
     fn test_navigation_boundaries() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
 
         modal.handle_key(key(KeyCode::Up), &test_state());
         assert_eq!(modal.selected, 0);
@@ -337,7 +448,15 @@ mod tests {
 
     #[test]
     fn test_enter_applies_selected_average() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.selected = 2;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -352,7 +471,15 @@ mod tests {
 
     #[test]
     fn test_typing_switches_to_manual() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
@@ -362,7 +489,15 @@ mod tests {
 
     #[test]
     fn test_manual_input_accumulates() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.handle_key(key(KeyCode::Char('1')), &test_state());
         modal.handle_key(key(KeyCode::Char('2')), &test_state());
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
@@ -375,7 +510,15 @@ mod tests {
 
     #[test]
     fn test_backspace_on_manual() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.selected = modal.options.len() - 1;
         modal.manual_input = "123".into();
 
@@ -385,7 +528,15 @@ mod tests {
 
     #[test]
     fn test_enter_with_manual_input() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.selected = modal.options.len() - 1;
         modal.manual_input = "200.50".into();
 
@@ -400,7 +551,15 @@ mod tests {
 
     #[test]
     fn test_enter_with_empty_manual_continues() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         modal.selected = modal.options.len() - 1;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -409,13 +568,29 @@ mod tests {
 
     #[test]
     fn test_selected_value_returns_clear() {
-        let modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert_eq!(modal.selected_value(), Some(Decimal::ZERO));
     }
 
     #[test]
     fn test_is_manual_selected() {
-        let mut modal = BudgetEditorModal::new("Food".into(), None, Decimal::ZERO, None, dec!(150), dec!(120), dec!(100));
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
         assert!(!modal.is_manual_selected());
 
         modal.selected = modal.options.len() - 1;

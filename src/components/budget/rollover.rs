@@ -4,7 +4,7 @@ use rust_decimal::Decimal;
 
 use crate::models::Transaction;
 
-use super::calculations::{calculate_monthly_totals, extract_month, CategoryTotals};
+use super::calculations::{CategoryTotals, calculate_monthly_totals, extract_month};
 
 #[derive(Clone, Default)]
 pub struct RolloverResult {
@@ -90,7 +90,8 @@ pub fn calculate_rollovers(
             break;
         }
 
-        let month_totals = calculate_monthly_totals(transactions, month, archived, budget_start_date);
+        let month_totals =
+            calculate_monthly_totals(transactions, month, archived, budget_start_date);
         process_month_rollovers(
             &all_categories,
             &mut rollovers,
@@ -131,7 +132,10 @@ pub fn build_rollover_cache(
 
     let mut monthly_totals: HashMap<String, HashMap<String, CategoryTotals>> = HashMap::new();
     for month in &all_months {
-        monthly_totals.insert(month.clone(), calculate_monthly_totals(transactions, month, archived, budget_start_date));
+        monthly_totals.insert(
+            month.clone(),
+            calculate_monthly_totals(transactions, month, archived, budget_start_date),
+        );
     }
 
     let mut cache: HashMap<String, RolloverResult> = HashMap::new();
