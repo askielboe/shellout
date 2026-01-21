@@ -44,6 +44,7 @@ pub enum NeededUrgency {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BalanceUrgency {
     Funded,
+    Overfunded,
     Warning,
     Critical,
 }
@@ -54,6 +55,7 @@ impl BalanceUrgency {
             BalanceUrgency::Critical => Style::new().fg(Color::Red),
             BalanceUrgency::Warning => Style::new().fg(Color::Yellow),
             BalanceUrgency::Funded => Style::new().fg(Color::Green),
+            BalanceUrgency::Overfunded => Style::new().fg(Color::Blue),
         }
     }
 }
@@ -123,6 +125,8 @@ impl CategorySum {
         let needed = self.needed();
         if balance < Decimal::ZERO || balance < self.scheduled_due {
             BalanceUrgency::Critical
+        } else if balance > needed || self.budget.map_or(false, |b| b > needed) {
+            BalanceUrgency::Overfunded
         } else if balance >= needed || self.budget.map_or(false, |b| b >= needed) {
             BalanceUrgency::Funded
         } else {
