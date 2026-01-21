@@ -32,9 +32,9 @@ use crate::db::{
 use crate::history::{NavigationHistory, NavigationSnapshot};
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
-    CategorySearchModal, ConfirmModal, HelpModal, Modal, ReconciliationModal, ScheduleEditorModal,
-    SimilarTransactionsModal, TargetEditorModal, TextEditorModal, TransactionMatcherModal,
-    TransactionSearchModal,
+    CategorySearchModal, ConfirmModal, Modal, ReconciliationModal, ScheduleEditorModal,
+    ScrollableTextModal, SimilarTransactionsModal, TargetEditorModal, TextEditorModal,
+    TransactionMatcherModal, TransactionSearchModal,
 };
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::picker::AccountPicker;
@@ -75,7 +75,7 @@ pub(crate) enum ActiveModal {
     TransactionSearch(TransactionSearchModal),
     CategorySearch(CategorySearchModal),
     SimilarTransactions(SimilarTransactionsModal),
-    Help(HelpModal),
+    ScrollableText(ScrollableTextModal),
     Confirm(ConfirmModal),
 }
 
@@ -685,7 +685,7 @@ impl App {
                 ActiveModal::TransactionSearch(m) => m.handle_mouse_scroll(delta),
                 ActiveModal::CategorySearch(m) => m.handle_mouse_scroll(delta),
                 ActiveModal::SimilarTransactions(m) => m.handle_mouse_scroll(delta),
-                ActiveModal::Help(m) => m.handle_mouse_scroll(delta),
+                ActiveModal::ScrollableText(m) => m.handle_mouse_scroll(delta),
                 ActiveModal::TransactionMatcher(m) => m.handle_mouse_scroll(delta),
                 _ => {}
             }

@@ -28,7 +28,7 @@ impl App {
             ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::SimilarTransactions(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::Help(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::ScrollableText(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key, &dummy_state()),
@@ -256,6 +256,7 @@ impl App {
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Char('I') => Action::ToggleIgnored,
             KeyCode::Char('O') => Action::ToggleRollover,
+            KeyCode::F(1) => Action::OpenBudgetHelp,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Char('/') => Action::OpenCategorySearch,
             KeyCode::Char('r') => {

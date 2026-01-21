@@ -323,7 +323,7 @@ impl App {
                 ActiveModal::TransactionSearch(m) => m.help_text(),
                 ActiveModal::CategorySearch(m) => m.help_text(),
                 ActiveModal::SimilarTransactions(m) => m.help_text(),
-                ActiveModal::Help(m) => m.help_text(),
+                ActiveModal::ScrollableText(m) => m.help_text(),
                 ActiveModal::Confirm(m) => m.help_text(),
                 ActiveModal::BulkBudgetPicker(m) => m.help_text(),
                 ActiveModal::CategoryDeletePicker(m) => m.help_text(),
@@ -336,7 +336,7 @@ impl App {
                     " /: search | s: similar | S: schedule | Space: clear | m: next | c: category | q: quit"
                 }
                 ViewMode::Budget => {
-                    " /: search | Enter: details | b: budget | B: bulk | t: target | n: category | q: quit"
+                    " F1: help | /: search | Enter: details | b: budget | B: bulk | t: target | q: quit"
                 }
                 ViewMode::Schedule => " n: new | e: edit | x: delete | m: match | q: quit",
                 ViewMode::Settings => " Enter: edit | x: clear | q: quit",
@@ -357,7 +357,7 @@ impl App {
             ActiveModal::TransactionSearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::SimilarTransactions(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::Help(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::ScrollableText(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::CategoryDeletePicker(modal) => modal.render(frame, area, &dummy_state()),

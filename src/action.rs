@@ -96,6 +96,7 @@ pub enum Action {
     OpenCategorySearch,
     JumpToCategory(usize),
     OpenHelp,
+    OpenBudgetHelp,
 
     OpenCategoryPickerForTransaction(usize),
     ToggleClearedForTransaction(usize),

@@ -14,7 +14,7 @@ use crate::db::{
     load_categories, load_payees, set_transaction_cleared, set_transaction_next_month,
     update_user_category,
 };
-use crate::modals::HelpModal;
+use crate::modals::{budget_help, keybindings_help};
 
 use super::{ActiveModal, App};
 
@@ -108,7 +108,11 @@ impl App {
             }
 
             Action::OpenHelp => {
-                self.active_modal = ActiveModal::Help(HelpModal::new());
+                self.active_modal = ActiveModal::ScrollableText(keybindings_help());
+            }
+
+            Action::OpenBudgetHelp => {
+                self.active_modal = ActiveModal::ScrollableText(budget_help());
             }
 
             Action::SaveBudgetStartDate(date) => {
