@@ -151,7 +151,7 @@ pub fn is_valid_month(s: &str) -> bool {
     let year: Option<i32> = s[0..4].parse().ok();
     let month: Option<u32> = s[5..7].parse().ok();
     match (year, month) {
-        (Some(y), Some(m)) => y >= 1900 && y <= 9999 && m >= 1 && m <= 12,
+        (Some(y), Some(m)) => (1900..=9999).contains(&y) && (1..=12).contains(&m),
         _ => false,
     }
 }

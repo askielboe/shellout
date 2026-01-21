@@ -48,28 +48,28 @@ impl App {
             ModalResult::Action(Action::ApplyCategory(ref name))
                 if matches!(self.active_modal, ActiveModal::TextEditor(_)) =>
             {
-                if let ActiveModal::TextEditor(ref editor) = self.active_modal {
-                    if let Some(ref mut budget) = self.budget_view {
-                        match &editor.kind {
-                            TextEditorKind::Header => budget.add_header(
-                                name.clone(),
-                                &self.all_transactions,
-                                &self.archived_account_names,
-                            ),
-                            TextEditorKind::Category => budget.add_category(
-                                name.clone(),
-                                &self.all_transactions,
-                                &self.archived_account_names,
-                            ),
-                            TextEditorKind::RenameHeader(_)
-                            | TextEditorKind::RenameCategory(_)
-                            | TextEditorKind::RenamePayee(_)
-                            | TextEditorKind::RenameSchedulePayee(_) => {}
-                        }
-                        self.category_order = budget.category_order.clone();
-                        if let Err(e) = self.save_category_order() {
-                            eprintln!("Failed to save category order: {}", e);
-                        }
+                if let ActiveModal::TextEditor(ref editor) = self.active_modal
+                    && let Some(ref mut budget) = self.budget_view
+                {
+                    match &editor.kind {
+                        TextEditorKind::Header => budget.add_header(
+                            name.clone(),
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        ),
+                        TextEditorKind::Category => budget.add_category(
+                            name.clone(),
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        ),
+                        TextEditorKind::RenameHeader(_)
+                        | TextEditorKind::RenameCategory(_)
+                        | TextEditorKind::RenamePayee(_)
+                        | TextEditorKind::RenameSchedulePayee(_) => {}
+                    }
+                    self.category_order = budget.category_order.clone();
+                    if let Err(e) = self.save_category_order() {
+                        eprintln!("Failed to save category order: {}", e);
                     }
                 }
                 self.active_modal = ActiveModal::None;
@@ -372,22 +372,20 @@ impl App {
                 }
             }
             KeyCode::Char('I') => {
-                if let Some(ref schedule) = self.schedule_view {
-                    if schedule.section == ScheduleSection::Suggestions {
-                        if let Some(suggestion) = schedule.selected_suggestion() {
-                            return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
-                        }
-                    }
+                if let Some(ref schedule) = self.schedule_view
+                    && schedule.section == ScheduleSection::Suggestions
+                    && let Some(suggestion) = schedule.selected_suggestion()
+                {
+                    return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
                 }
                 Action::Noop
             }
             KeyCode::Char('r') => {
-                if let Some(ref schedule) = self.schedule_view {
-                    if schedule.section == ScheduleSection::Schedules {
-                        if let Some(selected) = schedule.selected() {
-                            return Action::OpenRenameSchedulePayee(selected.description.clone());
-                        }
-                    }
+                if let Some(ref schedule) = self.schedule_view
+                    && schedule.section == ScheduleSection::Schedules
+                    && let Some(selected) = schedule.selected()
+                {
+                    return Action::OpenRenameSchedulePayee(selected.description.clone());
                 }
                 Action::Noop
             }

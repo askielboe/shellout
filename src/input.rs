@@ -95,10 +95,10 @@ impl TextInput {
 
     #[allow(dead_code)]
     pub fn handle_key_filtered(&mut self, key: KeyCode, filter: fn(char) -> bool) -> bool {
-        if let KeyCode::Char(c) = key {
-            if !filter(c) {
-                return false;
-            }
+        if let KeyCode::Char(c) = key
+            && !filter(c)
+        {
+            return false;
         }
         self.handle_key(key)
     }

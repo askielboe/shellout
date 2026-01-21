@@ -19,8 +19,7 @@ fn decimal_to_db(value: Decimal) -> f64 {
 }
 
 fn make_placeholders(count: usize) -> String {
-    std::iter::repeat("?")
-        .take(count)
+    std::iter::repeat_n("?", count)
         .collect::<Vec<_>>()
         .join(", ")
 }

@@ -81,7 +81,7 @@ impl AppState {
             .all_transactions
             .iter()
             .enumerate()
-            .filter(|(_, t)| account.map_or(true, |a| t.account_name == a))
+            .filter(|(_, t)| account.is_none_or(|a| t.account_name == a))
             .map(|(i, _)| i)
             .collect();
     }

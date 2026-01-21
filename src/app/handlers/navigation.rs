@@ -32,23 +32,23 @@ impl App {
                 self.focus = Focus::Main;
             }
             Action::NavigateLeft => {
-                if let ViewMode::Budget = self.view_mode {
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.previous_month(&self.all_transactions, &self.archived_account_names);
-                        budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
-                        self.reload_budgets();
-                        self.reset_category_panel();
-                    }
+                if let ViewMode::Budget = self.view_mode
+                    && let Some(ref mut budget) = self.budget_view
+                {
+                    budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                    self.reload_budgets();
+                    self.reset_category_panel();
                 }
             }
             Action::NavigateRight => {
-                if let ViewMode::Budget = self.view_mode {
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.next_month(&self.all_transactions, &self.archived_account_names);
-                        budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
-                        self.reload_budgets();
-                        self.reset_category_panel();
-                    }
+                if let ViewMode::Budget = self.view_mode
+                    && let Some(ref mut budget) = self.budget_view
+                {
+                    budget.next_month(&self.all_transactions, &self.archived_account_names);
+                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                    self.reload_budgets();
+                    self.reset_category_panel();
                 }
             }
             Action::FocusLeft => {

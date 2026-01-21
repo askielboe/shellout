@@ -23,7 +23,7 @@ impl App {
                 if let Some(transaction) = self.selected_transaction() {
                     let modal = SimilarTransactionsModal::new(transaction, &self.all_transactions);
                     if !modal.is_empty() {
-                        self.active_modal = ActiveModal::SimilarTransactions(modal);
+                        self.active_modal = ActiveModal::SimilarTransactions(Box::new(modal));
                     }
                 }
             }
@@ -40,7 +40,7 @@ impl App {
                     if let Some(idx) = self
                         .filtered_indices
                         .iter()
-                        .position(|&i| self.all_transactions.get(i).map_or(false, |t| t.id == id))
+                        .position(|&i| self.all_transactions.get(i).is_some_and(|t| t.id == id))
                     {
                         self.transactions_view.select(idx);
                     }

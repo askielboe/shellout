@@ -269,7 +269,7 @@ impl TableNavigator {
         self.scroll_state = ScrollbarState::new(len);
         if len == 0 {
             self.table_state.select(None);
-        } else if self.table_state.selected().map_or(true, |i| i >= len) {
+        } else if self.table_state.selected().is_none_or(|i| i >= len) {
             self.select(Some(0));
         }
     }

@@ -485,12 +485,10 @@ impl ScheduleEditorModal {
             let text = Paragraph::new(*value).block(field_block);
             frame.render_widget(text, field_layout[i]);
 
-            if is_focused {
-                if let Some(input) = self.current_input() {
-                    let cursor_x = field_layout[i].x + 1 + input.cursor_display_offset() as u16;
-                    let cursor_y = field_layout[i].y + 1;
-                    frame.set_cursor_position((cursor_x, cursor_y));
-                }
+            if is_focused && let Some(input) = self.current_input() {
+                let cursor_x = field_layout[i].x + 1 + input.cursor_display_offset() as u16;
+                let cursor_y = field_layout[i].y + 1;
+                frame.set_cursor_position((cursor_x, cursor_y));
             }
         }
     }

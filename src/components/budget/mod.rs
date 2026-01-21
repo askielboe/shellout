@@ -34,6 +34,7 @@ pub use calculations::calculate_category_sums;
 #[cfg(test)]
 pub use rollover::calculate_rollovers;
 
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NeededUrgency {
     None,
@@ -110,6 +111,7 @@ impl CategorySum {
         (required - self.net()).max(Decimal::ZERO)
     }
 
+    #[cfg(test)]
     pub fn needed_urgency(&self) -> NeededUrgency {
         if self.needed() <= Decimal::ZERO {
             NeededUrgency::None
@@ -125,9 +127,9 @@ impl CategorySum {
         let needed = self.needed();
         if balance < Decimal::ZERO || balance < self.scheduled_due {
             BalanceUrgency::Critical
-        } else if balance > needed || self.budget.map_or(false, |b| b > needed) {
+        } else if balance > needed || self.budget.is_some_and(|b| b > needed) {
             BalanceUrgency::Overfunded
-        } else if balance >= needed || self.budget.map_or(false, |b| b >= needed) {
+        } else if balance >= needed || self.budget.is_some_and(|b| b >= needed) {
             BalanceUrgency::Funded
         } else {
             BalanceUrgency::Warning
@@ -251,7 +253,7 @@ impl BudgetView {
             .filter(|t| {
                 budget_start_date
                     .as_ref()
-                    .map_or(true, |start| t.date.as_str() >= start.as_str())
+                    .is_none_or(|start| t.date.as_str() >= start.as_str())
             })
             .map(|t| extract_month(&t.date))
             .collect();
@@ -635,12 +637,8 @@ impl BudgetView {
         transactions: &[Transaction],
         archived: &[String],
     ) -> Option<String> {
-        let Some(selected) = self.table_state.selected() else {
-            return None;
-        };
-        let Some(item) = self.items.get(selected) else {
-            return None;
-        };
+        let selected = self.table_state.selected()?;
+        let item = self.items.get(selected)?;
 
         if let BudgetItem::Header(name, _) = item {
             let name = name.clone();
@@ -685,7 +683,7 @@ impl BudgetView {
                 target.id = format!("target-{}", new_name);
             }
         }
-        for (_, month_budgets) in &mut self.all_budgets {
+        for month_budgets in self.all_budgets.values_mut() {
             if let Some(amount) = month_budgets.remove(old_name) {
                 month_budgets.insert(new_name.to_string(), amount);
             }
@@ -706,10 +704,10 @@ impl BudgetView {
             }
         }
         for item in &mut self.items {
-            if let BudgetItem::Header(name, _) = item {
-                if *name == old_name {
-                    *name = new_name.to_string();
-                }
+            if let BudgetItem::Header(name, _) = item
+                && *name == old_name
+            {
+                *name = new_name.to_string();
             }
         }
     }
@@ -774,11 +772,11 @@ impl BudgetView {
             .or_default()
             .insert(category.to_string(), amount);
         for item in &mut self.items {
-            if let BudgetItem::Category(cs) = item {
-                if cs.category == category {
-                    cs.budget = Some(amount);
-                    break;
-                }
+            if let BudgetItem::Category(cs) = item
+                && cs.category == category
+            {
+                cs.budget = Some(amount);
+                break;
             }
         }
     }
@@ -789,11 +787,11 @@ impl BudgetView {
             budgets.remove(category);
         }
         for item in &mut self.items {
-            if let BudgetItem::Category(cs) = item {
-                if cs.category == category {
-                    cs.budget = None;
-                    break;
-                }
+            if let BudgetItem::Category(cs) = item
+                && cs.category == category
+            {
+                cs.budget = None;
+                break;
             }
         }
     }

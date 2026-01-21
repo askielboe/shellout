@@ -228,7 +228,7 @@ impl App {
             } else {
                 Decimal::ZERO
             };
-            let progress_pct = progress.to_i32().unwrap_or(0).min(100).max(0) as usize;
+            let progress_pct = progress.to_i32().unwrap_or(0).clamp(0, 100) as usize;
             let bar_width = 20;
             let filled = (progress_pct * bar_width) / 100;
             let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));

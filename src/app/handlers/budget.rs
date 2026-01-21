@@ -26,34 +26,33 @@ impl App {
                     ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
             }
             Action::ConfirmDeleteHeader => {
-                if let Some(ref budget) = self.budget_view {
-                    if let Some(header) = budget.selected_header() {
-                        self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
-                            "Delete Header".into(),
-                            format!("Delete header \"{}\"?", header),
-                            Action::DeleteHeader,
-                        ));
-                    }
+                if let Some(ref budget) = self.budget_view
+                    && let Some(header) = budget.selected_header()
+                {
+                    self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                        "Delete Header".into(),
+                        format!("Delete header \"{}\"?", header),
+                        Action::DeleteHeader,
+                    ));
                 }
             }
             Action::DeleteHeader => {
-                if let Some(ref mut budget) = self.budget_view {
-                    if let Some(deleted_header) =
+                if let Some(ref mut budget) = self.budget_view
+                    && let Some(deleted_header) =
                         budget.delete_header(&self.all_transactions, &self.archived_account_names)
-                    {
-                        self.category_order = budget.category_order.clone();
-                        self.save_category_order()?;
-                        self.save_folded_header(&deleted_header, false)?;
-                    }
+                {
+                    self.category_order = budget.category_order.clone();
+                    self.save_category_order()?;
+                    self.save_folded_header(&deleted_header, false)?;
                 }
             }
             Action::ConfirmDeleteCategory => {
-                if let Some(ref budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category() {
-                        self.active_modal = ActiveModal::CategoryDeletePicker(
-                            category_delete_picker::new(category.to_string()),
-                        );
-                    }
+                if let Some(ref budget) = self.budget_view
+                    && let Some(category) = budget.selected_category()
+                {
+                    self.active_modal = ActiveModal::CategoryDeletePicker(
+                        category_delete_picker::new(category.to_string()),
+                    );
                 }
             }
             Action::OpenCategoryPickerForReassign(old_category) => {
@@ -86,38 +85,38 @@ impl App {
                 self.finalize_category_deletion(&category)?;
             }
             Action::OpenBudgetEditor => {
-                if let Some(ref budget) = self.budget_view {
-                    if let Some(cs) = budget.selected_category_sum() {
-                        let category = cs.category.clone();
-                        let stats = calculate_category_stats(
-                            &self.all_transactions,
-                            &category,
-                            &self.archived_account_names,
-                            self.budget_start_date.as_deref(),
-                        );
-                        let selected_month = budget.selected_month().to_string();
-                        let last_month_budget = budget
-                            .all_budgets
-                            .get(&selected_month)
-                            .and_then(|m| m.get(&category))
-                            .copied();
-                        let needed = cs.needed();
-                        let needed_opt = if needed > rust_decimal::Decimal::ZERO {
-                            Some(needed)
-                        } else {
-                            None
-                        };
-                        let net = cs.net();
-                        self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
-                            category,
-                            needed_opt,
-                            net,
-                            last_month_budget,
-                            stats.avg_3_months,
-                            stats.avg_6_months,
-                            stats.avg_12_months,
-                        ));
-                    }
+                if let Some(ref budget) = self.budget_view
+                    && let Some(cs) = budget.selected_category_sum()
+                {
+                    let category = cs.category.clone();
+                    let stats = calculate_category_stats(
+                        &self.all_transactions,
+                        &category,
+                        &self.archived_account_names,
+                        self.budget_start_date.as_deref(),
+                    );
+                    let selected_month = budget.selected_month().to_string();
+                    let last_month_budget = budget
+                        .all_budgets
+                        .get(&selected_month)
+                        .and_then(|m| m.get(&category))
+                        .copied();
+                    let needed = cs.needed();
+                    let needed_opt = if needed > rust_decimal::Decimal::ZERO {
+                        Some(needed)
+                    } else {
+                        None
+                    };
+                    let net = cs.net();
+                    self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
+                        category,
+                        needed_opt,
+                        net,
+                        last_month_budget,
+                        stats.avg_3_months,
+                        stats.avg_6_months,
+                        stats.avg_12_months,
+                    ));
                 }
             }
             Action::SetBudget(category, amount) => {
@@ -155,15 +154,15 @@ impl App {
                 }
             }
             Action::OpenTargetEditor => {
-                if let Some(ref budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category() {
-                        let existing = budget.targets.iter().find(|t| t.category_name == category);
-                        self.active_modal = ActiveModal::TargetEditor(TargetEditorModal::new(
-                            category.to_string(),
-                            existing.map(|t| t.target_amount),
-                            existing.map(|t| t.target_date.as_str()),
-                        ));
-                    }
+                if let Some(ref budget) = self.budget_view
+                    && let Some(category) = budget.selected_category()
+                {
+                    let existing = budget.targets.iter().find(|t| t.category_name == category);
+                    self.active_modal = ActiveModal::TargetEditor(TargetEditorModal::new(
+                        category.to_string(),
+                        existing.map(|t| t.target_amount),
+                        existing.map(|t| t.target_date.as_str()),
+                    ));
                 }
             }
             Action::SetTarget(category, amount, date) => {
@@ -184,48 +183,47 @@ impl App {
                 self.reload_targets();
             }
             Action::ToggleHidden => {
-                if let Some(ref mut budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                        let is_now_hidden = budget.toggle_hidden(
-                            &category,
-                            &self.all_transactions,
-                            &self.archived_account_names,
-                        );
-                        self.hidden_categories = budget.hidden_categories.clone();
-                        self.save_hidden_category(&category, is_now_hidden)?;
-                    }
+                if let Some(ref mut budget) = self.budget_view
+                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
+                {
+                    let is_now_hidden = budget.toggle_hidden(
+                        &category,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
+                    self.hidden_categories = budget.hidden_categories.clone();
+                    self.save_hidden_category(&category, is_now_hidden)?;
                 }
             }
             Action::ToggleIgnored => {
-                if let Some(ref mut budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                        let was_hidden = self.hidden_categories.contains(&category);
-                        let is_now_ignored = budget.toggle_ignored(
-                            &category,
-                            &self.all_transactions,
-                            &self.archived_account_names,
-                        );
-                        self.ignored_categories = budget.ignored_categories.clone();
-                        self.hidden_categories = budget.hidden_categories.clone();
-                        self.save_ignored_category(&category, is_now_ignored)?;
-                        if was_hidden && is_now_ignored {
-                            self.save_hidden_category(&category, false)?;
-                        }
+                if let Some(ref mut budget) = self.budget_view
+                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
+                {
+                    let was_hidden = self.hidden_categories.contains(&category);
+                    let is_now_ignored = budget.toggle_ignored(
+                        &category,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
+                    self.ignored_categories = budget.ignored_categories.clone();
+                    self.hidden_categories = budget.hidden_categories.clone();
+                    self.save_ignored_category(&category, is_now_ignored)?;
+                    if was_hidden && is_now_ignored {
+                        self.save_hidden_category(&category, false)?;
                     }
                 }
             }
             Action::ToggleRollover => {
-                if let Some(ref mut budget) = self.budget_view {
-                    if let Some(category) = budget.selected_category().map(|s| s.to_string()) {
-                        let is_now_disabled = budget.toggle_rollover(
-                            &category,
-                            &self.all_transactions,
-                            &self.archived_account_names,
-                        );
-                        self.rollover_disabled_categories =
-                            budget.rollover_disabled_categories.clone();
-                        self.save_rollover_disabled(&category, is_now_disabled)?;
-                    }
+                if let Some(ref mut budget) = self.budget_view
+                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
+                {
+                    let is_now_disabled = budget.toggle_rollover(
+                        &category,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
+                    self.rollover_disabled_categories = budget.rollover_disabled_categories.clone();
+                    self.save_rollover_disabled(&category, is_now_disabled)?;
                 }
             }
             Action::ToggleCategoryPanel => {
@@ -240,28 +238,26 @@ impl App {
                 }
             }
             Action::GoToCurrentMonth => {
-                if let ViewMode::Budget = self.view_mode {
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.go_to_current_month(
-                            &self.all_transactions,
-                            &self.archived_account_names,
-                        );
-                        budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
-                        self.reload_budgets();
-                        self.reset_category_panel();
-                    }
+                if let ViewMode::Budget = self.view_mode
+                    && let Some(ref mut budget) = self.budget_view
+                {
+                    budget
+                        .go_to_current_month(&self.all_transactions, &self.archived_account_names);
+                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                    self.reload_budgets();
+                    self.reset_category_panel();
                 }
             }
             Action::ToggleFold => {
-                if let Some(ref mut budget) = self.budget_view {
-                    if let Some(header) = budget.selected_header().map(|s| s.to_string()) {
-                        let is_now_folded = budget.toggle_fold(
-                            &header,
-                            &self.all_transactions,
-                            &self.archived_account_names,
-                        );
-                        self.save_folded_header(&header, is_now_folded)?;
-                    }
+                if let Some(ref mut budget) = self.budget_view
+                    && let Some(header) = budget.selected_header().map(|s| s.to_string())
+                {
+                    let is_now_folded = budget.toggle_fold(
+                        &header,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
+                    self.save_folded_header(&header, is_now_folded)?;
                 }
             }
             _ => {}

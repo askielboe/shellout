@@ -248,10 +248,10 @@ impl App {
             let conn = Connection::open(&self.db_path)?;
             set_transaction_cleared(&conn, &id, new_cleared)?;
         }
-        if let Some(transaction) = self.selected_transaction_mut() {
-            if !transaction.reconciled {
-                transaction.cleared = !transaction.cleared;
-            }
+        if let Some(transaction) = self.selected_transaction_mut()
+            && !transaction.reconciled
+        {
+            transaction.cleared = !transaction.cleared;
         }
         Ok(())
     }
@@ -270,10 +270,10 @@ impl App {
             let conn = Connection::open(&self.db_path)?;
             set_transaction_cleared(&conn, &id, new_cleared)?;
         }
-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
-            if !transaction.reconciled {
-                transaction.cleared = !transaction.cleared;
-            }
+        if let Some(transaction) = self.category_panel_selected_transaction_mut()
+            && !transaction.reconciled
+        {
+            transaction.cleared = !transaction.cleared;
         }
         if let Some(ref mut budget) = self.budget_view {
             budget.refresh(&self.all_transactions, &self.archived_account_names);
@@ -296,10 +296,10 @@ impl App {
             let conn = Connection::open(&self.db_path)?;
             set_transaction_cleared(&conn, &id, new_cleared)?;
         }
-        if let Some(transaction) = self.all_transactions.get_mut(idx) {
-            if !transaction.reconciled {
-                transaction.cleared = !transaction.cleared;
-            }
+        if let Some(transaction) = self.all_transactions.get_mut(idx)
+            && !transaction.reconciled
+        {
+            transaction.cleared = !transaction.cleared;
         }
         self.sync_similar_transactions_modal(idx);
         Ok(())
@@ -371,10 +371,10 @@ impl App {
     }
 
     pub(crate) fn sync_similar_transactions_modal(&mut self, idx: usize) {
-        if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal {
-            if let Some(t) = self.all_transactions.get(idx).cloned() {
-                modal.update_transaction(idx, t);
-            }
+        if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal
+            && let Some(t) = self.all_transactions.get(idx).cloned()
+        {
+            modal.update_transaction(idx, t);
         }
     }
 }

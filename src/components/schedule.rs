@@ -226,13 +226,13 @@ impl ScheduleView {
 
     #[allow(dead_code)]
     pub fn is_selected_suggestion_ignored(&self) -> bool {
-        if self.section == ScheduleSection::Suggestions {
-            if let Some(i) = self.suggestions_nav.selected() {
-                return self
-                    .suggestion_at_index(i)
-                    .map(|(_, ignored)| ignored)
-                    .unwrap_or(false);
-            }
+        if self.section == ScheduleSection::Suggestions
+            && let Some(i) = self.suggestions_nav.selected()
+        {
+            return self
+                .suggestion_at_index(i)
+                .map(|(_, ignored)| ignored)
+                .unwrap_or(false);
         }
         false
     }

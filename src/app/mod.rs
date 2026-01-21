@@ -68,13 +68,13 @@ pub(crate) enum ActiveModal {
     BudgetEditor(BudgetEditorModal),
     BulkBudgetPicker(BulkBudgetPickerModal),
     CategoryDeletePicker(CategoryDeletePickerModal),
-    ScheduleEditor(ScheduleEditorModal),
+    ScheduleEditor(Box<ScheduleEditorModal>),
     TransactionMatcher(TransactionMatcherModal),
     Reconciliation(ReconciliationModal),
     TargetEditor(TargetEditorModal),
     TransactionSearch(TransactionSearchModal),
     CategorySearch(CategorySearchModal),
-    SimilarTransactions(SimilarTransactionsModal),
+    SimilarTransactions(Box<SimilarTransactionsModal>),
     ScrollableText(ScrollableTextModal),
     Confirm(ConfirmModal),
 }
@@ -91,7 +91,6 @@ pub struct ComponentAreas {
     pub account_panel: Option<Rect>,
     pub main_view: Option<Rect>,
     pub category_panel: Option<Rect>,
-    pub modal: Option<Rect>,
 }
 
 pub struct App {
@@ -255,14 +254,14 @@ impl App {
                 targets,
                 self.budget_start_date.clone(),
             ));
-            if let Some(ref prev_month) = previous_month {
-                if let Some(ref mut bv) = self.budget_view {
-                    bv.go_to_month(
-                        prev_month,
-                        &self.all_transactions,
-                        &self.archived_account_names,
-                    );
-                }
+            if let Some(ref prev_month) = previous_month
+                && let Some(ref mut bv) = self.budget_view
+            {
+                bv.go_to_month(
+                    prev_month,
+                    &self.all_transactions,
+                    &self.archived_account_names,
+                );
             }
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
@@ -283,7 +282,7 @@ impl App {
                 .all_transactions
                 .iter()
                 .enumerate()
-                .filter(|(_, t)| account_filter.map_or(true, |a| t.account_name == a))
+                .filter(|(_, t)| account_filter.is_none_or(|a| t.account_name == a))
                 .filter(|(_, t)| !hide_cleared || (!t.cleared && !t.reconciled))
                 .map(|(i, _)| i)
                 .collect();
@@ -456,12 +455,8 @@ impl App {
     }
 
     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let Some(ref budget) = self.budget_view else {
-            return None;
-        };
-        let Some(category) = budget.selected_category() else {
-            return None;
-        };
+        let budget = self.budget_view.as_ref()?;
+        let category = budget.selected_category()?;
         let month = budget.selected_month().to_string();
         let selected = self.category_panel_view.selected_index()?;
 
@@ -579,17 +574,17 @@ impl App {
         self.transactions_view
             .set_scroll_offset(snapshot.transaction_offset);
 
-        if let Some(ref bv_month) = snapshot.budget_month {
-            if let Some(ref mut bv) = self.budget_view {
-                bv.go_to_month(
-                    bv_month,
-                    &self.all_transactions,
-                    &self.archived_account_names,
-                );
-                if let Some(idx) = snapshot.budget_category_idx {
-                    bv.table_state.select(Some(idx));
-                    *bv.table_state.offset_mut() = snapshot.budget_category_offset;
-                }
+        if let Some(ref bv_month) = snapshot.budget_month
+            && let Some(ref mut bv) = self.budget_view
+        {
+            bv.go_to_month(
+                bv_month,
+                &self.all_transactions,
+                &self.archived_account_names,
+            );
+            if let Some(idx) = snapshot.budget_category_idx {
+                bv.table_state.select(Some(idx));
+                *bv.table_state.offset_mut() = snapshot.budget_category_offset;
             }
         }
 
@@ -654,22 +649,20 @@ impl App {
             }
             MouseEventKind::Drag(MouseButton::Left) => match self.drag_state {
                 DragState::LeftPanel => {
-                    self.left_panel_width = mouse.column.max(MIN_PANEL_WIDTH).min(MAX_PANEL_WIDTH);
+                    self.left_panel_width = mouse.column.clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
                 }
                 DragState::RightPanel => {
                     self.right_panel_width = term_width
                         .saturating_sub(mouse.column)
-                        .max(MIN_PANEL_WIDTH)
-                        .min(MAX_PANEL_WIDTH);
+                        .clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
                 }
                 DragState::None => {}
             },
             MouseEventKind::Up(MouseButton::Left) => {
-                if self.drag_state != DragState::None {
-                    if let Ok(conn) = Connection::open(&self.db_path) {
-                        let _ =
-                            save_panel_sizes(&conn, self.left_panel_width, self.right_panel_width);
-                    }
+                if self.drag_state != DragState::None
+                    && let Ok(conn) = Connection::open(&self.db_path)
+                {
+                    let _ = save_panel_sizes(&conn, self.left_panel_width, self.right_panel_width);
                 }
                 self.drag_state = DragState::None;
             }
@@ -693,40 +686,40 @@ impl App {
             return;
         }
 
-        if let Some(area) = self.component_areas.account_panel {
-            if point_in_rect(col, row, area) {
-                self.account_panel.handle_mouse_scroll(delta);
-                return;
-            }
+        if let Some(area) = self.component_areas.account_panel
+            && point_in_rect(col, row, area)
+        {
+            self.account_panel.handle_mouse_scroll(delta);
+            return;
         }
 
-        if let Some(area) = self.component_areas.category_panel {
-            if point_in_rect(col, row, area) {
-                self.category_panel_view.handle_mouse_scroll(delta);
-                return;
-            }
+        if let Some(area) = self.component_areas.category_panel
+            && point_in_rect(col, row, area)
+        {
+            self.category_panel_view.handle_mouse_scroll(delta);
+            return;
         }
 
-        if let Some(area) = self.component_areas.main_view {
-            if point_in_rect(col, row, area) {
-                match self.view_mode {
-                    ViewMode::Transactions => {
-                        self.transactions_view.handle_mouse_scroll(delta);
+        if let Some(area) = self.component_areas.main_view
+            && point_in_rect(col, row, area)
+        {
+            match self.view_mode {
+                ViewMode::Transactions => {
+                    self.transactions_view.handle_mouse_scroll(delta);
+                }
+                ViewMode::Budget => {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.handle_mouse_scroll(delta);
                     }
-                    ViewMode::Budget => {
-                        if let Some(ref mut budget) = self.budget_view {
-                            budget.handle_mouse_scroll(delta);
-                        }
+                }
+                ViewMode::Schedule => {
+                    if let Some(ref mut schedule) = self.schedule_view {
+                        schedule.handle_mouse_scroll(delta);
                     }
-                    ViewMode::Schedule => {
-                        if let Some(ref mut schedule) = self.schedule_view {
-                            schedule.handle_mouse_scroll(delta);
-                        }
-                    }
-                    ViewMode::Settings => {
-                        if let Some(ref mut settings) = self.settings_view {
-                            settings.handle_mouse_scroll(delta);
-                        }
+                }
+                ViewMode::Settings => {
+                    if let Some(ref mut settings) = self.settings_view {
+                        settings.handle_mouse_scroll(delta);
                     }
                 }
             }
@@ -736,85 +729,85 @@ impl App {
     fn handle_mouse_click(&mut self, col: u16, row: u16) {
         use crate::navigation::{mouse_to_list_index, point_in_rect};
 
-        if let Some(area) = self.component_areas.account_panel {
-            if point_in_rect(col, row, area) {
-                if self.account_panel.handle_mouse_click(row, area) {
-                    self.focus = Focus::Accounts;
-                    self.update_filter();
-                }
-                return;
+        if let Some(area) = self.component_areas.account_panel
+            && point_in_rect(col, row, area)
+        {
+            if self.account_panel.handle_mouse_click(row, area) {
+                self.focus = Focus::Accounts;
+                self.update_filter();
             }
+            return;
         }
 
-        if let Some(area) = self.component_areas.category_panel {
-            if point_in_rect(col, row, area) {
-                let header_offset = 2;
-                let scroll_offset = self.category_panel_view.scroll_offset();
-                let item_count = self.category_panel_view.item_count();
-                if let Some(index) =
-                    mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
-                {
-                    self.category_panel_view.handle_mouse_click(index);
-                    self.focus = Focus::CategoryPanel;
-                }
-                return;
+        if let Some(area) = self.component_areas.category_panel
+            && point_in_rect(col, row, area)
+        {
+            let header_offset = 2;
+            let scroll_offset = self.category_panel_view.scroll_offset();
+            let item_count = self.category_panel_view.item_count();
+            if let Some(index) =
+                mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
+            {
+                self.category_panel_view.handle_mouse_click(index);
+                self.focus = Focus::CategoryPanel;
             }
+            return;
         }
 
-        if let Some(area) = self.component_areas.main_view {
-            if point_in_rect(col, row, area) {
-                match self.view_mode {
-                    ViewMode::Transactions => {
-                        let header_offset = 2;
-                        let scroll_offset = self.transactions_view.scroll_offset();
-                        let item_count = self.transactions_view.item_count();
-                        if let Some(index) =
-                            mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
-                        {
-                            self.transactions_view.handle_mouse_click(index);
-                            self.focus = Focus::Main;
-                        }
+        if let Some(area) = self.component_areas.main_view
+            && point_in_rect(col, row, area)
+        {
+            match self.view_mode {
+                ViewMode::Transactions => {
+                    let header_offset = 2;
+                    let scroll_offset = self.transactions_view.scroll_offset();
+                    let item_count = self.transactions_view.item_count();
+                    if let Some(index) =
+                        mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
+                    {
+                        self.transactions_view.handle_mouse_click(index);
+                        self.focus = Focus::Main;
                     }
-                    ViewMode::Budget => {
-                        if let Some(ref mut budget) = self.budget_view {
-                            if let Some(action) = budget.handle_mouse_click(col, row, area) {
-                                self.focus = Focus::Main;
-                                match action {
-                                    BudgetClickAction::SelectRow => {}
-                                    BudgetClickAction::SelectMonth(idx) => {
-                                        budget.select_month_by_index(
-                                            idx,
-                                            &self.all_transactions,
-                                            &self.archived_account_names,
-                                        );
-                                        self.reload_budgets();
-                                        self.reset_category_panel();
-                                    }
-                                    BudgetClickAction::ToggleFold(header) => {
-                                        let is_now_folded = budget.toggle_fold(
-                                            &header,
-                                            &self.all_transactions,
-                                            &self.archived_account_names,
-                                        );
-                                        let _ = self.save_folded_header(&header, is_now_folded);
-                                    }
-                                }
+                }
+                ViewMode::Budget => {
+                    if let Some(ref mut budget) = self.budget_view
+                        && let Some(action) = budget.handle_mouse_click(col, row, area)
+                    {
+                        self.focus = Focus::Main;
+                        match action {
+                            BudgetClickAction::SelectRow => {}
+                            BudgetClickAction::SelectMonth(idx) => {
+                                budget.select_month_by_index(
+                                    idx,
+                                    &self.all_transactions,
+                                    &self.archived_account_names,
+                                );
+                                self.reload_budgets();
+                                self.reset_category_panel();
+                            }
+                            BudgetClickAction::ToggleFold(header) => {
+                                let is_now_folded = budget.toggle_fold(
+                                    &header,
+                                    &self.all_transactions,
+                                    &self.archived_account_names,
+                                );
+                                let _ = self.save_folded_header(&header, is_now_folded);
                             }
                         }
                     }
-                    ViewMode::Schedule => {
-                        if let Some(ref mut schedule) = self.schedule_view {
-                            if schedule.handle_mouse_click(row, area) {
-                                self.focus = Focus::Main;
-                            }
-                        }
+                }
+                ViewMode::Schedule => {
+                    if let Some(ref mut schedule) = self.schedule_view
+                        && schedule.handle_mouse_click(row, area)
+                    {
+                        self.focus = Focus::Main;
                     }
-                    ViewMode::Settings => {
-                        if let Some(ref mut settings) = self.settings_view {
-                            if settings.handle_mouse_click(row, area) {
-                                self.focus = Focus::Main;
-                            }
-                        }
+                }
+                ViewMode::Settings => {
+                    if let Some(ref mut settings) = self.settings_view
+                        && settings.handle_mouse_click(row, area)
+                    {
+                        self.focus = Focus::Main;
                     }
                 }
             }

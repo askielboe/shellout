@@ -14,7 +14,7 @@ pub fn init() -> Result<DefaultTerminal> {
             DisableMouseCapture,
             PopKeyboardEnhancementFlags
         );
-        let _ = ratatui::restore();
+        ratatui::restore();
         panic_hook(info);
     }));
 

@@ -105,7 +105,9 @@ fn is_valid_date(s: &str) -> bool {
     let day = parts[2].parse::<u32>();
 
     match (year, month, day) {
-        (Ok(y), Ok(m), Ok(d)) => y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31,
+        (Ok(y), Ok(m), Ok(d)) => {
+            (1900..=2100).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d)
+        }
         _ => false,
     }
 }

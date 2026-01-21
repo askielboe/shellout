@@ -70,10 +70,10 @@ impl BudgetEditorModal {
         avg_12: Decimal,
     ) -> Self {
         let mut options = Vec::new();
-        if let Some(n) = needed {
-            if n > Decimal::ZERO {
-                options.push(BudgetOption::Needed(n));
-            }
+        if let Some(n) = needed
+            && n > Decimal::ZERO
+        {
+            options.push(BudgetOption::Needed(n));
         }
         if net != Decimal::ZERO {
             options.push(BudgetOption::Net(-net));

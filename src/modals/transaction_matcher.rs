@@ -50,13 +50,13 @@ impl Modal for TransactionMatcherModal {
                 ModalResult::Continue
             }
             KeyCode::Enter => {
-                if let Some(selected) = self.list_state.selected() {
-                    if let Some(transaction) = self.candidates.get(selected) {
-                        return ModalResult::Action(Action::MatchTransaction(
-                            self.schedule_id.clone(),
-                            transaction.id.clone(),
-                        ));
-                    }
+                if let Some(selected) = self.list_state.selected()
+                    && let Some(transaction) = self.candidates.get(selected)
+                {
+                    return ModalResult::Action(Action::MatchTransaction(
+                        self.schedule_id.clone(),
+                        transaction.id.clone(),
+                    ));
                 }
                 ModalResult::Continue
             }

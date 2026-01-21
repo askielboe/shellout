@@ -269,17 +269,16 @@ impl Transaction {
         let base_month = self.date.get(0..7).unwrap_or("").to_string();
         if self.next_month {
             let parts: Vec<&str> = base_month.split('-').collect();
-            if parts.len() >= 2 {
-                if let (Some(year), Some(month)) =
+            if parts.len() >= 2
+                && let (Some(year), Some(month)) =
                     (parts[0].parse::<i32>().ok(), parts[1].parse::<u32>().ok())
-                {
-                    let (new_year, new_month) = if month >= 12 {
-                        (year + 1, 1)
-                    } else {
-                        (year, month + 1)
-                    };
-                    return format!("{}-{:02}", new_year, new_month);
-                }
+            {
+                let (new_year, new_month) = if month >= 12 {
+                    (year + 1, 1)
+                } else {
+                    (year, month + 1)
+                };
+                return format!("{}-{:02}", new_year, new_month);
             }
             base_month
         } else {
@@ -288,7 +287,7 @@ impl Transaction {
     }
 
     pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
-        budget_start_date.map_or(true, |start| {
+        budget_start_date.is_none_or(|start| {
             if self.next_month {
                 let start_month = start.get(0..7).unwrap_or("");
                 self.effective_month().as_str() >= start_month

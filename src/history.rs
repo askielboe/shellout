@@ -65,10 +65,12 @@ impl NavigationHistory {
         Some(next)
     }
 
+    #[cfg(test)]
     pub fn can_go_back(&self) -> bool {
         !self.back_stack.is_empty()
     }
 
+    #[cfg(test)]
     pub fn can_go_forward(&self) -> bool {
         !self.forward_stack.is_empty()
     }

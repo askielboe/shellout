@@ -349,9 +349,7 @@ pub fn calculate_monthly_totals(
             continue;
         }
         let category = t.display_category().to_string();
-        let totals = category_map
-            .entry(category)
-            .or_insert_with(CategoryTotals::new);
+        let totals = category_map.entry(category).or_default();
         if t.amount >= Decimal::ZERO {
             totals.inflow += t.amount;
         } else {
@@ -513,17 +511,17 @@ fn build_items_from_sums(
                     if is_header_entry(future_entry) {
                         break;
                     }
-                    if let Some(sum) = sums.iter().find(|s| &s.category == future_entry) {
-                        if matches!(
+                    if let Some(sum) = sums.iter().find(|s| &s.category == future_entry)
+                        && matches!(
                             get_category_placement(
                                 future_entry,
                                 hidden_categories,
                                 ignored_categories
                             ),
                             CategoryPlacement::Normal
-                        ) {
-                            folded_sums.push(sum);
-                        }
+                        )
+                    {
+                        folded_sums.push(sum);
                     }
                 }
                 if !folded_sums.is_empty() {
