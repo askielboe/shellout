@@ -128,6 +128,7 @@ impl TransactionsView {
         self.nav.update_len(count);
         if count != old_count {
             self.selection_mode = SelectionMode::Normal;
+            self.sorted_indices = (0..count).collect();
         }
     }
 
@@ -660,6 +661,34 @@ mod tests {
 
         view.update_count(10);
         assert!(view.is_visual_mode());
+    }
+
+    #[test]
+    fn test_update_count_resets_sorted_indices() {
+        let mut view = TransactionsView::new(0);
+        assert!(view.sorted_indices.is_empty());
+
+        view.update_count(5);
+        assert_eq!(view.sorted_indices, vec![0, 1, 2, 3, 4]);
+
+        view.update_count(3);
+        assert_eq!(view.sorted_indices, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn test_sorted_indices_valid_for_iteration_after_update_count() {
+        let mut view = TransactionsView::new(0);
+
+        view.update_count(3);
+
+        let items = vec!["a", "b", "c"];
+        let rendered: Vec<_> = view
+            .sorted_indices
+            .iter()
+            .filter_map(|&idx| items.get(idx))
+            .collect();
+
+        assert_eq!(rendered.len(), 3);
     }
 
     #[test]
