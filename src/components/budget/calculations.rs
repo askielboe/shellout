@@ -12,14 +12,13 @@ use crate::utils::truncate;
 
 use super::rollover::RolloverResult;
 use super::{
-    BalanceUrgency, BudgetItem, CategorySum, MonthStats, NeededUrgency, aggregate_category_sums,
-    header_name, is_header_entry,
+    BudgetItem, CategorySum, MonthStats, aggregate_category_sums, header_name, is_header_entry,
 };
 
 pub const MONTH_TAB_WIDTH: usize = 10;
 pub const AMOUNT_COLUMN_WIDTH: u16 = 12;
 pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
-pub const EMPTY_AMOUNT: &str = "         -";
+pub const EMPTY_AMOUNT: &str = "      0.00";
 
 pub fn format_amount(value: Decimal) -> String {
     format!("{:>10.2}", value)
@@ -30,6 +29,16 @@ pub fn format_amount_or_dash(value: Decimal) -> String {
         EMPTY_AMOUNT.to_string()
     } else {
         format_amount(value)
+    }
+}
+
+fn amount_style(value: Decimal) -> Style {
+    if value == Decimal::ZERO {
+        Style::new()
+    } else if value < Decimal::ZERO {
+        Style::new().fg(Color::Red)
+    } else {
+        Style::new().fg(Color::Green)
     }
 }
 
@@ -601,55 +610,30 @@ pub fn render_category_row(
     let net = cs.net();
     let net_style = if is_ignored {
         grey_style
-    } else if net < Decimal::ZERO {
-        Style::new().fg(Color::Red)
     } else {
-        Style::new().fg(Color::Green)
+        amount_style(net)
     };
 
     let budget_text = cs
         .budget
         .map(|a| format!("{:>10.2}", a))
-        .unwrap_or_else(|| "         -".to_string());
+        .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
 
     let balance = cs.balance();
     let needed = cs.needed();
 
     let balance_cell = if is_ignored {
-        let text = if cs.budget.is_some() {
-            format!("{:>10.2}", balance)
-        } else {
-            "         -".to_string()
-        };
-        Cell::from(text).style(grey_style)
+        Cell::from(format!("{:>10.2}", balance)).style(grey_style)
     } else if cs.budget.is_some() {
-        let style = match cs.balance_urgency() {
-            BalanceUrgency::Critical => Style::new().fg(Color::Red),
-            BalanceUrgency::Warning => Style::new().fg(Color::Yellow),
-            BalanceUrgency::Funded => Style::new().fg(Color::Green),
-        };
-        Cell::from(format!("{:>10.2}", balance)).style(style)
+        Cell::from(format!("{:>10.2}", balance)).style(amount_style(balance))
     } else {
-        Cell::from("         -")
+        Cell::from(EMPTY_AMOUNT)
     };
 
     let needed_cell = if is_ignored {
-        if needed == Decimal::ZERO {
-            Cell::from("         -").style(grey_style)
-        } else {
-            Cell::from(format!("{:>10.2}", needed)).style(grey_style)
-        }
+        Cell::from(format!("{:>10.2}", needed)).style(grey_style)
     } else {
-        let style = match cs.needed_urgency() {
-            NeededUrgency::None => Style::new().fg(Color::Green),
-            NeededUrgency::Immediate => Style::new().fg(Color::Red),
-            NeededUrgency::Future => Style::new().fg(Color::Yellow),
-        };
-        if needed == Decimal::ZERO {
-            Cell::from("         -").style(style)
-        } else {
-            Cell::from(format!("{:>10.2}", needed)).style(style)
-        }
+        Cell::from(format!("{:>10.2}", needed))
     };
 
     let (category_name, category_style) = if is_ignored {
@@ -665,39 +649,32 @@ pub fn render_category_row(
 
     let inflow_style = if is_ignored {
         grey_style
+    } else if cs.inflow == Decimal::ZERO {
+        Style::new()
     } else {
         Style::new().fg(Color::Green)
     };
     let outflow_style = if is_ignored {
         grey_style
+    } else if cs.outflow == Decimal::ZERO {
+        Style::new()
     } else {
         Style::new().fg(Color::Red)
     };
-    let budget_style = if is_ignored {
-        grey_style
-    } else if let Some(budget) = cs.budget {
-        if budget < needed {
-            Style::new().fg(Color::Red)
-        } else if budget > needed {
-            Style::new().fg(Color::Green)
-        } else {
-            Style::new()
-        }
-    } else {
-        Style::new()
-    };
+    let budget_style = if is_ignored { grey_style } else { Style::new() };
 
     let rollover_cell = if is_ignored {
         Cell::from(format!("{:>10.2}", cs.rollover)).style(grey_style)
     } else if cs.rollover == Decimal::ZERO {
-        Cell::from("         -")
+        Cell::from(EMPTY_AMOUNT)
     } else {
-        let style = if cs.rollover < Decimal::ZERO {
-            Style::new().fg(Color::Red)
-        } else {
-            Style::new().fg(Color::Green)
-        };
-        Cell::from(format!("{:>10.2}", cs.rollover)).style(style)
+        Cell::from(format!("{:>10.2}", cs.rollover)).style(amount_style(cs.rollover))
+    };
+
+    let status_cell = if is_ignored {
+        Cell::from("●").style(grey_style)
+    } else {
+        Cell::from("●").style(cs.balance_urgency().style())
     };
 
     Row::new(vec![
@@ -715,6 +692,7 @@ pub fn render_category_row(
         needed_cell,
         Cell::from(budget_text).style(budget_style),
         balance_cell,
+        status_cell,
     ])
 }
 
@@ -733,10 +711,12 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
             Cell::from(format_amount_or_dash(agg.needed())).style(header_style),
             Cell::from(budget_text).style(header_style),
             Cell::from(format_amount_or_dash(agg.balance())).style(header_style),
+            Cell::from(""),
         ])
     } else {
         Row::new(vec![
             Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+            Cell::from(""),
             Cell::from(""),
             Cell::from(""),
             Cell::from(""),

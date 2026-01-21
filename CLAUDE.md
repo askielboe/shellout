@@ -183,6 +183,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 | **Needed** | Amount needed to meet scheduled payments or targets (does not change when budgeting) |
 | **Budget** | Amount budgeted for this category this month |
 | **Balance** | Rollover + Net + Budget (total available after this month's activity plus budget) |
+| **Status ●** | Funding status indicator (red/yellow/green based on whether needs are covered) |
 
 ### Rollover
 
@@ -240,28 +241,25 @@ The "Needed" column shows how much you need to budget to meet scheduled payments
 
 The calculation is `(required - Net).max(0)` where `required` is the maximum of scheduled_due, scheduled_savings_needed, and target_needed. This means Needed shows either your spending deficit (if Net is negative) or your unmet requirements, whichever is greater. Unlike Balance, Needed does not change when you budget money.
 
-Color coding:
-- Red: Immediate shortfall (scheduled payment due this month not covered by Net)
-- Yellow: Future shortfall (only future scheduled payments or targets not covered)
-- Green: Fully covered (no additional assignment needed)
-
 ### Budget Column
 
 The "Budget" column shows the amount budgeted for this category this month.
-
-Color coding:
-- Red: Budget is less than Needed
-- White: Budget equals Needed
-- Green: Budget exceeds Needed
 
 ### Balance Column
 
 The "Balance" column shows the total available funds for a category after this month's activity and budget assignment. It is calculated as `Rollover + Net + Budget`.
 
 Color coding:
-- Red: Negative balance or insufficient for this month's scheduled payments
-- Yellow: Insufficient to meet full Needed amount (scheduled + targets)
-- Green: Fully funded (balance >= Needed)
+- Green: Positive balance
+- Red: Negative balance
+- White: Zero balance
+
+### Status Indicator
+
+A colored dot (●) appears at the end of each category row showing the funding status:
+- **Red**: Can't cover this month's scheduled payments (balance < 0 or balance < scheduled_due)
+- **Yellow**: Can cover scheduled payments but not targets/future needs
+- **Green**: Fully funded (balance >= all needs including targets)
 
 ### Category Details Panel
 

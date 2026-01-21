@@ -48,6 +48,16 @@ pub enum BalanceUrgency {
     Critical,
 }
 
+impl BalanceUrgency {
+    pub fn style(self) -> Style {
+        match self {
+            BalanceUrgency::Critical => Style::new().fg(Color::Red),
+            BalanceUrgency::Warning => Style::new().fg(Color::Yellow),
+            BalanceUrgency::Funded => Style::new().fg(Color::Green),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct MonthStats {
     pub total_inflow: Decimal,
@@ -1223,6 +1233,7 @@ impl super::Component for BudgetView {
             Cell::from("Needed"),
             Cell::from("Budget"),
             Cell::from("Balance"),
+            Cell::from(""),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
@@ -1265,6 +1276,7 @@ impl super::Component for BudgetView {
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
+            Constraint::Length(1),
         ];
 
         let table = Table::new(rows, widths)
