@@ -14,6 +14,7 @@ use ratatui::{
     },
 };
 use rust_decimal::Decimal;
+use unicode_width::UnicodeWidthStr;
 
 use crate::action::BulkBudgetOption;
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
@@ -1207,6 +1208,18 @@ impl super::Component for BudgetView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
+        let max_category = {
+            let mut max = 8_u16;
+            for item in &self.items {
+                let name = match item {
+                    BudgetItem::Header(name, _) => name,
+                    BudgetItem::Category(cs) => &cs.category,
+                };
+                max = max.max(name.width() as u16 + 4);
+            }
+            max
+        };
+
         let ignored_categories = &self.ignored_categories;
         let hidden_categories = &self.hidden_categories;
         let rows: Vec<Row> = self
@@ -1225,7 +1238,7 @@ impl super::Component for BudgetView {
             .collect();
 
         let widths = [
-            Constraint::Min(20),
+            Constraint::Fill(max_category),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),

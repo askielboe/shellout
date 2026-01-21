@@ -5,6 +5,7 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
 };
 use rust_decimal::Decimal;
+use unicode_width::UnicodeWidthStr;
 
 use crate::navigation::{ListNavigable, TableNavigator};
 use crate::state::AppState;
@@ -191,6 +192,19 @@ impl super::Component for TransactionsView {
 
         let cols = &self.columns;
 
+        let (max_payee, max_category, max_account) = {
+            let transactions = state.visible_transactions();
+            let mut max_p = 5_u16;
+            let mut max_c = 8_u16;
+            let mut max_a = 7_u16;
+            for t in transactions {
+                max_p = max_p.max(t.description.width() as u16);
+                max_c = max_c.max(t.display_category().width() as u16);
+                max_a = max_a.max(t.account_name.width() as u16);
+            }
+            (max_p, max_c, max_a)
+        };
+
         let mut header_cells = Vec::new();
         let mut widths = Vec::new();
 
@@ -208,11 +222,11 @@ impl super::Component for TransactionsView {
         }
         if cols.payee {
             header_cells.push(Cell::from("Payee"));
-            widths.push(Constraint::Fill(3));
+            widths.push(Constraint::Fill(max_payee));
         }
         if cols.category {
             header_cells.push(Cell::from("Category"));
-            widths.push(Constraint::Fill(2));
+            widths.push(Constraint::Fill(max_category));
         }
         if cols.amount {
             header_cells.push(Cell::from("Amount"));
@@ -224,7 +238,7 @@ impl super::Component for TransactionsView {
         }
         if cols.account {
             header_cells.push(Cell::from("Account"));
-            widths.push(Constraint::Length(22));
+            widths.push(Constraint::Fill(max_account));
         }
 
         let header = Row::new(header_cells)

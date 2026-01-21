@@ -5,6 +5,7 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
 };
 use rust_decimal::Decimal;
+use unicode_width::UnicodeWidthStr;
 
 use crate::models::ScheduledTransaction;
 use crate::navigation::{ListNavigable, TableNavigator};
@@ -443,6 +444,18 @@ impl super::Component for ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
+        let (max_payee, max_category, max_recurrence) = {
+            let mut max_p = 5_u16;
+            let mut max_c = 8_u16;
+            let mut max_r = 10_u16;
+            for s in &self.schedules {
+                max_p = max_p.max(s.description.width() as u16);
+                max_c = max_c.max(s.category.width() as u16);
+                max_r = max_r.max(s.recurrence.display().width() as u16);
+            }
+            (max_p, max_c, max_r)
+        };
+
         let rows: Vec<Row> = self
             .schedules
             .iter()
@@ -462,8 +475,8 @@ impl super::Component for ScheduleView {
 
                 Row::new(vec![
                     Cell::from(s.next_date.clone()).style(date_style),
-                    Cell::from(truncate(&s.description, 30)),
-                    Cell::from(truncate(&s.category, 20)),
+                    Cell::from(s.description.clone()),
+                    Cell::from(s.category.clone()),
                     Cell::from(format!("{:>10.2} {}", s.amount, s.currency)).style(amount_style),
                     Cell::from(s.recurrence.display()),
                 ])
@@ -472,10 +485,10 @@ impl super::Component for ScheduleView {
 
         let widths = [
             Constraint::Length(12),
-            Constraint::Min(20),
-            Constraint::Length(22),
+            Constraint::Fill(max_payee),
+            Constraint::Fill(max_category),
             Constraint::Length(18),
-            Constraint::Length(18),
+            Constraint::Fill(max_recurrence),
         ];
 
         let count = self.schedules.len();
@@ -544,7 +557,7 @@ impl ScheduleView {
         let base_style = if is_ignored { grey_style } else { Style::new() };
 
         Row::new(vec![
-            Cell::from(truncate(&s.description, 25)).style(base_style),
+            Cell::from(s.description.clone()).style(base_style),
             Cell::from(s.category.clone()).style(base_style),
             Cell::from(s.variance_display()).style(amount_style),
             Cell::from(s.recurrence_display()).style(base_style),
@@ -574,14 +587,21 @@ impl ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let max_category_width = self
-            .suggestions
-            .iter()
-            .chain(self.ignored_suggestions.iter())
-            .map(|s| s.category.len())
-            .max()
-            .unwrap_or(8)
-            .max(8) as u16;
+        let (max_payee, max_category, max_recurrence) = {
+            let all_suggestions = self
+                .suggestions
+                .iter()
+                .chain(self.ignored_suggestions.iter());
+            let mut max_p = 5_u16;
+            let mut max_c = 8_u16;
+            let mut max_r = 10_u16;
+            for s in all_suggestions {
+                max_p = max_p.max(s.description.width() as u16);
+                max_c = max_c.max(s.category.width() as u16);
+                max_r = max_r.max(s.recurrence_display().width() as u16);
+            }
+            (max_p, max_c, max_r)
+        };
 
         let mut rows: Vec<Row> = self
             .suggestions
@@ -605,10 +625,10 @@ impl ScheduleView {
         }
 
         let widths = [
-            Constraint::Min(15),
-            Constraint::Length(max_category_width + 2),
+            Constraint::Fill(max_payee),
+            Constraint::Fill(max_category),
             Constraint::Length(15),
-            Constraint::Length(16),
+            Constraint::Fill(max_recurrence),
             Constraint::Length(12),
             Constraint::Length(6),
         ];
