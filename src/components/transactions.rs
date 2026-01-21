@@ -1,8 +1,7 @@
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Rect},
+    layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
-    text::Line,
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
 };
 use rust_decimal::Decimal;
@@ -333,17 +332,17 @@ impl super::Component for TransactionsView {
             widths.push(Constraint::Fill(max_category));
         }
         if cols.amount {
-            header_cells.push(Cell::from(
-                Line::from(header_with_sort("Amount", TransactionSortColumn::Amount))
-                    .alignment(Alignment::Right),
-            ));
+            header_cells.push(Cell::from(format!(
+                "{:>10}",
+                header_with_sort("Amount", TransactionSortColumn::Amount)
+            )));
             widths.push(Constraint::Length(18));
         }
         if cols.balance {
-            header_cells.push(Cell::from(
-                Line::from(header_with_sort("Balance", TransactionSortColumn::Balance))
-                    .alignment(Alignment::Right),
-            ));
+            header_cells.push(Cell::from(format!(
+                "{:>12}",
+                header_with_sort("Balance", TransactionSortColumn::Balance)
+            )));
             widths.push(Constraint::Length(14));
         }
         if cols.account {

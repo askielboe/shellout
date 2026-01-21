@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Layout, Rect},
+    layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Text},
     widgets::{
@@ -1230,13 +1230,13 @@ impl super::Component for BudgetView {
 
         let header = Row::new(vec![
             Cell::from("Category"),
-            Cell::from(Line::from("Rollover").alignment(Alignment::Right)),
-            Cell::from(Line::from("Inflow").alignment(Alignment::Right)),
-            Cell::from(Line::from("Outflow").alignment(Alignment::Right)),
-            Cell::from(Line::from("Net").alignment(Alignment::Right)),
-            Cell::from(Line::from("Needed").alignment(Alignment::Right)),
-            Cell::from(Line::from("Budget").alignment(Alignment::Right)),
-            Cell::from(Line::from("Balance").alignment(Alignment::Right)),
+            Cell::from(format!("{:>10}", "Rollover")),
+            Cell::from(format!("{:>10}", "Inflow")),
+            Cell::from(format!("{:>10}", "Outflow")),
+            Cell::from(format!("{:>10}", "Net")),
+            Cell::from(format!("{:>10}", "Needed")),
+            Cell::from(format!("{:>10}", "Budget")),
+            Cell::from(format!("{:>10}", "Balance")),
             Cell::from(""),
         ])
         .style(Style::new().bold().fg(Color::Yellow))

@@ -1,8 +1,7 @@
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Layout, Rect},
+    layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
-    text::Line,
     widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
 };
 use rust_decimal::Decimal;
@@ -510,10 +509,10 @@ impl super::Component for ScheduleView {
             Cell::from(header_with_sort("Next Date", ScheduleSortColumn::NextDate)),
             Cell::from(header_with_sort("Payee", ScheduleSortColumn::Payee)),
             Cell::from(header_with_sort("Category", ScheduleSortColumn::Category)),
-            Cell::from(
-                Line::from(header_with_sort("Amount", ScheduleSortColumn::Amount))
-                    .alignment(Alignment::Right),
-            ),
+            Cell::from(format!(
+                "{:>10}",
+                header_with_sort("Amount", ScheduleSortColumn::Amount)
+            )),
             Cell::from(header_with_sort(
                 "Recurrence",
                 ScheduleSortColumn::Recurrence,
@@ -688,10 +687,10 @@ impl ScheduleView {
         let header = Row::new(vec![
             Cell::from("Payee"),
             Cell::from("Category"),
-            Cell::from(Line::from("Amount").alignment(Alignment::Right)),
+            Cell::from("Amount"),
             Cell::from("Recurrence"),
             Cell::from("Next"),
-            Cell::from(Line::from("Conf").alignment(Alignment::Right)),
+            Cell::from("Conf"),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
