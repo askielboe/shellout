@@ -4,7 +4,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::Line,
-    widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
+    widgets::{Block, Borders, Clear, List, ListItem, Paragraph, Scrollbar, ScrollbarOrientation},
 };
 use rust_decimal::Decimal;
 
@@ -57,10 +57,9 @@ fn render_picker_suggestions(
         return;
     }
 
-    let max_suggestions = 6;
-    let num_suggestions = picker.filtered.len().min(max_suggestions);
+    let max_visible = 6;
     let suggestions_height =
-        (num_suggestions as u16 + 2).min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
+        (max_visible as u16 + 2).min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
     let suggestions_area = Rect {
         x: field_rect.x,
         y: field_rect.y + 3,
@@ -77,7 +76,6 @@ fn render_picker_suggestions(
     let items: Vec<ListItem> = picker
         .filtered
         .iter()
-        .take(max_suggestions)
         .map(|item| ListItem::new(Line::from(item.as_str())))
         .collect();
 
@@ -91,6 +89,21 @@ fn render_picker_suggestions(
         .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, suggestions_area, &mut picker.list_state.clone());
+
+    if picker.filtered.len() > max_visible {
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .begin_symbol(Some("↑"))
+            .end_symbol(Some("↓"));
+
+        let scrollbar_area = Rect {
+            x: suggestions_area.right().saturating_sub(1),
+            y: suggestions_area.y + 1,
+            width: 1,
+            height: suggestions_area.height.saturating_sub(2),
+        };
+
+        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut picker.scroll_state.clone());
+    }
 }
 
 fn recurrence_from_display(display: &str) -> Recurrence {

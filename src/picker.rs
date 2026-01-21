@@ -3,7 +3,7 @@ use nucleo_matcher::{
     Config, Matcher, Utf32Str,
     pattern::{AtomKind, CaseMatching, Normalization, Pattern},
 };
-use ratatui::widgets::ListState;
+use ratatui::widgets::{ListState, ScrollbarState};
 
 use crate::input::TextInput;
 
@@ -61,6 +61,7 @@ pub struct FuzzyPicker<T> {
     all_items: Vec<T>,
     pub filtered: Vec<T>,
     pub list_state: ListState,
+    pub scroll_state: ScrollbarState,
     display_fn: fn(&T) -> &str,
 }
 
@@ -71,6 +72,7 @@ impl<T> Default for FuzzyPicker<T> {
             all_items: Vec::new(),
             filtered: Vec::new(),
             list_state: ListState::default(),
+            scroll_state: ScrollbarState::new(0),
             display_fn: |_| "",
         }
     }
@@ -79,11 +81,13 @@ impl<T> Default for FuzzyPicker<T> {
 impl<T: Clone> FuzzyPicker<T> {
     pub fn with_display_fn(items: Vec<T>, display_fn: fn(&T) -> &str) -> Self {
         let filtered = items.clone();
+        let len = filtered.len();
         let mut picker = Self {
             input: TextInput::new(),
             all_items: items,
             filtered,
             list_state: ListState::default(),
+            scroll_state: ScrollbarState::new(len),
             display_fn,
         };
         if !picker.filtered.is_empty() {
@@ -104,11 +108,13 @@ impl<T: Clone> FuzzyPicker<T> {
 
         matches.sort_by(|a, b| b.1.cmp(&a.1));
         self.filtered = matches.into_iter().map(|(item, _)| item).collect();
+        self.scroll_state = ScrollbarState::new(self.filtered.len());
 
         if self.filtered.is_empty() {
             self.list_state.select(None);
         } else {
             self.list_state.select(Some(0));
+            self.scroll_state = self.scroll_state.position(0);
         }
     }
 
@@ -129,6 +135,7 @@ impl<T: Clone> FuzzyPicker<T> {
             None => 0,
         };
         self.list_state.select(Some(i));
+        self.scroll_state = self.scroll_state.position(i);
     }
 
     pub fn previous(&mut self) {
@@ -140,6 +147,7 @@ impl<T: Clone> FuzzyPicker<T> {
             None => 0,
         };
         self.list_state.select(Some(i));
+        self.scroll_state = self.scroll_state.position(i);
     }
 
     pub fn selected_item(&self) -> Option<&T> {
@@ -657,5 +665,136 @@ mod render_tests {
         picker.update_filter();
 
         assert_eq!(picker.input_or_selected(), "New Category");
+    }
+
+    #[test]
+    fn test_scroll_state_initialized_with_item_count() {
+        let categories = vec!["A".into(), "B".into(), "C".into()];
+        let picker = CategoryPicker::new(categories);
+
+        let debug = format!("{:?}", picker.scroll_state);
+        assert!(
+            debug.contains("content_length: 3"),
+            "scroll_state should have content_length: 3, got: {}",
+            debug
+        );
+    }
+
+    #[test]
+    fn test_scroll_state_initialized_empty() {
+        let picker = CategoryPicker::new(vec![]);
+
+        let debug = format!("{:?}", picker.scroll_state);
+        assert!(
+            debug.contains("content_length: 0"),
+            "scroll_state should have content_length: 0, got: {}",
+            debug
+        );
+    }
+
+    #[test]
+    fn test_scroll_state_updates_on_next() {
+        let categories = vec!["A".into(), "B".into(), "C".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        let initial = format!("{:?}", picker.scroll_state);
+        assert!(
+            initial.contains("position: 0"),
+            "initial position should be 0, got: {}",
+            initial
+        );
+
+        picker.next();
+        let after_next = format!("{:?}", picker.scroll_state);
+        assert!(
+            after_next.contains("position: 1"),
+            "position should be 1 after next(), got: {}",
+            after_next
+        );
+
+        picker.next();
+        let after_second = format!("{:?}", picker.scroll_state);
+        assert!(
+            after_second.contains("position: 2"),
+            "position should be 2 after second next(), got: {}",
+            after_second
+        );
+    }
+
+    #[test]
+    fn test_scroll_state_updates_on_previous() {
+        let categories = vec!["A".into(), "B".into(), "C".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.next();
+        picker.next();
+        let at_end = format!("{:?}", picker.scroll_state);
+        assert!(
+            at_end.contains("position: 2"),
+            "position should be 2, got: {}",
+            at_end
+        );
+
+        picker.previous();
+        let after_prev = format!("{:?}", picker.scroll_state);
+        assert!(
+            after_prev.contains("position: 1"),
+            "position should be 1 after previous(), got: {}",
+            after_prev
+        );
+    }
+
+    #[test]
+    fn test_scroll_state_resets_on_filter() {
+        let categories = vec!["Apple".into(), "Banana".into(), "Cherry".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.next();
+        picker.next();
+        let before_filter = format!("{:?}", picker.scroll_state);
+        assert!(
+            before_filter.contains("position: 2"),
+            "position should be 2 before filter, got: {}",
+            before_filter
+        );
+
+        picker.input.text = "a".into();
+        picker.update_filter();
+
+        let after_filter = format!("{:?}", picker.scroll_state);
+        assert!(
+            after_filter.contains("position: 0"),
+            "position should reset to 0 after filter, got: {}",
+            after_filter
+        );
+        assert!(
+            after_filter.contains("content_length: 2"),
+            "content_length should be 2 (Apple, Banana), got: {}",
+            after_filter
+        );
+    }
+
+    #[test]
+    fn test_scroll_state_clamps_at_boundaries() {
+        let categories = vec!["A".into(), "B".into()];
+        let mut picker = CategoryPicker::new(categories);
+
+        picker.previous();
+        let at_start = format!("{:?}", picker.scroll_state);
+        assert!(
+            at_start.contains("position: 0"),
+            "position should stay at 0 when going previous at start, got: {}",
+            at_start
+        );
+
+        picker.next();
+        picker.next();
+        picker.next();
+        let at_end = format!("{:?}", picker.scroll_state);
+        assert!(
+            at_end.contains("position: 1"),
+            "position should clamp at 1 (last item), got: {}",
+            at_end
+        );
     }
 }
