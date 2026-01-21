@@ -10,7 +10,10 @@ use color_eyre::Result;
 use rusqlite::Connection;
 
 use crate::action::{Action, UndoAction};
-use crate::db::{load_categories, set_transaction_cleared, set_transaction_next_month, update_user_category};
+use crate::db::{
+    load_categories, load_payees, set_transaction_cleared, set_transaction_next_month,
+    update_user_category,
+};
 use crate::modals::HelpModal;
 
 use super::{ActiveModal, App};
@@ -21,47 +24,85 @@ impl App {
             Action::Quit => return Ok(true),
             Action::Noop => {}
 
-            Action::TogglePanel | Action::ClosePanel | Action::SwitchFocus | Action::SelectItem
-            | Action::NavigateLeft | Action::NavigateRight | Action::FocusLeft | Action::FocusRight
-            | Action::MoveDown | Action::MoveUp => {
+            Action::TogglePanel
+            | Action::ClosePanel
+            | Action::SwitchFocus
+            | Action::SelectItem
+            | Action::NavigateLeft
+            | Action::NavigateRight
+            | Action::FocusLeft
+            | Action::FocusRight
+            | Action::MoveDown
+            | Action::MoveUp => {
                 self.handle_navigation_action(action)?;
             }
 
             Action::ToggleArchive => self.handle_archive_action()?,
 
-            Action::OpenCategoryPicker | Action::OpenCategoryPickerBulk | Action::ApplyCategory(_)
-            | Action::ApplyCategoryBulk(_) | Action::ToggleCleared | Action::ToggleClearedBulk
-            | Action::ToggleNextMonth | Action::ToggleNextMonthBulk | Action::ToggleHideCleared
-            | Action::OpenCategoryPickerForTransaction(_) | Action::ToggleClearedForTransaction(_)
+            Action::OpenCategoryPicker
+            | Action::OpenCategoryPickerBulk
+            | Action::ApplyCategory(_)
+            | Action::ApplyCategoryBulk(_)
+            | Action::ToggleCleared
+            | Action::ToggleClearedBulk
+            | Action::ToggleNextMonth
+            | Action::ToggleNextMonthBulk
+            | Action::ToggleHideCleared
+            | Action::OpenCategoryPickerForTransaction(_)
+            | Action::ToggleClearedForTransaction(_)
             | Action::ToggleNextMonthForTransaction(_) => {
                 self.handle_category_action(action)?;
             }
 
-            Action::OpenReconciliation | Action::StartReconciliation(_) | Action::FinishReconciliation => {
+            Action::OpenReconciliation
+            | Action::StartReconciliation(_)
+            | Action::FinishReconciliation => {
                 self.handle_reconciliation_action(action)?;
             }
 
-            Action::OpenHeaderEditor | Action::OpenCategoryEditor | Action::ConfirmDeleteHeader
-            | Action::DeleteHeader | Action::ConfirmDeleteCategory
-            | Action::OpenCategoryPickerForReassign(_) | Action::DeleteCategoryReassign(_, _)
-            | Action::DeleteCategoryUnassign(_) | Action::OpenBudgetEditor | Action::OpenBulkBudgetPicker
+            Action::OpenHeaderEditor
+            | Action::OpenCategoryEditor
+            | Action::ConfirmDeleteHeader
+            | Action::DeleteHeader
+            | Action::ConfirmDeleteCategory
+            | Action::OpenCategoryPickerForReassign(_)
+            | Action::DeleteCategoryReassign(_, _)
+            | Action::DeleteCategoryUnassign(_)
+            | Action::OpenBudgetEditor
+            | Action::OpenBulkBudgetPicker
             | Action::ApplyBulkBudget(_)
-            | Action::SetBudget(_, _) | Action::ClearBudget(_) | Action::OpenTargetEditor | Action::SetTarget(_, _, _)
-            | Action::DeleteTarget(_) | Action::ToggleHidden | Action::ToggleIgnored | Action::ToggleRollover
-            | Action::ToggleCategoryPanel | Action::ToggleFold | Action::GoToCurrentMonth => {
+            | Action::SetBudget(_, _)
+            | Action::ClearBudget(_)
+            | Action::OpenTargetEditor
+            | Action::SetTarget(_, _, _)
+            | Action::DeleteTarget(_)
+            | Action::ToggleHidden
+            | Action::ToggleIgnored
+            | Action::ToggleRollover
+            | Action::ToggleCategoryPanel
+            | Action::ToggleFold
+            | Action::GoToCurrentMonth => {
                 self.handle_budget_action(action)?;
             }
 
-            Action::OpenScheduleEditor | Action::OpenScheduleEditorFromSuggestion
-            | Action::EditSchedule | Action::SaveSchedule | Action::ConfirmDeleteSchedule
-            | Action::DeleteSchedule | Action::OpenTransactionMatcher | Action::MatchTransaction(_, _)
+            Action::OpenScheduleEditor
+            | Action::OpenScheduleEditorFromSuggestion
+            | Action::EditSchedule
+            | Action::SaveSchedule
+            | Action::ConfirmDeleteSchedule
+            | Action::DeleteSchedule
+            | Action::OpenTransactionMatcher
+            | Action::MatchTransaction(_, _)
             | Action::IgnoreRecurringSuggestion(_) => {
                 self.handle_schedule_action(action)?;
             }
 
-            Action::OpenTransactionSearch | Action::OpenSimilarTransactions
-            | Action::JumpToTransaction(_) | Action::NavigateToTransaction(_)
-            | Action::OpenCategorySearch | Action::JumpToCategory(_) => {
+            Action::OpenTransactionSearch
+            | Action::OpenSimilarTransactions
+            | Action::JumpToTransaction(_)
+            | Action::NavigateToTransaction(_)
+            | Action::OpenCategorySearch
+            | Action::JumpToCategory(_) => {
                 self.handle_search_action(action)?;
             }
 
@@ -73,10 +114,14 @@ impl App {
                 self.handle_save_budget_start_date(date)?;
             }
 
-            Action::OpenRenameHeader(_) | Action::RenameHeader(_, _)
-            | Action::OpenRenameCategory(_) | Action::RenameCategory(_, _)
-            | Action::OpenRenamePayee(_) | Action::RenamePayee(_, _)
-            | Action::OpenRenameSchedulePayee(_) | Action::RenameSchedulePayee(_, _) => {
+            Action::OpenRenameHeader(_)
+            | Action::RenameHeader(_, _)
+            | Action::OpenRenameCategory(_)
+            | Action::RenameCategory(_, _)
+            | Action::OpenRenamePayee(_)
+            | Action::RenamePayee(_, _)
+            | Action::OpenRenameSchedulePayee(_)
+            | Action::RenameSchedulePayee(_, _) => {
                 self.handle_rename_action(action)?;
             }
 
@@ -119,14 +164,23 @@ impl App {
 
     fn apply_undo_action(&mut self, undo_action: &UndoAction) -> Result<UndoAction> {
         match undo_action {
-            UndoAction::SetCategory { transaction_id, old_category } => {
-                let current = self.all_transactions.iter()
+            UndoAction::SetCategory {
+                transaction_id,
+                old_category,
+            } => {
+                let current = self
+                    .all_transactions
+                    .iter()
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.user_category.clone());
                 let conn = Connection::open(&self.db_path)?;
                 let cat = old_category.as_deref().unwrap_or("");
                 update_user_category(&conn, transaction_id, cat)?;
-                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *transaction_id) {
+                if let Some(tx) = self
+                    .all_transactions
+                    .iter_mut()
+                    .find(|t| t.id == *transaction_id)
+                {
                     tx.user_category = old_category.clone();
                 }
                 if let Some(ref mut budget) = self.budget_view {
@@ -137,14 +191,23 @@ impl App {
                     old_category: current.flatten(),
                 })
             }
-            UndoAction::SetCleared { transaction_id, old_cleared } => {
-                let current = self.all_transactions.iter()
+            UndoAction::SetCleared {
+                transaction_id,
+                old_cleared,
+            } => {
+                let current = self
+                    .all_transactions
+                    .iter()
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.cleared)
                     .unwrap_or(false);
                 let conn = Connection::open(&self.db_path)?;
                 set_transaction_cleared(&conn, transaction_id, *old_cleared)?;
-                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *transaction_id) {
+                if let Some(tx) = self
+                    .all_transactions
+                    .iter_mut()
+                    .find(|t| t.id == *transaction_id)
+                {
                     tx.cleared = *old_cleared;
                 }
                 Ok(UndoAction::SetCleared {
@@ -152,14 +215,23 @@ impl App {
                     old_cleared: current,
                 })
             }
-            UndoAction::SetNextMonth { transaction_id, old_next_month } => {
-                let current = self.all_transactions.iter()
+            UndoAction::SetNextMonth {
+                transaction_id,
+                old_next_month,
+            } => {
+                let current = self
+                    .all_transactions
+                    .iter()
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.next_month)
                     .unwrap_or(false);
                 let conn = Connection::open(&self.db_path)?;
                 set_transaction_next_month(&conn, transaction_id, *old_next_month)?;
-                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *transaction_id) {
+                if let Some(tx) = self
+                    .all_transactions
+                    .iter_mut()
+                    .find(|t| t.id == *transaction_id)
+                {
                     tx.next_month = *old_next_month;
                 }
                 Ok(UndoAction::SetNextMonth {
@@ -201,6 +273,13 @@ impl App {
         Connection::open(&self.db_path)
             .ok()
             .and_then(|conn| load_categories(&conn).ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn load_payees_or_empty(&self) -> Vec<String> {
+        Connection::open(&self.db_path)
+            .ok()
+            .and_then(|conn| load_payees(&conn).ok())
             .unwrap_or_default()
     }
 }

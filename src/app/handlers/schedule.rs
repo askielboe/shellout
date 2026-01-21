@@ -16,14 +16,17 @@ impl App {
         match action {
             Action::OpenScheduleEditor => {
                 let categories = self.load_categories_or_empty();
-                self.active_modal = ActiveModal::ScheduleEditor(ScheduleEditorModal::new(categories));
+                let payees = self.load_payees_or_empty();
+                self.active_modal =
+                    ActiveModal::ScheduleEditor(ScheduleEditorModal::new(categories, payees));
             }
             Action::EditSchedule => {
                 if let Some(ref schedule_view) = self.schedule_view {
                     if let Some(schedule) = schedule_view.selected() {
                         let categories = self.load_categories_or_empty();
+                        let payees = self.load_payees_or_empty();
                         self.active_modal = ActiveModal::ScheduleEditor(
-                            ScheduleEditorModal::from_schedule(schedule, categories),
+                            ScheduleEditorModal::from_schedule(schedule, categories, payees),
                         );
                     }
                 }
@@ -67,8 +70,9 @@ impl App {
                 if let Some(ref schedule_view) = self.schedule_view {
                     if let Some(suggestion) = schedule_view.selected_suggestion() {
                         let categories = self.load_categories_or_empty();
+                        let payees = self.load_payees_or_empty();
                         self.active_modal = ActiveModal::ScheduleEditor(
-                            ScheduleEditorModal::from_suggestion(suggestion, categories),
+                            ScheduleEditorModal::from_suggestion(suggestion, categories, payees),
                         );
                     }
                 }
@@ -111,7 +115,9 @@ impl App {
 
         if let Some(ref schedule_view) = self.schedule_view {
             if let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id) {
-                if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
+                if let Some(next_date) =
+                    schedule.recurrence.calculate_next_date(&schedule.next_date)
+                {
                     update_schedule_next_date(&conn, schedule_id, &next_date)?;
                 } else {
                     delete_scheduled_transaction(&conn, schedule_id)?;

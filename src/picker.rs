@@ -1,7 +1,7 @@
 use crossterm::event::KeyCode;
 use nucleo_matcher::{
-    pattern::{AtomKind, CaseMatching, Normalization, Pattern},
     Config, Matcher, Utf32Str,
+    pattern::{AtomKind, CaseMatching, Normalization, Pattern},
 };
 use ratatui::widgets::ListState;
 
@@ -179,6 +179,7 @@ impl StringPicker {
 }
 
 pub type CategoryPicker = StringPicker;
+pub type PayeePicker = StringPicker;
 pub type AccountPicker = StringPicker;
 
 #[cfg(test)]

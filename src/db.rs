@@ -2,11 +2,13 @@ use std::{collections::HashMap, path::PathBuf};
 
 use color_eyre::Result;
 use directories::ProjectDirs;
+use rusqlite::{Connection, params};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::*;
-use rusqlite::{Connection, params};
 
-use crate::models::{Account, CategoryTarget, JsonTransaction, Recurrence, ScheduledTransaction, Transaction};
+use crate::models::{
+    Account, CategoryTarget, JsonTransaction, Recurrence, ScheduledTransaction, Transaction,
+};
 
 fn decimal_from_db(value: f64) -> Decimal {
     Decimal::from_f64(value).unwrap_or(Decimal::ZERO)
@@ -17,7 +19,10 @@ fn decimal_to_db(value: Decimal) -> f64 {
 }
 
 fn make_placeholders(count: usize) -> String {
-    std::iter::repeat("?").take(count).collect::<Vec<_>>().join(", ")
+    std::iter::repeat("?")
+        .take(count)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
@@ -64,10 +69,7 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC)",
         [],
     )?;
-    let _ = conn.execute(
-        "ALTER TABLE transactions ADD COLUMN user_category TEXT",
-        [],
-    ); // Ignore error if column already exists (schema migration)
+    let _ = conn.execute("ALTER TABLE transactions ADD COLUMN user_category TEXT", []); // Ignore error if column already exists (schema migration)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS archived_accounts (
             account_name TEXT PRIMARY KEY
@@ -184,15 +186,14 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         )",
         [],
     )?;
-    let _ = conn.execute(
-        "ALTER TABLE settings ADD COLUMN text_value TEXT",
-        [],
-    );
+    let _ = conn.execute("ALTER TABLE settings ADD COLUMN text_value TEXT", []);
     Ok(())
 }
 
 pub fn load_panel_sizes(conn: &Connection) -> Result<(u16, u16)> {
-    let mut stmt = conn.prepare("SELECT key, value FROM settings WHERE key IN ('left_panel_width', 'right_panel_width')")?;
+    let mut stmt = conn.prepare(
+        "SELECT key, value FROM settings WHERE key IN ('left_panel_width', 'right_panel_width')",
+    )?;
     let mut left: Option<u16> = None;
     let mut right: Option<u16> = None;
     let rows = stmt.query_map([], |row| {
@@ -254,7 +255,8 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
          FROM transactions ORDER BY date DESC, id DESC"
     )?;
 
-    let transactions = stmt.query_map([], row_to_transaction)?
+    let transactions = stmt
+        .query_map([], row_to_transaction)?
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(transactions)
@@ -268,9 +270,20 @@ pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
             SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''
         ) ORDER BY category"
     )?;
-    let categories = stmt.query_map([], |row| row.get(0))?
+    let categories = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(categories)
+}
+
+pub fn load_payees(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT description FROM transactions WHERE description != '' ORDER BY description"
+    )?;
+    let payees = stmt
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(payees)
 }
 
 pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
@@ -296,10 +309,9 @@ pub fn update_user_category_bulk(conn: &Connection, ids: &[&str], category: &str
 }
 
 pub fn unassign_category(conn: &Connection, category: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT id FROM transactions WHERE user_category = ?1"
-    )?;
-    let ids: Vec<String> = stmt.query_map(params![category], |row| row.get(0))?
+    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+    let ids: Vec<String> = stmt
+        .query_map(params![category], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
 
     conn.execute(
@@ -310,11 +322,14 @@ pub fn unassign_category(conn: &Connection, category: &str) -> Result<Vec<String
     Ok(ids)
 }
 
-pub fn reassign_category(conn: &Connection, old_category: &str, new_category: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT id FROM transactions WHERE user_category = ?1"
-    )?;
-    let ids: Vec<String> = stmt.query_map(params![old_category], |row| row.get(0))?
+pub fn reassign_category(
+    conn: &Connection,
+    old_category: &str,
+    new_category: &str,
+) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+    let ids: Vec<String> = stmt
+        .query_map(params![old_category], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
 
     conn.execute(
@@ -326,10 +341,9 @@ pub fn reassign_category(conn: &Connection, old_category: &str, new_category: &s
 }
 
 pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT id FROM transactions WHERE user_category = ?1"
-    )?;
-    let ids: Vec<String> = stmt.query_map(params![old_name], |row| row.get(0))?
+    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+    let ids: Vec<String> = stmt
+        .query_map(params![old_name], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
 
     conn.execute(
@@ -376,10 +390,9 @@ pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Res
 }
 
 pub fn rename_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT id FROM transactions WHERE description = ?1"
-    )?;
-    let ids: Vec<String> = stmt.query_map(params![old_payee], |row| row.get(0))?
+    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE description = ?1")?;
+    let ids: Vec<String> = stmt
+        .query_map(params![old_payee], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
 
     conn.execute(
@@ -398,21 +411,24 @@ pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
          ORDER BY account_name"
     )?;
 
-    let accounts = stmt.query_map([], |row| {
-        Ok(Account {
-            name: row.get(0)?,
-            balance: decimal_from_db(row.get(1)?),
-            currency: row.get(2)?,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let accounts = stmt
+        .query_map([], |row| {
+            Ok(Account {
+                name: row.get(0)?,
+                balance: decimal_from_db(row.get(1)?),
+                currency: row.get(2)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(accounts)
 }
 
 pub fn load_archived_accounts(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT account_name FROM archived_accounts ORDER BY account_name")?;
-    let archived = stmt.query_map([], |row| row.get(0))?
+    let mut stmt =
+        conn.prepare("SELECT account_name FROM archived_accounts ORDER BY account_name")?;
+    let archived = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(archived)
 }
@@ -436,14 +452,18 @@ pub fn unarchive_account(conn: &Connection, account_name: &str) -> Result<()> {
 fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
     let sql = format!("SELECT {} FROM {} ORDER BY position", column, table);
     let mut stmt = conn.prepare(&sql)?;
-    let order = stmt.query_map([], |row| row.get(0))?
+    let order = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(order)
 }
 
 fn save_order(conn: &Connection, table: &str, column: &str, items: &[String]) -> Result<()> {
     conn.execute(&format!("DELETE FROM {}", table), [])?;
-    let sql = format!("INSERT INTO {} ({}, position) VALUES (?1, ?2)", table, column);
+    let sql = format!(
+        "INSERT INTO {} ({}, position) VALUES (?1, ?2)",
+        table, column
+    );
     let mut stmt = conn.prepare(&sql)?;
     for (i, name) in items.iter().enumerate() {
         stmt.execute(params![name, i as i64])?;
@@ -468,12 +488,14 @@ pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<(
 }
 
 pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<String, Decimal>>> {
-    let mut stmt = conn.prepare(
-        "SELECT month, category_name, amount FROM budget_allowances"
-    )?;
+    let mut stmt = conn.prepare("SELECT month, category_name, amount FROM budget_allowances")?;
     let mut result: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
     let rows = stmt.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, decimal_from_db(row.get(2)?)))
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            decimal_from_db(row.get(2)?),
+        ))
     })?;
     for row in rows {
         let (month, category, amount) = row?;
@@ -500,7 +522,8 @@ pub fn delete_budget(conn: &Connection, category: &str, month: &str) -> Result<(
 
 pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
     let mut stmt = conn.prepare("SELECT category_name FROM hidden_categories")?;
-    let hidden = stmt.query_map([], |row| row.get(0))?
+    let hidden = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(hidden)
 }
@@ -521,10 +544,10 @@ pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
     Ok(())
 }
 
-
 pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>> {
     let mut stmt = conn.prepare("SELECT category_name FROM ignored_categories")?;
-    let ignored = stmt.query_map([], |row| row.get(0))?
+    let ignored = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(ignored)
 }
@@ -547,7 +570,8 @@ pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
 
 pub fn load_rollover_disabled_categories(conn: &Connection) -> Result<Vec<String>> {
     let mut stmt = conn.prepare("SELECT category_name FROM rollover_disabled_categories")?;
-    let disabled = stmt.query_map([], |row| row.get(0))?
+    let disabled = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(disabled)
 }
@@ -571,30 +595,34 @@ pub fn enable_category_rollover(conn: &Connection, category: &str) -> Result<()>
 pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
     let mut stmt = conn.prepare(
         "SELECT id, description, category, amount, currency, recurrence, next_date, created_at
-         FROM scheduled_transactions ORDER BY next_date ASC"
+         FROM scheduled_transactions ORDER BY next_date ASC",
     )?;
 
-    let schedules = stmt.query_map([], |row| {
-        let recurrence_str: String = row.get(5)?;
-        let recurrence = Recurrence::from_db_string(&recurrence_str)
-            .unwrap_or(Recurrence::Once);
-        Ok(ScheduledTransaction {
-            id: row.get(0)?,
-            description: row.get(1)?,
-            category: row.get(2)?,
-            amount: decimal_from_db(row.get(3)?),
-            currency: row.get(4)?,
-            recurrence,
-            next_date: row.get(6)?,
-            created_at: row.get(7)?,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let schedules = stmt
+        .query_map([], |row| {
+            let recurrence_str: String = row.get(5)?;
+            let recurrence =
+                Recurrence::from_db_string(&recurrence_str).unwrap_or(Recurrence::Once);
+            Ok(ScheduledTransaction {
+                id: row.get(0)?,
+                description: row.get(1)?,
+                category: row.get(2)?,
+                amount: decimal_from_db(row.get(3)?),
+                currency: row.get(4)?,
+                recurrence,
+                next_date: row.get(6)?,
+                created_at: row.get(7)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(schedules)
 }
 
-pub fn save_scheduled_transaction(conn: &Connection, schedule: &ScheduledTransaction) -> Result<()> {
+pub fn save_scheduled_transaction(
+    conn: &Connection,
+    schedule: &ScheduledTransaction,
+) -> Result<()> {
     conn.execute(
         "INSERT OR REPLACE INTO scheduled_transactions
          (id, description, category, amount, currency, recurrence, next_date, created_at)
@@ -621,11 +649,14 @@ pub fn delete_scheduled_transaction(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn rename_schedule_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT id FROM scheduled_transactions WHERE description = ?1"
-    )?;
-    let ids: Vec<String> = stmt.query_map(params![old_payee], |row| row.get(0))?
+pub fn rename_schedule_payee(
+    conn: &Connection,
+    old_payee: &str,
+    new_payee: &str,
+) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT id FROM scheduled_transactions WHERE description = ?1")?;
+    let ids: Vec<String> = stmt
+        .query_map(params![old_payee], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
 
     conn.execute(
@@ -644,7 +675,11 @@ pub fn update_schedule_next_date(conn: &Connection, id: &str, next_date: &str) -
     Ok(())
 }
 
-pub fn save_schedule_match(conn: &Connection, schedule_id: &str, transaction_id: &str) -> Result<()> {
+pub fn save_schedule_match(
+    conn: &Connection,
+    schedule_id: &str,
+    transaction_id: &str,
+) -> Result<()> {
     let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
     conn.execute(
         "INSERT OR IGNORE INTO schedule_matches (schedule_id, transaction_id, matched_at)
@@ -675,13 +710,21 @@ pub fn get_candidate_transactions(
          LIMIT 50"
     )?;
 
-    let transactions = stmt.query_map(params![schedule.id, min_amount, max_amount, schedule.next_date], row_to_transaction)?
+    let transactions = stmt
+        .query_map(
+            params![schedule.id, min_amount, max_amount, schedule.next_date],
+            row_to_transaction,
+        )?
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(transactions)
 }
 
-pub fn set_transaction_cleared(conn: &Connection, transaction_id: &str, cleared: bool) -> Result<()> {
+pub fn set_transaction_cleared(
+    conn: &Connection,
+    transaction_id: &str,
+    cleared: bool,
+) -> Result<()> {
     conn.execute(
         "UPDATE transactions SET cleared = ?1 WHERE id = ?2",
         params![cleared as i32, transaction_id],
@@ -704,7 +747,11 @@ pub fn set_transactions_cleared_bulk(conn: &Connection, ids: &[&str], cleared: b
     Ok(())
 }
 
-pub fn set_transaction_next_month(conn: &Connection, transaction_id: &str, next_month: bool) -> Result<()> {
+pub fn set_transaction_next_month(
+    conn: &Connection,
+    transaction_id: &str,
+    next_month: bool,
+) -> Result<()> {
     conn.execute(
         "UPDATE transactions SET next_month = ?1 WHERE id = ?2",
         params![next_month as i32, transaction_id],
@@ -712,7 +759,11 @@ pub fn set_transaction_next_month(conn: &Connection, transaction_id: &str, next_
     Ok(())
 }
 
-pub fn set_transactions_next_month_bulk(conn: &Connection, ids: &[&str], next_month: bool) -> Result<()> {
+pub fn set_transactions_next_month_bulk(
+    conn: &Connection,
+    ids: &[&str],
+    next_month: bool,
+) -> Result<()> {
     if ids.is_empty() {
         return Ok(());
     }
@@ -754,20 +805,21 @@ pub fn reconcile_account(conn: &Connection, account_name: &str) -> Result<usize>
 pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
     let mut stmt = conn.prepare(
         "SELECT id, category_name, target_amount, target_date, saved_amount, created_at
-         FROM category_targets ORDER BY target_date ASC"
+         FROM category_targets ORDER BY target_date ASC",
     )?;
 
-    let targets = stmt.query_map([], |row| {
-        Ok(CategoryTarget {
-            id: row.get(0)?,
-            category_name: row.get(1)?,
-            target_amount: decimal_from_db(row.get(2)?),
-            target_date: row.get(3)?,
-            saved_amount: decimal_from_db(row.get(4)?),
-            created_at: row.get(5)?,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let targets = stmt
+        .query_map([], |row| {
+            Ok(CategoryTarget {
+                id: row.get(0)?,
+                category_name: row.get(1)?,
+                target_amount: decimal_from_db(row.get(2)?),
+                target_date: row.get(3)?,
+                saved_amount: decimal_from_db(row.get(4)?),
+                created_at: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(targets)
 }
@@ -790,16 +842,14 @@ pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Resul
 }
 
 pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM category_targets WHERE id = ?1",
-        params![id],
-    )?;
+    conn.execute("DELETE FROM category_targets WHERE id = ?1", params![id])?;
     Ok(())
 }
 
 pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {
     let mut stmt = conn.prepare("SELECT header_name FROM folded_headers")?;
-    let folded = stmt.query_map([], |row| row.get(0))?
+    let folded = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(folded)
 }
@@ -820,16 +870,22 @@ pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn load_matched_transaction_ids(conn: &Connection) -> Result<std::collections::HashSet<String>> {
+pub fn load_matched_transaction_ids(
+    conn: &Connection,
+) -> Result<std::collections::HashSet<String>> {
     let mut stmt = conn.prepare("SELECT transaction_id FROM schedule_matches")?;
-    let ids = stmt.query_map([], |row| row.get(0))?
+    let ids = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<std::collections::HashSet<String>, _>>()?;
     Ok(ids)
 }
 
-pub fn load_ignored_recurring_suggestions(conn: &Connection) -> Result<std::collections::HashSet<String>> {
+pub fn load_ignored_recurring_suggestions(
+    conn: &Connection,
+) -> Result<std::collections::HashSet<String>> {
     let mut stmt = conn.prepare("SELECT suggestion_id FROM ignored_recurring_suggestions")?;
-    let ids = stmt.query_map([], |row| row.get(0))?
+    let ids = stmt
+        .query_map([], |row| row.get(0))?
         .collect::<Result<std::collections::HashSet<String>, _>>()?;
     Ok(ids)
 }
@@ -843,9 +899,9 @@ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Re
     Ok(())
 }
 
-
 pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")?;
+    let mut stmt =
+        conn.prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")?;
     let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
     match result {
         Ok(value) => Ok(value),
@@ -863,10 +919,7 @@ pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<(
             )?;
         }
         _ => {
-            conn.execute(
-                "DELETE FROM settings WHERE key = 'budget_start_date'",
-                [],
-            )?;
+            conn.execute("DELETE FROM settings WHERE key = 'budget_start_date'", [])?;
         }
     }
     Ok(())
@@ -921,7 +974,9 @@ mod tests {
 
         update_user_category_bulk(&conn, &["t1", "t3"], "Food").unwrap();
 
-        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
         let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
         let cat3: Option<String> = stmt.query_row(["t3"], |r| r.get(0)).unwrap();
@@ -946,7 +1001,9 @@ mod tests {
 
         set_transactions_cleared_bulk(&conn, &["t1", "t2"], true).unwrap();
 
-        let mut stmt = conn.prepare("SELECT cleared FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT cleared FROM transactions WHERE id = ?1")
+            .unwrap();
         let c1: i32 = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let c2: i32 = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
 
@@ -958,11 +1015,14 @@ mod tests {
     fn test_set_transactions_cleared_bulk_skips_reconciled() {
         let conn = setup_test_db();
         insert_test_transaction(&conn, "t1", None);
-        conn.execute("UPDATE transactions SET reconciled = 1 WHERE id = 't1'", []).unwrap();
+        conn.execute("UPDATE transactions SET reconciled = 1 WHERE id = 't1'", [])
+            .unwrap();
 
         set_transactions_cleared_bulk(&conn, &["t1"], true).unwrap();
 
-        let mut stmt = conn.prepare("SELECT cleared FROM transactions WHERE id = 't1'").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT cleared FROM transactions WHERE id = 't1'")
+            .unwrap();
         let cleared: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
         assert_eq!(cleared, 0);
     }
@@ -982,7 +1042,9 @@ mod tests {
 
         set_transactions_next_month_bulk(&conn, &["t1", "t2"], true).unwrap();
 
-        let mut stmt = conn.prepare("SELECT next_month FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT next_month FROM transactions WHERE id = ?1")
+            .unwrap();
         let n1: i32 = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let n2: i32 = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
 
@@ -994,11 +1056,14 @@ mod tests {
     fn test_set_transactions_next_month_bulk_can_unset() {
         let conn = setup_test_db();
         insert_test_transaction(&conn, "t1", None);
-        conn.execute("UPDATE transactions SET next_month = 1 WHERE id = 't1'", []).unwrap();
+        conn.execute("UPDATE transactions SET next_month = 1 WHERE id = 't1'", [])
+            .unwrap();
 
         set_transactions_next_month_bulk(&conn, &["t1"], false).unwrap();
 
-        let mut stmt = conn.prepare("SELECT next_month FROM transactions WHERE id = 't1'").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT next_month FROM transactions WHERE id = 't1'")
+            .unwrap();
         let next_month: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
         assert_eq!(next_month, 0);
     }
@@ -1025,7 +1090,9 @@ mod tests {
 
         unassign_category(&conn, "Food").unwrap();
 
-        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
         let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
 
@@ -1065,7 +1132,9 @@ mod tests {
 
         reassign_category(&conn, "Food", "Groceries").unwrap();
 
-        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
         let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
 
@@ -1105,7 +1174,9 @@ mod tests {
 
         rename_category(&conn, "Food", "Groceries").unwrap();
 
-        let mut stmt = conn.prepare("SELECT user_category FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
         let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
 
@@ -1123,7 +1194,9 @@ mod tests {
 
         rename_category(&conn, "Food", "Groceries").unwrap();
 
-        let mut stmt = conn.prepare("SELECT category_name FROM budget_allowances WHERE month = '2025-01'").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT category_name FROM budget_allowances WHERE month = '2025-01'")
+            .unwrap();
         let cat: String = stmt.query_row([], |r| r.get(0)).unwrap();
         assert_eq!(cat, "Groceries");
     }
@@ -1134,11 +1207,14 @@ mod tests {
         conn.execute(
             "INSERT INTO category_order (category_name, position) VALUES ('Food', 0)",
             [],
-        ).unwrap();
+        )
+        .unwrap();
 
         rename_category(&conn, "Food", "Groceries").unwrap();
 
-        let mut stmt = conn.prepare("SELECT category_name FROM category_order WHERE position = 0").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT category_name FROM category_order WHERE position = 0")
+            .unwrap();
         let cat: String = stmt.query_row([], |r| r.get(0)).unwrap();
         assert_eq!(cat, "Groceries");
     }
@@ -1185,7 +1261,9 @@ mod tests {
 
         rename_payee(&conn, "NETTO", "Netto Store").unwrap();
 
-        let mut stmt = conn.prepare("SELECT description FROM transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT description FROM transactions WHERE id = ?1")
+            .unwrap();
         let desc1: String = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
         let desc2: String = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
 
@@ -1235,7 +1313,9 @@ mod tests {
 
         rename_schedule_payee(&conn, "Netflix", "Netflix Subscription").unwrap();
 
-        let mut stmt = conn.prepare("SELECT description FROM scheduled_transactions WHERE id = ?1").unwrap();
+        let mut stmt = conn
+            .prepare("SELECT description FROM scheduled_transactions WHERE id = ?1")
+            .unwrap();
         let desc1: String = stmt.query_row(["s1"], |r| r.get(0)).unwrap();
         let desc2: String = stmt.query_row(["s2"], |r| r.get(0)).unwrap();
 
@@ -1243,4 +1323,3 @@ mod tests {
         assert_eq!(desc2, "Spotify");
     }
 }
-

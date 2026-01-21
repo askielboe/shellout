@@ -1,17 +1,17 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::Line,
     widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
-    Frame,
 };
 use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::input::TextInput;
 use crate::models::{Recurrence, ScheduledTransaction};
-use crate::picker::CategoryPicker;
+use crate::picker::{CategoryPicker, PayeePicker, StringPicker};
 use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
 
@@ -28,103 +28,181 @@ pub enum ScheduleField {
 
 pub struct ScheduleEditorModal {
     pub id: Option<String>,
-    pub description: TextInput,
+    pub description: String,
+    pub payee_picker: PayeePicker,
     pub category: String,
     pub amount: TextInput,
     pub currency: String,
     pub recurrence: Recurrence,
+    pub recurrence_picker: StringPicker,
     pub next_date: TextInput,
     pub field_focus: ScheduleField,
-    pub recurrence_picker_open: bool,
-    pub recurrence_index: usize,
     pub category_picker: CategoryPicker,
 }
 
+fn recurrence_display_names() -> Vec<String> {
+    Recurrence::all_options()
+        .iter()
+        .map(|r| r.display())
+        .collect()
+}
+
+fn render_picker_suggestions(
+    frame: &mut Frame,
+    picker: &StringPicker,
+    inner: Rect,
+    field_rect: Rect,
+) {
+    if picker.filtered.is_empty() {
+        return;
+    }
+
+    let max_suggestions = 6;
+    let num_suggestions = picker.filtered.len().min(max_suggestions);
+    let suggestions_height =
+        (num_suggestions as u16 + 2).min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
+    let suggestions_area = Rect {
+        x: field_rect.x,
+        y: field_rect.y + 3,
+        width: field_rect.width,
+        height: suggestions_height,
+    };
+
+    frame.render_widget(Clear, suggestions_area);
+
+    let suggestions_block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::new().fg(Color::Cyan));
+
+    let items: Vec<ListItem> = picker
+        .filtered
+        .iter()
+        .take(max_suggestions)
+        .map(|item| ListItem::new(Line::from(item.as_str())))
+        .collect();
+
+    let list = List::new(items)
+        .block(suggestions_block)
+        .highlight_style(
+            Style::new()
+                .add_modifier(Modifier::REVERSED)
+                .fg(Color::Cyan),
+        )
+        .highlight_symbol("> ");
+
+    frame.render_stateful_widget(list, suggestions_area, &mut picker.list_state.clone());
+}
+
+fn recurrence_from_display(display: &str) -> Recurrence {
+    Recurrence::all_options()
+        .into_iter()
+        .find(|r| r.display() == display)
+        .unwrap_or(Recurrence::Once)
+}
+
+fn init_recurrence_picker(recurrence: Recurrence) -> StringPicker {
+    let mut picker = StringPicker::new(recurrence_display_names());
+    picker.update_filter();
+    picker.input.text = recurrence.display();
+    let display = recurrence.display();
+    if let Some(idx) = picker.filtered.iter().position(|r| r == &display) {
+        picker.list_state.select(Some(idx));
+    }
+    picker
+}
+
 impl ScheduleEditorModal {
-    pub fn new(categories: Vec<String>) -> Self {
+    pub fn new(categories: Vec<String>, payees: Vec<String>) -> Self {
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+
         Self {
             id: None,
-            description: TextInput::new(),
+            description: String::new(),
+            payee_picker: PayeePicker::new(payees),
             category: String::new(),
             amount: TextInput::new(),
             currency: "DKK".to_string(),
             recurrence: Recurrence::Once,
+            recurrence_picker: init_recurrence_picker(Recurrence::Once),
             next_date: TextInput::with_text(today),
             field_focus: ScheduleField::Description,
-            recurrence_picker_open: false,
-            recurrence_index: 0,
             category_picker: CategoryPicker::new(categories),
         }
     }
 
-    pub fn from_schedule(schedule: &ScheduledTransaction, categories: Vec<String>) -> Self {
-        let recurrence_options = Recurrence::all_options();
-        let recurrence_index = recurrence_options.iter()
-            .position(|r| r == &schedule.recurrence)
-            .unwrap_or(0);
-
+    pub fn from_schedule(
+        schedule: &ScheduledTransaction,
+        categories: Vec<String>,
+        payees: Vec<String>,
+    ) -> Self {
         let mut category_picker = CategoryPicker::new(categories);
         category_picker.input.text = schedule.category.clone();
         category_picker.update_filter();
 
+        let mut payee_picker = PayeePicker::new(payees);
+        payee_picker.input.text = schedule.description.clone();
+        payee_picker.update_filter();
+
         Self {
             id: Some(schedule.id.clone()),
-            description: TextInput::with_text(schedule.description.clone()),
+            description: schedule.description.clone(),
+            payee_picker,
             category: schedule.category.clone(),
             amount: TextInput::with_text(format!("{:.2}", schedule.amount)),
             currency: schedule.currency.clone(),
             recurrence: schedule.recurrence,
+            recurrence_picker: init_recurrence_picker(schedule.recurrence),
             next_date: TextInput::with_text(schedule.next_date.clone()),
             field_focus: ScheduleField::Description,
-            recurrence_picker_open: false,
-            recurrence_index,
             category_picker,
         }
     }
 
-    pub fn from_suggestion(suggestion: &RecurringSuggestion, categories: Vec<String>) -> Self {
-        let recurrence_options = Recurrence::all_options();
-        let recurrence_index = recurrence_options.iter()
-            .position(|r| r == &suggestion.recurrence)
-            .unwrap_or(0);
-
+    pub fn from_suggestion(
+        suggestion: &RecurringSuggestion,
+        categories: Vec<String>,
+        payees: Vec<String>,
+    ) -> Self {
         let mut category_picker = CategoryPicker::new(categories);
         category_picker.input.text = suggestion.category.clone();
         category_picker.update_filter();
 
+        let mut payee_picker = PayeePicker::new(payees);
+        payee_picker.input.text = suggestion.description.clone();
+        payee_picker.update_filter();
+
         Self {
             id: None,
-            description: TextInput::with_text(suggestion.description.clone()),
+            description: suggestion.description.clone(),
+            payee_picker,
             category: suggestion.category.clone(),
             amount: TextInput::with_text(format!("{:.2}", suggestion.mean_amount)),
             currency: "DKK".to_string(),
             recurrence: suggestion.recurrence,
+            recurrence_picker: init_recurrence_picker(suggestion.recurrence),
             next_date: TextInput::with_text(suggestion.next_date.clone()),
             field_focus: ScheduleField::Description,
-            recurrence_picker_open: false,
-            recurrence_index,
             category_picker,
         }
     }
 
     fn current_input(&self) -> Option<&TextInput> {
         match self.field_focus {
-            ScheduleField::Description => Some(&self.description),
+            ScheduleField::Description => Some(&self.payee_picker.input),
             ScheduleField::Category => Some(&self.category_picker.input),
             ScheduleField::Amount => Some(&self.amount),
+            ScheduleField::Recurrence => Some(&self.recurrence_picker.input),
             ScheduleField::NextDate => Some(&self.next_date),
-            ScheduleField::Recurrence => None,
         }
     }
 
     fn current_input_mut(&mut self) -> Option<&mut TextInput> {
         match self.field_focus {
-            ScheduleField::Description => Some(&mut self.description),
+            ScheduleField::Description => Some(&mut self.payee_picker.input),
             ScheduleField::Category => Some(&mut self.category_picker.input),
             ScheduleField::Amount => Some(&mut self.amount),
+            ScheduleField::Recurrence => Some(&mut self.recurrence_picker.input),
             ScheduleField::NextDate => Some(&mut self.next_date),
-            ScheduleField::Recurrence => None,
         }
     }
 
@@ -132,9 +210,9 @@ impl ScheduleEditorModal {
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Category,
             ScheduleField::Category => ScheduleField::Amount,
-            ScheduleField::Amount => ScheduleField::NextDate,
-            ScheduleField::NextDate => ScheduleField::Recurrence,
-            ScheduleField::Recurrence => ScheduleField::Description,
+            ScheduleField::Amount => ScheduleField::Recurrence,
+            ScheduleField::Recurrence => ScheduleField::NextDate,
+            ScheduleField::NextDate => ScheduleField::Description,
         };
         if let Some(input) = self.current_input_mut() {
             input.cursor_pos = input.char_count();
@@ -143,11 +221,11 @@ impl ScheduleEditorModal {
 
     fn prev_field(&mut self) {
         self.field_focus = match self.field_focus {
-            ScheduleField::Description => ScheduleField::Recurrence,
+            ScheduleField::Description => ScheduleField::NextDate,
             ScheduleField::Category => ScheduleField::Description,
             ScheduleField::Amount => ScheduleField::Category,
-            ScheduleField::NextDate => ScheduleField::Amount,
-            ScheduleField::Recurrence => ScheduleField::NextDate,
+            ScheduleField::Recurrence => ScheduleField::Amount,
+            ScheduleField::NextDate => ScheduleField::Recurrence,
         };
         if let Some(input) = self.current_input_mut() {
             input.cursor_pos = input.char_count();
@@ -157,16 +235,20 @@ impl ScheduleEditorModal {
     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
         use chrono::Datelike;
         let amount: Decimal = self.amount.text.parse().ok()?;
-        let parsed_date = chrono::NaiveDate::parse_from_str(&self.next_date.text, "%Y-%m-%d").ok()?;
+        let parsed_date =
+            chrono::NaiveDate::parse_from_str(&self.next_date.text, "%Y-%m-%d").ok()?;
         let next_date = parsed_date.format("%Y-%m-%d").to_string();
         let id = self.id.clone().unwrap_or_else(|| {
             use std::collections::hash_map::DefaultHasher;
             use std::hash::{Hash, Hasher};
             let mut hasher = DefaultHasher::new();
-            self.description.text.hash(&mut hasher);
+            self.description.hash(&mut hasher);
             next_date.hash(&mut hasher);
             amount.to_string().hash(&mut hasher);
-            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0).hash(&mut hasher);
+            chrono::Utc::now()
+                .timestamp_nanos_opt()
+                .unwrap_or(0)
+                .hash(&mut hasher);
             format!("sched_{:016x}", hasher.finish())
         });
 
@@ -177,7 +259,7 @@ impl ScheduleEditorModal {
 
         Some(ScheduledTransaction {
             id,
-            description: self.description.text.clone(),
+            description: self.description.clone(),
             category: self.category.clone(),
             amount,
             currency: self.currency.clone(),
@@ -185,33 +267,6 @@ impl ScheduleEditorModal {
             next_date,
             created_at: chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
         })
-    }
-
-    fn handle_recurrence_picker_key(&mut self, key: KeyEvent) -> ModalResult {
-        match key.code {
-            KeyCode::Esc => {
-                self.recurrence_picker_open = false;
-                ModalResult::Continue
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                let options = Recurrence::all_options();
-                self.recurrence_index = (self.recurrence_index + 1).min(options.len() - 1);
-                ModalResult::Continue
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.recurrence_index = self.recurrence_index.saturating_sub(1);
-                ModalResult::Continue
-            }
-            KeyCode::Enter => {
-                let options = Recurrence::all_options();
-                if let Some(recurrence) = options.get(self.recurrence_index) {
-                    self.recurrence = *recurrence;
-                }
-                self.recurrence_picker_open = false;
-                ModalResult::Continue
-            }
-            _ => ModalResult::Continue,
-        }
     }
 
     fn handle_field_key(&mut self, key: KeyEvent) -> ModalResult {
@@ -226,6 +281,16 @@ impl ScheduleEditorModal {
                 ModalResult::Continue
             }
             KeyCode::Enter => self.handle_enter(),
+            KeyCode::Down if self.field_focus == ScheduleField::Description => {
+                self.payee_picker.next();
+                self.description = self.payee_picker.input_or_selected().to_string();
+                ModalResult::Continue
+            }
+            KeyCode::Up if self.field_focus == ScheduleField::Description => {
+                self.payee_picker.previous();
+                self.description = self.payee_picker.input_or_selected().to_string();
+                ModalResult::Continue
+            }
             KeyCode::Down if self.field_focus == ScheduleField::Category => {
                 self.category_picker.next();
                 self.category = self.category_picker.input_or_selected().to_string();
@@ -236,13 +301,34 @@ impl ScheduleEditorModal {
                 self.category = self.category_picker.input_or_selected().to_string();
                 ModalResult::Continue
             }
+            KeyCode::Down if self.field_focus == ScheduleField::Recurrence => {
+                self.recurrence_picker.next();
+                let selected = self.recurrence_picker.input_or_selected();
+                self.recurrence = recurrence_from_display(selected);
+                ModalResult::Continue
+            }
+            KeyCode::Up if self.field_focus == ScheduleField::Recurrence => {
+                self.recurrence_picker.previous();
+                let selected = self.recurrence_picker.input_or_selected();
+                self.recurrence = recurrence_from_display(selected);
+                ModalResult::Continue
+            }
             KeyCode::Left | KeyCode::Right | KeyCode::Backspace | KeyCode::Home | KeyCode::End => {
                 if let Some(input) = self.current_input_mut() {
                     input.handle_key(key.code);
                 }
+                if self.field_focus == ScheduleField::Description {
+                    self.payee_picker.update_filter();
+                    self.description = self.payee_picker.input_or_selected().to_string();
+                }
                 if self.field_focus == ScheduleField::Category {
                     self.category_picker.update_filter();
                     self.category = self.category_picker.input_or_selected().to_string();
+                }
+                if self.field_focus == ScheduleField::Recurrence {
+                    self.recurrence_picker.update_filter();
+                    let selected = self.recurrence_picker.input_or_selected();
+                    self.recurrence = recurrence_from_display(selected);
                 }
                 ModalResult::Continue
             }
@@ -250,16 +336,24 @@ impl ScheduleEditorModal {
                 let allowed = match self.field_focus {
                     ScheduleField::Amount => c.is_ascii_digit() || c == '.' || c == '-',
                     ScheduleField::NextDate => c.is_ascii_digit() || c == '-',
-                    ScheduleField::Recurrence => false,
                     _ => true,
                 };
                 if allowed {
                     if let Some(input) = self.current_input_mut() {
                         input.handle_key(key.code);
                     }
+                    if self.field_focus == ScheduleField::Description {
+                        self.payee_picker.update_filter();
+                        self.description = self.payee_picker.input_or_selected().to_string();
+                    }
                     if self.field_focus == ScheduleField::Category {
                         self.category_picker.update_filter();
                         self.category = self.category_picker.input_or_selected().to_string();
+                    }
+                    if self.field_focus == ScheduleField::Recurrence {
+                        self.recurrence_picker.update_filter();
+                        let selected = self.recurrence_picker.input_or_selected();
+                        self.recurrence = recurrence_from_display(selected);
                     }
                 }
                 ModalResult::Continue
@@ -270,8 +364,12 @@ impl ScheduleEditorModal {
 
     fn handle_enter(&mut self) -> ModalResult {
         match self.field_focus {
-            ScheduleField::Recurrence => {
-                self.recurrence_picker_open = true;
+            ScheduleField::Description => {
+                let selected = self.payee_picker.input_or_selected().to_string();
+                self.payee_picker.input.text = selected.clone();
+                self.payee_picker.update_filter();
+                self.description = selected;
+                self.next_field();
                 ModalResult::Continue
             }
             ScheduleField::Category => {
@@ -282,15 +380,40 @@ impl ScheduleEditorModal {
                 self.next_field();
                 ModalResult::Continue
             }
-            _ => ModalResult::Action(Action::SaveSchedule),
+            ScheduleField::Amount => {
+                self.next_field();
+                ModalResult::Continue
+            }
+            ScheduleField::Recurrence => {
+                let selected = self.recurrence_picker.input_or_selected().to_string();
+                self.recurrence_picker.input.text = selected.clone();
+                self.recurrence_picker.update_filter();
+                self.recurrence = recurrence_from_display(&selected);
+                self.next_field();
+                ModalResult::Continue
+            }
+            ScheduleField::NextDate => ModalResult::Action(Action::SaveSchedule),
         }
     }
 
     fn render_fields(&self, frame: &mut Frame, field_layout: &[Rect]) {
-        let fields: [(&str, &str, ScheduleField); 4] = [
-            ("Payee", &self.description.text, ScheduleField::Description),
-            ("Category", &self.category_picker.input.text, ScheduleField::Category),
+        let fields: [(&str, &str, ScheduleField); 5] = [
+            (
+                "Payee",
+                &self.payee_picker.input.text,
+                ScheduleField::Description,
+            ),
+            (
+                "Category",
+                &self.category_picker.input.text,
+                ScheduleField::Category,
+            ),
             ("Amount", &self.amount.text, ScheduleField::Amount),
+            (
+                "Recurrence",
+                &self.recurrence_picker.input.text,
+                ScheduleField::Recurrence,
+            ),
             ("Next Date", &self.next_date.text, ScheduleField::NextDate),
         ];
 
@@ -309,7 +432,7 @@ impl ScheduleEditorModal {
             let text = Paragraph::new(*value).block(field_block);
             frame.render_widget(text, field_layout[i]);
 
-            if is_focused && !self.recurrence_picker_open {
+            if is_focused {
                 if let Some(input) = self.current_input() {
                     let cursor_x = field_layout[i].x + 1 + input.cursor_display_offset() as u16;
                     let cursor_y = field_layout[i].y + 1;
@@ -318,107 +441,11 @@ impl ScheduleEditorModal {
             }
         }
     }
-
-    fn render_category_suggestions(&self, frame: &mut Frame, inner: Rect, field_layout: &[Rect]) {
-        if self.field_focus != ScheduleField::Category || self.category_picker.filtered.is_empty() {
-            return;
-        }
-
-        let max_suggestions = 6;
-        let num_suggestions = self.category_picker.filtered.len().min(max_suggestions);
-        let suggestions_height = (num_suggestions as u16 + 2).min(inner.height.saturating_sub(field_layout[1].y - inner.y + 3));
-        let suggestions_area = Rect {
-            x: field_layout[1].x,
-            y: field_layout[1].y + 3,
-            width: field_layout[1].width,
-            height: suggestions_height,
-        };
-
-        frame.render_widget(Clear, suggestions_area);
-
-        let suggestions_block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan));
-
-        let items: Vec<ListItem> = self.category_picker.filtered
-            .iter()
-            .take(max_suggestions)
-            .map(|cat| ListItem::new(Line::from(cat.as_str())))
-            .collect();
-
-        let list = List::new(items)
-            .block(suggestions_block)
-            .highlight_style(Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan))
-            .highlight_symbol("> ");
-
-        frame.render_stateful_widget(list, suggestions_area, &mut self.category_picker.list_state.clone());
-    }
-
-    fn render_recurrence_field(&self, frame: &mut Frame, area: Rect) {
-        let border_style = if self.field_focus == ScheduleField::Recurrence {
-            Style::new().fg(Color::Yellow)
-        } else {
-            Style::new().fg(Color::DarkGray)
-        };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(" Recurrence (Enter to change) ");
-        let text = Paragraph::new(self.recurrence.display()).block(block);
-        frame.render_widget(text, area);
-    }
-
-    fn render_recurrence_picker(&self, frame: &mut Frame, popup_area: Rect, popup_width: u16, popup_height: u16) {
-        if !self.recurrence_picker_open {
-            return;
-        }
-
-        let picker_width = 30.min(popup_width.saturating_sub(4));
-        let picker_height = 10.min(popup_height.saturating_sub(10));
-        let picker_area = Rect {
-            x: popup_area.x + (popup_width - picker_width) / 2,
-            y: popup_area.y + 12,
-            width: picker_width,
-            height: picker_height,
-        };
-
-        frame.render_widget(Clear, picker_area);
-
-        let picker_block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(" Select Recurrence ");
-
-        let picker_inner = picker_block.inner(picker_area);
-        frame.render_widget(picker_block, picker_area);
-
-        let options = Recurrence::all_options();
-        let items: Vec<ListItem> = options.iter()
-            .enumerate()
-            .skip(self.recurrence_index.saturating_sub(picker_height as usize / 2))
-            .take(picker_height as usize - 2)
-            .map(|(i, r)| {
-                let style = if i == self.recurrence_index {
-                    Style::new().add_modifier(Modifier::REVERSED).fg(Color::Cyan)
-                } else {
-                    Style::new()
-                };
-                ListItem::new(r.display()).style(style)
-            })
-            .collect();
-
-        let list = List::new(items);
-        frame.render_widget(list, picker_inner);
-    }
 }
 
 impl Modal for ScheduleEditorModal {
     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
-        if self.recurrence_picker_open {
-            self.handle_recurrence_picker_key(key)
-        } else {
-            self.handle_field_key(key)
-        }
+        self.handle_field_key(key)
     }
 
     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
@@ -434,7 +461,11 @@ impl Modal for ScheduleEditorModal {
 
         frame.render_widget(Clear, popup_area);
 
-        let title = if self.id.is_some() { " Edit Schedule " } else { " New Schedule " };
+        let title = if self.id.is_some() {
+            " Edit Schedule "
+        } else {
+            " New Schedule "
+        };
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
@@ -451,12 +482,20 @@ impl Modal for ScheduleEditorModal {
             Constraint::Length(3),
             Constraint::Length(3),
             Constraint::Min(1),
-        ]).split(inner);
+        ])
+        .split(inner);
 
         self.render_fields(frame, &field_layout);
-        self.render_category_suggestions(frame, inner, &field_layout);
-        self.render_recurrence_field(frame, field_layout[4]);
-        self.render_recurrence_picker(frame, popup_area, popup_width, popup_height);
+
+        if self.field_focus == ScheduleField::Description {
+            render_picker_suggestions(frame, &self.payee_picker, inner, field_layout[0]);
+        }
+        if self.field_focus == ScheduleField::Category {
+            render_picker_suggestions(frame, &self.category_picker, inner, field_layout[1]);
+        }
+        if self.field_focus == ScheduleField::Recurrence {
+            render_picker_suggestions(frame, &self.recurrence_picker, inner, field_layout[3]);
+        }
     }
 
     fn help_text(&self) -> &'static str {
@@ -471,9 +510,9 @@ mod tests {
 
     #[test]
     fn test_new_creates_empty_form() {
-        let modal = ScheduleEditorModal::new(vec!["Food".into()]);
+        let modal = ScheduleEditorModal::new(vec!["Food".into()], vec![]);
         assert!(modal.id.is_none());
-        assert!(modal.description.text.is_empty());
+        assert!(modal.description.is_empty());
         assert!(modal.amount.text.is_empty());
         assert_eq!(modal.recurrence, Recurrence::Once);
         assert_eq!(modal.field_focus, ScheduleField::Description);
@@ -481,14 +520,14 @@ mod tests {
 
     #[test]
     fn test_escape_closes() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         let result = modal.handle_key(key(KeyCode::Esc), &test_state());
         assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_tab_moves_to_next_field() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         assert_eq!(modal.field_focus, ScheduleField::Description);
 
         modal.handle_key(key(KeyCode::Tab), &test_state());
@@ -498,10 +537,10 @@ mod tests {
         assert_eq!(modal.field_focus, ScheduleField::Amount);
 
         modal.handle_key(key(KeyCode::Tab), &test_state());
-        assert_eq!(modal.field_focus, ScheduleField::NextDate);
+        assert_eq!(modal.field_focus, ScheduleField::Recurrence);
 
         modal.handle_key(key(KeyCode::Tab), &test_state());
-        assert_eq!(modal.field_focus, ScheduleField::Recurrence);
+        assert_eq!(modal.field_focus, ScheduleField::NextDate);
 
         modal.handle_key(key(KeyCode::Tab), &test_state());
         assert_eq!(modal.field_focus, ScheduleField::Description);
@@ -509,25 +548,25 @@ mod tests {
 
     #[test]
     fn test_backtab_moves_to_prev_field() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         modal.handle_key(key(KeyCode::BackTab), &test_state());
-        assert_eq!(modal.field_focus, ScheduleField::Recurrence);
+        assert_eq!(modal.field_focus, ScheduleField::NextDate);
     }
 
     #[test]
     fn test_typing_in_description() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         modal.handle_key(key(KeyCode::Char('R')), &test_state());
         modal.handle_key(key(KeyCode::Char('e')), &test_state());
         modal.handle_key(key(KeyCode::Char('n')), &test_state());
         modal.handle_key(key(KeyCode::Char('t')), &test_state());
 
-        assert_eq!(modal.description.text, "Rent");
+        assert_eq!(modal.description, "Rent");
     }
 
     #[test]
     fn test_typing_in_amount() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         modal.field_focus = ScheduleField::Amount;
         modal.amount.cursor_pos = 0;
 
@@ -543,7 +582,7 @@ mod tests {
 
     #[test]
     fn test_amount_rejects_letters() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         modal.field_focus = ScheduleField::Amount;
         modal.amount.cursor_pos = 0;
 
@@ -555,61 +594,63 @@ mod tests {
 
     #[test]
     fn test_backspace_removes_char() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Test".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.payee_picker.input.text = "Test".into();
+        modal.payee_picker.input.cursor_pos = 4;
+        modal.description = "Test".into();
 
         modal.handle_key(key(KeyCode::Backspace), &test_state());
-        assert_eq!(modal.description.text, "Tes");
+        assert_eq!(modal.payee_picker.input.text, "Tes");
     }
 
     #[test]
-    fn test_enter_on_recurrence_opens_picker() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+    fn test_enter_on_recurrence_moves_to_next_field() {
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         modal.field_focus = ScheduleField::Recurrence;
 
         modal.handle_key(key(KeyCode::Enter), &test_state());
-        assert!(modal.recurrence_picker_open);
+        assert_eq!(modal.field_focus, ScheduleField::NextDate);
     }
 
     #[test]
     fn test_recurrence_picker_navigation() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.recurrence_picker_open = true;
-        modal.recurrence_index = 0;
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.field_focus = ScheduleField::Recurrence;
 
         modal.handle_key(key(KeyCode::Down), &test_state());
-        assert_eq!(modal.recurrence_index, 1);
+        assert_eq!(modal.recurrence_picker.list_state.selected(), Some(1));
 
         modal.handle_key(key(KeyCode::Up), &test_state());
-        assert_eq!(modal.recurrence_index, 0);
+        assert_eq!(modal.recurrence_picker.list_state.selected(), Some(0));
     }
 
     #[test]
     fn test_recurrence_picker_select() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.recurrence_picker_open = true;
-        modal.recurrence_index = 1;
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.field_focus = ScheduleField::Recurrence;
+        modal.recurrence_picker.list_state.select(Some(1));
 
         modal.handle_key(key(KeyCode::Enter), &test_state());
-        assert!(!modal.recurrence_picker_open);
         assert_eq!(modal.recurrence, Recurrence::all_options()[1]);
+        assert_eq!(modal.field_focus, ScheduleField::NextDate);
     }
 
     #[test]
-    fn test_recurrence_picker_escape() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.recurrence_picker_open = true;
+    fn test_recurrence_escape_closes() {
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.field_focus = ScheduleField::Recurrence;
 
         let result = modal.handle_key(key(KeyCode::Esc), &test_state());
-        assert!(!modal.recurrence_picker_open);
-        assert!(matches!(result, ModalResult::Continue));
+        assert!(matches!(result, ModalResult::Close));
     }
 
     #[test]
     fn test_enter_saves_schedule() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Rent".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.description = "Rent".into();
+        modal.payee_picker.input.text = "Rent".into();
         modal.amount = TextInput::with_text("1000".into());
+        modal.field_focus = ScheduleField::NextDate;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         assert!(matches!(result, ModalResult::Action(Action::SaveSchedule)));
@@ -617,8 +658,8 @@ mod tests {
 
     #[test]
     fn test_to_scheduled_transaction_valid() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Rent".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.description = "Rent".into();
         modal.category = "Housing".into();
         modal.amount = TextInput::with_text("1000.00".into());
         modal.next_date = TextInput::with_text("2025-01-15".into());
@@ -636,8 +677,8 @@ mod tests {
 
     #[test]
     fn test_to_scheduled_transaction_monthly_uses_next_date_day() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Rent".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.description = "Rent".into();
         modal.amount = TextInput::with_text("1000.00".into());
         modal.next_date = TextInput::with_text("2025-01-20".into());
         modal.recurrence = Recurrence::Monthly(1);
@@ -648,8 +689,8 @@ mod tests {
 
     #[test]
     fn test_to_scheduled_transaction_invalid_amount() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Rent".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.description = "Rent".into();
         modal.amount = TextInput::with_text("invalid".into());
 
         assert!(modal.to_scheduled_transaction().is_none());
@@ -657,8 +698,8 @@ mod tests {
 
     #[test]
     fn test_to_scheduled_transaction_invalid_date() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Rent".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.description = "Rent".into();
         modal.amount = TextInput::with_text("1000.00".into());
         modal.next_date = TextInput::with_text("invalid".into());
 
@@ -667,8 +708,8 @@ mod tests {
 
     #[test]
     fn test_to_scheduled_transaction_normalizes_date() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Rent".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.description = "Rent".into();
         modal.category = "Housing".into();
         modal.amount = TextInput::with_text("1000.00".into());
         modal.next_date = TextInput::with_text("2026-6-1".into());
@@ -679,34 +720,34 @@ mod tests {
 
     #[test]
     fn test_cursor_movement() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Test".into());
-        modal.description.cursor_pos = 2;
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.payee_picker.input.text = "Test".into();
+        modal.payee_picker.input.cursor_pos = 2;
 
         modal.handle_key(key(KeyCode::Left), &test_state());
-        assert_eq!(modal.description.cursor_pos, 1);
+        assert_eq!(modal.payee_picker.input.cursor_pos, 1);
 
         modal.handle_key(key(KeyCode::Right), &test_state());
-        assert_eq!(modal.description.cursor_pos, 2);
+        assert_eq!(modal.payee_picker.input.cursor_pos, 2);
     }
 
     #[test]
     fn test_cursor_boundaries() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("Hi".into());
-        modal.description.cursor_pos = 0;
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.payee_picker.input.text = "Hi".into();
+        modal.payee_picker.input.cursor_pos = 0;
 
         modal.handle_key(key(KeyCode::Left), &test_state());
-        assert_eq!(modal.description.cursor_pos, 0);
+        assert_eq!(modal.payee_picker.input.cursor_pos, 0);
 
-        modal.description.cursor_pos = 2;
+        modal.payee_picker.input.cursor_pos = 2;
         modal.handle_key(key(KeyCode::Right), &test_state());
-        assert_eq!(modal.description.cursor_pos, 2);
+        assert_eq!(modal.payee_picker.input.cursor_pos, 2);
     }
 
     #[test]
     fn test_enter_on_category_fills_selected() {
-        let mut modal = ScheduleEditorModal::new(vec!["Food".into(), "Transport".into()]);
+        let mut modal = ScheduleEditorModal::new(vec!["Food".into(), "Transport".into()], vec![]);
         modal.field_focus = ScheduleField::Category;
         modal.category_picker.input.text = "fo".into();
         modal.category_picker.update_filter();
@@ -721,7 +762,7 @@ mod tests {
 
     #[test]
     fn test_enter_on_category_keeps_custom_input() {
-        let mut modal = ScheduleEditorModal::new(vec!["Food".into(), "Transport".into()]);
+        let mut modal = ScheduleEditorModal::new(vec!["Food".into(), "Transport".into()], vec![]);
         modal.field_focus = ScheduleField::Category;
         modal.category_picker.input.text = "Custom Category".into();
         modal.category_picker.update_filter();
@@ -735,29 +776,30 @@ mod tests {
 
     #[test]
     fn test_unicode_input_in_description() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
         modal.handle_key(key(KeyCode::Char('ø')), &test_state());
         modal.handle_key(key(KeyCode::Char('l')), &test_state());
-        assert_eq!(modal.description.text, "øl");
-        assert_eq!(modal.description.cursor_pos, 2);
+        assert_eq!(modal.payee_picker.input.text, "øl");
+        assert_eq!(modal.payee_picker.input.cursor_pos, 2);
     }
 
     #[test]
     fn test_unicode_backspace_in_description() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("æøå".into());
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.payee_picker.input.text = "æøå".into();
+        modal.payee_picker.input.cursor_pos = 3;
         modal.handle_key(key(KeyCode::Backspace), &test_state());
-        assert_eq!(modal.description.text, "æø");
-        assert_eq!(modal.description.cursor_pos, 2);
+        assert_eq!(modal.payee_picker.input.text, "æø");
+        assert_eq!(modal.payee_picker.input.cursor_pos, 2);
     }
 
     #[test]
     fn test_unicode_cursor_insert_middle() {
-        let mut modal = ScheduleEditorModal::new(vec![]);
-        modal.description = TextInput::with_text("æå".into());
-        modal.description.cursor_pos = 1;
+        let mut modal = ScheduleEditorModal::new(vec![], vec![]);
+        modal.payee_picker.input.text = "æå".into();
+        modal.payee_picker.input.cursor_pos = 1;
         modal.handle_key(key(KeyCode::Char('ø')), &test_state());
-        assert_eq!(modal.description.text, "æøå");
-        assert_eq!(modal.description.cursor_pos, 2);
+        assert_eq!(modal.payee_picker.input.text, "æøå");
+        assert_eq!(modal.payee_picker.input.cursor_pos, 2);
     }
 }
