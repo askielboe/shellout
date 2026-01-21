@@ -191,6 +191,7 @@ impl App {
         };
 
         s.detect_recurring_suggestions();
+        s.update_filter();
         s
     }
 
