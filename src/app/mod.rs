@@ -164,7 +164,7 @@ impl App {
             db_path,
             budget_start_date: budget_start_date.clone(),
 
-            view_mode: ViewMode::Transactions,
+            view_mode: ViewMode::Budget,
             focus: Focus::Main,
             panel_open: true,
             category_panel_open: false,
