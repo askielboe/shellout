@@ -12,8 +12,8 @@ use crate::utils::truncate;
 
 use super::rollover::RolloverResult;
 use super::{
-    BudgetItem, CategorySum, MonthStats, NeededUrgency, aggregate_category_sums, header_name,
-    is_header_entry,
+    BalanceUrgency, BudgetItem, CategorySum, MonthStats, NeededUrgency, aggregate_category_sums,
+    header_name, is_header_entry,
 };
 
 pub const MONTH_TAB_WIDTH: usize = 10;
@@ -613,6 +613,7 @@ pub fn render_category_row(
         .unwrap_or_else(|| "         -".to_string());
 
     let balance = cs.balance();
+    let needed = cs.needed();
 
     let balance_cell = if is_ignored {
         let text = if cs.budget.is_some() {
@@ -622,17 +623,15 @@ pub fn render_category_row(
         };
         Cell::from(text).style(grey_style)
     } else if cs.budget.is_some() {
-        let style = if balance < Decimal::ZERO {
-            Style::new().fg(Color::Red)
-        } else {
-            Style::new().fg(Color::Green)
+        let style = match cs.balance_urgency() {
+            BalanceUrgency::Critical => Style::new().fg(Color::Red),
+            BalanceUrgency::Warning => Style::new().fg(Color::Yellow),
+            BalanceUrgency::Funded => Style::new().fg(Color::Green),
         };
         Cell::from(format!("{:>10.2}", balance)).style(style)
     } else {
         Cell::from("         -")
     };
-
-    let needed = cs.needed();
 
     let needed_cell = if is_ignored {
         if needed == Decimal::ZERO {

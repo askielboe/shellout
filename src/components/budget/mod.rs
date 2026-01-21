@@ -41,6 +41,13 @@ pub enum NeededUrgency {
     Immediate,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BalanceUrgency {
+    Funded,
+    Warning,
+    Critical,
+}
+
 #[derive(Clone)]
 pub struct MonthStats {
     pub total_inflow: Decimal,
@@ -98,6 +105,17 @@ impl CategorySum {
             NeededUrgency::Immediate
         } else {
             NeededUrgency::Future
+        }
+    }
+
+    pub fn balance_urgency(&self) -> BalanceUrgency {
+        let balance = self.balance();
+        if balance < Decimal::ZERO || balance < self.scheduled_due {
+            BalanceUrgency::Critical
+        } else if balance < self.needed() {
+            BalanceUrgency::Warning
+        } else {
+            BalanceUrgency::Funded
         }
     }
 }
@@ -1395,6 +1413,70 @@ mod tests {
             all_cleared: false,
         };
         assert_eq!(cs.needed_urgency(), NeededUrgency::Future);
+    }
+
+    #[test]
+    fn test_balance_urgency_funded_when_balance_gte_needed() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(50),
+            inflow: Decimal::ZERO,
+            outflow: dec!(50),
+            budget: Some(dec!(100)),
+            scheduled_due: dec!(50),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance_urgency(), BalanceUrgency::Funded);
+    }
+
+    #[test]
+    fn test_balance_urgency_warning_when_balance_lt_needed() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(60),
+            inflow: Decimal::ZERO,
+            outflow: dec!(50),
+            budget: Some(dec!(50)),
+            scheduled_due: dec!(50),
+            scheduled_savings_needed: dec!(100),
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance_urgency(), BalanceUrgency::Warning);
+    }
+
+    #[test]
+    fn test_balance_urgency_critical_when_balance_negative() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(150),
+            budget: Some(dec!(100)),
+            scheduled_due: dec!(50),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance_urgency(), BalanceUrgency::Critical);
+    }
+
+    #[test]
+    fn test_balance_urgency_critical_when_balance_lt_scheduled_due() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(50),
+            budget: Some(dec!(50)),
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.balance_urgency(), BalanceUrgency::Critical);
     }
 
     #[test]
