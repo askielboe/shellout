@@ -33,7 +33,7 @@ pub fn format_amount_or_dash(value: Decimal) -> String {
     }
 }
 
-fn amount_style(value: Decimal) -> Style {
+pub fn amount_style(value: Decimal) -> Style {
     if value == Decimal::ZERO {
         Style::new().fg(Color::DarkGray)
     } else if value < Decimal::ZERO {

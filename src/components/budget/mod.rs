@@ -22,10 +22,10 @@ use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
 
 pub use calculations::{
-    AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, build_budget_items,
+    AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, amount_style, build_budget_items,
     calculate_cleared_months, calculate_complete_stats, current_month, extract_month,
-    generate_future_months, is_auto_generated_header, is_future_month, render_category_row,
-    render_header_row,
+    format_amount, generate_future_months, is_auto_generated_header, is_future_month,
+    render_category_row, render_header_row,
 };
 pub use rollover::{RolloverResult, build_rollover_cache};
 
@@ -1103,6 +1103,7 @@ impl super::Component for BudgetView {
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Min(0),
+            Constraint::Length(3),
         ])
         .split(area);
 
@@ -1318,6 +1319,47 @@ impl super::Component for BudgetView {
         };
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
+
+        let category_sums: Vec<&CategorySum> = self
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                BudgetItem::Category(cs) if !self.ignored_categories.contains(&cs.category) => {
+                    Some(cs)
+                }
+                _ => None,
+            })
+            .collect();
+        let totals = aggregate_category_sums(&category_sums);
+
+        let bold = Style::new().bold();
+        let totals_row = Row::new(vec![
+            Cell::from("   Total").style(bold),
+            Cell::from(format_amount(totals.rollover)).style(amount_style(totals.rollover).bold()),
+            Cell::from(format_amount(totals.inflow)).style(amount_style(totals.inflow).bold()),
+            Cell::from(format_amount(totals.outflow)).style(amount_style(-totals.outflow).bold()),
+            Cell::from(format_amount(totals.net())).style(amount_style(totals.net()).bold()),
+            Cell::from(format_amount(totals.needed())).style(bold),
+            Cell::from(
+                totals
+                    .budget
+                    .map(|b| format_amount(b))
+                    .unwrap_or_else(|| "          ".to_string()),
+            )
+            .style(bold),
+            Cell::from(format_amount(totals.balance()))
+                .style(amount_style(totals.balance()).bold()),
+            Cell::from(""),
+        ]);
+
+        let totals_table = Table::new(vec![totals_row], widths).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(border_style)
+                .padding(Padding::new(1, 2, 0, 0)),
+        );
+
+        frame.render_widget(totals_table, layout[3]);
     }
 }
 
