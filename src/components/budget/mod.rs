@@ -1330,25 +1330,47 @@ impl super::Component for BudgetView {
                 _ => None,
             })
             .collect();
-        let totals = aggregate_category_sums(&category_sums);
+
+        let mut total_rollover = Decimal::ZERO;
+        let mut total_inflow = Decimal::ZERO;
+        let mut total_outflow = Decimal::ZERO;
+        let mut total_budget = Decimal::ZERO;
+        let mut has_budget = false;
+        let mut total_needed = Decimal::ZERO;
+        let mut total_balance = Decimal::ZERO;
+
+        for cs in &category_sums {
+            let is_rollover_disabled = self.rollover_disabled_categories.contains(&cs.category);
+            total_inflow += cs.inflow;
+            total_outflow += cs.outflow;
+            if !is_rollover_disabled {
+                total_rollover += cs.rollover;
+                if let Some(b) = cs.budget {
+                    total_budget += b;
+                    has_budget = true;
+                }
+                total_needed += cs.needed();
+                total_balance += cs.balance();
+            }
+        }
+
+        let total_net = total_inflow - total_outflow;
 
         let bold = Style::new().bold();
         let totals_row = Row::new(vec![
             Cell::from("   Total").style(bold),
-            Cell::from(format_amount(totals.rollover)).style(amount_style(totals.rollover).bold()),
-            Cell::from(format_amount(totals.inflow)).style(amount_style(totals.inflow).bold()),
-            Cell::from(format_amount(totals.outflow)).style(amount_style(-totals.outflow).bold()),
-            Cell::from(format_amount(totals.net())).style(amount_style(totals.net()).bold()),
-            Cell::from(format_amount(totals.needed())).style(bold),
-            Cell::from(
-                totals
-                    .budget
-                    .map(|b| format_amount(b))
-                    .unwrap_or_else(|| "          ".to_string()),
-            )
+            Cell::from(format_amount(total_rollover)).style(amount_style(total_rollover).bold()),
+            Cell::from(format_amount(total_inflow)).style(amount_style(total_inflow).bold()),
+            Cell::from(format_amount(total_outflow)).style(amount_style(-total_outflow).bold()),
+            Cell::from(format_amount(total_net)).style(amount_style(total_net).bold()),
+            Cell::from(format_amount(total_needed)).style(bold),
+            Cell::from(if has_budget {
+                format_amount(total_budget)
+            } else {
+                "          ".to_string()
+            })
             .style(bold),
-            Cell::from(format_amount(totals.balance()))
-                .style(amount_style(totals.balance()).bold()),
+            Cell::from(format_amount(total_balance)).style(amount_style(total_balance).bold()),
             Cell::from(""),
         ]);
 
