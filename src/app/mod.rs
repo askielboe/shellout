@@ -166,7 +166,7 @@ impl App {
 
             view_mode: ViewMode::Transactions,
             focus: Focus::Main,
-            panel_open: false,
+            panel_open: true,
             category_panel_open: false,
             hide_cleared: false,
 
@@ -859,6 +859,7 @@ impl App {
                         if let Some(v) = view {
                             self.account_panel.select_view(v);
                             self.update_filter();
+                            self.focus = Focus::Main;
                             continue;
                         }
                     }
