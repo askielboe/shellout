@@ -20,6 +20,28 @@ pub enum ScheduleSection {
     Suggestions,
 }
 
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
+pub enum ScheduleSortColumn {
+    #[default]
+    NextDate,
+    Payee,
+    Category,
+    Amount,
+    Recurrence,
+}
+
+impl ScheduleSortColumn {
+    pub fn next(&self) -> Self {
+        match self {
+            Self::NextDate => Self::Payee,
+            Self::Payee => Self::Category,
+            Self::Category => Self::Amount,
+            Self::Amount => Self::Recurrence,
+            Self::Recurrence => Self::NextDate,
+        }
+    }
+}
+
 pub struct ScheduleView {
     pub schedules: Vec<ScheduledTransaction>,
     pub suggestions: Vec<RecurringSuggestion>,
@@ -27,19 +49,64 @@ pub struct ScheduleView {
     nav: TableNavigator,
     suggestions_nav: TableNavigator,
     pub section: ScheduleSection,
+    pub sort_column: ScheduleSortColumn,
+    pub sort_ascending: bool,
 }
 
 impl ScheduleView {
     pub fn new(schedules: Vec<ScheduledTransaction>) -> Self {
         let len = schedules.len();
-        Self {
+        let mut view = Self {
             schedules,
             suggestions: Vec::new(),
             ignored_suggestions: Vec::new(),
             nav: TableNavigator::new(len),
             suggestions_nav: TableNavigator::new(0),
             section: ScheduleSection::Schedules,
+            sort_column: ScheduleSortColumn::NextDate,
+            sort_ascending: true,
+        };
+        view.apply_sort();
+        view
+    }
+
+    pub fn cycle_sort(&mut self, column: ScheduleSortColumn) {
+        if self.sort_column == column {
+            self.sort_ascending = !self.sort_ascending;
+        } else {
+            self.sort_column = column;
+            self.sort_ascending = matches!(
+                column,
+                ScheduleSortColumn::NextDate
+                    | ScheduleSortColumn::Payee
+                    | ScheduleSortColumn::Category
+            );
         }
+        self.apply_sort();
+    }
+
+    fn apply_sort(&mut self) {
+        let sort_ascending = self.sort_ascending;
+        let sort_column = self.sort_column;
+
+        self.schedules.sort_by(|a, b| {
+            let cmp = match sort_column {
+                ScheduleSortColumn::NextDate => a.next_date.cmp(&b.next_date),
+                ScheduleSortColumn::Payee => a
+                    .description
+                    .to_lowercase()
+                    .cmp(&b.description.to_lowercase()),
+                ScheduleSortColumn::Category => {
+                    a.category.to_lowercase().cmp(&b.category.to_lowercase())
+                }
+                ScheduleSortColumn::Amount => a.amount.cmp(&b.amount),
+                ScheduleSortColumn::Recurrence => {
+                    a.recurrence.display().cmp(&b.recurrence.display())
+                }
+            };
+
+            if sort_ascending { cmp } else { cmp.reverse() }
+        });
     }
 
     pub fn monthly_sum(&self) -> Decimal {
@@ -226,6 +293,7 @@ impl ScheduleView {
     pub fn refresh(&mut self, schedules: Vec<ScheduledTransaction>) {
         let selected = self.nav.selected().unwrap_or(0);
         self.schedules = schedules;
+        self.apply_sort();
         let len = self.schedules.len();
         self.nav.update_len(len);
 
@@ -236,14 +304,15 @@ impl ScheduleView {
     }
 
     pub fn add(&mut self, schedule: ScheduledTransaction) {
+        let new_id = schedule.id.clone();
+        self.schedules.push(schedule);
+        self.apply_sort();
+        self.nav.update_len(self.schedules.len());
         let insert_pos = self
             .schedules
             .iter()
-            .position(|s| s.next_date > schedule.next_date)
-            .unwrap_or(self.schedules.len());
-
-        self.schedules.insert(insert_pos, schedule);
-        self.nav.update_len(self.schedules.len());
+            .position(|s| s.id == new_id)
+            .unwrap_or(0);
         self.nav.select(Some(insert_pos));
         self.section = ScheduleSection::Schedules;
     }
@@ -427,12 +496,24 @@ impl super::Component for ScheduleView {
 
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
 
+        let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };
+        let header_with_sort = |name: &str, col: ScheduleSortColumn| -> String {
+            if self.sort_column == col {
+                format!("{}{}", name, sort_indicator)
+            } else {
+                name.to_string()
+            }
+        };
+
         let header = Row::new(vec![
-            Cell::from("Next Date"),
-            Cell::from("Payee"),
-            Cell::from("Category"),
-            Cell::from("Amount"),
-            Cell::from("Recurrence"),
+            Cell::from(header_with_sort("Next Date", ScheduleSortColumn::NextDate)),
+            Cell::from(header_with_sort("Payee", ScheduleSortColumn::Payee)),
+            Cell::from(header_with_sort("Category", ScheduleSortColumn::Category)),
+            Cell::from(header_with_sort("Amount", ScheduleSortColumn::Amount)),
+            Cell::from(header_with_sort(
+                "Recurrence",
+                ScheduleSortColumn::Recurrence,
+            )),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
@@ -1050,5 +1131,225 @@ mod tests {
 
         let suggestion = view.selected_suggestion().unwrap();
         assert_eq!(suggestion.description, "Spotify");
+    }
+
+    fn create_schedule_with_details(
+        id: &str,
+        next_date: &str,
+        description: &str,
+        category: &str,
+        amount: Decimal,
+        recurrence: Recurrence,
+    ) -> ScheduledTransaction {
+        ScheduledTransaction {
+            id: id.to_string(),
+            description: description.to_string(),
+            category: category.to_string(),
+            amount,
+            currency: "DKK".to_string(),
+            recurrence,
+            next_date: next_date.to_string(),
+            created_at: "2025-01-01".to_string(),
+        }
+    }
+
+    #[test]
+    fn test_cycle_sort_same_column_toggles_direction() {
+        let mut view = ScheduleView::new(vec![]);
+        assert_eq!(view.sort_column, ScheduleSortColumn::NextDate);
+        assert!(view.sort_ascending);
+
+        view.cycle_sort(ScheduleSortColumn::NextDate);
+        assert_eq!(view.sort_column, ScheduleSortColumn::NextDate);
+        assert!(!view.sort_ascending);
+
+        view.cycle_sort(ScheduleSortColumn::NextDate);
+        assert!(view.sort_ascending);
+    }
+
+    #[test]
+    fn test_cycle_sort_different_column_changes_column() {
+        let mut view = ScheduleView::new(vec![]);
+        assert_eq!(view.sort_column, ScheduleSortColumn::NextDate);
+
+        view.cycle_sort(ScheduleSortColumn::Amount);
+        assert_eq!(view.sort_column, ScheduleSortColumn::Amount);
+        assert!(!view.sort_ascending);
+    }
+
+    #[test]
+    fn test_cycle_sort_text_columns_default_ascending() {
+        let mut view = ScheduleView::new(vec![]);
+
+        view.cycle_sort(ScheduleSortColumn::Payee);
+        assert!(view.sort_ascending);
+
+        view.cycle_sort(ScheduleSortColumn::Category);
+        assert!(view.sort_ascending);
+
+        view.cycle_sort(ScheduleSortColumn::NextDate);
+        assert!(view.sort_ascending);
+    }
+
+    #[test]
+    fn test_cycle_sort_numeric_columns_default_descending() {
+        let mut view = ScheduleView::new(vec![]);
+
+        view.cycle_sort(ScheduleSortColumn::Amount);
+        assert!(!view.sort_ascending);
+
+        view.cycle_sort(ScheduleSortColumn::Recurrence);
+        assert!(!view.sort_ascending);
+    }
+
+    #[test]
+    fn test_sort_column_next_cycles_through_all() {
+        let col = ScheduleSortColumn::NextDate;
+        let col = col.next();
+        assert_eq!(col, ScheduleSortColumn::Payee);
+        let col = col.next();
+        assert_eq!(col, ScheduleSortColumn::Category);
+        let col = col.next();
+        assert_eq!(col, ScheduleSortColumn::Amount);
+        let col = col.next();
+        assert_eq!(col, ScheduleSortColumn::Recurrence);
+        let col = col.next();
+        assert_eq!(col, ScheduleSortColumn::NextDate);
+    }
+
+    #[test]
+    fn test_apply_sort_by_next_date() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-01-05", dec!(-200)),
+            create_test_schedule("3", "2025-01-10", dec!(-150)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.sort_column = ScheduleSortColumn::NextDate;
+        view.sort_ascending = true;
+        view.apply_sort();
+
+        assert_eq!(view.schedules[0].next_date, "2025-01-05");
+        assert_eq!(view.schedules[1].next_date, "2025-01-10");
+        assert_eq!(view.schedules[2].next_date, "2025-01-15");
+    }
+
+    #[test]
+    fn test_apply_sort_by_amount() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-01-15", dec!(-300)),
+            create_test_schedule("3", "2025-01-15", dec!(-200)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.sort_column = ScheduleSortColumn::Amount;
+        view.sort_ascending = true;
+        view.apply_sort();
+
+        assert_eq!(view.schedules[0].amount, dec!(-300));
+        assert_eq!(view.schedules[1].amount, dec!(-200));
+        assert_eq!(view.schedules[2].amount, dec!(-100));
+    }
+
+    #[test]
+    fn test_apply_sort_by_payee_case_insensitive() {
+        let schedules = vec![
+            create_schedule_with_details(
+                "1",
+                "2025-01-15",
+                "Zebra",
+                "Test",
+                dec!(-100),
+                Recurrence::Once,
+            ),
+            create_schedule_with_details(
+                "2",
+                "2025-01-15",
+                "apple",
+                "Test",
+                dec!(-100),
+                Recurrence::Once,
+            ),
+            create_schedule_with_details(
+                "3",
+                "2025-01-15",
+                "Banana",
+                "Test",
+                dec!(-100),
+                Recurrence::Once,
+            ),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.sort_column = ScheduleSortColumn::Payee;
+        view.sort_ascending = true;
+        view.apply_sort();
+
+        assert_eq!(view.schedules[0].description, "apple");
+        assert_eq!(view.schedules[1].description, "Banana");
+        assert_eq!(view.schedules[2].description, "Zebra");
+    }
+
+    #[test]
+    fn test_apply_sort_descending() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-05", dec!(-100)),
+            create_test_schedule("2", "2025-01-15", dec!(-200)),
+            create_test_schedule("3", "2025-01-10", dec!(-150)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.sort_column = ScheduleSortColumn::NextDate;
+        view.sort_ascending = false;
+        view.apply_sort();
+
+        assert_eq!(view.schedules[0].next_date, "2025-01-15");
+        assert_eq!(view.schedules[1].next_date, "2025-01-10");
+        assert_eq!(view.schedules[2].next_date, "2025-01-05");
+    }
+
+    #[test]
+    fn test_refresh_preserves_sort() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-15", dec!(-100)),
+            create_test_schedule("2", "2025-01-05", dec!(-200)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.sort_column = ScheduleSortColumn::NextDate;
+        view.sort_ascending = true;
+        view.apply_sort();
+
+        let new_schedules = vec![
+            create_test_schedule("3", "2025-01-20", dec!(-300)),
+            create_test_schedule("4", "2025-01-01", dec!(-400)),
+        ];
+
+        view.refresh(new_schedules);
+
+        assert_eq!(view.schedules[0].next_date, "2025-01-01");
+        assert_eq!(view.schedules[1].next_date, "2025-01-20");
+    }
+
+    #[test]
+    fn test_add_applies_sort() {
+        let schedules = vec![
+            create_test_schedule("1", "2025-01-05", dec!(-100)),
+            create_test_schedule("2", "2025-01-15", dec!(-200)),
+        ];
+
+        let mut view = ScheduleView::new(schedules);
+        view.sort_column = ScheduleSortColumn::NextDate;
+        view.sort_ascending = true;
+        view.apply_sort();
+
+        view.add(create_test_schedule("3", "2025-01-10", dec!(-150)));
+
+        assert_eq!(view.schedules[0].next_date, "2025-01-05");
+        assert_eq!(view.schedules[1].next_date, "2025-01-10");
+        assert_eq!(view.schedules[2].next_date, "2025-01-15");
+        assert_eq!(view.nav.selected(), Some(1));
     }
 }

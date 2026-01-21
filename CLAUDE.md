@@ -68,6 +68,8 @@ src/
 | `q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |
+| `o` | Cycle sort column (Date → Payee → Category → Amount → Balance → Account) |
+| `O` | Toggle sort direction (ascending/descending) |
 
 ### Budget View
 | Key | Action |
@@ -125,6 +127,8 @@ src/
 | `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
 | `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
+| `o` | Cycle sort column (Next Date → Payee → Category → Amount → Recurrence) |
+| `O` | Toggle sort direction (ascending/descending) |
 | `q` | Quit |
 
 The schedule table shows a **Monthly Total** footer row that sums all scheduled transactions, accounting for their recurrence frequency (e.g., weekly transactions contribute ~4.33× their amount, yearly contribute 1/12).

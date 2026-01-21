@@ -289,7 +289,17 @@ impl App {
 
             self.transactions_view
                 .update_count(self.filtered_indices.len());
+            self.refresh_transaction_sort();
         }
+    }
+
+    pub(crate) fn refresh_transaction_sort(&mut self) {
+        let visible: Vec<&Transaction> = self
+            .filtered_indices
+            .iter()
+            .filter_map(|&i| self.all_transactions.get(i))
+            .collect();
+        self.transactions_view.update_sorted_indices(&visible);
     }
 
     pub(crate) fn load_all_budgets(&self) -> HashMap<String, HashMap<String, Decimal>> {
@@ -377,15 +387,18 @@ impl App {
     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
         self.transactions_view
             .selected_index()
-            .and_then(|i| self.filtered_indices.get(i))
+            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx))
             .map(|&idx| &self.all_transactions[idx])
     }
 
     pub(crate) fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        self.transactions_view
+        let actual_idx = self
+            .transactions_view
             .selected_index()
-            .and_then(|i| self.filtered_indices.get(i).copied())
-            .map(|idx| &mut self.all_transactions[idx])
+            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied());
+        actual_idx.map(|idx| &mut self.all_transactions[idx])
     }
 
     pub(crate) fn get_selected_all_indices(&self) -> Vec<usize> {
@@ -400,7 +413,8 @@ impl App {
             }
         } else if let Some((start, end)) = self.transactions_view.selected_range() {
             (start..=end)
-                .filter_map(|i| self.filtered_indices.get(i).copied())
+                .filter_map(|display_idx| self.transactions_view.sorted_index(display_idx))
+                .filter_map(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())
                 .collect()
         } else {
             vec![]

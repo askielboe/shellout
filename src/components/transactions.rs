@@ -7,6 +7,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
 
+use crate::models::Transaction;
 use crate::navigation::{ListNavigable, TableNavigator};
 use crate::state::AppState;
 use crate::utils::truncate;
@@ -18,6 +19,30 @@ pub enum SelectionMode {
     Visual {
         anchor: usize,
     },
+}
+
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
+pub enum TransactionSortColumn {
+    #[default]
+    Date,
+    Payee,
+    Category,
+    Amount,
+    Balance,
+    Account,
+}
+
+impl TransactionSortColumn {
+    pub fn next(&self) -> Self {
+        match self {
+            Self::Date => Self::Payee,
+            Self::Payee => Self::Category,
+            Self::Category => Self::Amount,
+            Self::Amount => Self::Balance,
+            Self::Balance => Self::Account,
+            Self::Account => Self::Date,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -66,6 +91,9 @@ pub struct TransactionsView {
     pub budget_start_date: Option<String>,
     pub columns: ColumnVisibility,
     pub title: Option<String>,
+    pub sort_column: TransactionSortColumn,
+    pub sort_ascending: bool,
+    sorted_indices: Vec<usize>,
 }
 
 impl TransactionsView {
@@ -76,6 +104,9 @@ impl TransactionsView {
             budget_start_date: None,
             columns: ColumnVisibility::all(),
             title: None,
+            sort_column: TransactionSortColumn::Date,
+            sort_ascending: false,
+            sorted_indices: (0..count).collect(),
         }
     }
 
@@ -147,6 +178,59 @@ impl TransactionsView {
     pub fn handle_mouse_click(&mut self, index: usize) {
         self.nav.select(Some(index));
     }
+
+    pub fn cycle_sort(&mut self, column: TransactionSortColumn) {
+        if self.sort_column == column {
+            self.sort_ascending = !self.sort_ascending;
+        } else {
+            self.sort_column = column;
+            self.sort_ascending = matches!(
+                column,
+                TransactionSortColumn::Payee
+                    | TransactionSortColumn::Category
+                    | TransactionSortColumn::Account
+            );
+        }
+    }
+
+    pub fn update_sorted_indices(&mut self, transactions: &[&Transaction]) {
+        let mut indices: Vec<usize> = (0..transactions.len()).collect();
+
+        indices.sort_by(|&a, &b| {
+            let ta = &transactions[a];
+            let tb = &transactions[b];
+
+            let cmp = match self.sort_column {
+                TransactionSortColumn::Date => ta.date.cmp(&tb.date),
+                TransactionSortColumn::Payee => ta
+                    .description
+                    .to_lowercase()
+                    .cmp(&tb.description.to_lowercase()),
+                TransactionSortColumn::Category => ta
+                    .display_category()
+                    .to_lowercase()
+                    .cmp(&tb.display_category().to_lowercase()),
+                TransactionSortColumn::Amount => ta.amount.cmp(&tb.amount),
+                TransactionSortColumn::Balance => ta.balance.cmp(&tb.balance),
+                TransactionSortColumn::Account => ta
+                    .account_name
+                    .to_lowercase()
+                    .cmp(&tb.account_name.to_lowercase()),
+            };
+
+            if self.sort_ascending {
+                cmp
+            } else {
+                cmp.reverse()
+            }
+        });
+
+        self.sorted_indices = indices;
+    }
+
+    pub fn sorted_index(&self, display_row: usize) -> Option<usize> {
+        self.sorted_indices.get(display_row).copied()
+    }
 }
 
 impl ListNavigable for TransactionsView {
@@ -191,6 +275,15 @@ impl super::Component for TransactionsView {
         };
 
         let cols = &self.columns;
+        let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };
+
+        let header_with_sort = |name: &str, col: TransactionSortColumn| -> String {
+            if self.sort_column == col {
+                format!("{}{}", name, sort_indicator)
+            } else {
+                name.to_string()
+            }
+        };
 
         let (max_payee, max_category, max_account) = {
             let transactions = state.visible_transactions();
@@ -217,27 +310,45 @@ impl super::Component for TransactionsView {
             widths.push(Constraint::Length(2));
         }
         if cols.date {
-            header_cells.push(Cell::from("Date"));
+            header_cells.push(Cell::from(header_with_sort(
+                "Date",
+                TransactionSortColumn::Date,
+            )));
             widths.push(Constraint::Length(12));
         }
         if cols.payee {
-            header_cells.push(Cell::from("Payee"));
+            header_cells.push(Cell::from(header_with_sort(
+                "Payee",
+                TransactionSortColumn::Payee,
+            )));
             widths.push(Constraint::Fill(max_payee));
         }
         if cols.category {
-            header_cells.push(Cell::from("Category"));
+            header_cells.push(Cell::from(header_with_sort(
+                "Category",
+                TransactionSortColumn::Category,
+            )));
             widths.push(Constraint::Fill(max_category));
         }
         if cols.amount {
-            header_cells.push(Cell::from("Amount"));
+            header_cells.push(Cell::from(header_with_sort(
+                "Amount",
+                TransactionSortColumn::Amount,
+            )));
             widths.push(Constraint::Length(18));
         }
         if cols.balance {
-            header_cells.push(Cell::from("Balance"));
+            header_cells.push(Cell::from(header_with_sort(
+                "Balance",
+                TransactionSortColumn::Balance,
+            )));
             widths.push(Constraint::Length(14));
         }
         if cols.account {
-            header_cells.push(Cell::from("Account"));
+            header_cells.push(Cell::from(header_with_sort(
+                "Account",
+                TransactionSortColumn::Account,
+            )));
             widths.push(Constraint::Fill(max_account));
         }
 
@@ -246,10 +357,15 @@ impl super::Component for TransactionsView {
             .height(1);
 
         let selection_range = self.selected_range();
+        let visible: Vec<&Transaction> = state.visible_transactions().collect();
 
-        let rows: Vec<Row> = state
-            .visible_transactions()
+        let rows: Vec<Row> = self
+            .sorted_indices
+            .iter()
             .enumerate()
+            .filter_map(|(display_idx, &filtered_idx)| {
+                visible.get(filtered_idx).map(|t| (display_idx, *t))
+            })
             .map(|(idx, t)| {
                 let date = t.date.split('T').next().unwrap_or(&t.date);
                 let is_before_cutoff = self
@@ -552,5 +668,169 @@ mod tests {
         view.enter_visual_mode();
         assert!(!view.is_visual_mode());
         assert_eq!(view.selected_range(), None);
+    }
+
+    #[test]
+    fn test_cycle_sort_same_column_toggles_direction() {
+        let mut view = TransactionsView::new(5);
+        assert_eq!(view.sort_column, TransactionSortColumn::Date);
+        assert!(!view.sort_ascending);
+
+        view.cycle_sort(TransactionSortColumn::Date);
+        assert_eq!(view.sort_column, TransactionSortColumn::Date);
+        assert!(view.sort_ascending);
+
+        view.cycle_sort(TransactionSortColumn::Date);
+        assert!(!view.sort_ascending);
+    }
+
+    #[test]
+    fn test_cycle_sort_different_column_changes_column() {
+        let mut view = TransactionsView::new(5);
+        assert_eq!(view.sort_column, TransactionSortColumn::Date);
+
+        view.cycle_sort(TransactionSortColumn::Amount);
+        assert_eq!(view.sort_column, TransactionSortColumn::Amount);
+        assert!(!view.sort_ascending);
+    }
+
+    #[test]
+    fn test_cycle_sort_text_columns_default_ascending() {
+        let mut view = TransactionsView::new(5);
+
+        view.cycle_sort(TransactionSortColumn::Payee);
+        assert!(view.sort_ascending);
+
+        view.cycle_sort(TransactionSortColumn::Category);
+        assert!(view.sort_ascending);
+
+        view.cycle_sort(TransactionSortColumn::Account);
+        assert!(view.sort_ascending);
+    }
+
+    #[test]
+    fn test_cycle_sort_numeric_columns_default_descending() {
+        let mut view = TransactionsView::new(5);
+
+        view.cycle_sort(TransactionSortColumn::Amount);
+        assert!(!view.sort_ascending);
+
+        view.cycle_sort(TransactionSortColumn::Balance);
+        assert!(!view.sort_ascending);
+
+        view.cycle_sort(TransactionSortColumn::Date);
+        assert!(!view.sort_ascending);
+    }
+
+    #[test]
+    fn test_sort_column_next_cycles_through_all() {
+        let col = TransactionSortColumn::Date;
+        let col = col.next();
+        assert_eq!(col, TransactionSortColumn::Payee);
+        let col = col.next();
+        assert_eq!(col, TransactionSortColumn::Category);
+        let col = col.next();
+        assert_eq!(col, TransactionSortColumn::Amount);
+        let col = col.next();
+        assert_eq!(col, TransactionSortColumn::Balance);
+        let col = col.next();
+        assert_eq!(col, TransactionSortColumn::Account);
+        let col = col.next();
+        assert_eq!(col, TransactionSortColumn::Date);
+    }
+
+    #[test]
+    fn test_update_sorted_indices_by_date() {
+        use crate::test_utils::TestTransaction;
+        use rust_decimal_macros::dec;
+
+        let t1 = TestTransaction::new()
+            .id("1")
+            .date("2025-01-01")
+            .amount(dec!(-100))
+            .build();
+        let t2 = TestTransaction::new()
+            .id("2")
+            .date("2025-01-03")
+            .amount(dec!(-200))
+            .build();
+        let t3 = TestTransaction::new()
+            .id("3")
+            .date("2025-01-02")
+            .amount(dec!(-150))
+            .build();
+
+        let transactions: Vec<&Transaction> = vec![&t1, &t2, &t3];
+        let mut view = TransactionsView::new(3);
+
+        view.sort_column = TransactionSortColumn::Date;
+        view.sort_ascending = true;
+        view.update_sorted_indices(&transactions);
+        assert_eq!(view.sorted_indices, vec![0, 2, 1]);
+
+        view.sort_ascending = false;
+        view.update_sorted_indices(&transactions);
+        assert_eq!(view.sorted_indices, vec![1, 2, 0]);
+    }
+
+    #[test]
+    fn test_update_sorted_indices_by_amount() {
+        use crate::test_utils::TestTransaction;
+        use rust_decimal_macros::dec;
+
+        let t1 = TestTransaction::new().id("1").amount(dec!(-100)).build();
+        let t2 = TestTransaction::new().id("2").amount(dec!(-300)).build();
+        let t3 = TestTransaction::new().id("3").amount(dec!(-200)).build();
+
+        let transactions: Vec<&Transaction> = vec![&t1, &t2, &t3];
+        let mut view = TransactionsView::new(3);
+
+        view.sort_column = TransactionSortColumn::Amount;
+        view.sort_ascending = true;
+        view.update_sorted_indices(&transactions);
+        assert_eq!(view.sorted_indices, vec![1, 2, 0]);
+
+        view.sort_ascending = false;
+        view.update_sorted_indices(&transactions);
+        assert_eq!(view.sorted_indices, vec![0, 2, 1]);
+    }
+
+    #[test]
+    fn test_update_sorted_indices_by_payee_case_insensitive() {
+        use crate::test_utils::TestTransaction;
+
+        let t1 = TestTransaction::new().id("1").description("Zebra").build();
+        let t2 = TestTransaction::new().id("2").description("apple").build();
+        let t3 = TestTransaction::new().id("3").description("Banana").build();
+
+        let transactions: Vec<&Transaction> = vec![&t1, &t2, &t3];
+        let mut view = TransactionsView::new(3);
+
+        view.sort_column = TransactionSortColumn::Payee;
+        view.sort_ascending = true;
+        view.update_sorted_indices(&transactions);
+        assert_eq!(view.sorted_indices, vec![1, 2, 0]);
+    }
+
+    #[test]
+    fn test_sorted_index_returns_correct_mapping() {
+        let mut view = TransactionsView::new(3);
+        view.sorted_indices = vec![2, 0, 1];
+
+        assert_eq!(view.sorted_index(0), Some(2));
+        assert_eq!(view.sorted_index(1), Some(0));
+        assert_eq!(view.sorted_index(2), Some(1));
+        assert_eq!(view.sorted_index(3), None);
+    }
+
+    #[test]
+    fn test_sorted_indices_empty_list() {
+        use crate::models::Transaction;
+
+        let transactions: Vec<&Transaction> = vec![];
+        let mut view = TransactionsView::new(0);
+
+        view.update_sorted_indices(&transactions);
+        assert!(view.sorted_indices.is_empty());
     }
 }

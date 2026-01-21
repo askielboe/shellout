@@ -121,4 +121,7 @@ pub enum Action {
     RenamePayee(String, String),
     OpenRenameSchedulePayee(String),
     RenameSchedulePayee(String, String),
+
+    CycleTransactionSort(crate::components::transactions::TransactionSortColumn),
+    CycleScheduleSort(crate::components::schedule::ScheduleSortColumn),
 }

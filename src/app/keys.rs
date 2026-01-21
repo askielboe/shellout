@@ -213,6 +213,11 @@ impl App {
                     Action::Noop
                 }
             }
+            KeyCode::Char('o') => {
+                let next_col = self.transactions_view.sort_column.next();
+                Action::CycleTransactionSort(next_col)
+            }
+            KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
             _ => Action::Noop,
         }
     }
@@ -384,6 +389,21 @@ impl App {
                     }
                 }
                 Action::Noop
+            }
+            KeyCode::Char('o') => {
+                if let Some(ref schedule) = self.schedule_view {
+                    let next_col = schedule.sort_column.next();
+                    Action::CycleScheduleSort(next_col)
+                } else {
+                    Action::Noop
+                }
+            }
+            KeyCode::Char('O') => {
+                if let Some(ref schedule) = self.schedule_view {
+                    Action::CycleScheduleSort(schedule.sort_column)
+                } else {
+                    Action::Noop
+                }
             }
             _ => Action::Noop,
         }

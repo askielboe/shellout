@@ -141,6 +141,17 @@ impl App {
             Action::JumpForward => {
                 self.handle_jump_forward();
             }
+
+            Action::CycleTransactionSort(column) => {
+                self.transactions_view.cycle_sort(column);
+                self.refresh_transaction_sort();
+            }
+
+            Action::CycleScheduleSort(column) => {
+                if let Some(ref mut schedule) = self.schedule_view {
+                    schedule.cycle_sort(column);
+                }
+            }
         }
         Ok(false)
     }
