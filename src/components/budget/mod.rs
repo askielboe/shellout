@@ -309,6 +309,7 @@ impl BudgetView {
             archived,
             &current_budgets,
             &ignored_categories,
+            &rollover_disabled_categories,
             &items,
             total_overspent,
             total_rollover,
@@ -437,6 +438,7 @@ impl BudgetView {
             archived,
             &current_budgets,
             &self.ignored_categories,
+            &self.rollover_disabled_categories,
             &self.items,
             total_overspent,
             total_rollover,
@@ -1703,5 +1705,31 @@ mod tests {
         };
 
         assert_eq!(stats.available(), dec!(5200));
+    }
+
+    #[test]
+    fn test_rollover_disabled_balance_adds_to_inflow() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-20", "Savings", dec!(-100)),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec!["Savings".to_string()],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        assert_eq!(budget.stats.total_inflow, dec!(-100));
     }
 }

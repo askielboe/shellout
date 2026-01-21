@@ -195,8 +195,9 @@ The "Rollover" column shows the cumulative balance carried forward from all prio
 **Per-category rollover toggle**: Press `O` to disable rollover for a category. When disabled:
 - The category shows a `Ø` indicator next to its name
 - Its rollover column shows 0
-- Its balance contributes to a global "Rollover" total in the stats line
-- The stats line shows "Available" (Rollover + Inflow) representing total funds available to budget
+- The Needed, Budget, and Balance columns show `-` (not tracked)
+- The status indicator (●) is white
+- Its balance contributes to the "Inflow" total in the stats line
 
 This is useful for categories where you don't want to track accumulated savings (e.g., monthly bills).
 
@@ -204,8 +205,8 @@ This is useful for categories where you don't want to track accumulated savings 
 
 The header shows budget statistics for the selected month:
 - **Inflow**: Total income for the month
-- **Rollover**: Sum of balances from categories with rollover disabled (see above)
-- **Available**: Rollover + Inflow (total funds available to budget)
+- **Rollover**: Sum of historical rollovers from categories with rollover disabled
+- **Available**: Rollover + Inflow (total funds available to budget, includes balances from rollover-disabled categories)
 - **Budgeted**: Total amount budgeted across all categories
 - **Overspent**: Cumulative historical overspending across all categories (red when > 0)
 - **Diff**: Inflow - Budgeted - Overspent (remaining unbudgeted funds)

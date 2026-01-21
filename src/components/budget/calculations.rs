@@ -19,6 +19,7 @@ pub const MONTH_TAB_WIDTH: usize = 10;
 pub const AMOUNT_COLUMN_WIDTH: u16 = 12;
 pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
 pub const EMPTY_AMOUNT: &str = "      0.00";
+const DASH_CELL: &str = "         -";
 
 pub fn format_amount(value: Decimal) -> String {
     format!("{:>10.2}", value)
@@ -171,6 +172,7 @@ pub fn calculate_complete_stats(
     archived: &[String],
     budgets: &HashMap<String, Decimal>,
     ignored_categories: &[String],
+    rollover_disabled_categories: &[String],
     items: &[BudgetItem],
     total_overspent: Decimal,
     total_rollover: Decimal,
@@ -186,6 +188,21 @@ pub fn calculate_complete_stats(
     );
     stats.total_overspent = total_overspent;
     stats.total_rollover = total_rollover;
+
+    let rollover_disabled_balance: Decimal = items
+        .iter()
+        .filter_map(|item| match item {
+            BudgetItem::Category(cs)
+                if rollover_disabled_categories.contains(&cs.category)
+                    && !ignored_categories.contains(&cs.category) =>
+            {
+                Some(cs.balance())
+            }
+            _ => None,
+        })
+        .sum();
+    stats.total_inflow += rollover_disabled_balance;
+
     stats.total_needed = items
         .iter()
         .filter_map(|item| match item {
@@ -614,24 +631,34 @@ pub fn render_category_row(
         amount_style(net)
     };
 
-    let budget_text = cs
-        .budget
-        .map(|a| format!("{:>10.2}", a))
-        .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
-
     let balance = cs.balance();
     let needed = cs.needed();
 
-    let balance_cell = if is_ignored {
+    let balance_cell = if rollover_disabled {
+        Cell::from(DASH_CELL)
+    } else if is_ignored {
         Cell::from(format!("{:>10.2}", balance)).style(grey_style)
     } else {
         Cell::from(format!("{:>10.2}", balance)).style(amount_style(balance))
     };
 
-    let needed_cell = if is_ignored {
+    let needed_cell = if rollover_disabled {
+        Cell::from(DASH_CELL)
+    } else if is_ignored {
         Cell::from(format!("{:>10.2}", needed)).style(grey_style)
     } else {
         Cell::from(format!("{:>10.2}", needed))
+    };
+
+    let budget_cell = if rollover_disabled {
+        Cell::from(DASH_CELL)
+    } else {
+        let budget_text = cs
+            .budget
+            .map(|a| format!("{:>10.2}", a))
+            .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
+        let budget_style = if is_ignored { grey_style } else { Style::new() };
+        Cell::from(budget_text).style(budget_style)
     };
 
     let (category_name, category_style) = if is_ignored {
@@ -655,7 +682,6 @@ pub fn render_category_row(
     } else {
         Style::new().fg(Color::Red)
     };
-    let budget_style = if is_ignored { grey_style } else { Style::new() };
 
     let rollover_cell = if is_ignored {
         Cell::from(format!("{:>10.2}", cs.rollover)).style(grey_style)
@@ -665,7 +691,9 @@ pub fn render_category_row(
         Cell::from(format!("{:>10.2}", cs.rollover)).style(amount_style(cs.rollover))
     };
 
-    let status_cell = if is_ignored {
+    let status_cell = if rollover_disabled {
+        Cell::from("●").style(Style::new().fg(Color::White))
+    } else if is_ignored {
         Cell::from("●").style(grey_style)
     } else {
         Cell::from("●").style(cs.balance_urgency().style())
@@ -684,7 +712,7 @@ pub fn render_category_row(
         Cell::from(format!("{:>10.2}", cs.outflow)).style(outflow_style),
         Cell::from(format!("{:>10.2}", net)).style(net_style),
         needed_cell,
-        Cell::from(budget_text).style(budget_style),
+        budget_cell,
         balance_cell,
         status_cell,
     ])
