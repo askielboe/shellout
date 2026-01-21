@@ -70,7 +70,6 @@ impl BudgetEditorModal {
         avg_12: Decimal,
     ) -> Self {
         let mut options = Vec::new();
-        options.push(BudgetOption::Clear);
         if let Some(n) = needed {
             if n > Decimal::ZERO {
                 options.push(BudgetOption::Needed(n));
@@ -86,6 +85,7 @@ impl BudgetEditorModal {
         options.push(BudgetOption::Avg6Mo(avg_6));
         options.push(BudgetOption::Avg12Mo(avg_12));
         options.push(BudgetOption::Manual);
+        options.push(BudgetOption::Clear);
         Self {
             category,
             options,
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(modal.category, "Food");
         assert_eq!(modal.options.len(), 5);
         assert_eq!(modal.selected, 0);
-        assert!(matches!(modal.options[0], BudgetOption::Clear));
+        assert!(matches!(modal.options[4], BudgetOption::Clear));
     }
 
     #[test]
@@ -268,8 +268,8 @@ mod tests {
             dec!(100),
         );
         assert_eq!(modal.options.len(), 7);
-        assert!(matches!(modal.options[0], BudgetOption::Clear));
-        assert!(matches!(modal.options[1], BudgetOption::Needed(_)));
+        assert!(matches!(modal.options[0], BudgetOption::Needed(_)));
+        assert!(matches!(modal.options[6], BudgetOption::Clear));
     }
 
     #[test]
@@ -298,11 +298,11 @@ mod tests {
             dec!(100),
         );
         assert_eq!(modal.options.len(), 6);
-        assert!(matches!(modal.options[0], BudgetOption::Clear));
-        assert!(matches!(modal.options[1], BudgetOption::Net(_)));
-        if let BudgetOption::Net(v) = modal.options[1] {
+        assert!(matches!(modal.options[0], BudgetOption::Net(_)));
+        if let BudgetOption::Net(v) = modal.options[0] {
             assert_eq!(v, dec!(100));
         }
+        assert!(matches!(modal.options[5], BudgetOption::Clear));
     }
 
     #[test]
@@ -336,7 +336,8 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        assert!(matches!(modal.options[0], BudgetOption::Clear));
+        modal.selected = 4;
+        assert!(matches!(modal.options[4], BudgetOption::Clear));
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
@@ -358,8 +359,8 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        modal.selected = 1;
-        assert!(matches!(modal.options[1], BudgetOption::Net(_)));
+        modal.selected = 0;
+        assert!(matches!(modal.options[0], BudgetOption::Net(_)));
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
@@ -457,7 +458,7 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        modal.selected = 2;
+        modal.selected = 1;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         match result {
@@ -519,7 +520,7 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        modal.selected = modal.options.len() - 1;
+        modal.selected = modal.options.len() - 2;
         modal.manual_input = "123".into();
 
         modal.handle_key(key(KeyCode::Backspace), &test_state());
@@ -537,7 +538,7 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        modal.selected = modal.options.len() - 1;
+        modal.selected = modal.options.len() - 2;
         modal.manual_input = "200.50".into();
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
@@ -560,7 +561,7 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        modal.selected = modal.options.len() - 1;
+        modal.selected = modal.options.len() - 2;
 
         let result = modal.handle_key(key(KeyCode::Enter), &test_state());
         assert!(matches!(result, ModalResult::Continue));
@@ -568,7 +569,7 @@ mod tests {
 
     #[test]
     fn test_selected_value_returns_clear() {
-        let modal = BudgetEditorModal::new(
+        let mut modal = BudgetEditorModal::new(
             "Food".into(),
             None,
             Decimal::ZERO,
@@ -577,6 +578,7 @@ mod tests {
             dec!(120),
             dec!(100),
         );
+        modal.selected = 4;
         assert_eq!(modal.selected_value(), Some(Decimal::ZERO));
     }
 
@@ -593,7 +595,7 @@ mod tests {
         );
         assert!(!modal.is_manual_selected());
 
-        modal.selected = modal.options.len() - 1;
+        modal.selected = modal.options.len() - 2;
         assert!(modal.is_manual_selected());
     }
 }
