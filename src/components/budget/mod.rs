@@ -9,8 +9,8 @@ use ratatui::{
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Text},
     widgets::{
-        Block, Borders, Cell, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState,
-        Table, TableState,
+        Block, Borders, Cell, HighlightSpacing, Padding, Paragraph, Row, Scrollbar,
+        ScrollbarOrientation, ScrollbarState, Table, TableState,
     },
 };
 use rust_decimal::Decimal;
@@ -1097,18 +1097,12 @@ impl super::Component for BudgetView {
             Style::new().fg(Color::DarkGray)
         };
 
-        let padded_area = Rect {
-            x: area.x + 1,
-            width: area.width.saturating_sub(2),
-            ..area
-        };
-
         let layout = Layout::vertical([
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Min(0),
         ])
-        .split(padded_area);
+        .split(area);
 
         let viewport_height = layout[2].height.saturating_sub(3) as usize;
         self.set_viewport_height(viewport_height);
@@ -1277,6 +1271,7 @@ impl super::Component for BudgetView {
             })
             .collect();
 
+        // Status column is 2 chars wide (●) so row highlight extends 1 char past the indicator
         let widths = [
             Constraint::Fill(max_category),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
@@ -1286,7 +1281,7 @@ impl super::Component for BudgetView {
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
-            Constraint::Length(1),
+            Constraint::Length(2),
         ];
 
         let table = Table::new(rows, widths)
@@ -1296,10 +1291,15 @@ impl super::Component for BudgetView {
                     .add_modifier(Modifier::REVERSED)
                     .fg(Color::Cyan),
             )
+            // Highlight extends 1 char left of content for visual padding
+            .highlight_symbol(" ")
+            .highlight_spacing(HighlightSpacing::Always)
             .block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .border_style(border_style),
+                    .border_style(border_style)
+                    // Left padding 1, right padding 2 to clear the scrollbar
+                    .padding(Padding::new(1, 2, 0, 0)),
             );
 
         frame.render_stateful_widget(table, layout[2], &mut self.table_state);
