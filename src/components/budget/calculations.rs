@@ -721,18 +721,24 @@ pub fn render_category_row(
 pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'static> {
     let indicator = if aggregate.is_some() { "▶" } else { "▼" };
     let header_style = Style::new().bold().fg(Color::Yellow);
+    let is_special_header = name == "Ignored" || name == "Hidden";
 
     if let Some(agg) = aggregate {
         let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
+        let agg_style = if is_special_header {
+            Style::new().bold().fg(Color::DarkGray)
+        } else {
+            header_style
+        };
         Row::new(vec![
             Cell::from(format!("{} {} ", indicator, name)).style(header_style),
-            Cell::from(format_amount_or_dash(agg.rollover)).style(header_style),
-            Cell::from(format_amount(agg.inflow)).style(header_style),
-            Cell::from(format_amount(agg.outflow)).style(header_style),
-            Cell::from(format_amount(agg.net())).style(header_style),
-            Cell::from(format_amount_or_dash(agg.needed())).style(header_style),
-            Cell::from(budget_text).style(header_style),
-            Cell::from(format_amount_or_dash(agg.balance())).style(header_style),
+            Cell::from(format_amount_or_dash(agg.rollover)).style(agg_style),
+            Cell::from(format_amount(agg.inflow)).style(agg_style),
+            Cell::from(format_amount(agg.outflow)).style(agg_style),
+            Cell::from(format_amount(agg.net())).style(agg_style),
+            Cell::from(format_amount_or_dash(agg.needed())).style(agg_style),
+            Cell::from(budget_text).style(agg_style),
+            Cell::from(format_amount_or_dash(agg.balance())).style(agg_style),
             Cell::from(""),
         ])
     } else {
