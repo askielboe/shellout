@@ -161,6 +161,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Archived accounts stored in `archived_accounts` table, shown in separate section
 - Custom account order stored in `account_order` table
 - **Always run `cargo fmt` before committing** to maintain consistent formatting
+- **Table header alignment**: Align column headers with their content (right-align numeric columns like Amount/Balance/Budget, left-align text columns like Payee/Category/Date)
 
 ## Budget View
 
