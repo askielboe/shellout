@@ -333,7 +333,7 @@ impl App {
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " /: search | s: similar | Space: clear | m: next month | R: reconcile | c: category | q: quit"
+                    " /: search | s: similar | S: schedule | Space: clear | m: next | c: category | q: quit"
                 }
                 ViewMode::Budget => {
                     " /: search | Enter: details | b: budget | B: bulk | t: target | n: category | q: quit"

@@ -559,7 +559,10 @@ mod tests {
         let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new());
         let (suggestions, ignored) = detector.detect();
 
-        assert!(suggestions.is_empty(), "Should exclude suggestions matching existing schedules (case-insensitive)");
+        assert!(
+            suggestions.is_empty(),
+            "Should exclude suggestions matching existing schedules (case-insensitive)"
+        );
         assert!(ignored.is_empty());
     }
 

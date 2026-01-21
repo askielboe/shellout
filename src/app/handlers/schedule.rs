@@ -77,6 +77,15 @@ impl App {
                     }
                 }
             }
+            Action::OpenScheduleEditorFromTransaction => {
+                if let Some(transaction) = self.selected_transaction() {
+                    let categories = self.load_categories_or_empty();
+                    let payees = self.load_payees_or_empty();
+                    self.active_modal = ActiveModal::ScheduleEditor(
+                        ScheduleEditorModal::from_transaction(transaction, categories, payees),
+                    );
+                }
+            }
             Action::IgnoreRecurringSuggestion(suggestion_id) => {
                 self.with_db(|conn| ignore_recurring_suggestion(conn, &suggestion_id))?;
                 if let Some(ref mut schedule_view) = self.schedule_view {

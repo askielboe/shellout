@@ -198,6 +198,7 @@ impl App {
             KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
             KeyCode::Char('H') => Action::ToggleHideCleared,
             KeyCode::Char('s') => Action::OpenSimilarTransactions,
+            KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
             KeyCode::Char('r') => {
                 if let Some(t) = self.selected_transaction() {
                     Action::OpenRenamePayee(t.description.clone())

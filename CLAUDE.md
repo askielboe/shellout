@@ -48,6 +48,7 @@ src/
 | `zz` | Center view on selected row |
 | `/` or `-` | Search transactions (fuzzy search by payee/category/amount) |
 | `s` | Find similar transactions (by payee) |
+| `S` | Make recurring (create schedule from transaction) |
 | `Ctrl+e` | Toggle account panel |
 | `Ctrl+1/2/3/4` | Switch to All Accounts/Budget/Schedule/Settings view |
 | `Tab` | Switch focus between panels |

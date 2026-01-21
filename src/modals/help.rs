@@ -79,6 +79,7 @@ impl HelpModal {
         add_key(&mut lines, "z", "Center view on selection");
         add_key(&mut lines, "/", "Search transactions");
         add_key(&mut lines, "s", "Find similar transactions");
+        add_key(&mut lines, "S", "Make recurring (create schedule)");
         add_key(&mut lines, "c", "Change category");
         add_key(&mut lines, "r", "Rename payee");
         add_key(&mut lines, "Space", "Toggle cleared status (✓)");

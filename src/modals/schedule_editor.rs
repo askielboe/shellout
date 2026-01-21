@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::input::TextInput;
-use crate::models::{Recurrence, ScheduledTransaction};
+use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::{CategoryPicker, PayeePicker, StringPicker};
 use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
@@ -181,6 +181,46 @@ impl ScheduleEditorModal {
             recurrence: suggestion.recurrence,
             recurrence_picker: init_recurrence_picker(suggestion.recurrence),
             next_date: TextInput::with_text(suggestion.next_date.clone()),
+            field_focus: ScheduleField::Description,
+            category_picker,
+        }
+    }
+
+    pub fn from_transaction(
+        transaction: &Transaction,
+        categories: Vec<String>,
+        payees: Vec<String>,
+    ) -> Self {
+        let category = transaction.display_category().to_string();
+        let mut category_picker = CategoryPicker::new(categories);
+        category_picker.input.text = category.clone();
+        category_picker.update_filter();
+
+        let mut payee_picker = PayeePicker::new(payees);
+        payee_picker.input.text = transaction.description.clone();
+        payee_picker.update_filter();
+
+        let date = transaction
+            .date
+            .split('T')
+            .next()
+            .unwrap_or(&transaction.date);
+        let day: u8 = date
+            .split('-')
+            .nth(2)
+            .and_then(|d| d.parse().ok())
+            .unwrap_or(1);
+
+        Self {
+            id: None,
+            description: transaction.description.clone(),
+            payee_picker,
+            category,
+            amount: TextInput::with_text(format!("{:.2}", transaction.amount)),
+            currency: transaction.currency.clone(),
+            recurrence: Recurrence::Monthly(day),
+            recurrence_picker: init_recurrence_picker(Recurrence::Monthly(day)),
+            next_date: TextInput::with_text(date.to_string()),
             field_focus: ScheduleField::Description,
             category_picker,
         }
@@ -801,5 +841,66 @@ mod tests {
         modal.handle_key(key(KeyCode::Char('ø')), &test_state());
         assert_eq!(modal.payee_picker.input.text, "æøå");
         assert_eq!(modal.payee_picker.input.cursor_pos, 2);
+    }
+
+    #[test]
+    fn test_from_transaction_populates_fields() {
+        use crate::test_utils::TestTransaction;
+        use rust_decimal_macros::dec;
+
+        let transaction = TestTransaction::new()
+            .description("Netflix")
+            .category("Entertainment")
+            .amount(dec!(-15.99))
+            .date("2025-01-15")
+            .currency("USD")
+            .build();
+
+        let modal =
+            ScheduleEditorModal::from_transaction(&transaction, vec!["Food".into()], vec![]);
+
+        assert!(modal.id.is_none());
+        assert_eq!(modal.description, "Netflix");
+        assert_eq!(modal.payee_picker.input.text, "Netflix");
+        assert_eq!(modal.category, "Entertainment");
+        assert_eq!(modal.amount.text, "-15.99");
+        assert_eq!(modal.currency, "USD");
+        assert_eq!(modal.next_date.text, "2025-01-15");
+        assert!(matches!(modal.recurrence, Recurrence::Monthly(15)));
+    }
+
+    #[test]
+    fn test_from_transaction_uses_user_category() {
+        use crate::test_utils::TestTransaction;
+        use rust_decimal_macros::dec;
+
+        let transaction = TestTransaction::new()
+            .description("Store")
+            .category("original")
+            .user_category("Groceries")
+            .amount(dec!(-50.00))
+            .date("2025-01-10")
+            .build();
+
+        let modal = ScheduleEditorModal::from_transaction(&transaction, vec![], vec![]);
+
+        assert_eq!(modal.category, "Groceries");
+    }
+
+    #[test]
+    fn test_from_transaction_handles_datetime_format() {
+        use crate::test_utils::TestTransaction;
+        use rust_decimal_macros::dec;
+
+        let transaction = TestTransaction::new()
+            .description("Payment")
+            .amount(dec!(-100.00))
+            .date("2025-01-20T14:30:00")
+            .build();
+
+        let modal = ScheduleEditorModal::from_transaction(&transaction, vec![], vec![]);
+
+        assert_eq!(modal.next_date.text, "2025-01-20");
+        assert!(matches!(modal.recurrence, Recurrence::Monthly(20)));
     }
 }

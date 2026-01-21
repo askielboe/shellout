@@ -75,6 +75,7 @@ pub enum Action {
 
     OpenScheduleEditor,
     OpenScheduleEditorFromSuggestion,
+    OpenScheduleEditorFromTransaction,
     EditSchedule,
     ConfirmDeleteSchedule,
     DeleteSchedule,

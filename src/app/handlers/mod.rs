@@ -87,6 +87,7 @@ impl App {
 
             Action::OpenScheduleEditor
             | Action::OpenScheduleEditorFromSuggestion
+            | Action::OpenScheduleEditorFromTransaction
             | Action::EditSchedule
             | Action::SaveSchedule
             | Action::ConfirmDeleteSchedule
