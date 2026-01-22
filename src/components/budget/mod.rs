@@ -22,10 +22,10 @@ use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
 
 pub use calculations::{
-    AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, amount_style, build_budget_items,
-    calculate_cleared_months, calculate_complete_stats, current_month, extract_month,
-    format_amount, generate_future_months, is_auto_generated_header, is_future_month,
-    render_category_row, render_header_row,
+    AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
+    build_budget_items, calculate_cleared_months, calculate_complete_stats, current_month,
+    extract_month, format_amount, generate_future_months, is_auto_generated_header,
+    is_future_month, render_category_row, render_header_row,
 };
 pub use rollover::{RolloverResult, build_rollover_cache};
 
@@ -76,6 +76,14 @@ impl CategorySum {
 
     pub fn balance(&self) -> Decimal {
         self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
+    }
+
+    pub fn committed(&self) -> Decimal {
+        self.scheduled_due + self.scheduled_savings_needed + self.target_needed
+    }
+
+    pub fn available(&self) -> Decimal {
+        self.balance() - self.committed()
     }
 
     pub fn needed(&self) -> Decimal {
@@ -1148,64 +1156,41 @@ impl super::Component for BudgetView {
             })
             .collect();
 
-        let mut total_rollover = Decimal::ZERO;
-        let mut total_inflow = Decimal::ZERO;
-        let mut total_outflow = Decimal::ZERO;
         let mut total_budget = Decimal::ZERO;
         let mut has_budget = false;
-        let mut total_needed = Decimal::ZERO;
-        let mut total_balance = Decimal::ZERO;
+        let mut total_activity = Decimal::ZERO;
+        let mut total_committed = Decimal::ZERO;
+        let mut total_available = Decimal::ZERO;
         let mut total_scheduled_due = Decimal::ZERO;
 
         for cs in &category_sums {
             let is_rollover_disabled = self.rollover_disabled_categories.contains(&cs.category);
-            total_inflow += cs.inflow;
-            total_outflow += cs.outflow;
+            total_activity += cs.net();
             if !is_rollover_disabled {
-                total_rollover += cs.rollover;
                 if let Some(b) = cs.budget {
                     total_budget += b;
                     has_budget = true;
                 }
-                total_needed += cs.needed();
-                total_balance += cs.balance();
+                total_committed += cs.committed();
+                total_available += cs.available();
                 total_scheduled_due += cs.scheduled_due;
             }
         }
 
-        let total_net = total_inflow - total_outflow;
-
-        let overall_urgency = if total_balance < Decimal::ZERO
-            || total_balance < total_scheduled_due
-        {
-            BalanceUrgency::Critical
-        } else if total_balance > total_needed || (has_budget && total_budget > total_needed) {
-            BalanceUrgency::Overfunded
-        } else if total_balance >= total_needed || (has_budget && total_budget >= total_needed) {
-            BalanceUrgency::Funded
-        } else {
-            BalanceUrgency::Warning
-        };
+        let overall_urgency =
+            if total_available < Decimal::ZERO || total_available < -total_scheduled_due {
+                BalanceUrgency::Critical
+            } else if total_available > total_committed {
+                BalanceUrgency::Overfunded
+            } else if total_available >= Decimal::ZERO {
+                BalanceUrgency::Funded
+            } else {
+                BalanceUrgency::Warning
+            };
 
         let stats_spans = vec![
             ratatui::text::Span::styled(" ● ", overall_urgency.style()),
-            ratatui::text::Span::styled("Rollover: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_rollover),
-                amount_style(total_rollover),
-            ),
-            ratatui::text::Span::styled("  Inflow: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", total_inflow), amount_style(total_inflow)),
-            ratatui::text::Span::styled("  Outflow: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_outflow),
-                amount_style(-total_outflow),
-            ),
-            ratatui::text::Span::styled("  Net: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", total_net), amount_style(total_net)),
-            ratatui::text::Span::styled("  Needed: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", total_needed), Style::new()),
-            ratatui::text::Span::styled("  Budget: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled("Budget: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
                 if has_budget {
                     format!("{:.2}", total_budget)
@@ -1214,10 +1199,20 @@ impl super::Component for BudgetView {
                 },
                 Style::new(),
             ),
-            ratatui::text::Span::styled("  Balance: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled("  Activity: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
-                format!("{:.2}", total_balance),
-                amount_style(total_balance),
+                format!("{:.2}", total_activity),
+                activity_style(total_activity),
+            ),
+            ratatui::text::Span::styled("  Committed: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_committed),
+                Style::new().fg(Color::DarkGray),
+            ),
+            ratatui::text::Span::styled("  Available: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_available),
+                activity_style(total_available),
             ),
         ];
         let stats_line = Paragraph::new(Line::from(stats_spans));
@@ -1225,13 +1220,10 @@ impl super::Component for BudgetView {
 
         let header = Row::new(vec![
             Cell::from("Category"),
-            Cell::from(format!("{:>10}", "Rollover")),
-            Cell::from(format!("{:>10}", "Inflow")),
-            Cell::from(format!("{:>10}", "Outflow")),
-            Cell::from(format!("{:>10}", "Net")),
-            Cell::from(format!("{:>10}", "Needed")),
             Cell::from(format!("{:>10}", "Budget")),
-            Cell::from(format!("{:>10}", "Balance")),
+            Cell::from(format!("{:>10}", "Activity")),
+            Cell::from(format!("{:>10}", "Committed")),
+            Cell::from(format!("{:>10}", "Available")),
             Cell::from(""),
         ])
         .style(Style::new().bold().fg(Color::Yellow))
@@ -1266,12 +1258,8 @@ impl super::Component for BudgetView {
             })
             .collect();
 
-        // Status column is 2 chars wide (●) so row highlight extends 1 char past the indicator
         let widths = [
             Constraint::Fill(max_category),
-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
@@ -1313,20 +1301,19 @@ impl super::Component for BudgetView {
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
 
         let bold = Style::new().bold();
+        let grey_bold = Style::new().bold().fg(Color::DarkGray);
         let totals_row = Row::new(vec![
             Cell::from("   Total").style(bold),
-            Cell::from(format_amount(total_rollover)).style(amount_style(total_rollover).bold()),
-            Cell::from(format_amount(total_inflow)).style(amount_style(total_inflow).bold()),
-            Cell::from(format_amount(-total_outflow)).style(amount_style(-total_outflow).bold()),
-            Cell::from(format_amount(total_net)).style(amount_style(total_net).bold()),
-            Cell::from(format_amount(total_needed)).style(bold),
             Cell::from(if has_budget {
                 format_amount(total_budget)
             } else {
                 "          ".to_string()
             })
             .style(bold),
-            Cell::from(format_amount(total_balance)).style(amount_style(total_balance).bold()),
+            Cell::from(format_amount(total_activity)).style(activity_style(total_activity).bold()),
+            Cell::from(format_amount(total_committed)).style(grey_bold),
+            Cell::from(format_amount(total_available))
+                .style(activity_style(total_available).bold()),
             Cell::from(""),
         ]);
 

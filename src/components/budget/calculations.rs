@@ -25,17 +25,9 @@ pub fn format_amount(value: Decimal) -> String {
     format!("{:>10.2}", value)
 }
 
-pub fn format_amount_or_dash(value: Decimal) -> String {
+pub fn activity_style(value: Decimal) -> Style {
     if value == Decimal::ZERO {
-        EMPTY_AMOUNT.to_string()
-    } else {
-        format_amount(value)
-    }
-}
-
-pub fn amount_style(value: Decimal) -> Style {
-    if value == Decimal::ZERO {
-        Style::new().fg(Color::DarkGray)
+        Style::new()
     } else if value < Decimal::ZERO {
         Style::new().fg(Color::Red)
     } else {
@@ -609,41 +601,47 @@ pub fn render_category_row(
 ) -> Row<'static> {
     let grey_style = Style::new().fg(Color::DarkGray);
 
-    let net = cs.net();
-    let net_style = if is_ignored {
+    let activity = cs.net();
+    let activity_style_val = if is_ignored {
         grey_style
     } else {
-        amount_style(net)
+        activity_style(activity)
     };
 
-    let balance = cs.balance();
-    let needed = cs.needed();
-
-    let balance_cell = if rollover_disabled {
-        Cell::from(DASH_CELL)
-    } else if is_ignored {
-        Cell::from(format!("{:>10.2}", balance)).style(grey_style)
-    } else {
-        Cell::from(format!("{:>10.2}", balance)).style(amount_style(balance))
-    };
-
-    let needed_cell = if rollover_disabled {
-        Cell::from(DASH_CELL)
-    } else if is_ignored {
-        Cell::from(format!("{:>10.2}", needed)).style(grey_style)
-    } else {
-        Cell::from(format!("{:>10.2}", needed))
-    };
+    let committed = cs.committed();
+    let available = cs.available();
 
     let budget_cell = if rollover_disabled {
         Cell::from(DASH_CELL)
     } else {
         let budget_text = cs
             .budget
-            .map(|a| format!("{:>10.2}", a))
+            .map(|a| format_amount(a))
             .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
         let budget_style = if is_ignored { grey_style } else { Style::new() };
         Cell::from(budget_text).style(budget_style)
+    };
+
+    let activity_cell = if is_ignored {
+        Cell::from(format_amount(activity)).style(grey_style)
+    } else {
+        Cell::from(format_amount(activity)).style(activity_style_val)
+    };
+
+    let committed_cell = if rollover_disabled {
+        Cell::from(DASH_CELL)
+    } else if is_ignored {
+        Cell::from(format_amount(committed)).style(grey_style)
+    } else {
+        Cell::from(format_amount(committed)).style(grey_style)
+    };
+
+    let available_cell = if rollover_disabled {
+        Cell::from(DASH_CELL)
+    } else if is_ignored {
+        Cell::from(format_amount(available)).style(grey_style)
+    } else {
+        Cell::from(format_amount(available)).style(activity_style(available))
     };
 
     let (category_name, category_style) = if is_ignored {
@@ -657,29 +655,8 @@ pub fn render_category_row(
     let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
     let rollover_indicator = if rollover_disabled { "Ø" } else { " " };
 
-    let inflow_style = if is_ignored || cs.inflow == Decimal::ZERO {
-        grey_style
-    } else {
-        Style::new().fg(Color::Green)
-    };
-    let outflow_style = if is_ignored || cs.outflow == Decimal::ZERO {
-        grey_style
-    } else {
-        Style::new().fg(Color::Red)
-    };
-
-    let rollover_cell = if rollover_disabled {
-        Cell::from(DASH_CELL)
-    } else if is_ignored {
-        Cell::from(format!("{:>10.2}", cs.rollover)).style(grey_style)
-    } else if cs.rollover == Decimal::ZERO {
-        Cell::from(EMPTY_AMOUNT)
-    } else {
-        Cell::from(format!("{:>10.2}", cs.rollover)).style(amount_style(cs.rollover))
-    };
-
     let status_cell = if rollover_disabled {
-        Cell::from("●").style(amount_style(net))
+        Cell::from("●").style(activity_style(activity))
     } else if is_ignored {
         Cell::from("●").style(grey_style)
     } else {
@@ -694,13 +671,10 @@ pub fn render_category_row(
             truncate(category_name, 27)
         ))
         .style(category_style),
-        rollover_cell,
-        Cell::from(format!("{:>10.2}", cs.inflow)).style(inflow_style),
-        Cell::from(format!("{:>10.2}", -cs.outflow)).style(outflow_style),
-        Cell::from(format!("{:>10.2}", net)).style(net_style),
-        needed_cell,
         budget_cell,
-        balance_cell,
+        activity_cell,
+        committed_cell,
+        available_cell,
         status_cell,
     ])
 }
@@ -713,55 +687,33 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
 
     if let Some(agg) = aggregate {
         let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
+        let activity = agg.net();
+        let committed = agg.committed();
+        let available = agg.available();
 
         if is_special_header {
             let agg_style = Style::new().bold().fg(Color::DarkGray);
             Row::new(vec![
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
-                Cell::from(format_amount_or_dash(agg.rollover)).style(agg_style),
-                Cell::from(format_amount(agg.inflow)).style(agg_style),
-                Cell::from(format_amount(-agg.outflow)).style(agg_style),
-                Cell::from(format_amount(agg.net())).style(agg_style),
-                Cell::from(format_amount_or_dash(agg.needed())).style(agg_style),
                 Cell::from(budget_text).style(agg_style),
-                Cell::from(format_amount_or_dash(agg.balance())).style(agg_style),
+                Cell::from(format_amount(activity)).style(agg_style),
+                Cell::from(format_amount(committed)).style(agg_style),
+                Cell::from(format_amount(available)).style(agg_style),
                 Cell::from(""),
             ])
         } else {
-            let inflow_style = if agg.inflow == Decimal::ZERO {
-                grey_style
-            } else {
-                Style::new().fg(Color::Green)
-            };
-            let outflow_style = if agg.outflow == Decimal::ZERO {
-                grey_style
-            } else {
-                Style::new().fg(Color::Red)
-            };
-            let rollover_style = if agg.rollover == Decimal::ZERO {
-                grey_style
-            } else {
-                amount_style(agg.rollover)
-            };
-
             Row::new(vec![
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
-                Cell::from(format_amount_or_dash(agg.rollover)).style(rollover_style),
-                Cell::from(format_amount(agg.inflow)).style(inflow_style),
-                Cell::from(format_amount(-agg.outflow)).style(outflow_style),
-                Cell::from(format_amount(agg.net())).style(amount_style(agg.net())),
-                Cell::from(format_amount_or_dash(agg.needed())),
                 Cell::from(budget_text),
-                Cell::from(format_amount_or_dash(agg.balance())).style(amount_style(agg.balance())),
+                Cell::from(format_amount(activity)).style(activity_style(activity)),
+                Cell::from(format_amount(committed)).style(grey_style),
+                Cell::from(format_amount(available)).style(activity_style(available)),
                 Cell::from(""),
             ])
         }
     } else {
         Row::new(vec![
             Cell::from(format!("{} {} ", indicator, name)).style(header_style),
-            Cell::from(""),
-            Cell::from(""),
-            Cell::from(""),
             Cell::from(""),
             Cell::from(""),
             Cell::from(""),

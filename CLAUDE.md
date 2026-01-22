@@ -169,7 +169,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 - Select "Budget" from the account panel to view spending by category and month
 - Shows all months with transaction data (past on left, future on right), centered on current month
-- Categories display columns in this order: Rollover, Inflow, Outflow, Net, Needed, Budget, Balance
+- Categories display columns in this order: Budget, Activity, Committed, Available
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 - A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been cleared or reconciled
@@ -177,50 +177,52 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 ### Column Definitions
 
-| Column | Description |
-|--------|-------------|
-| **Rollover** | Balance carried forward from all previous months |
-| **Inflow** | Sum of all income for that category for the month (green) |
-| **Outflow** | Sum of all expenses for that category for the month (red) |
-| **Net** | Inflow minus Outflow |
-| **Needed** | Amount needed to meet scheduled payments or targets (does not change when budgeting) |
-| **Budget** | Amount budgeted for this category this month |
-| **Balance** | Rollover + Net + Budget (total available after this month's activity plus budget) |
-| **Status ●** | Funding status indicator (red/yellow/green based on whether needs are covered) |
+| Column | Description | Color |
+|--------|-------------|-------|
+| **Budget** | Amount budgeted for this category this month | white |
+| **Activity** | Net spending (Inflow - Outflow) | red < 0, white = 0, green > 0 |
+| **Committed** | Money reserved for scheduled transactions and targets | grey |
+| **Available** | What you can freely spend (Balance - Committed) | red < 0, white = 0, green > 0 |
+| **Status ●** | Funding status indicator (red/yellow/green based on whether needs are covered) | varies |
 
-### Rollover
+### Key Concepts
 
-The "Rollover" column shows the cumulative balance carried forward from all prior months. It is calculated by accumulating each month's balance (Net + Budget) over time. Positive rollovers are shown in green.
+**Available** is the most important number: it shows how much you can spend freely without dipping into money reserved for scheduled payments or targets. It is calculated as:
+- Available = Rollover + Activity + Budget - Committed
 
-**Important**: Negative balances do not roll forward to individual categories. Instead, when a category's cumulative balance goes negative, the rollover resets to zero and the negative amount is absorbed into a global "Overspent" pool. This prevents categories from accumulating debt while ensuring the overall budget remains balanced.
+**Committed** shows the total amount reserved for:
+- Scheduled transactions due this month
+- Savings needed for future scheduled transactions
+- Savings needed for targets
 
-**Per-category rollover toggle**: Press `O` to disable rollover for a category. When disabled:
+This design helps you know exactly what you can sustainably spend, given your fixed commitments and flexible goals.
+
+### Per-Category Rollover Toggle
+
+Press `O` to disable rollover for a category. When disabled:
 - The category shows a `Ø` indicator next to its name
-- The Rollover, Needed, Budget, and Balance columns show `-` (not tracked)
-- The status indicator (●) uses Net color (green/red/grey)
-- Its inflow/outflow still count in totals, but rollover/budget/needed/balance are excluded
+- The Budget, Committed, and Available columns show `-` (not tracked)
+- The status indicator (●) uses Activity color (green/red/white)
+- Its activity still counts in totals, but budget/committed/available are excluded
 
 This is useful for categories where you don't want to track accumulated savings (e.g., monthly bills).
 
 ### Stats Line
 
 The header shows aggregated totals for the selected month (same values as the totals row at the bottom):
-- **Status dot (●)**: Overall budget health indicator using the same logic as individual categories:
-  - Red: Balance is negative or can't cover scheduled payments
+- **Status dot (●)**: Overall budget health indicator:
+  - Red: Available is negative or can't cover scheduled payments
   - Yellow: Can cover scheduled payments but not all targets/future needs
-  - Green: Fully funded (balance covers all needs)
-  - Blue: Overfunded (balance exceeds needs)
-- **Rollover**: Sum of rollover balances from all non-ignored categories (excludes rollover-disabled)
-- **Inflow**: Total income across all categories
-- **Outflow**: Total expenses across all categories
-- **Net**: Inflow - Outflow
-- **Needed**: Sum of needed amounts across all categories
+  - Green: Fully funded (available covers all needs)
+  - Blue: Overfunded (available exceeds committed)
 - **Budget**: Total budgeted amount (or "-" if no budgets set)
-- **Balance**: Sum of balance across all categories
+- **Activity**: Net spending across all categories (Inflow - Outflow)
+- **Committed**: Sum of committed amounts across all categories
+- **Available**: Sum of available amounts across all categories
 
 ### Budget
 
-Press `b` on a category to set a monthly budget. The "Balance" column shows `Net + Budget`. Budgets are month-specific.
+Press `b` on a category to set a monthly budget. The budget amount affects the "Available" column. Budgets are month-specific.
 
 ### Bulk Budget Assignment
 
@@ -228,8 +230,8 @@ Press `B` to open the bulk budget assignment picker. This allows you to quickly 
 
 - **Assigned Last Month**: Copy all budget assignments from the previous month
 - **Average Assigned**: Use the average of all historical budget assignments for each category
-- **Needed**: Set each category's budget to its "Needed" amount (covering the month's deficit)
-- **Net**: Set each category's budget to the negative of its net value, zeroing out the balance
+- **Needed**: Set each category's budget to cover committed amounts
+- **Activity**: Set each category's budget to offset its activity, bringing Available to zero
 
 Use number keys `1-4` for quick selection or `j/k` to navigate and `Enter` to confirm.
 
@@ -241,34 +243,12 @@ Targets let you save toward a goal over time. Press `t` on a category to set:
 
 To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
 
-### Needed Column
-
-The "Needed" column shows how much you need to budget to meet scheduled payments and targets. It considers:
-- **Scheduled transactions**: Payments due this month
-- **Scheduled savings**: Future scheduled payments requiring monthly savings
-- **Targets**: Explicit savings targets with deadlines
-
-The calculation is `(required - Net).max(0)` where `required` is the maximum of scheduled_due, scheduled_savings_needed, and target_needed. This means Needed shows either your spending deficit (if Net is negative) or your unmet requirements, whichever is greater. Unlike Balance, Needed does not change when you budget money.
-
-### Budget Column
-
-The "Budget" column shows the amount budgeted for this category this month.
-
-### Balance Column
-
-The "Balance" column shows the total available funds for a category after this month's activity and budget assignment. It is calculated as `Rollover + Net + Budget`.
-
-Color coding:
-- Green: Positive balance
-- Red: Negative balance
-- Grey: Zero balance
-
 ### Status Indicator
 
 A colored dot (●) appears at the end of each category row showing the funding status:
-- **Red**: Can't cover this month's scheduled payments (balance < 0 or balance < scheduled_due)
+- **Red**: Available is negative or can't cover this month's scheduled payments
 - **Yellow**: Can cover scheduled payments but not targets/future needs
-- **Green**: Fully funded (balance >= all needs including targets)
+- **Green**: Fully funded (available covers all committed amounts)
 
 ### Category Details Panel
 
@@ -278,7 +258,7 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 - **Spending History**: Sparkline visualization of the last 12 months
 - **Next Scheduled**: The next upcoming scheduled transaction for this category (date, amount, description)
 - **Target**: Progress towards any savings target with a visual progress bar showing percentage complete
-- **Needed Breakdown**: Shows the components of the Needed calculation (Net, Scheduled, Target, and resulting Needed value)
+- **Committed Breakdown**: Shows the components of Committed (scheduled due, scheduled savings, target savings)
 - **Transactions**: List of transactions in this category for the selected month
 
 ## Reconciliation
