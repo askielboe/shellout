@@ -859,7 +859,9 @@ impl App {
                             continue;
                         }
 
-                        if key.modifiers.contains(KeyModifiers::CONTROL) {
+                        let in_input_field = self.view_mode == ViewMode::Settings
+                            && self.settings_view.as_ref().is_some_and(|s| s.editing);
+                        if !in_input_field {
                             let view = match key.code {
                                 KeyCode::Char('1') => Some(ViewSelection::Budget),
                                 KeyCode::Char('2') => Some(ViewSelection::Transactions),

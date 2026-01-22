@@ -55,7 +55,7 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(&mut lines, "Ctrl+e", "Toggle account panel");
     add_key(
         &mut lines,
-        "Ctrl+1/2/3/4",
+        "1/2/3/4",
         "Switch to Budget/Transactions/Schedule/Settings",
     );
     add_key(&mut lines, "h/l", "Focus left/right panels");
