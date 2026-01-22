@@ -1,7 +1,6 @@
 mod budget;
 mod category;
 mod navigation;
-mod reconciliation;
 mod rename;
 mod schedule;
 mod search;
@@ -52,12 +51,6 @@ impl App {
             | Action::ToggleClearedForTransaction(_)
             | Action::ToggleNextMonthForTransaction(_) => {
                 self.handle_category_action(action)?;
-            }
-
-            Action::OpenReconciliation
-            | Action::StartReconciliation(_)
-            | Action::FinishReconciliation => {
-                self.handle_reconciliation_action(action)?;
             }
 
             Action::OpenHeaderEditor

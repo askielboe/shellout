@@ -52,8 +52,10 @@ impl App {
                     let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
                     let conn = Connection::open(&self.db_path)?;
                     update_user_category_bulk(&conn, &id_refs, &category)?;
+                    set_transactions_cleared_bulk(&conn, &id_refs, true)?;
                     for &idx in &selected_indices {
                         self.all_transactions[idx].user_category = Some(category.clone());
+                        self.all_transactions[idx].cleared = true;
                     }
                 }
                 self.active_modal = ActiveModal::None;
@@ -62,14 +64,13 @@ impl App {
             Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
             Action::ToggleClearedBulk => {
                 let selected_indices = self.get_selected_all_indices();
-                let any_uncleared = selected_indices.iter().any(|&idx| {
-                    !self.all_transactions[idx].cleared && !self.all_transactions[idx].reconciled
-                });
+                let any_uncleared = selected_indices
+                    .iter()
+                    .any(|&idx| !self.all_transactions[idx].cleared);
                 let new_cleared = any_uncleared;
 
                 let undo_actions: Vec<UndoAction> = selected_indices
                     .iter()
-                    .filter(|&&idx| !self.all_transactions[idx].reconciled)
                     .map(|&idx| UndoAction::SetCleared {
                         transaction_id: self.all_transactions[idx].id.clone(),
                         old_cleared: self.all_transactions[idx].cleared,
@@ -81,7 +82,6 @@ impl App {
 
                 let ids: Vec<String> = selected_indices
                     .iter()
-                    .filter(|&&idx| !self.all_transactions[idx].reconciled)
                     .map(|&idx| self.all_transactions[idx].id.clone())
                     .collect();
 
@@ -90,9 +90,7 @@ impl App {
                     let conn = Connection::open(&self.db_path)?;
                     set_transactions_cleared_bulk(&conn, &id_refs, new_cleared)?;
                     for &idx in &selected_indices {
-                        if !self.all_transactions[idx].reconciled {
-                            self.all_transactions[idx].cleared = new_cleared;
-                        }
+                        self.all_transactions[idx].cleared = new_cleared;
                     }
                 }
             }
@@ -185,9 +183,11 @@ impl App {
             });
             let conn = Connection::open(&self.db_path)?;
             update_user_category(&conn, &id, category)?;
+            set_transaction_cleared(&conn, &id, true)?;
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.user_category = Some(category.to_string());
+            transaction.cleared = true;
         }
         Ok(())
     }
@@ -203,9 +203,11 @@ impl App {
             });
             let conn = Connection::open(&self.db_path)?;
             update_user_category(&conn, &id, category)?;
+            set_transaction_cleared(&conn, &id, true)?;
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());
+            transaction.cleared = true;
         }
         if let Some(ref mut budget) = self.budget_view {
             budget.refresh(&self.all_transactions, &self.archived_account_names);
@@ -224,9 +226,11 @@ impl App {
             });
             let conn = Connection::open(&self.db_path)?;
             update_user_category(&conn, &id, category)?;
+            set_transaction_cleared(&conn, &id, true)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());
+            transaction.cleared = true;
         }
         Ok(())
     }
@@ -237,7 +241,6 @@ impl App {
         }
         let undo_data = self
             .selected_transaction()
-            .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
         if let Some((id, old_cleared)) = undo_data {
             self.push_undo(UndoAction::SetCleared {
@@ -248,9 +251,7 @@ impl App {
             let conn = Connection::open(&self.db_path)?;
             set_transaction_cleared(&conn, &id, new_cleared)?;
         }
-        if let Some(transaction) = self.selected_transaction_mut()
-            && !transaction.reconciled
-        {
+        if let Some(transaction) = self.selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
         }
         Ok(())
@@ -259,7 +260,6 @@ impl App {
     fn toggle_cleared_category_panel(&mut self) -> Result<()> {
         let undo_data = self
             .category_panel_selected_transaction()
-            .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
         if let Some((id, old_cleared)) = undo_data {
             self.push_undo(UndoAction::SetCleared {
@@ -270,9 +270,7 @@ impl App {
             let conn = Connection::open(&self.db_path)?;
             set_transaction_cleared(&conn, &id, new_cleared)?;
         }
-        if let Some(transaction) = self.category_panel_selected_transaction_mut()
-            && !transaction.reconciled
-        {
+        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
         }
         if let Some(ref mut budget) = self.budget_view {
@@ -285,7 +283,6 @@ impl App {
         let undo_data = self
             .all_transactions
             .get(idx)
-            .filter(|t| !t.reconciled)
             .map(|t| (t.id.clone(), t.cleared));
         if let Some((id, old_cleared)) = undo_data {
             self.push_undo(UndoAction::SetCleared {
@@ -296,9 +293,7 @@ impl App {
             let conn = Connection::open(&self.db_path)?;
             set_transaction_cleared(&conn, &id, new_cleared)?;
         }
-        if let Some(transaction) = self.all_transactions.get_mut(idx)
-            && !transaction.reconciled
-        {
+        if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.cleared = !transaction.cleared;
         }
         self.sync_similar_transactions_modal(idx);

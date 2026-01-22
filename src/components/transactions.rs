@@ -392,9 +392,7 @@ impl super::Component for TransactionsView {
                 let mut cells = Vec::new();
 
                 if cols.status {
-                    let status_cell = if t.reconciled {
-                        Cell::from("🔒").style(Style::new().fg(Color::DarkGray))
-                    } else if t.cleared {
+                    let status_cell = if t.cleared {
                         Cell::from("✓").style(if is_before_cutoff {
                             Style::new().fg(Color::DarkGray)
                         } else {

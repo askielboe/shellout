@@ -83,11 +83,10 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(&mut lines, "S", "Make recurring (create schedule)");
     add_key(&mut lines, "c", "Change category");
     add_key(&mut lines, "r", "Rename payee");
-    add_key(&mut lines, "Space", "Toggle cleared status (✓)");
+    add_key(&mut lines, "Space", "Toggle approved status (✓)");
     add_key(&mut lines, "m", "Toggle next month (→)");
     add_key(&mut lines, "v", "Toggle visual selection mode");
-    add_key(&mut lines, "H", "Hide/show cleared transactions");
-    add_key(&mut lines, "R", "Start reconciliation");
+    add_key(&mut lines, "H", "Hide/show approved transactions");
 
     add_header(&mut lines, "Budget View");
     add_key(&mut lines, "j/k", "Navigate up/down categories");
@@ -241,7 +240,7 @@ fn build_budget_help_lines() -> Vec<Line<'static>> {
     add_column(&mut lines, "Diff", "Inflow - Budgeted - Overspent");
 
     add_header(&mut lines, "Indicators");
-    add_column(&mut lines, "✓", "All transactions cleared/reconciled");
+    add_column(&mut lines, "✓", "All transactions approved");
     add_column(&mut lines, "Ø", "Rollover disabled for category");
 
     lines.push(Line::from(""));

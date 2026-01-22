@@ -52,7 +52,6 @@ pub struct TestTransaction {
     balance: Option<Decimal>,
     currency: Option<String>,
     cleared: Option<bool>,
-    reconciled: Option<bool>,
     next_month: Option<bool>,
 }
 
@@ -112,11 +111,6 @@ impl TestTransaction {
         self
     }
 
-    pub fn reconciled(mut self, reconciled: bool) -> Self {
-        self.reconciled = Some(reconciled);
-        self
-    }
-
     pub fn next_month(mut self, next_month: bool) -> Self {
         self.next_month = Some(next_month);
         self
@@ -134,7 +128,6 @@ impl TestTransaction {
             balance: self.balance.unwrap_or(Decimal::ZERO),
             currency: self.currency.unwrap_or_else(|| "DKK".to_string()),
             cleared: self.cleared.unwrap_or(false),
-            reconciled: self.reconciled.unwrap_or(false),
             next_month: self.next_month.unwrap_or(false),
         }
     }

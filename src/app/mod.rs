@@ -33,12 +33,11 @@ use crate::db::{
 use crate::history::{NavigationHistory, NavigationSnapshot};
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
-    CategorySearchModal, ConfirmModal, Modal, ReconciliationModal, ScheduleEditorModal,
-    ScrollableTextModal, SimilarTransactionsModal, TargetEditorModal, TextEditorModal,
-    TransactionMatcherModal, TransactionSearchModal,
+    CategorySearchModal, ConfirmModal, Modal, ScheduleEditorModal, ScrollableTextModal,
+    SimilarTransactionsModal, TargetEditorModal, TextEditorModal, TransactionMatcherModal,
+    TransactionSearchModal,
 };
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
-use crate::picker::AccountPicker;
 use crate::recurring::RecurringDetector;
 use crate::sync::{SyncConfig, SyncState};
 
@@ -65,14 +64,12 @@ pub enum Focus {
 pub(crate) enum ActiveModal {
     None,
     CategoryPicker(CategoryPickerModal),
-    AccountPicker(AccountPicker),
     TextEditor(TextEditorModal),
     BudgetEditor(BudgetEditorModal),
     BulkBudgetPicker(BulkBudgetPickerModal),
     CategoryDeletePicker(CategoryDeletePickerModal),
     ScheduleEditor(Box<ScheduleEditorModal>),
     TransactionMatcher(TransactionMatcherModal),
-    Reconciliation(ReconciliationModal),
     TargetEditor(TargetEditorModal),
     TransactionSearch(TransactionSearchModal),
     CategorySearch(CategorySearchModal),
@@ -290,7 +287,7 @@ impl App {
                 .iter()
                 .enumerate()
                 .filter(|(_, t)| account_filter.is_none_or(|a| t.account_name == a))
-                .filter(|(_, t)| !hide_cleared || (!t.cleared && !t.reconciled))
+                .filter(|(_, t)| !hide_cleared || !t.cleared)
                 .map(|(i, _)| i)
                 .collect();
 
@@ -1092,7 +1089,6 @@ mod tests {
             balance: dec!(0),
             currency: "DKK".to_string(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         }
     }
@@ -1182,11 +1178,11 @@ mod tests {
             let balance_f64: f64 = t.balance.try_into().unwrap();
             conn.execute(
                 "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11)",
                 params![
                     t.id, t.account_name, t.date, t.description, t.category_name,
                     t.user_category, amount_f64, balance_f64, t.currency,
-                    t.cleared as i32, t.reconciled as i32, t.next_month as i32
+                    t.cleared as i32, t.next_month as i32
                 ],
             ).unwrap();
         }
@@ -1742,18 +1738,6 @@ mod tests {
         assert!(!app.all_transactions[0].cleared);
         app.handle_action(Action::ToggleCleared).unwrap();
         assert!(app.all_transactions[0].cleared);
-    }
-
-    #[test]
-    fn test_handle_action_toggle_cleared_skips_reconciled() {
-        let mut t = create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50));
-        t.reconciled = true;
-        let (mut app, _temp) = create_test_app_with_db(vec![t]);
-        app.transactions_view.select(0);
-
-        app.handle_action(Action::ToggleCleared).unwrap();
-
-        assert!(!app.all_transactions[0].cleared);
     }
 
     #[test]

@@ -35,7 +35,6 @@ pub struct Transaction {
     pub balance: Decimal,
     pub currency: String,
     pub cleared: bool,
-    pub reconciled: bool,
     pub next_month: bool,
 }
 
@@ -246,13 +245,7 @@ impl Transaction {
 
     #[allow(dead_code)]
     pub fn status_icon(&self) -> &'static str {
-        if self.reconciled {
-            "🔒"
-        } else if self.cleared {
-            "✓"
-        } else {
-            " "
-        }
+        if self.cleared { "✓" } else { " " }
     }
 
     #[allow(dead_code)]
@@ -323,7 +316,6 @@ impl JsonTransaction {
             balance: self.balance,
             currency: self.currency.unwrap_or_else(|| "DKK".into()),
             cleared: false,
-            reconciled: false,
             next_month: false,
         }
     }
@@ -347,7 +339,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         };
         assert_eq!(transaction.display_category(), "custom");
@@ -366,7 +357,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         };
         assert_eq!(transaction.display_category(), "original");
@@ -385,7 +375,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         };
         assert!(transaction.is_on_or_after(None));
@@ -404,7 +393,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         };
         assert!(!transaction.is_on_or_after(Some("2025-01-01")));
@@ -423,7 +411,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
@@ -442,7 +429,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
@@ -461,7 +447,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: true,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
@@ -480,7 +465,6 @@ mod tests {
             balance: dec!(100),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: true,
         };
         assert!(!transaction.is_on_or_after(Some("2025-01-01")));
@@ -783,7 +767,6 @@ mod table_tests {
             balance: dec!(1000),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         }
     }
@@ -806,21 +789,6 @@ mod table_tests {
         let mut t = test_transaction();
         t.cleared = true;
         assert_eq!(t.status_icon(), "✓");
-    }
-
-    #[test]
-    fn test_reconciled_transaction_shows_lock() {
-        let mut t = test_transaction();
-        t.reconciled = true;
-        assert_eq!(t.status_icon(), "🔒");
-    }
-
-    #[test]
-    fn test_reconciled_takes_precedence_over_cleared() {
-        let mut t = test_transaction();
-        t.cleared = true;
-        t.reconciled = true;
-        assert_eq!(t.status_icon(), "🔒");
     }
 
     #[test]

@@ -13,7 +13,6 @@ use crate::modals::Modal;
 use crate::models::Transaction;
 use crate::utils::{calculate_category_stats, truncate};
 
-use super::keys::render_account_picker_popup;
 use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
 
 impl App {
@@ -329,7 +328,6 @@ impl App {
                 ActiveModal::BudgetEditor(m) => m.help_text(),
                 ActiveModal::ScheduleEditor(m) => m.help_text(),
                 ActiveModal::TransactionMatcher(m) => m.help_text(),
-                ActiveModal::Reconciliation(m) => m.help_text(),
                 ActiveModal::TargetEditor(m) => m.help_text(),
                 ActiveModal::TransactionSearch(m) => m.help_text(),
                 ActiveModal::CategorySearch(m) => m.help_text(),
@@ -338,7 +336,6 @@ impl App {
                 ActiveModal::Confirm(m) => m.help_text(),
                 ActiveModal::BulkBudgetPicker(m) => m.help_text(),
                 ActiveModal::CategoryDeletePicker(m) => m.help_text(),
-                ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
             }
         } else if self.focus == Focus::Accounts {
@@ -346,7 +343,7 @@ impl App {
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " /: search | s: similar | S: schedule | Space: clear | m: next | c: category | r: rename | ^Q: quit"
+                    " /: search | s: similar | S: schedule | Space: approve | m: next | c: category | r: rename | ^Q: quit"
                 }
                 ViewMode::Budget => {
                     " F1: help | /: search | Enter: details | b: budget | B: bulk | t: target | ^Q: quit"
@@ -370,7 +367,6 @@ impl App {
             ActiveModal::BudgetEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::Reconciliation(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.render(frame, area, &dummy_state()),
@@ -379,9 +375,6 @@ impl App {
             ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::CategoryDeletePicker(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::AccountPicker(picker) => {
-                render_account_picker_popup(frame, area, picker);
-            }
             ActiveModal::None => {}
         }
     }

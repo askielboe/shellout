@@ -1708,13 +1708,13 @@ mod tests {
     }
 
     #[test]
-    fn test_calculate_cleared_accounts_reconciled_counts_as_cleared() {
+    fn test_calculate_cleared_accounts_approved_transaction() {
         let transactions = vec![
             TestTransaction::new()
                 .account("Checking")
                 .date("2025-01-15")
                 .amount(dec!(-50))
-                .reconciled(true)
+                .cleared(true)
                 .build(),
         ];
         let accounts = vec!["Checking".to_string()];

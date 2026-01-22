@@ -36,8 +36,7 @@ fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
         balance: decimal_from_db(row.get(7)?),
         currency: row.get(8)?,
         cleared: row.get::<_, i32>(9)? != 0,
-        reconciled: row.get::<_, i32>(10)? != 0,
-        next_month: row.get::<_, i32>(11)? != 0,
+        next_month: row.get::<_, i32>(10)? != 0,
     })
 }
 
@@ -250,7 +249,7 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
 
 pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     let mut stmt = conn.prepare(
-        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month
+        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month
          FROM transactions ORDER BY date DESC, id DESC"
     )?;
 
@@ -698,7 +697,7 @@ pub fn get_candidate_transactions(
     let max_amount = amount_f64 + amount_tolerance;
 
     let mut stmt = conn.prepare(
-        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.reconciled, t.next_month
+        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.next_month
          FROM transactions t
          LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
          LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
@@ -736,7 +735,7 @@ pub fn set_transactions_cleared_bulk(conn: &Connection, ids: &[&str], cleared: b
         return Ok(());
     }
     let sql = format!(
-        "UPDATE transactions SET cleared = ?1 WHERE id IN ({}) AND reconciled = 0",
+        "UPDATE transactions SET cleared = ?1 WHERE id IN ({})",
         make_placeholders(ids.len())
     );
     let cleared_val = cleared as i32;
@@ -775,30 +774,6 @@ pub fn set_transactions_next_month_bulk(
     params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
     conn.execute(&sql, rusqlite::params_from_iter(params))?;
     Ok(())
-}
-
-pub fn get_cleared_balance(conn: &Connection, account_name: &str) -> Result<Decimal> {
-    let mut stmt = conn.prepare(
-        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE account_name = ?1 AND cleared = 1 AND reconciled = 0"
-    )?;
-    let balance: f64 = stmt.query_row(params![account_name], |row| row.get(0))?;
-    Ok(decimal_from_db(balance))
-}
-
-pub fn get_reconciled_balance(conn: &Connection, account_name: &str) -> Result<Decimal> {
-    let mut stmt = conn.prepare(
-        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE account_name = ?1 AND reconciled = 1"
-    )?;
-    let balance: f64 = stmt.query_row(params![account_name], |row| row.get(0))?;
-    Ok(decimal_from_db(balance))
-}
-
-pub fn reconcile_account(conn: &Connection, account_name: &str) -> Result<usize> {
-    let count = conn.execute(
-        "UPDATE transactions SET reconciled = 1 WHERE account_name = ?1 AND cleared = 1 AND reconciled = 0",
-        params![account_name],
-    )?;
-    Ok(count)
 }
 
 pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
@@ -1073,22 +1048,6 @@ mod tests {
 
         assert_eq!(c1, 1);
         assert_eq!(c2, 1);
-    }
-
-    #[test]
-    fn test_set_transactions_cleared_bulk_skips_reconciled() {
-        let conn = setup_test_db();
-        insert_test_transaction(&conn, "t1", None);
-        conn.execute("UPDATE transactions SET reconciled = 1 WHERE id = 't1'", [])
-            .unwrap();
-
-        set_transactions_cleared_bulk(&conn, &["t1"], true).unwrap();
-
-        let mut stmt = conn
-            .prepare("SELECT cleared FROM transactions WHERE id = 't1'")
-            .unwrap();
-        let cleared: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
-        assert_eq!(cleared, 0);
     }
 
     #[test]

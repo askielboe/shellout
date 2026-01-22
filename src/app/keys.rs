@@ -1,17 +1,9 @@
 use color_eyre::Result;
 use crossterm::event::{self, KeyCode, KeyModifiers};
-use ratatui::{
-    Frame,
-    layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style, Stylize},
-    text::Line,
-    widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
-};
 
 use crate::action::Action;
 use crate::modals::{Modal, ModalResult, TextEditorKind};
 use crate::navigation::handle_list_navigation_key;
-use crate::picker::AccountPicker;
 
 use super::{ActiveModal, App, Focus, ViewMode, dummy_state};
 
@@ -23,7 +15,6 @@ impl App {
             ActiveModal::BudgetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::Reconciliation(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::CategorySearch(modal) => modal.handle_key(key, &dummy_state()),
@@ -32,7 +23,6 @@ impl App {
             ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::AccountPicker(picker) => handle_account_picker_key(picker, key),
             ActiveModal::None => ModalResult::Continue,
         };
 
@@ -209,7 +199,6 @@ impl App {
                     Action::ToggleNextMonth
                 }
             }
-            KeyCode::Char('R') => Action::OpenReconciliation,
             KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
             KeyCode::Char('H') => Action::ToggleHideCleared,
             KeyCode::Char('s') => Action::OpenSimilarTransactions,
@@ -487,90 +476,4 @@ impl App {
             ),
         }
     }
-}
-
-pub(crate) fn handle_account_picker_key(
-    picker: &mut AccountPicker,
-    key: event::KeyEvent,
-) -> ModalResult {
-    match key.code {
-        KeyCode::Esc => ModalResult::Close,
-        KeyCode::Enter => {
-            if let Some(account) = picker.selected() {
-                ModalResult::Action(Action::StartReconciliation(account.to_string()))
-            } else {
-                ModalResult::Continue
-            }
-        }
-        KeyCode::Down | KeyCode::Tab => {
-            picker.next();
-            ModalResult::Continue
-        }
-        KeyCode::Up | KeyCode::BackTab => {
-            picker.previous();
-            ModalResult::Continue
-        }
-        _ => {
-            picker.handle_key(key.code);
-            ModalResult::Continue
-        }
-    }
-}
-
-pub(crate) fn render_account_picker_popup(
-    frame: &mut Frame,
-    area: Rect,
-    picker: &mut AccountPicker,
-) {
-    let popup_width = 50.min(area.width.saturating_sub(4));
-    let popup_height = 15.min(area.height.saturating_sub(4));
-
-    let popup_area = Rect {
-        x: (area.width - popup_width) / 2,
-        y: (area.height - popup_height) / 2,
-        width: popup_width,
-        height: popup_height,
-    };
-
-    frame.render_widget(Clear, popup_area);
-
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::new().fg(Color::Cyan))
-        .title(" Select Account to Reconcile ")
-        .title_style(Style::new().bold().fg(Color::Cyan));
-
-    let inner = block.inner(popup_area);
-    frame.render_widget(block, popup_area);
-
-    let layout = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
-
-    let input_block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::new().fg(Color::Yellow))
-        .title(" Search ");
-
-    let input_text = Paragraph::new(picker.input.text.as_str()).block(input_block);
-    frame.render_widget(input_text, layout[0]);
-
-    let cursor_x = layout[0].x + 1 + picker.input.cursor_display_offset() as u16;
-    let cursor_y = layout[0].y + 1;
-    frame.set_cursor_position((cursor_x, cursor_y));
-
-    let items: Vec<ListItem> = picker
-        .filtered
-        .iter()
-        .take(popup_height.saturating_sub(5) as usize)
-        .map(|acc| ListItem::new(Line::from(acc.as_str())))
-        .collect();
-
-    let list = List::new(items)
-        .highlight_style(
-            Style::new()
-                .add_modifier(Modifier::REVERSED)
-                .fg(Color::Cyan),
-        )
-        .highlight_symbol("> ");
-
-    frame.render_stateful_widget(list, layout[1], &mut picker.list_state);
 }

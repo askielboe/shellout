@@ -58,8 +58,6 @@ pub enum Action {
     ToggleClearedBulk,
     ToggleNextMonth,
     ToggleNextMonthBulk,
-    OpenReconciliation,
-    FinishReconciliation,
 
     ToggleArchive,
 
@@ -115,7 +113,6 @@ pub enum Action {
     DeleteTarget(String),
     SaveSchedule,
     MatchTransaction(String, String),
-    StartReconciliation(String),
 
     SaveBudgetStartDate(Option<String>),
     SaveSyncSetting(String, Option<String>),

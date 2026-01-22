@@ -151,9 +151,7 @@ impl Default for TransactionDisplayConfig {
 }
 
 pub fn transaction_status_icon(t: &Transaction) -> &'static str {
-    if t.reconciled {
-        "🔒"
-    } else if t.cleared {
+    if t.cleared {
         "✓ "
     } else if t.next_month {
         "→ "
@@ -444,16 +442,6 @@ mod tests {
         let stats = calculate_category_stats(&transactions, "Groceries", &[], None);
         assert_eq!(stats.monthly_data.len(), 3);
         assert_eq!(stats.avg_all_time, dec!(300));
-    }
-
-    #[test]
-    fn test_transaction_status_icon_reconciled() {
-        let t = TestTransaction::new()
-            .reconciled(true)
-            .cleared(true)
-            .next_month(true)
-            .build();
-        assert_eq!(transaction_status_icon(&t), "🔒");
     }
 
     #[test]

@@ -118,6 +118,7 @@ impl<T: Clone> FuzzyPicker<T> {
         }
     }
 
+    #[allow(dead_code)]
     pub fn handle_key(&mut self, key: KeyCode) -> bool {
         let changed = self.input.handle_key(key);
         if changed && matches!(key, KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete) {
@@ -178,6 +179,7 @@ impl StringPicker {
         }
     }
 
+    #[allow(dead_code)]
     pub fn selected(&self) -> Option<&str> {
         self.list_state
             .selected()
@@ -188,7 +190,6 @@ impl StringPicker {
 
 pub type CategoryPicker = StringPicker;
 pub type PayeePicker = StringPicker;
-pub type AccountPicker = StringPicker;
 
 #[cfg(test)]
 mod tests {
@@ -413,7 +414,7 @@ mod tests {
     #[test]
     fn test_account_picker_initialization() {
         let accounts = vec!["Checking".into(), "Savings".into(), "Credit".into()];
-        let picker = AccountPicker::new(accounts.clone());
+        let picker = StringPicker::new(accounts.clone());
 
         assert_eq!(picker.filtered, accounts);
         assert_eq!(picker.list_state.selected(), Some(0));
@@ -421,7 +422,7 @@ mod tests {
 
     #[test]
     fn test_account_picker_empty_initialization() {
-        let picker = AccountPicker::new(vec![]);
+        let picker = StringPicker::new(vec![]);
 
         assert!(picker.filtered.is_empty());
         assert_eq!(picker.list_state.selected(), None);
@@ -430,7 +431,7 @@ mod tests {
     #[test]
     fn test_account_picker_handle_key() {
         let accounts = vec!["Checking".into(), "Savings".into(), "Credit".into()];
-        let mut picker = AccountPicker::new(accounts);
+        let mut picker = StringPicker::new(accounts);
 
         picker.handle_key(KeyCode::Char('c'));
         assert_eq!(picker.input.text, "c");
@@ -449,7 +450,7 @@ mod tests {
     #[test]
     fn test_account_picker_navigation() {
         let accounts = vec!["A".into(), "B".into(), "C".into()];
-        let mut picker = AccountPicker::new(accounts);
+        let mut picker = StringPicker::new(accounts);
 
         assert_eq!(picker.list_state.selected(), Some(0));
 
@@ -475,7 +476,7 @@ mod tests {
     #[test]
     fn test_account_picker_selected() {
         let accounts = vec!["Checking".into(), "Savings".into()];
-        let mut picker = AccountPicker::new(accounts);
+        let mut picker = StringPicker::new(accounts);
 
         assert_eq!(picker.selected(), Some("Checking"));
 
@@ -486,7 +487,7 @@ mod tests {
     #[test]
     fn test_account_picker_filter_by_prefix() {
         let accounts = vec!["Checking".into(), "Savings".into(), "Credit".into()];
-        let mut picker = AccountPicker::new(accounts);
+        let mut picker = StringPicker::new(accounts);
 
         picker.input.text = "sa".into();
         picker.update_filter();

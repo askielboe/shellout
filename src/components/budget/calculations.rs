@@ -99,7 +99,7 @@ pub fn calculate_cleared_months(
                 continue;
             }
             has_transactions = true;
-            if !t.cleared && !t.reconciled {
+            if !t.cleared {
                 all_cleared = false;
                 break;
             }
@@ -128,7 +128,7 @@ pub fn calculate_cleared_accounts(
                 continue;
             }
             has_transactions = true;
-            if !t.cleared && !t.reconciled {
+            if !t.cleared {
                 all_cleared = false;
                 break;
             }
@@ -364,7 +364,7 @@ pub fn calculate_monthly_totals(
             totals.outflow += t.amount.abs();
         }
         totals.has_transactions = true;
-        if !t.cleared && !t.reconciled {
+        if !t.cleared {
             totals.all_cleared = false;
         }
     }

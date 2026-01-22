@@ -192,7 +192,6 @@ mod tests {
             balance: dec!(0),
             currency: "DKK".into(),
             cleared: false,
-            reconciled: false,
             next_month: false,
         }
     }

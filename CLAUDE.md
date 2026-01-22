@@ -31,11 +31,10 @@ src/
 ## Data Storage
 
 - Database: `~/Library/Application Support/shellout/transactions.db` (macOS)
-- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `reconciled`
+- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `next_month`
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
-- `cleared` indicates transaction verified against bank statement
-- `reconciled` indicates transaction is locked after reconciliation
+- `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
 
 ## Key Bindings (TUI)
 
@@ -58,10 +57,9 @@ src/
 | `A` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
 | `r` | Rename payee (changes payee name across all matching transactions) |
-| `Space` | Toggle cleared status (✓) |
+| `Space` | Toggle approved status (✓) |
 | `m` | Toggle next month budget (→) |
-| `H` | Hide/show cleared transactions |
-| `R` | Start reconciliation for current account |
+| `H` | Hide/show approved transactions |
 | `u` | Undo last change |
 | `Ctrl+r` | Redo last undone change |
 | `Ctrl+o` | Jump back (navigation history) |
@@ -106,7 +104,7 @@ src/
 | `j/k` | Navigate up/down transactions |
 | `v` | Toggle visual selection mode |
 | `c` | Change category of selected transaction (bulk in visual mode) |
-| `Space` | Toggle cleared status (bulk in visual mode) |
+| `Space` | Toggle approved status (bulk in visual mode) |
 | `m` | Toggle next month (bulk in visual mode) |
 | `Enter` | Navigate to transaction in account view |
 | `h` | Return focus to budget categories |
@@ -172,8 +170,8 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Categories display columns in this order: Budget, Activity, Committed, Available
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
-- A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been cleared or reconciled
-- A checkmark (✓) appears to the left of a month name when all transactions in all categories for that month have been cleared or reconciled
+- A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been approved
+- A checkmark (✓) appears to the left of a month name when all transactions in all categories for that month have been approved
 
 ### Column Definitions
 
@@ -261,20 +259,10 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 - **Committed Breakdown**: Shows the components of Committed (scheduled due, scheduled savings, target savings)
 - **Transactions**: List of transactions in this category for the selected month
 
-## Reconciliation
+## Status Indicators
 
-Reconciliation allows you to verify your transactions match your bank statement:
-
-1. Mark individual transactions as "cleared" using `Space` (shows ✓)
-2. When ready, press `R` to open the reconciliation dialog
-3. Enter your bank statement balance
-4. If the statement balance matches the sum of reconciled + cleared transactions, press Enter to lock all cleared transactions as "reconciled" (shows 🔒)
-5. Reconciled transactions cannot be cleared/uncleared
-
-Status indicators:
-- ` ` (blank): Uncleared transaction
-- `✓`: Cleared - verified against bank statement
-- `🔒`: Reconciled - permanently locked
+- ` ` (blank): Unapproved transaction
+- `✓`: Approved - transaction has been reviewed and categorized
 - `→`: Next month - counts in following month's budget
 
 ## Category Suggestions
@@ -293,13 +281,13 @@ The suggester uses fuzzy matching (nucleo-matcher) to find similar payees, makin
 
 Press `s` in the Transaction View to find transactions with similar payees to the selected one. The similar transactions modal shows:
 - Transactions ranked by payee similarity score
-- Status indicators (cleared, reconciled, next month)
+- Status indicators (approved, next month)
 - Date, amount, payee, and category for each transaction
 
 From the modal, you can:
 - Navigate with `j/k`
 - Change category with `c`
-- Toggle cleared with `Space`
+- Toggle approved with `Space`
 - Toggle next month with `m`
 - Jump to the transaction with `Enter`
 
@@ -353,7 +341,7 @@ The sync process:
 
 ## Testing
 
-Unit tests cover core business logic (677 tests):
+Unit tests cover core business logic (663 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
