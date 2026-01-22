@@ -49,7 +49,7 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     };
 
     add_header(&mut lines, "Global");
-    add_key(&mut lines, "q", "Quit");
+    add_key(&mut lines, "Ctrl+Q", "Quit");
     add_key(&mut lines, "Esc", "Close panel/modal");
     add_key(&mut lines, "Tab", "Switch focus between panels");
     add_key(&mut lines, "Ctrl+e", "Toggle account panel");

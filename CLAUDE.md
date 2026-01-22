@@ -67,7 +67,7 @@ src/
 | `Ctrl+o` | Jump back (navigation history) |
 | `Ctrl+i` | Jump forward (navigation history) |
 | `Ctrl+s` | Sync transactions from Spiir (requires credentials in Settings) |
-| `q` | Quit |
+| `Ctrl+Q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |
 | `o` | Cycle sort column (Date → Payee → Category → Amount → Balance → Account) |
@@ -98,7 +98,7 @@ src/
 | `Ctrl+e` | Toggle account panel |
 | `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Esc` | Close panel/unfocus details |
-| `q` | Quit |
+| `Ctrl+Q` | Quit |
 
 ### Category Details Panel (Budget View)
 | Key | Action |
@@ -131,7 +131,7 @@ src/
 | `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `o` | Cycle sort column (Next Date → Payee → Category → Amount → Recurrence) |
 | `O` | Toggle sort direction (ascending/descending) |
-| `q` | Quit |
+| `Ctrl+Q` | Quit |
 
 The schedule table shows a **Monthly Total** footer row that sums all scheduled transactions, accounting for their recurrence frequency (e.g., weekly transactions contribute ~4.33× their amount, yearly contribute 1/12).
 
@@ -142,7 +142,7 @@ The schedule table shows a **Monthly Total** footer row that sums all scheduled 
 | `x` | Clear setting value |
 | `Esc` | Cancel editing |
 | `Backspace` | Delete character (while editing) |
-| `q` | Quit |
+| `Ctrl+Q` | Quit |
 
 ## Import Format
 

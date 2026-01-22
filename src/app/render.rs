@@ -331,17 +331,17 @@ impl App {
                 ActiveModal::None => "",
             }
         } else if self.focus == Focus::Accounts {
-            " j/k: navigate | J/K: reorder | A: archive | Enter: select | q: quit"
+            " j/k: navigate | J/K: reorder | A: archive | Enter: select | ^Q: quit"
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " /: search | s: similar | S: schedule | Space: clear | m: next | c: category | r: rename | q: quit"
+                    " /: search | s: similar | S: schedule | Space: clear | m: next | c: category | r: rename | ^Q: quit"
                 }
                 ViewMode::Budget => {
-                    " F1: help | /: search | Enter: details | b: budget | B: bulk | t: target | q: quit"
+                    " F1: help | /: search | Enter: details | b: budget | B: bulk | t: target | ^Q: quit"
                 }
-                ViewMode::Schedule => " n: new | e: edit | x: delete | m: match | q: quit",
-                ViewMode::Settings => " Enter: edit | x: clear | q: quit",
+                ViewMode::Schedule => " n: new | e: edit | x: delete | m: match | ^Q: quit",
+                ViewMode::Settings => " Enter: edit | x: clear | ^Q: quit",
             }
         };
         let sync_status = if self.sync_config.is_some() {

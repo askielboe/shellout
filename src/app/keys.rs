@@ -111,7 +111,7 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Char('q') => Action::Quit,
+            KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
             KeyCode::Esc => Action::ClosePanel,
             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
             KeyCode::Left => Action::NavigateLeft,
