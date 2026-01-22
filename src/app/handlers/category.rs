@@ -192,6 +192,13 @@ impl App {
         Ok(())
     }
 
+    fn refresh_budget_view(&mut self) {
+        if let Some(ref mut budget) = self.budget_view {
+            budget.refresh(&self.all_transactions, &self.archived_account_names);
+        }
+        self.reset_category_panel();
+    }
+
     fn apply_category_to_category_panel(&mut self, category: &str) -> Result<()> {
         let undo_data = self
             .category_panel_selected_transaction()
@@ -209,9 +216,7 @@ impl App {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
-        if let Some(ref mut budget) = self.budget_view {
-            budget.refresh(&self.all_transactions, &self.archived_account_names);
-        }
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -273,9 +278,7 @@ impl App {
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
         }
-        if let Some(ref mut budget) = self.budget_view {
-            budget.refresh(&self.all_transactions, &self.archived_account_names);
-        }
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -338,9 +341,7 @@ impl App {
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
         }
-        if let Some(ref mut budget) = self.budget_view {
-            budget.refresh(&self.all_transactions, &self.archived_account_names);
-        }
+        self.refresh_budget_view();
         Ok(())
     }
 

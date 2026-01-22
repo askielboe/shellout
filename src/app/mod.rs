@@ -1365,6 +1365,56 @@ mod tests {
     }
 
     #[test]
+    fn test_category_panel_count_updates_after_recategorize() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+            create_test_transaction("3", "Bank", "2025-01-03", "Transport", dec!(-20)),
+        ];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            let food_idx = budget
+                .items
+                .iter()
+                .position(|i| {
+                    matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")
+                })
+                .unwrap();
+            budget.table_state.select(Some(food_idx));
+        }
+
+        let initial_count = app.category_panel_transactions().len();
+        assert_eq!(initial_count, 2);
+
+        app.reset_category_panel();
+        app.category_panel_view.select(0);
+        app.focus = Focus::CategoryPanel;
+
+        app.handle_action(Action::ApplyCategory("Transport".to_string()))
+            .unwrap();
+
+        if let Some(ref mut budget) = app.budget_view {
+            let food_idx = budget
+                .items
+                .iter()
+                .position(|i| {
+                    matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")
+                })
+                .unwrap();
+            budget.table_state.select(Some(food_idx));
+        }
+
+        let new_count = app.category_panel_transactions().len();
+        assert_eq!(new_count, 1);
+    }
+
+    #[test]
     fn test_budget_refresh_after_category_change() {
         let transactions = vec![
             create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
