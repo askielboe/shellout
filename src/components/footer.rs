@@ -66,7 +66,7 @@ impl Footer {
                 Line::from(vec![
                     Span::styled(
                         format!("{}{}", detail, time_str),
-                        Style::new().fg(Color::DarkGray),
+                        Style::new().fg(Color::Gray),
                     ),
                     Span::styled(" ●", Style::new().fg(Color::Green)),
                 ])
