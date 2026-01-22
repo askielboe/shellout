@@ -1325,7 +1325,7 @@ impl super::Component for BudgetView {
             Cell::from("   Total").style(bold),
             Cell::from(format_amount(total_rollover)).style(amount_style(total_rollover).bold()),
             Cell::from(format_amount(total_inflow)).style(amount_style(total_inflow).bold()),
-            Cell::from(format_amount(total_outflow)).style(amount_style(-total_outflow).bold()),
+            Cell::from(format_amount(-total_outflow)).style(amount_style(-total_outflow).bold()),
             Cell::from(format_amount(total_net)).style(amount_style(total_net).bold()),
             Cell::from(format_amount(total_needed)).style(bold),
             Cell::from(if has_budget {
