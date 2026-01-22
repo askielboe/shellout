@@ -24,7 +24,7 @@ use crate::state::AppState;
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
     build_budget_items, calculate_cleared_accounts, calculate_cleared_months,
-    calculate_complete_stats, current_month, extract_month, format_amount, generate_future_months,
+    calculate_complete_stats, current_month, extract_month, generate_future_months,
     is_auto_generated_header, is_future_month, render_category_row, render_header_row,
 };
 pub use rollover::{RolloverResult, build_rollover_cache};
@@ -1069,7 +1069,6 @@ impl super::Component for BudgetView {
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Min(0),
-            Constraint::Length(3),
         ])
         .split(area);
 
@@ -1299,32 +1298,6 @@ impl super::Component for BudgetView {
         };
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
-
-        let bold = Style::new().bold();
-        let grey_bold = Style::new().bold().fg(Color::DarkGray);
-        let totals_row = Row::new(vec![
-            Cell::from("   Total").style(bold),
-            Cell::from(if has_budget {
-                format_amount(total_budget)
-            } else {
-                "          ".to_string()
-            })
-            .style(bold),
-            Cell::from(format_amount(total_activity)).style(activity_style(total_activity).bold()),
-            Cell::from(format_amount(total_committed)).style(grey_bold),
-            Cell::from(format_amount(total_available))
-                .style(activity_style(total_available).bold()),
-            Cell::from(""),
-        ]);
-
-        let totals_table = Table::new(vec![totals_row], widths).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(border_style)
-                .padding(Padding::new(1, 2, 0, 0)),
-        );
-
-        frame.render_widget(totals_table, layout[3]);
     }
 }
 

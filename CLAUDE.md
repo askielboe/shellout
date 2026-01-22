@@ -207,7 +207,7 @@ This is useful for categories where you don't want to track accumulated savings 
 
 ### Stats Line
 
-The header shows aggregated totals for the selected month (same values as the totals row at the bottom):
+The header shows aggregated totals for the selected month:
 - **Status dot (●)**: Overall budget health indicator:
   - Red: Available is negative or can't cover scheduled payments
   - Yellow: Can cover scheduled payments but not all targets/future needs
