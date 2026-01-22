@@ -55,7 +55,7 @@ src/
 | `Tab` | Switch focus between panels |
 | `h/l` | Focus left/right panels |
 | `Enter` | Select account/budget, or fold/unfold Archived header (in account panel) |
-| `a` | Archive/unarchive account (in account panel) |
+| `A` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
 | `r` | Rename payee (changes payee name across all matching transactions) |
 | `Space` | Toggle cleared status (✓) |

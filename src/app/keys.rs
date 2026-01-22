@@ -164,7 +164,7 @@ impl App {
                     Action::SelectItem
                 }
             }
-            KeyCode::Char('a') => Action::ToggleArchive,
+            KeyCode::Char('A') => Action::ToggleArchive,
             _ => Action::Noop,
         }
     }

@@ -330,6 +330,8 @@ impl App {
                 ActiveModal::AccountPicker(_) => " Type to search | Enter: reconcile | Esc: cancel",
                 ActiveModal::None => "",
             }
+        } else if self.focus == Focus::Accounts {
+            " j/k: navigate | J/K: reorder | A: archive | Enter: select | q: quit"
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
