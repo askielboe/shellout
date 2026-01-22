@@ -993,7 +993,7 @@ pub(crate) fn create_temp_state(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::action::{Action, UndoAction};
+    use crate::action::{Action, BulkBudgetOption, UndoAction};
     use crate::components::budget::BudgetView;
     use crate::db::init_db;
     use crate::models::Transaction;
@@ -2039,5 +2039,345 @@ mod tests {
             )
             .unwrap();
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn test_handle_action_set_budget_creates_undo_entry() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+
+        assert_eq!(app.undo_stack.len(), 1);
+        match &app.undo_stack[0] {
+            UndoAction::SetBudget {
+                category,
+                month,
+                old_amount,
+            } => {
+                assert_eq!(category, "Food");
+                assert_eq!(month, "2025-01");
+                assert_eq!(*old_amount, None);
+            }
+            _ => panic!("Expected SetBudget undo action"),
+        }
+    }
+
+    #[test]
+    fn test_handle_action_set_budget_undo_entry_captures_old_value() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(300)))
+            .unwrap();
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+
+        assert_eq!(app.undo_stack.len(), 2);
+        match &app.undo_stack[1] {
+            UndoAction::SetBudget { old_amount, .. } => {
+                assert_eq!(*old_amount, Some(dec!(300)));
+            }
+            _ => panic!("Expected SetBudget undo action"),
+        }
+    }
+
+    #[test]
+    fn test_handle_action_undo_reverses_budget_change() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        assert!(
+            app.budget_view
+                .as_ref()
+                .and_then(|b| b.all_budgets.get("2025-01"))
+                .and_then(|m| m.get("Food"))
+                .is_some()
+        );
+
+        app.handle_action(Action::Undo).unwrap();
+
+        let budget = app
+            .budget_view
+            .as_ref()
+            .and_then(|b| b.all_budgets.get("2025-01"))
+            .and_then(|m| m.get("Food"));
+        assert!(budget.is_none());
+    }
+
+    #[test]
+    fn test_handle_action_undo_budget_restores_old_value() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(300)))
+            .unwrap();
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        app.handle_action(Action::Undo).unwrap();
+
+        let budget = app
+            .budget_view
+            .as_ref()
+            .and_then(|b| b.all_budgets.get("2025-01"))
+            .and_then(|m| m.get("Food"));
+        assert_eq!(budget, Some(&dec!(300)));
+    }
+
+    #[test]
+    fn test_handle_action_redo_restores_budget_change() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        app.handle_action(Action::Undo).unwrap();
+        app.handle_action(Action::Redo).unwrap();
+
+        let budget = app
+            .budget_view
+            .as_ref()
+            .and_then(|b| b.all_budgets.get("2025-01"))
+            .and_then(|m| m.get("Food"));
+        assert_eq!(budget, Some(&dec!(500)));
+    }
+
+    #[test]
+    fn test_handle_action_clear_budget_creates_undo_entry() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        app.undo_stack.clear();
+        app.handle_action(Action::ClearBudget("Food".to_string()))
+            .unwrap();
+
+        assert_eq!(app.undo_stack.len(), 1);
+        match &app.undo_stack[0] {
+            UndoAction::SetBudget {
+                category,
+                month,
+                old_amount,
+            } => {
+                assert_eq!(category, "Food");
+                assert_eq!(month, "2025-01");
+                assert_eq!(*old_amount, Some(dec!(500)));
+            }
+            _ => panic!("Expected SetBudget undo action"),
+        }
+    }
+
+    #[test]
+    fn test_handle_action_clear_budget_no_undo_when_no_budget() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::ClearBudget("Food".to_string()))
+            .unwrap();
+
+        assert!(app.undo_stack.is_empty());
+    }
+
+    #[test]
+    fn test_handle_action_undo_budget_persists_to_db() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
+            .unwrap();
+        app.handle_action(Action::Undo).unwrap();
+
+        let conn = Connection::open(&app.db_path).unwrap();
+        let count: i32 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
+                params!["Food", "2025-01"],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn test_handle_action_apply_bulk_budget_creates_batch_undo() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Transport", dec!(-30)),
+        ];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::ApplyBulkBudget(BulkBudgetOption::Net))
+            .unwrap();
+
+        assert_eq!(app.undo_stack.len(), 1);
+        match &app.undo_stack[0] {
+            UndoAction::Batch(actions) => {
+                assert!(actions.len() >= 2);
+                for action in actions {
+                    assert!(matches!(action, UndoAction::SetBudget { .. }));
+                }
+            }
+            _ => panic!("Expected Batch undo action"),
+        }
+    }
+
+    #[test]
+    fn test_handle_action_undo_reverses_bulk_budget() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Transport", dec!(-30)),
+        ];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+        app.view_mode = ViewMode::Budget;
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::ApplyBulkBudget(BulkBudgetOption::Net))
+            .unwrap();
+        let food_budget_after_bulk = app
+            .budget_view
+            .as_ref()
+            .and_then(|b| b.all_budgets.get("2025-01"))
+            .and_then(|m| m.get("Food"))
+            .copied();
+        assert!(food_budget_after_bulk.is_some());
+
+        app.handle_action(Action::Undo).unwrap();
+
+        let food_budget = app
+            .budget_view
+            .as_ref()
+            .and_then(|b| b.all_budgets.get("2025-01"))
+            .and_then(|m| m.get("Food"));
+        assert!(food_budget.is_none());
     }
 }

@@ -11,8 +11,8 @@ use rusqlite::Connection;
 
 use crate::action::{Action, UndoAction};
 use crate::db::{
-    load_categories, load_payees, set_transaction_cleared, set_transaction_next_month,
-    update_user_category,
+    delete_budget, load_categories, load_payees, save_budget, set_transaction_cleared,
+    set_transaction_next_month, update_user_category,
 };
 use crate::modals::{budget_help, keybindings_help};
 
@@ -253,6 +253,44 @@ impl App {
                 Ok(UndoAction::SetNextMonth {
                     transaction_id: transaction_id.clone(),
                     old_next_month: current,
+                })
+            }
+            UndoAction::SetBudget {
+                category,
+                month,
+                old_amount,
+            } => {
+                let current = self
+                    .budget_view
+                    .as_ref()
+                    .and_then(|b| b.all_budgets.get(month))
+                    .and_then(|m| m.get(category))
+                    .copied();
+                let conn = Connection::open(&self.db_path)?;
+                if let Some(amount) = old_amount {
+                    save_budget(&conn, category, month, *amount)?;
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget
+                            .all_budgets
+                            .entry(month.clone())
+                            .or_default()
+                            .insert(category.clone(), *amount);
+                    }
+                } else {
+                    delete_budget(&conn, category, month)?;
+                    if let Some(ref mut budget) = self.budget_view
+                        && let Some(m) = budget.all_budgets.get_mut(month)
+                    {
+                        m.remove(category);
+                    }
+                }
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+                }
+                Ok(UndoAction::SetBudget {
+                    category: category.clone(),
+                    month: month.clone(),
+                    old_amount: current,
                 })
             }
             UndoAction::Batch(actions) => {

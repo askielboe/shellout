@@ -1,6 +1,6 @@
 use color_eyre::Result;
 
-use crate::action::Action;
+use crate::action::{Action, UndoAction};
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     delete_budget, delete_category_target, reassign_category, save_budget, save_category_target,
@@ -122,15 +122,37 @@ impl App {
             Action::SetBudget(category, amount) => {
                 if let Some(ref mut budget) = self.budget_view {
                     let month = budget.selected_month().to_string();
+                    let old_amount = budget
+                        .all_budgets
+                        .get(&month)
+                        .and_then(|m| m.get(&category))
+                        .copied();
                     budget.set_budget(&category, amount);
                     self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
+                    self.push_undo(UndoAction::SetBudget {
+                        category,
+                        month,
+                        old_amount,
+                    });
                 }
             }
             Action::ClearBudget(category) => {
                 if let Some(ref mut budget) = self.budget_view {
                     let month = budget.selected_month().to_string();
+                    let old_amount = budget
+                        .all_budgets
+                        .get(&month)
+                        .and_then(|m| m.get(&category))
+                        .copied();
                     budget.clear_budget(&category);
                     self.with_db(|conn| delete_budget(conn, &category, &month))?;
+                    if old_amount.is_some() {
+                        self.push_undo(UndoAction::SetBudget {
+                            category,
+                            month,
+                            old_amount,
+                        });
+                    }
                 }
             }
             Action::OpenBulkBudgetPicker => {
@@ -140,16 +162,38 @@ impl App {
                 let assignments_and_month = if let Some(ref budget) = self.budget_view {
                     let month = budget.selected_month().to_string();
                     let assignments = budget.get_bulk_budget_assignments(option);
-                    Some((assignments, month))
+                    let old_values: Vec<_> = assignments
+                        .iter()
+                        .map(|(cat, _)| {
+                            let old = budget
+                                .all_budgets
+                                .get(&month)
+                                .and_then(|m| m.get(cat))
+                                .copied();
+                            (cat.clone(), old)
+                        })
+                        .collect();
+                    Some((assignments, month, old_values))
                 } else {
                     None
                 };
-                if let Some((assignments, month)) = assignments_and_month {
+                if let Some((assignments, month, old_values)) = assignments_and_month {
                     for (category, amount) in &assignments {
                         if let Some(ref mut budget) = self.budget_view {
                             budget.set_budget(category, *amount);
                         }
                         self.with_db(|conn| save_budget(conn, category, &month, *amount))?;
+                    }
+                    let undo_actions: Vec<_> = old_values
+                        .into_iter()
+                        .map(|(category, old_amount)| UndoAction::SetBudget {
+                            category,
+                            month: month.clone(),
+                            old_amount,
+                        })
+                        .collect();
+                    if !undo_actions.is_empty() {
+                        self.push_undo(UndoAction::Batch(undo_actions));
                     }
                 }
             }

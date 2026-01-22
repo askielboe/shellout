@@ -20,6 +20,11 @@ pub enum UndoAction {
         transaction_id: String,
         old_next_month: bool,
     },
+    SetBudget {
+        category: String,
+        month: String,
+        old_amount: Option<rust_decimal::Decimal>,
+    },
     Batch(Vec<UndoAction>),
 }
 
