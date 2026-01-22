@@ -1175,16 +1175,13 @@ impl super::Component for BudgetView {
 
         let total_net = total_inflow - total_outflow;
 
-        let overall_urgency = if total_balance < Decimal::ZERO || total_balance < total_scheduled_due
+        let overall_urgency = if total_balance < Decimal::ZERO
+            || total_balance < total_scheduled_due
         {
             BalanceUrgency::Critical
-        } else if total_balance > total_needed
-            || (has_budget && total_budget > total_needed)
-        {
+        } else if total_balance > total_needed || (has_budget && total_budget > total_needed) {
             BalanceUrgency::Overfunded
-        } else if total_balance >= total_needed
-            || (has_budget && total_budget >= total_needed)
-        {
+        } else if total_balance >= total_needed || (has_budget && total_budget >= total_needed) {
             BalanceUrgency::Funded
         } else {
             BalanceUrgency::Warning
@@ -1198,28 +1195,23 @@ impl super::Component for BudgetView {
                 amount_style(total_rollover),
             ),
             ratatui::text::Span::styled("  Inflow: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_inflow),
-                amount_style(total_inflow),
-            ),
+            ratatui::text::Span::styled(format!("{:.2}", total_inflow), amount_style(total_inflow)),
             ratatui::text::Span::styled("  Outflow: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
                 format!("{:.2}", total_outflow),
                 amount_style(-total_outflow),
             ),
             ratatui::text::Span::styled("  Net: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_net),
-                amount_style(total_net),
-            ),
+            ratatui::text::Span::styled(format!("{:.2}", total_net), amount_style(total_net)),
             ratatui::text::Span::styled("  Needed: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_needed),
-                Style::new(),
-            ),
+            ratatui::text::Span::styled(format!("{:.2}", total_needed), Style::new()),
             ratatui::text::Span::styled("  Budget: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
-                if has_budget { format!("{:.2}", total_budget) } else { "-".to_string() },
+                if has_budget {
+                    format!("{:.2}", total_budget)
+                } else {
+                    "-".to_string()
+                },
                 Style::new(),
             ),
             ratatui::text::Span::styled("  Balance: ", Style::new().fg(Color::DarkGray)),

@@ -4,6 +4,7 @@ mod render;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use color_eyre::Result;
 use crossterm::event::{
@@ -39,6 +40,7 @@ use crate::modals::{
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::picker::AccountPicker;
 use crate::recurring::RecurringDetector;
+use crate::sync::{SyncConfig, SyncState};
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
@@ -129,6 +131,8 @@ pub struct App {
     pub(crate) pending_nav_key: Option<char>,
     pub(crate) navigation_history: NavigationHistory,
     pub(crate) component_areas: ComponentAreas,
+    pub(crate) sync_state: SyncState,
+    pub(crate) sync_config: Option<SyncConfig>,
 }
 
 impl App {
@@ -146,6 +150,7 @@ impl App {
         db_path: PathBuf,
         panel_sizes: (u16, u16),
         budget_start_date: Option<String>,
+        last_sync: Option<chrono::DateTime<chrono::Local>>,
     ) -> Self {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
@@ -187,6 +192,8 @@ impl App {
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
+            sync_state: SyncState::with_last_sync(last_sync),
+            sync_config: None,
         };
 
         s.detect_recurring_suggestions();
@@ -818,55 +825,117 @@ impl App {
         loop {
             terminal.draw(|frame| self.draw(frame))?;
 
-            let term_size = terminal.size()?;
-            match event::read()? {
-                Event::Mouse(mouse) => {
-                    self.handle_mouse(mouse, term_size.width);
-                }
-                Event::Key(key) => {
-                    if key.kind != KeyEventKind::Press {
-                        continue;
-                    }
+            self.poll_sync_events()?;
 
-                    if !matches!(self.active_modal, ActiveModal::None) {
-                        if self.handle_modal_key(key)? {
-                            break;
-                        }
-                        continue;
+            if event::poll(Duration::from_millis(100))? {
+                let term_size = terminal.size()?;
+                match event::read()? {
+                    Event::Mouse(mouse) => {
+                        self.handle_mouse(mouse, term_size.width);
                     }
-
-                    if key.code == KeyCode::Char('e')
-                        && key.modifiers.contains(KeyModifiers::CONTROL)
-                    {
-                        self.toggle_panel();
-                        continue;
-                    }
-
-                    if key.modifiers.contains(KeyModifiers::CONTROL) {
-                        let view = match key.code {
-                            KeyCode::Char('1') => Some(ViewSelection::Budget),
-                            KeyCode::Char('2') => Some(ViewSelection::Transactions),
-                            KeyCode::Char('3') => Some(ViewSelection::Schedule),
-                            KeyCode::Char('4') => Some(ViewSelection::Settings),
-                            _ => None,
-                        };
-                        if let Some(v) = view {
-                            self.account_panel.select_view(v);
-                            self.update_filter();
-                            self.focus = Focus::Main;
+                    Event::Key(key) => {
+                        if key.kind != KeyEventKind::Press {
                             continue;
                         }
-                    }
 
-                    let action = self.map_key_to_action(key);
-                    if self.handle_action(action)? {
-                        break;
+                        if !matches!(self.active_modal, ActiveModal::None) {
+                            if self.handle_modal_key(key)? {
+                                break;
+                            }
+                            continue;
+                        }
+
+                        if key.code == KeyCode::Char('e')
+                            && key.modifiers.contains(KeyModifiers::CONTROL)
+                        {
+                            self.toggle_panel();
+                            continue;
+                        }
+
+                        if key.code == KeyCode::Char('s')
+                            && key.modifiers.contains(KeyModifiers::CONTROL)
+                        {
+                            self.trigger_sync();
+                            continue;
+                        }
+
+                        if key.modifiers.contains(KeyModifiers::CONTROL) {
+                            let view = match key.code {
+                                KeyCode::Char('1') => Some(ViewSelection::Budget),
+                                KeyCode::Char('2') => Some(ViewSelection::Transactions),
+                                KeyCode::Char('3') => Some(ViewSelection::Schedule),
+                                KeyCode::Char('4') => Some(ViewSelection::Settings),
+                                _ => None,
+                            };
+                            if let Some(v) = view {
+                                self.account_panel.select_view(v);
+                                self.update_filter();
+                                self.focus = Focus::Main;
+                                continue;
+                            }
+                        }
+
+                        let action = self.map_key_to_action(key);
+                        if self.handle_action(action)? {
+                            break;
+                        }
                     }
+                    _ => {}
                 }
-                _ => {}
             }
         }
         Ok(())
+    }
+
+    fn poll_sync_events(&mut self) -> Result<()> {
+        use crate::db::{import_transactions, save_last_sync};
+
+        let events = self.sync_state.poll_events();
+        for event in events {
+            if let Some(json_path) = self.sync_state.handle_event(event) {
+                let conn = Connection::open(&self.db_path)?;
+                let (imported, skipped) = import_transactions(&conn, &json_path)?;
+                self.sync_state.update_import_stats(imported, skipped);
+
+                if let Some(ts) = self.sync_state.last_sync {
+                    let _ = save_last_sync(&conn, ts);
+                }
+
+                if imported > 0 {
+                    let transactions = crate::db::load_transactions(&conn)?;
+                    self.all_transactions = transactions;
+                    let len = self.all_transactions.len();
+                    self.filtered_indices = (0..len).collect();
+                    self.transactions_view = TransactionsView::new(len);
+                    self.update_filter();
+                    self.reload_budgets();
+                    self.detect_recurring_suggestions();
+                }
+
+                let _ = std::fs::remove_file(&json_path);
+            }
+        }
+        Ok(())
+    }
+
+    fn trigger_sync(&mut self) {
+        use crate::sync::get_sync_data_dir;
+
+        if self.sync_state.is_syncing() {
+            return;
+        }
+
+        let Some(ref config) = self.sync_config else {
+            return;
+        };
+
+        let Some(data_dir) = get_sync_data_dir() else {
+            return;
+        };
+
+        let _ = std::fs::create_dir_all(&data_dir);
+        let output_path = data_dir.join("sync_temp.json");
+        self.sync_state.start_sync(config, output_path);
     }
 
     fn draw(&mut self, frame: &mut Frame) {
@@ -1086,6 +1155,8 @@ mod tests {
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
+            sync_state: SyncState::with_last_sync(None),
+            sync_config: None,
         }
     }
 

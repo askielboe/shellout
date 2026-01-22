@@ -85,6 +85,14 @@ impl App {
     }
 
     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
+        if self.view_mode == ViewMode::Settings {
+            if let Some(ref settings) = self.settings_view {
+                if settings.editing {
+                    return self.handle_settings_key(key);
+                }
+            }
+        }
+
         if key.code == KeyCode::Esc
             && self.view_mode == ViewMode::Transactions
             && self.focus == Focus::Main
@@ -413,12 +421,8 @@ impl App {
             if settings.editing {
                 match key.code {
                     KeyCode::Enter => {
-                        if let Some(date) = settings.confirm_editing() {
-                            return Action::SaveBudgetStartDate(if date.is_empty() {
-                                None
-                            } else {
-                                Some(date)
-                            });
+                        if let Some((setting_key, value)) = settings.confirm_editing() {
+                            return Self::setting_key_to_action(setting_key, value);
                         }
                         return Action::Noop;
                     }
@@ -443,13 +447,17 @@ impl App {
                         return Action::Noop;
                     }
                     KeyCode::Char('x') => {
-                        if let Some(date) = settings.clear_value() {
-                            return Action::SaveBudgetStartDate(if date.is_empty() {
-                                None
-                            } else {
-                                Some(date)
-                            });
+                        if let Some((setting_key, value)) = settings.clear_value() {
+                            return Self::setting_key_to_action(setting_key, value);
                         }
+                        return Action::Noop;
+                    }
+                    KeyCode::Char('j') | KeyCode::Down => {
+                        settings.move_down();
+                        return Action::Noop;
+                    }
+                    KeyCode::Char('k') | KeyCode::Up => {
+                        settings.move_up();
                         return Action::Noop;
                     }
                     _ => return Action::Noop,
@@ -457,6 +465,27 @@ impl App {
             }
         }
         Action::Noop
+    }
+
+    fn setting_key_to_action(
+        setting_key: crate::components::settings::SettingKey,
+        value: String,
+    ) -> Action {
+        use crate::components::settings::SettingKey;
+
+        match setting_key {
+            SettingKey::BudgetStartDate => {
+                Action::SaveBudgetStartDate(if value.is_empty() { None } else { Some(value) })
+            }
+            SettingKey::SyncUsername => Action::SaveSyncSetting(
+                "username".to_string(),
+                if value.is_empty() { None } else { Some(value) },
+            ),
+            SettingKey::SyncPassword => Action::SaveSyncSetting(
+                "password".to_string(),
+                if value.is_empty() { None } else { Some(value) },
+            ),
+        }
     }
 }
 

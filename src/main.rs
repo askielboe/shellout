@@ -11,6 +11,7 @@ mod picker;
 mod recurring;
 mod state;
 mod suggestion;
+mod sync;
 mod test_utils;
 mod tui;
 mod utils;
@@ -24,9 +25,11 @@ use app::App;
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
     load_archived_accounts, load_budget_start_date, load_category_order, load_folded_headers,
-    load_hidden_categories, load_ignored_categories, load_panel_sizes,
-    load_rollover_disabled_categories, load_scheduled_transactions, load_transactions,
+    load_hidden_categories, load_ignored_categories, load_last_sync, load_panel_sizes,
+    load_rollover_disabled_categories, load_scheduled_transactions, load_sync_config,
+    load_sync_setting, load_transactions,
 };
+use sync::SyncConfig;
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -72,6 +75,13 @@ fn main() -> Result<()> {
             let schedules = load_scheduled_transactions(&conn)?;
             let panel_sizes = load_panel_sizes(&conn)?;
             let budget_start_date = load_budget_start_date(&conn)?;
+            let sync_user = load_sync_setting(&conn, "username")?;
+            let sync_pass = load_sync_setting(&conn, "password")?;
+            let sync_config = load_sync_config(&conn)?.map(|(user, pass)| SyncConfig {
+                username: user,
+                password: pass,
+            });
+            let last_sync = load_last_sync(&conn)?;
             drop(conn);
 
             if transactions.is_empty() {
@@ -80,7 +90,7 @@ fn main() -> Result<()> {
                 return Ok(());
             }
 
-            let app = App::new(
+            let mut app = App::new(
                 transactions,
                 accounts,
                 archived,
@@ -94,7 +104,12 @@ fn main() -> Result<()> {
                 db_path,
                 panel_sizes,
                 budget_start_date,
+                last_sync,
             );
+            app.sync_config = sync_config;
+            if let Some(ref mut settings) = app.settings_view {
+                settings.set_sync_config(sync_user, sync_pass);
+            }
 
             let terminal = tui::init()?;
             let result = app.run(terminal);

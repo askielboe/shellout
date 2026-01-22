@@ -24,6 +24,7 @@ src/
   budget.rs     # BudgetView, category sums, month calculations
   settings.rs   # SettingsView, budget start date configuration
   history.rs    # Navigation history (jumplist) for Ctrl+O/Ctrl+I
+  sync.rs       # Spiir sync - HTTP login, transaction download
   app.rs        # TUI App, rendering, event handling, account panel
 ```
 
@@ -65,6 +66,7 @@ src/
 | `Ctrl+r` | Redo last undone change |
 | `Ctrl+o` | Jump back (navigation history) |
 | `Ctrl+i` | Jump forward (navigation history) |
+| `Ctrl+s` | Sync transactions from Spiir (requires credentials in Settings) |
 | `q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |
@@ -352,9 +354,26 @@ This is useful when:
 
 To clear the setting, press `x` or edit and submit an empty value.
 
+### Spiir Sync
+
+Shellout can sync transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service. Configure in Settings:
+
+- **Spiir Username**: Your Spiir login email
+- **Spiir Password**: Your Spiir password (stored in plain text in the database)
+
+Once configured, press `Ctrl+S` from any view to sync. The footer shows sync status:
+- `⠋ Syncing...` (animated spinner) - Sync in progress
+- `● 5m ago` (green dot) - Last sync successful, with relative timestamp
+- `● Sync failed` (red dot) - Sync error
+
+The sync process:
+1. Logs into mine.spiir.dk via HTTP (no browser required)
+2. Downloads all transactions as JSON
+3. Imports new transactions into the database (existing transactions are skipped)
+
 ## Testing
 
-Unit tests cover core business logic (530 tests):
+Unit tests cover core business logic (677 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
@@ -362,6 +381,7 @@ Unit tests cover core business logic (530 tests):
 - **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
 - **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
 - **settings.rs**: Date validation, editing state management
+- **sync.rs**: CSRF token extraction, relative time formatting, sync state management
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 

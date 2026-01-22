@@ -16,6 +16,12 @@ rust_decimal = "1.36"
 rust_decimal_macros = "1.36"
 nucleo-matcher = "0.3"
 unicode-width = "0.2"
+reqwest = { version = "0.12", features = ["blocking", "cookies"] }
+scraper = "0.22"
+
+[[bin]]
+name = "spiir-probe"
+path = "src/bin/spiir_probe.rs"
 
 [dev-dependencies]
 tempfile = "3"

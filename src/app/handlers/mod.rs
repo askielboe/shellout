@@ -119,6 +119,10 @@ impl App {
                 self.handle_save_budget_start_date(date)?;
             }
 
+            Action::SaveSyncSetting(key, value) => {
+                self.handle_save_sync_setting(key, value)?;
+            }
+
             Action::OpenRenameHeader(_)
             | Action::RenameHeader(_, _)
             | Action::OpenRenameCategory(_)

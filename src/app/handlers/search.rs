@@ -75,4 +75,43 @@ impl App {
         }
         Ok(())
     }
+
+    pub(crate) fn handle_save_sync_setting(
+        &mut self,
+        key: String,
+        value: Option<String>,
+    ) -> Result<()> {
+        use crate::db::save_sync_setting;
+
+        self.with_db(|conn| save_sync_setting(conn, &key, value.as_deref()))?;
+
+        if let Some(ref mut settings) = self.settings_view {
+            match key.as_str() {
+                "username" => settings.sync_username = value.clone(),
+                "password" => settings.sync_password = value.clone(),
+                _ => {}
+            }
+        }
+
+        self.rebuild_sync_config();
+        Ok(())
+    }
+
+    fn rebuild_sync_config(&mut self) {
+        use crate::sync::SyncConfig;
+
+        if let Some(ref settings) = self.settings_view {
+            match (&settings.sync_username, &settings.sync_password) {
+                (Some(user), Some(pass)) if !user.is_empty() && !pass.is_empty() => {
+                    self.sync_config = Some(SyncConfig {
+                        username: user.clone(),
+                        password: pass.clone(),
+                    });
+                }
+                _ => {
+                    self.sync_config = None;
+                }
+            }
+        }
+    }
 }

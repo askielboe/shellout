@@ -342,7 +342,12 @@ impl App {
                 ViewMode::Settings => " Enter: edit | x: clear | q: quit",
             }
         };
-        Footer::render(frame, area, help_text);
+        let sync_status = if self.sync_config.is_some() {
+            Some(&self.sync_state.status)
+        } else {
+            None
+        };
+        Footer::render_with_sync(frame, area, help_text, sync_status);
     }
 
     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {

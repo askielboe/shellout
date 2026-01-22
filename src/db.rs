@@ -924,6 +924,71 @@ pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<(
     Ok(())
 }
 
+pub fn load_sync_config(conn: &Connection) -> Result<Option<(String, String)>> {
+    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_username'")?;
+    let username: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+
+    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_password'")?;
+    let password: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+
+    match (username, password) {
+        (Some(u), Some(p)) if !u.is_empty() && !p.is_empty() => Ok(Some((u, p))),
+        _ => Ok(None),
+    }
+}
+
+pub fn save_sync_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
+    let full_key = format!("sync_{}", key);
+    match value {
+        Some(v) if !v.is_empty() => {
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES (?1, 0, ?2)",
+                params![full_key, v],
+            )?;
+        }
+        _ => {
+            conn.execute("DELETE FROM settings WHERE key = ?1", params![full_key])?;
+        }
+    }
+    Ok(())
+}
+
+pub fn load_sync_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
+    let full_key = format!("sync_{}", key);
+    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = ?1")?;
+    let result = stmt.query_row(params![full_key], |row| row.get::<_, Option<String>>(0));
+    match result {
+        Ok(value) => Ok(value),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub fn save_last_sync(conn: &Connection, timestamp: chrono::DateTime<chrono::Local>) -> Result<()> {
+    let ts_str = timestamp.to_rfc3339();
+    conn.execute(
+        "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('last_sync', 0, ?1)",
+        params![ts_str],
+    )?;
+    Ok(())
+}
+
+pub fn load_last_sync(conn: &Connection) -> Result<Option<chrono::DateTime<chrono::Local>>> {
+    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'last_sync'")?;
+    let result: std::result::Result<String, _> = stmt.query_row([], |row| row.get(0));
+    match result {
+        Ok(ts_str) => {
+            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&ts_str) {
+                Ok(Some(dt.with_timezone(&chrono::Local)))
+            } else {
+                Ok(None)
+            }
+        }
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

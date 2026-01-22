@@ -118,6 +118,7 @@ pub enum Action {
     StartReconciliation(String),
 
     SaveBudgetStartDate(Option<String>),
+    SaveSyncSetting(String, Option<String>),
 
     OpenRenameHeader(String),
     RenameHeader(String, String),

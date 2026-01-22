@@ -8,9 +8,49 @@ use ratatui::{
 
 use crate::state::AppState;
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum SettingKey {
+    BudgetStartDate,
+    SyncUsername,
+    SyncPassword,
+}
+
+impl SettingKey {
+    fn all() -> &'static [SettingKey] {
+        &[
+            SettingKey::BudgetStartDate,
+            SettingKey::SyncUsername,
+            SettingKey::SyncPassword,
+        ]
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            SettingKey::BudgetStartDate => "Budget Start Date",
+            SettingKey::SyncUsername => "Spiir Username",
+            SettingKey::SyncPassword => "Spiir Password",
+        }
+    }
+
+    fn input_hint(&self) -> &'static str {
+        match self {
+            SettingKey::BudgetStartDate => "YYYY-MM-DD",
+            SettingKey::SyncUsername => "Email address",
+            SettingKey::SyncPassword => "Password (stored in plain text)",
+        }
+    }
+
+    fn is_password(&self) -> bool {
+        matches!(self, SettingKey::SyncPassword)
+    }
+}
+
 pub struct SettingsView {
     pub budget_start_date: Option<String>,
+    pub sync_username: Option<String>,
+    pub sync_password: Option<String>,
     pub editing: bool,
+    pub editing_key: Option<SettingKey>,
     pub input: String,
     pub error_message: Option<String>,
     list_state: ListState,
@@ -22,44 +62,86 @@ impl SettingsView {
         list_state.select(Some(0));
         Self {
             budget_start_date,
+            sync_username: None,
+            sync_password: None,
             editing: false,
+            editing_key: None,
             input: String::new(),
             error_message: None,
             list_state,
         }
     }
 
+    pub fn set_sync_config(&mut self, username: Option<String>, password: Option<String>) {
+        self.sync_username = username;
+        self.sync_password = password;
+    }
+
+    pub fn selected_key(&self) -> Option<SettingKey> {
+        self.list_state
+            .selected()
+            .and_then(|i| SettingKey::all().get(i).copied())
+    }
+
+    fn get_value(&self, key: SettingKey) -> Option<&String> {
+        match key {
+            SettingKey::BudgetStartDate => self.budget_start_date.as_ref(),
+            SettingKey::SyncUsername => self.sync_username.as_ref(),
+            SettingKey::SyncPassword => self.sync_password.as_ref(),
+        }
+    }
+
+    fn set_value(&mut self, key: SettingKey, value: Option<String>) {
+        match key {
+            SettingKey::BudgetStartDate => self.budget_start_date = value,
+            SettingKey::SyncUsername => self.sync_username = value,
+            SettingKey::SyncPassword => self.sync_password = value,
+        }
+    }
+
     pub fn start_editing(&mut self) {
-        self.editing = true;
-        self.input = self.budget_start_date.clone().unwrap_or_default();
-        self.error_message = None;
+        if let Some(key) = self.selected_key() {
+            self.editing = true;
+            self.editing_key = Some(key);
+            self.input = self.get_value(key).cloned().unwrap_or_default();
+            self.error_message = None;
+        }
     }
 
     pub fn cancel_editing(&mut self) {
         self.editing = false;
+        self.editing_key = None;
         self.input.clear();
         self.error_message = None;
     }
 
-    pub fn confirm_editing(&mut self) -> Option<String> {
+    pub fn confirm_editing(&mut self) -> Option<(SettingKey, String)> {
+        let Some(key) = self.editing_key else {
+            return None;
+        };
+
         let trimmed = self.input.trim();
         if trimmed.is_empty() {
             self.editing = false;
-            self.budget_start_date = None;
+            self.editing_key = None;
+            self.set_value(key, None);
             self.input.clear();
             self.error_message = None;
-            Some(String::new())
-        } else if is_valid_date(trimmed) {
-            self.editing = false;
-            self.budget_start_date = Some(trimmed.to_string());
-            let result = trimmed.to_string();
-            self.input.clear();
-            self.error_message = None;
-            Some(result)
-        } else {
-            self.error_message = Some("Invalid date format. Use YYYY-MM-DD".to_string());
-            None
+            return Some((key, String::new()));
         }
+
+        if key == SettingKey::BudgetStartDate && !is_valid_date(trimmed) {
+            self.error_message = Some("Invalid date format. Use YYYY-MM-DD".to_string());
+            return None;
+        }
+
+        self.editing = false;
+        self.editing_key = None;
+        let value = trimmed.to_string();
+        self.set_value(key, Some(value.clone()));
+        self.input.clear();
+        self.error_message = None;
+        Some((key, value))
     }
 
     pub fn push_char(&mut self, c: char) {
@@ -70,12 +152,38 @@ impl SettingsView {
         self.input.pop();
     }
 
-    pub fn clear_value(&mut self) -> Option<String> {
-        self.budget_start_date = None;
-        Some(String::new())
+    pub fn clear_value(&mut self) -> Option<(SettingKey, String)> {
+        if let Some(key) = self.selected_key() {
+            self.set_value(key, None);
+            return Some((key, String::new()));
+        }
+        None
     }
 
-    pub fn handle_mouse_scroll(&mut self, _delta: i16) {}
+    pub fn move_up(&mut self) {
+        if let Some(selected) = self.list_state.selected() {
+            if selected > 0 {
+                self.list_state.select(Some(selected - 1));
+            }
+        }
+    }
+
+    pub fn move_down(&mut self) {
+        if let Some(selected) = self.list_state.selected() {
+            let max = SettingKey::all().len().saturating_sub(1);
+            if selected < max {
+                self.list_state.select(Some(selected + 1));
+            }
+        }
+    }
+
+    pub fn handle_mouse_scroll(&mut self, delta: i16) {
+        if delta < 0 {
+            self.move_down();
+        } else {
+            self.move_up();
+        }
+    }
 
     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
         let header_offset = 1;
@@ -84,8 +192,8 @@ impl SettingsView {
             return false;
         }
         let relative_row = (row - content_start) as usize;
-        if relative_row == 0 {
-            self.list_state.select(Some(0));
+        if relative_row < SettingKey::all().len() {
+            self.list_state.select(Some(relative_row));
             return true;
         }
         false
@@ -112,6 +220,10 @@ fn is_valid_date(s: &str) -> bool {
     }
 }
 
+fn mask_password(s: &str) -> String {
+    "•".repeat(s.len().min(20))
+}
+
 impl super::Component for SettingsView {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let border_style = if focused {
@@ -129,31 +241,38 @@ impl super::Component for SettingsView {
         let inner = block.inner(area);
         frame.render_widget(block, area);
 
+        let settings_count = SettingKey::all().len() as u16;
         let layout = Layout::vertical([
-            Constraint::Length(3),
+            Constraint::Length(settings_count + 2),
             Constraint::Length(1),
             Constraint::Min(0),
         ])
         .split(inner);
 
-        let date_display = self.budget_start_date.as_deref().unwrap_or("Not set");
-
         if self.editing {
+            let key = self.editing_key.unwrap_or(SettingKey::BudgetStartDate);
             let border_color = if self.error_message.is_some() {
                 Color::Red
             } else {
                 Color::Yellow
             };
+            let title = format!(" {} ({}) ", key.label(), key.input_hint());
             let input_block = Block::default()
                 .borders(Borders::ALL)
                 .border_style(Style::new().fg(border_color))
-                .title(" Budget Start Date (YYYY-MM-DD) ");
+                .title(title);
 
             let input_area = input_block.inner(layout[0]);
             frame.render_widget(input_block, layout[0]);
 
+            let display_input = if key.is_password() {
+                mask_password(&self.input)
+            } else {
+                self.input.clone()
+            };
+
             let cursor_line = Line::from(vec![
-                Span::raw(&self.input),
+                Span::raw(display_input),
                 Span::styled(
                     "│",
                     Style::new()
@@ -163,17 +282,27 @@ impl super::Component for SettingsView {
             ]);
             frame.render_widget(Paragraph::new(cursor_line), input_area);
         } else {
-            let items = vec![ListItem::new(Line::from(vec![
-                Span::styled("Budget Start Date: ", Style::new().bold()),
-                Span::styled(
-                    date_display,
-                    if self.budget_start_date.is_some() {
+            let items: Vec<ListItem> = SettingKey::all()
+                .iter()
+                .map(|key| {
+                    let value = self.get_value(*key);
+                    let display_value = match value {
+                        Some(v) if key.is_password() => mask_password(v),
+                        Some(v) => v.clone(),
+                        None => "Not set".to_string(),
+                    };
+                    let value_style = if value.is_some() {
                         Style::new().fg(Color::Green)
                     } else {
                         Style::new().fg(Color::DarkGray)
-                    },
-                ),
-            ]))];
+                    };
+
+                    ListItem::new(Line::from(vec![
+                        Span::styled(format!("{}: ", key.label()), Style::new().bold()),
+                        Span::styled(display_value, value_style),
+                    ]))
+                })
+                .collect();
 
             let list = List::new(items)
                 .highlight_style(
@@ -194,7 +323,16 @@ impl super::Component for SettingsView {
         let help_text = if self.editing {
             "Enter: confirm | Esc: cancel | Backspace: delete"
         } else {
-            "Enter: edit | x: clear | Transactions before this date are excluded from budget calculations"
+            match self.selected_key() {
+                Some(SettingKey::BudgetStartDate) => {
+                    "Enter: edit | x: clear | Transactions before this date excluded from budget"
+                }
+                Some(SettingKey::SyncUsername) => "Enter: edit | x: clear | Spiir login email",
+                Some(SettingKey::SyncPassword) => {
+                    "Enter: edit | x: clear | Spiir login password | Ctrl+S: sync now"
+                }
+                None => "j/k: navigate | Enter: edit | x: clear",
+            }
         };
 
         let help = Paragraph::new(help_text).style(Style::new().fg(Color::DarkGray));
@@ -282,7 +420,10 @@ mod tests {
         view.start_editing();
         view.input = "2025-06-15".to_string();
         let result = view.confirm_editing();
-        assert_eq!(result, Some("2025-06-15".to_string()));
+        assert_eq!(
+            result,
+            Some((SettingKey::BudgetStartDate, "2025-06-15".to_string()))
+        );
         assert_eq!(view.budget_start_date, Some("2025-06-15".to_string()));
         assert!(!view.editing);
         assert!(view.error_message.is_none());
@@ -294,7 +435,7 @@ mod tests {
         view.start_editing();
         view.input.clear();
         let result = view.confirm_editing();
-        assert_eq!(result, Some(String::new()));
+        assert_eq!(result, Some((SettingKey::BudgetStartDate, String::new())));
         assert!(view.budget_start_date.is_none());
     }
 
@@ -316,7 +457,10 @@ mod tests {
         view.start_editing();
         view.input = "  2025-06-15  ".to_string();
         let result = view.confirm_editing();
-        assert_eq!(result, Some("2025-06-15".to_string()));
+        assert_eq!(
+            result,
+            Some((SettingKey::BudgetStartDate, "2025-06-15".to_string()))
+        );
     }
 
     #[test]
@@ -333,7 +477,26 @@ mod tests {
     fn test_clear_value() {
         let mut view = SettingsView::new(Some("2025-01-01".to_string()));
         let result = view.clear_value();
-        assert_eq!(result, Some(String::new()));
+        assert_eq!(result, Some((SettingKey::BudgetStartDate, String::new())));
         assert!(view.budget_start_date.is_none());
+    }
+
+    #[test]
+    fn test_mask_password() {
+        assert_eq!(mask_password("test"), "••••");
+        assert_eq!(mask_password(""), "");
+        assert_eq!(mask_password("a".repeat(30).as_str()), "•".repeat(20));
+    }
+
+    #[test]
+    fn test_navigate_settings() {
+        let mut view = SettingsView::new(None);
+        assert_eq!(view.selected_key(), Some(SettingKey::BudgetStartDate));
+        view.move_down();
+        assert_eq!(view.selected_key(), Some(SettingKey::SyncUsername));
+        view.move_down();
+        assert_eq!(view.selected_key(), Some(SettingKey::SyncPassword));
+        view.move_up();
+        assert_eq!(view.selected_key(), Some(SettingKey::SyncUsername));
     }
 }
