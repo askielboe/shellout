@@ -1,8 +1,10 @@
+use std::collections::HashSet;
+
 use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Modifier, Style, Stylize},
-    text::Line,
+    text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState},
 };
 
@@ -36,6 +38,7 @@ pub struct AccountPanel {
     pub rows: Vec<AccountRow>,
     pub list_state: ListState,
     pub archived_folded: bool,
+    pub cleared_accounts: HashSet<String>,
 }
 
 impl AccountPanel {
@@ -78,6 +81,7 @@ impl AccountPanel {
             rows: Vec::new(),
             list_state: ListState::default(),
             archived_folded: true,
+            cleared_accounts: HashSet::new(),
         };
         panel.rebuild_rows();
         panel.list_state.select(Some(0));
@@ -356,14 +360,19 @@ impl super::Component for AccountPanel {
                     .style(Style::new().fg(Color::DarkGray)),
                 AccountRow::Active(i) => {
                     let account = &self.active_accounts[*i];
+                    let is_cleared = self.cleared_accounts.contains(&account.name);
+                    let indicator = if is_cleared { "✓" } else { " " };
                     let balance_str = format!("{:>10.2} {}", account.balance, account.currency);
                     let name_width = inner_width
                         .saturating_sub(balance_str.len())
-                        .saturating_sub(3);
+                        .saturating_sub(4);
                     let truncated_name = truncate(&account.name, name_width);
                     let padded_name = pad_to_width(&truncated_name, name_width);
-                    let line = format!("  {} {}", padded_name, balance_str);
-                    ListItem::new(Line::from(line))
+                    let line = Line::from(vec![
+                        Span::styled(format!(" {}", indicator), Style::new().fg(Color::Green)),
+                        Span::raw(format!(" {} {}", padded_name, balance_str)),
+                    ]);
+                    ListItem::new(line)
                 }
                 AccountRow::ArchivedHeader => {
                     let indicator = if self.archived_folded { "▶" } else { "▼" };

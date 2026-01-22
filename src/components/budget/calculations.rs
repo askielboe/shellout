@@ -111,6 +111,35 @@ pub fn calculate_cleared_months(
     cleared
 }
 
+pub fn calculate_cleared_accounts(
+    transactions: &[Transaction],
+    account_names: &[String],
+    budget_start_date: Option<&str>,
+) -> HashSet<String> {
+    let mut cleared = HashSet::new();
+    for account_name in account_names {
+        let mut has_transactions = false;
+        let mut all_cleared = true;
+        for t in transactions {
+            if t.account_name != *account_name {
+                continue;
+            }
+            if !t.is_on_or_after(budget_start_date) {
+                continue;
+            }
+            has_transactions = true;
+            if !t.cleared && !t.reconciled {
+                all_cleared = false;
+                break;
+            }
+        }
+        if has_transactions && all_cleared {
+            cleared.insert(account_name.clone());
+        }
+    }
+    cleared
+}
+
 pub fn calculate_month_stats(
     transactions: &[Transaction],
     month: &str,

@@ -14,7 +14,7 @@ pub mod settings;
 pub mod transactions;
 
 pub use account_panel::{AccountPanel, ViewSelection};
-pub use budget::{BudgetView, CategorySum};
+pub use budget::{BudgetView, CategorySum, calculate_cleared_accounts};
 pub use footer::Footer;
 pub use schedule::ScheduleView;
 pub use settings::SettingsView;

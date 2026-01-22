@@ -23,9 +23,9 @@ use crate::state::AppState;
 
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
-    build_budget_items, calculate_cleared_months, calculate_complete_stats, current_month,
-    extract_month, format_amount, generate_future_months, is_auto_generated_header,
-    is_future_month, render_category_row, render_header_row,
+    build_budget_items, calculate_cleared_accounts, calculate_cleared_months,
+    calculate_complete_stats, current_month, extract_month, format_amount, generate_future_months,
+    is_auto_generated_header, is_future_month, render_category_row, render_header_row,
 };
 pub use rollover::{RolloverResult, build_rollover_cache};
 
@@ -1663,5 +1663,113 @@ mod tests {
         budget.go_to_month("2025-01", &transactions, &[]);
 
         assert_eq!(budget.stats.total_inflow, dec!(-100));
+    }
+
+    #[test]
+    fn test_calculate_cleared_accounts_all_cleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-20")
+                .amount(dec!(-30))
+                .cleared(true)
+                .build(),
+        ];
+        let accounts = vec!["Checking".to_string()];
+        let result = calculate_cleared_accounts(&transactions, &accounts, None);
+        assert!(result.contains("Checking"));
+    }
+
+    #[test]
+    fn test_calculate_cleared_accounts_some_uncleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-20")
+                .amount(dec!(-30))
+                .cleared(false)
+                .build(),
+        ];
+        let accounts = vec!["Checking".to_string()];
+        let result = calculate_cleared_accounts(&transactions, &accounts, None);
+        assert!(!result.contains("Checking"));
+    }
+
+    #[test]
+    fn test_calculate_cleared_accounts_reconciled_counts_as_cleared() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .amount(dec!(-50))
+                .reconciled(true)
+                .build(),
+        ];
+        let accounts = vec!["Checking".to_string()];
+        let result = calculate_cleared_accounts(&transactions, &accounts, None);
+        assert!(result.contains("Checking"));
+    }
+
+    #[test]
+    fn test_calculate_cleared_accounts_no_transactions() {
+        let transactions: Vec<Transaction> = vec![];
+        let accounts = vec!["Checking".to_string()];
+        let result = calculate_cleared_accounts(&transactions, &accounts, None);
+        assert!(!result.contains("Checking"));
+    }
+
+    #[test]
+    fn test_calculate_cleared_accounts_respects_budget_start_date() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2024-12-15")
+                .amount(dec!(-50))
+                .cleared(false)
+                .build(),
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-20")
+                .amount(dec!(-30))
+                .cleared(true)
+                .build(),
+        ];
+        let accounts = vec!["Checking".to_string()];
+        let result = calculate_cleared_accounts(&transactions, &accounts, Some("2025-01-01"));
+        assert!(result.contains("Checking"));
+    }
+
+    #[test]
+    fn test_calculate_cleared_accounts_multiple_accounts() {
+        let transactions = vec![
+            TestTransaction::new()
+                .account("Checking")
+                .date("2025-01-15")
+                .amount(dec!(-50))
+                .cleared(true)
+                .build(),
+            TestTransaction::new()
+                .account("Savings")
+                .date("2025-01-20")
+                .amount(dec!(-30))
+                .cleared(false)
+                .build(),
+        ];
+        let accounts = vec!["Checking".to_string(), "Savings".to_string()];
+        let result = calculate_cleared_accounts(&transactions, &accounts, None);
+        assert!(result.contains("Checking"));
+        assert!(!result.contains("Savings"));
     }
 }

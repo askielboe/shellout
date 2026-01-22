@@ -8,7 +8,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
-use crate::components::{CategorySum, Component, Footer};
+use crate::components::{CategorySum, Component, Footer, calculate_cleared_accounts};
 use crate::modals::Modal;
 use crate::models::Transaction;
 use crate::utils::{calculate_category_stats, truncate};
@@ -19,6 +19,17 @@ use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
 impl App {
     pub(crate) fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.account_panel = Some(area);
+        let account_names: Vec<String> = self
+            .account_panel
+            .active_accounts
+            .iter()
+            .map(|a| a.name.clone())
+            .collect();
+        self.account_panel.cleared_accounts = calculate_cleared_accounts(
+            &self.all_transactions,
+            &account_names,
+            self.budget_start_date.as_deref(),
+        );
         self.account_panel
             .render(frame, area, &dummy_state(), self.focus == Focus::Accounts);
     }
