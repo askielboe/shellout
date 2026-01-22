@@ -123,12 +123,10 @@ pub fn calculate_month_stats(
     transactions: &[Transaction],
     month: &str,
     archived: &[String],
-    budgets: &HashMap<String, Decimal>,
     ignored_categories: &[String],
     budget_start_date: Option<&str>,
 ) -> MonthStats {
     let mut total_inflow = Decimal::ZERO;
-    let mut transaction_count = 0;
 
     for t in transactions {
         if archived.contains(&t.account_name) {
@@ -144,25 +142,16 @@ pub fn calculate_month_stats(
         if ignored_categories.contains(&category.to_string()) {
             continue;
         }
-        transaction_count += 1;
         if t.amount > Decimal::ZERO {
             total_inflow += t.amount;
         }
     }
 
-    let total_budgeted: Decimal = budgets
-        .iter()
-        .filter(|(cat, _)| !ignored_categories.contains(cat))
-        .map(|(_, v)| *v)
-        .sum();
-
     MonthStats {
         total_inflow,
-        total_budgeted,
         total_needed: Decimal::ZERO,
         total_overspent: Decimal::ZERO,
         total_rollover: Decimal::ZERO,
-        transaction_count,
     }
 }
 
@@ -170,7 +159,6 @@ pub fn calculate_complete_stats(
     transactions: &[Transaction],
     month: &str,
     archived: &[String],
-    budgets: &HashMap<String, Decimal>,
     ignored_categories: &[String],
     rollover_disabled_categories: &[String],
     items: &[BudgetItem],
@@ -182,7 +170,6 @@ pub fn calculate_complete_stats(
         transactions,
         month,
         archived,
-        budgets,
         ignored_categories,
         budget_start_date,
     );

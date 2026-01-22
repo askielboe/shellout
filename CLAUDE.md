@@ -196,19 +196,25 @@ The "Rollover" column shows the cumulative balance carried forward from all prio
 - The category shows a `Ø` indicator next to its name
 - The Rollover, Needed, Budget, and Balance columns show `-` (not tracked)
 - The status indicator (●) uses Net color (green/red/grey)
-- Its balance contributes to the "Inflow" total in the stats line
+- Its inflow/outflow still count in totals, but rollover/budget/needed/balance are excluded
 
 This is useful for categories where you don't want to track accumulated savings (e.g., monthly bills).
 
 ### Stats Line
 
-The header shows budget statistics for the selected month:
-- **Inflow**: Total income for the month
-- **Rollover**: Sum of historical rollovers from categories with rollover disabled
-- **Available**: Rollover + Inflow (total funds available to budget, includes balances from rollover-disabled categories)
-- **Budgeted**: Total amount budgeted across all categories
-- **Overspent**: Cumulative historical overspending across all categories (red when > 0)
-- **Diff**: Inflow - Budgeted - Overspent (remaining unbudgeted funds)
+The header shows aggregated totals for the selected month (same values as the totals row at the bottom):
+- **Status dot (●)**: Overall budget health indicator using the same logic as individual categories:
+  - Red: Balance is negative or can't cover scheduled payments
+  - Yellow: Can cover scheduled payments but not all targets/future needs
+  - Green: Fully funded (balance covers all needs)
+  - Blue: Overfunded (balance exceeds needs)
+- **Rollover**: Sum of rollover balances from all non-ignored categories (excludes rollover-disabled)
+- **Inflow**: Total income across all categories
+- **Outflow**: Total expenses across all categories
+- **Net**: Inflow - Outflow
+- **Needed**: Sum of needed amounts across all categories
+- **Budget**: Total budgeted amount (or "-" if no budgets set)
+- **Balance**: Sum of balance across all categories
 
 ### Budget
 

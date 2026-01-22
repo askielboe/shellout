@@ -29,19 +29,6 @@ pub use calculations::{
 };
 pub use rollover::{RolloverResult, build_rollover_cache};
 
-#[cfg(test)]
-pub use calculations::calculate_category_sums;
-#[cfg(test)]
-pub use rollover::calculate_rollovers;
-
-#[cfg(test)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum NeededUrgency {
-    None,
-    Future,
-    Immediate,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BalanceUrgency {
     Funded,
@@ -64,21 +51,9 @@ impl BalanceUrgency {
 #[derive(Clone)]
 pub struct MonthStats {
     pub total_inflow: Decimal,
-    pub total_budgeted: Decimal,
     pub total_needed: Decimal,
     pub total_overspent: Decimal,
     pub total_rollover: Decimal,
-    pub transaction_count: usize,
-}
-
-impl MonthStats {
-    pub fn difference(&self) -> Decimal {
-        self.total_inflow - self.total_budgeted - self.total_overspent
-    }
-
-    pub fn available(&self) -> Decimal {
-        self.total_rollover + self.total_inflow
-    }
 }
 
 #[derive(Clone)]
@@ -109,17 +84,6 @@ impl CategorySum {
             .max(self.scheduled_savings_needed)
             .max(self.target_needed);
         (required - self.net()).max(Decimal::ZERO)
-    }
-
-    #[cfg(test)]
-    pub fn needed_urgency(&self) -> NeededUrgency {
-        if self.needed() <= Decimal::ZERO {
-            NeededUrgency::None
-        } else if self.scheduled_due > Decimal::ZERO && self.scheduled_due > self.net() {
-            NeededUrgency::Immediate
-        } else {
-            NeededUrgency::Future
-        }
     }
 
     pub fn balance_urgency(&self) -> BalanceUrgency {
@@ -300,7 +264,6 @@ impl BudgetView {
         }
 
         let len = items.len();
-        let current_budgets = all_budgets.get(selected_month).cloned().unwrap_or_default();
         let total_rollover = rollover_cache
             .get(selected_month)
             .map(|r| r.total_rollover)
@@ -309,7 +272,6 @@ impl BudgetView {
             transactions,
             selected_month,
             archived,
-            &current_budgets,
             &ignored_categories,
             &rollover_disabled_categories,
             &items,
@@ -428,7 +390,6 @@ impl BudgetView {
             self.budget_start_date.as_deref(),
         );
         self.items = items;
-        let current_budgets = self.all_budgets.get(&month).cloned().unwrap_or_default();
         let total_rollover = self
             .rollover_cache
             .get(&month)
@@ -438,7 +399,6 @@ impl BudgetView {
             transactions,
             &month,
             archived,
-            &current_budgets,
             &self.ignored_categories,
             &self.rollover_disabled_categories,
             &self.items,
@@ -1177,54 +1137,96 @@ impl super::Component for BudgetView {
         );
         frame.render_widget(tabs, layout[0]);
 
-        let diff = self.stats.difference();
-        let diff_style = if diff >= Decimal::ZERO {
-            Style::new().fg(Color::Green)
+        let category_sums: Vec<&CategorySum> = self
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                BudgetItem::Category(cs) if !self.ignored_categories.contains(&cs.category) => {
+                    Some(cs)
+                }
+                _ => None,
+            })
+            .collect();
+
+        let mut total_rollover = Decimal::ZERO;
+        let mut total_inflow = Decimal::ZERO;
+        let mut total_outflow = Decimal::ZERO;
+        let mut total_budget = Decimal::ZERO;
+        let mut has_budget = false;
+        let mut total_needed = Decimal::ZERO;
+        let mut total_balance = Decimal::ZERO;
+        let mut total_scheduled_due = Decimal::ZERO;
+
+        for cs in &category_sums {
+            let is_rollover_disabled = self.rollover_disabled_categories.contains(&cs.category);
+            total_inflow += cs.inflow;
+            total_outflow += cs.outflow;
+            if !is_rollover_disabled {
+                total_rollover += cs.rollover;
+                if let Some(b) = cs.budget {
+                    total_budget += b;
+                    has_budget = true;
+                }
+                total_needed += cs.needed();
+                total_balance += cs.balance();
+                total_scheduled_due += cs.scheduled_due;
+            }
+        }
+
+        let total_net = total_inflow - total_outflow;
+
+        let overall_urgency = if total_balance < Decimal::ZERO || total_balance < total_scheduled_due
+        {
+            BalanceUrgency::Critical
+        } else if total_balance > total_needed
+            || (has_budget && total_budget > total_needed)
+        {
+            BalanceUrgency::Overfunded
+        } else if total_balance >= total_needed
+            || (has_budget && total_budget >= total_needed)
+        {
+            BalanceUrgency::Funded
         } else {
-            Style::new().fg(Color::Red)
+            BalanceUrgency::Warning
         };
-        let needed_style = if self.stats.total_needed > Decimal::ZERO {
-            Style::new().fg(Color::Yellow)
-        } else {
-            Style::new().fg(Color::Green)
-        };
-        let overspent_style = if self.stats.total_overspent > Decimal::ZERO {
-            Style::new().fg(Color::Red)
-        } else {
-            Style::new().fg(Color::DarkGray)
-        };
-        let rollover_style = if self.stats.total_rollover > Decimal::ZERO {
-            Style::new().fg(Color::Green)
-        } else {
-            Style::new().fg(Color::DarkGray)
-        };
-        let available = self.stats.available();
+
         let stats_spans = vec![
-            ratatui::text::Span::styled(" Rollover: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(" ● ", overall_urgency.style()),
+            ratatui::text::Span::styled("Rollover: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
-                format!("{:.2}", self.stats.total_rollover),
-                rollover_style,
+                format!("{:.2}", total_rollover),
+                amount_style(total_rollover),
             ),
             ratatui::text::Span::styled("  Inflow: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
-                format!("{:.2}", self.stats.total_inflow),
-                Style::new().fg(Color::Green),
+                format!("{:.2}", total_inflow),
+                amount_style(total_inflow),
             ),
-            ratatui::text::Span::styled("  Available: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", available), Style::new().fg(Color::Green)),
-            ratatui::text::Span::styled("  Budgeted: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_budgeted), Style::new()),
-            ratatui::text::Span::styled("  Overspent: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled("  Outflow: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
-                format!("{:.2}", self.stats.total_overspent),
-                overspent_style,
+                format!("{:.2}", total_outflow),
+                amount_style(-total_outflow),
             ),
-            ratatui::text::Span::styled("  Diff: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", diff), diff_style),
+            ratatui::text::Span::styled("  Net: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_net),
+                amount_style(total_net),
+            ),
             ratatui::text::Span::styled("  Needed: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{:.2}", self.stats.total_needed), needed_style),
-            ratatui::text::Span::styled("  Transactions: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(format!("{}", self.stats.transaction_count), Style::new()),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_needed),
+                Style::new(),
+            ),
+            ratatui::text::Span::styled("  Budget: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(
+                if has_budget { format!("{:.2}", total_budget) } else { "-".to_string() },
+                Style::new(),
+            ),
+            ratatui::text::Span::styled("  Balance: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_balance),
+                amount_style(total_balance),
+            ),
         ];
         let stats_line = Paragraph::new(Line::from(stats_spans));
         frame.render_widget(stats_line, layout[1]);
@@ -1317,42 +1319,6 @@ impl super::Component for BudgetView {
         };
 
         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
-
-        let category_sums: Vec<&CategorySum> = self
-            .items
-            .iter()
-            .filter_map(|item| match item {
-                BudgetItem::Category(cs) if !self.ignored_categories.contains(&cs.category) => {
-                    Some(cs)
-                }
-                _ => None,
-            })
-            .collect();
-
-        let mut total_rollover = Decimal::ZERO;
-        let mut total_inflow = Decimal::ZERO;
-        let mut total_outflow = Decimal::ZERO;
-        let mut total_budget = Decimal::ZERO;
-        let mut has_budget = false;
-        let mut total_needed = Decimal::ZERO;
-        let mut total_balance = Decimal::ZERO;
-
-        for cs in &category_sums {
-            let is_rollover_disabled = self.rollover_disabled_categories.contains(&cs.category);
-            total_inflow += cs.inflow;
-            total_outflow += cs.outflow;
-            if !is_rollover_disabled {
-                total_rollover += cs.rollover;
-                if let Some(b) = cs.budget {
-                    total_budget += b;
-                    has_budget = true;
-                }
-                total_needed += cs.needed();
-                total_balance += cs.balance();
-            }
-        }
-
-        let total_net = total_inflow - total_outflow;
 
         let bold = Style::new().bold();
         let totals_row = Row::new(vec![
@@ -1452,54 +1418,6 @@ mod tests {
             all_cleared: false,
         };
         assert_eq!(cs.needed(), Decimal::ZERO);
-    }
-
-    #[test]
-    fn test_needed_urgency_none_when_covered() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: Decimal::ZERO,
-            inflow: dec!(200),
-            outflow: dec!(50),
-            budget: Some(dec!(200)),
-            scheduled_due: dec!(100),
-            scheduled_savings_needed: Decimal::ZERO,
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.needed_urgency(), NeededUrgency::None);
-    }
-
-    #[test]
-    fn test_needed_urgency_immediate_when_scheduled_due_exceeds_net() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
-            outflow: dec!(150),
-            budget: Some(dec!(100)),
-            scheduled_due: dec!(100),
-            scheduled_savings_needed: Decimal::ZERO,
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.needed_urgency(), NeededUrgency::Immediate);
-    }
-
-    #[test]
-    fn test_needed_urgency_future_when_only_future_needs() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
-            outflow: dec!(50),
-            budget: Some(dec!(100)),
-            scheduled_due: dec!(0),
-            scheduled_savings_needed: dec!(100),
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.needed_urgency(), NeededUrgency::Future);
     }
 
     #[test]
@@ -1740,33 +1658,6 @@ mod tests {
         assert_eq!(result.budget, Some(dec!(300)));
         assert_eq!(result.scheduled_due, dec!(15));
         assert!(!result.all_cleared);
-    }
-
-    #[test]
-    fn test_month_stats_difference_includes_overspent() {
-        let stats = MonthStats {
-            total_inflow: dec!(1000),
-            total_budgeted: dec!(800),
-            total_needed: Decimal::ZERO,
-            total_overspent: dec!(150),
-            total_rollover: Decimal::ZERO,
-            transaction_count: 10,
-        };
-        assert_eq!(stats.difference(), dec!(50));
-    }
-
-    #[test]
-    fn test_available_equals_rollover_plus_inflow() {
-        let stats = MonthStats {
-            total_inflow: dec!(5000),
-            total_budgeted: dec!(1000),
-            total_needed: dec!(500),
-            total_overspent: dec!(100),
-            total_rollover: dec!(200),
-            transaction_count: 10,
-        };
-
-        assert_eq!(stats.available(), dec!(5200));
     }
 
     #[test]

@@ -64,16 +64,6 @@ impl NavigationHistory {
         self.back_stack.push(current);
         Some(next)
     }
-
-    #[cfg(test)]
-    pub fn can_go_back(&self) -> bool {
-        !self.back_stack.is_empty()
-    }
-
-    #[cfg(test)]
-    pub fn can_go_forward(&self) -> bool {
-        !self.forward_stack.is_empty()
-    }
 }
 
 #[cfg(test)]
@@ -97,17 +87,6 @@ mod tests {
     }
 
     #[test]
-    fn test_can_go_back_forward() {
-        let mut history = NavigationHistory::new(50);
-        assert!(!history.can_go_back());
-        assert!(!history.can_go_forward());
-
-        history.push(make_snapshot(ViewMode::Transactions, Some(0)));
-        assert!(history.can_go_back());
-        assert!(!history.can_go_forward());
-    }
-
-    #[test]
     fn test_push_then_back() {
         let mut history = NavigationHistory::new(50);
         let snap1 = make_snapshot(ViewMode::Transactions, Some(0));
@@ -117,7 +96,7 @@ mod tests {
         let result = history.back(snap2.clone());
 
         assert_eq!(result, Some(snap1));
-        assert!(history.can_go_forward());
+        assert!(!history.forward_stack.is_empty());
     }
 
     #[test]
@@ -142,10 +121,10 @@ mod tests {
 
         history.push(snap1.clone());
         history.back(snap2.clone());
-        assert!(history.can_go_forward());
+        assert!(!history.forward_stack.is_empty());
 
         history.push(snap3);
-        assert!(!history.can_go_forward());
+        assert!(history.forward_stack.is_empty());
     }
 
     #[test]
@@ -203,7 +182,7 @@ mod tests {
         let next2 = history.forward(snap2.clone()).unwrap();
         assert_eq!(next2.transaction_selected, Some(3));
 
-        assert!(!history.can_go_forward());
+        assert!(history.forward_stack.is_empty());
     }
 
     #[test]
