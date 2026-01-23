@@ -10,7 +10,8 @@ use rust_decimal::Decimal;
 use crate::models::{CategoryTarget, Recurrence, ScheduledTransaction, Transaction};
 
 use super::{
-    BudgetItem, CategorySum, MonthStats, aggregate_category_sums, header_name, is_header_entry,
+    BalanceUrgency, BudgetItem, CategorySum, MonthStats, aggregate_category_sums, header_name,
+    is_header_entry,
 };
 
 pub const MONTH_TAB_WIDTH: usize = 10;
@@ -702,12 +703,22 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         Cell::from(format_amount(activity)).style(activity_style_val)
     };
 
+    let obligations_style = if is_ignored {
+        grey_style
+    } else if obligations == Decimal::ZERO {
+        grey_style
+    } else {
+        let urgency = cs.balance_urgency();
+        match urgency {
+            BalanceUrgency::Overfunded | BalanceUrgency::Funded => Style::new().fg(Color::Green),
+            BalanceUrgency::Warning | BalanceUrgency::Critical => Style::new().fg(Color::Red),
+        }
+    };
+
     let obligations_cell = if is_inflow {
         Cell::from(DASH_CELL)
-    } else if is_ignored {
-        Cell::from(format_amount(obligations)).style(grey_style)
     } else {
-        Cell::from(format_amount(obligations))
+        Cell::from(format_amount(obligations)).style(obligations_style)
     };
 
     let available_cell = if is_inflow {
