@@ -106,8 +106,12 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
             KeyCode::Left => Action::NavigateLeft,
             KeyCode::Right => Action::NavigateRight,
-            KeyCode::Char('h') => Action::FocusLeft,
-            KeyCode::Char('l') => Action::FocusRight,
+            KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                Action::FocusLeft
+            }
+            KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                Action::FocusRight
+            }
             KeyCode::Char('?') => Action::OpenHelp,
             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
@@ -230,6 +234,8 @@ impl App {
         }
 
         match key.code {
+            KeyCode::Char('h') => Action::NavigateLeft,
+            KeyCode::Char('l') => Action::NavigateRight,
             KeyCode::Char('J') => Action::MoveDown,
             KeyCode::Char('K') => Action::MoveUp,
             KeyCode::Char('n') => Action::OpenCategoryEditor,

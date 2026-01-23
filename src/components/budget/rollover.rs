@@ -4,7 +4,7 @@ use rust_decimal::Decimal;
 
 use crate::models::{ScheduledTransaction, Transaction};
 
-use super::calculations::{calculate_monthly_totals, extract_month, CategoryTotals};
+use super::calculations::{CategoryTotals, calculate_monthly_totals, extract_month};
 
 #[derive(Clone, Default)]
 pub struct RolloverResult {
@@ -68,7 +68,8 @@ pub fn calculate_rollover_for_month(
     }
 
     for month in &months_to_process {
-        let month_totals = calculate_monthly_totals(transactions, month, archived, budget_start_date);
+        let month_totals =
+            calculate_monthly_totals(transactions, month, archived, budget_start_date);
         let scheduled_dues = calculate_scheduled_dues_for_month(schedules, month);
 
         process_month_rollovers(
@@ -108,7 +109,10 @@ fn process_month_rollovers<S: std::hash::BuildHasher>(
         let inflow = totals.map(|t| t.inflow).unwrap_or(Decimal::ZERO);
         let outflow = totals.map(|t| t.outflow).unwrap_or(Decimal::ZERO);
         let net = inflow - outflow;
-        let scheduled_due = scheduled_dues.get(category).copied().unwrap_or(Decimal::ZERO);
+        let scheduled_due = scheduled_dues
+            .get(category)
+            .copied()
+            .unwrap_or(Decimal::ZERO);
         let balance = net + budget - scheduled_due;
         let new_rollover = current_rollover + balance;
         if new_rollover < Decimal::ZERO {
@@ -172,18 +176,48 @@ mod tests {
         all_budgets.insert("2026-03".to_string(), mar_budgets);
 
         let feb_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-02",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-02",
         );
         let mar_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-03",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-03",
         );
         let apr_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-04",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-04",
         );
 
-        assert_eq!(feb_result.rollovers.get("TestCat").copied(), Some(Decimal::ZERO), "Feb rollover should be 0 at start");
-        assert_eq!(mar_result.rollovers.get("TestCat").copied(), Some(Decimal::from(100)), "Mar rollover should be 100 after budgeting 100 in Feb");
-        assert_eq!(apr_result.rollovers.get("TestCat").copied(), Some(Decimal::from(200)), "Apr rollover should be 200 after budgeting 100 in Feb + 100 in Mar");
+        assert_eq!(
+            feb_result.rollovers.get("TestCat").copied(),
+            Some(Decimal::ZERO),
+            "Feb rollover should be 0 at start"
+        );
+        assert_eq!(
+            mar_result.rollovers.get("TestCat").copied(),
+            Some(Decimal::from(100)),
+            "Mar rollover should be 100 after budgeting 100 in Feb"
+        );
+        assert_eq!(
+            apr_result.rollovers.get("TestCat").copied(),
+            Some(Decimal::from(200)),
+            "Apr rollover should be 200 after budgeting 100 in Feb + 100 in Mar"
+        );
     }
 
     #[test]
@@ -216,14 +250,34 @@ mod tests {
         all_budgets.insert("2026-03".to_string(), mar_budgets);
 
         let mar_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-03",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-03",
         );
         let apr_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-04",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-04",
         );
 
-        assert_eq!(mar_result.rollovers.get("TestCat").copied(), Some(Decimal::from(100)), "Mar rollover should be 100 (budgeted in Feb)");
-        assert_eq!(apr_result.rollovers.get("TestCat").copied(), Some(Decimal::from(100)), "Apr rollover should be 100 (100 from Feb + 100 from Mar - 100 scheduled due)");
+        assert_eq!(
+            mar_result.rollovers.get("TestCat").copied(),
+            Some(Decimal::from(100)),
+            "Mar rollover should be 100 (budgeted in Feb)"
+        );
+        assert_eq!(
+            apr_result.rollovers.get("TestCat").copied(),
+            Some(Decimal::from(100)),
+            "Apr rollover should be 100 (100 from Feb + 100 from Mar - 100 scheduled due)"
+        );
     }
 
     #[test]
@@ -243,13 +297,33 @@ mod tests {
         all_budgets.insert("2026-03".to_string(), mar_budgets);
 
         let mar_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-03",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-03",
         );
         let apr_result = calculate_rollover_for_month(
-            &transactions, &archived, &all_budgets, None, &inflow_categories, &schedules, "2026-04",
+            &transactions,
+            &archived,
+            &all_budgets,
+            None,
+            &inflow_categories,
+            &schedules,
+            "2026-04",
         );
 
-        assert_eq!(mar_result.rollovers.get("IncomeCat").copied(), Some(Decimal::ZERO), "Mar rollover should be 0 (inflow category resets)");
-        assert_eq!(apr_result.rollovers.get("IncomeCat").copied(), Some(Decimal::ZERO), "Apr rollover should be 0 (inflow category resets)");
+        assert_eq!(
+            mar_result.rollovers.get("IncomeCat").copied(),
+            Some(Decimal::ZERO),
+            "Mar rollover should be 0 (inflow category resets)"
+        );
+        assert_eq!(
+            apr_result.rollovers.get("IncomeCat").copied(),
+            Some(Decimal::ZERO),
+            "Apr rollover should be 0 (inflow category resets)"
+        );
     }
 }

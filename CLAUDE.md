@@ -52,7 +52,7 @@ src/
 | `Ctrl+e` | Toggle account panel |
 | `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Tab` | Switch focus between panels |
-| `h/l` | Focus left/right panels |
+| `Ctrl+h/l` | Focus left/right panels |
 | `Enter` | Select account/budget, or fold/unfold Archived header (in account panel) |
 | `A` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
@@ -78,7 +78,7 @@ src/
 | `J/K` | Move category/header up/down in list (persisted) |
 | `Ctrl+d/u` | Half-page down/up |
 | `gg/G` | Home/End |
-| `←/→` | Navigate left/right between months |
+| `←/→` or `h/l` | Navigate left/right between months |
 | `.` | Go to current month |
 | `zz` | Center view on selected row |
 | `/` | Search categories (fuzzy search) |
@@ -92,7 +92,7 @@ src/
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `O` | Toggle inflow category (marks category as source of "Ready to Assign" funds) |
 | `Enter` | Fold/unfold header, or show category details panel |
-| `h/l` | Focus left/right panels |
+| `Ctrl+h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
 | `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Esc` | Close panel/unfocus details |
