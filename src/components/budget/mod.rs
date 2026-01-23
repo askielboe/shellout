@@ -1145,7 +1145,7 @@ impl super::Component for BudgetView {
         let mut total_activity = Decimal::ZERO;
         let mut total_committed = Decimal::ZERO;
         let mut total_available = Decimal::ZERO;
-        let mut total_scheduled_due = Decimal::ZERO;
+        let mut total_overspent = Decimal::ZERO;
 
         for cs in &category_sums {
             let is_inflow = self.inflow_categories.contains(&cs.category);
@@ -1156,57 +1156,84 @@ impl super::Component for BudgetView {
                     has_budget = true;
                 }
                 total_committed += cs.committed();
-                total_available += cs.available();
-                total_scheduled_due += cs.scheduled_due;
+                let available = cs.available();
+                total_available += available;
+                if available < Decimal::ZERO {
+                    total_overspent += available;
+                }
             }
         }
 
-        let overall_urgency =
-            if total_available < Decimal::ZERO || total_available < -total_scheduled_due {
-                BalanceUrgency::Critical
-            } else if total_available > total_committed {
-                BalanceUrgency::Overfunded
-            } else if total_available >= Decimal::ZERO {
-                BalanceUrgency::Funded
-            } else {
-                BalanceUrgency::Warning
-            };
-
         let total_inflow = self.stats.total_inflow;
-        let stats_spans = vec![
-            ratatui::text::Span::styled(" ● ", overall_urgency.style()),
-            ratatui::text::Span::styled("Inflow: ", Style::new().fg(Color::DarkGray)),
+        let overbudgeted = total_budget - total_inflow;
+        let is_overbudgeted = has_budget && overbudgeted > Decimal::ZERO;
+        let mut stats_left = Vec::new();
+        if is_overbudgeted {
+            stats_left.push(ratatui::text::Span::styled(
+                " ⚠ ",
+                Style::new().fg(Color::Yellow),
+            ));
+        } else {
+            stats_left.push(ratatui::text::Span::raw(" "));
+        }
+        stats_left.push(ratatui::text::Span::styled("Budget: ", Style::new()));
+        stats_left.push(ratatui::text::Span::styled(
+            if has_budget {
+                format!("{:.2}", total_budget)
+            } else {
+                "-".to_string()
+            },
+            Style::new(),
+        ));
+        if is_overbudgeted {
+            stats_left.push(ratatui::text::Span::styled(
+                " ⚠",
+                Style::new().fg(Color::Yellow),
+            ));
+            stats_left.push(ratatui::text::Span::styled(
+                format!(" (+{:.2})", overbudgeted),
+                Style::new().fg(Color::Red),
+            ));
+        }
+        stats_left.extend([
+            ratatui::text::Span::styled("  Inflow: ", Style::new()),
             ratatui::text::Span::styled(
                 format!("{:.2}", total_inflow),
-                activity_style(total_inflow),
+                Style::new().fg(Color::Green),
             ),
-            ratatui::text::Span::styled("  Budget: ", Style::new().fg(Color::DarkGray)),
-            ratatui::text::Span::styled(
-                if has_budget {
-                    format!("{:.2}", total_budget)
-                } else {
-                    "-".to_string()
-                },
-                Style::new(),
-            ),
-            ratatui::text::Span::styled("  Activity: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled("  Activity: ", Style::new()),
             ratatui::text::Span::styled(
                 format!("{:.2}", total_activity),
                 activity_style(total_activity),
             ),
-            ratatui::text::Span::styled("  Committed: ", Style::new().fg(Color::DarkGray)),
+        ]);
+        let mut stats_right = vec![
+            ratatui::text::Span::styled("Committed: ", Style::new()),
             ratatui::text::Span::styled(
                 format!("{:.2}", total_committed),
                 Style::new().fg(Color::DarkGray),
             ),
-            ratatui::text::Span::styled("  Available: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled("  Available: ", Style::new()),
             ratatui::text::Span::styled(
                 format!("{:.2}", total_available),
                 activity_style(total_available),
             ),
         ];
-        let stats_line = Paragraph::new(Line::from(stats_spans));
-        frame.render_widget(stats_line, layout[1]);
+        if total_overspent < Decimal::ZERO {
+            stats_right.push(ratatui::text::Span::styled("  Overspent: ", Style::new()));
+            stats_right.push(ratatui::text::Span::styled(
+                format!("{:.2}", total_overspent),
+                Style::new().fg(Color::Red),
+            ));
+        }
+        stats_right.push(ratatui::text::Span::raw(" "));
+        let stats_layout =
+            Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).split(layout[1]);
+        frame.render_widget(Paragraph::new(Line::from(stats_left)), stats_layout[0]);
+        frame.render_widget(
+            Paragraph::new(Line::from(stats_right)).right_aligned(),
+            stats_layout[1],
+        );
 
         let header = Row::new(vec![
             Cell::from("Category"),
@@ -1328,6 +1355,60 @@ mod tests {
             all_cleared: false,
         };
         assert_eq!(cs.net(), dec!(200));
+    }
+
+    #[test]
+    fn test_category_sum_committed() {
+        let cs = CategorySum {
+            category: "Entertainment".to_string(),
+            rollover: dec!(100),
+            inflow: Decimal::ZERO,
+            outflow: dec!(15),
+            budget: Some(dec!(200)),
+            scheduled_due: dec!(15),
+            scheduled_savings_needed: dec!(30),
+            target_needed: dec!(100),
+            all_cleared: false,
+        };
+        assert_eq!(cs.committed(), dec!(145));
+    }
+
+    #[test]
+    fn test_category_sum_available() {
+        let cs = CategorySum {
+            category: "Entertainment".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(15),
+            budget: Some(dec!(200)),
+            scheduled_due: dec!(15),
+            scheduled_savings_needed: dec!(30),
+            target_needed: dec!(100),
+            all_cleared: false,
+        };
+        // balance = 0 + (0 - 15) + 200 = 185
+        // committed = 15 + 30 + 100 = 145
+        // available = 185 - 145 = 40
+        assert_eq!(cs.available(), dec!(40));
+    }
+
+    #[test]
+    fn test_category_sum_available_negative_when_overspent() {
+        let cs = CategorySum {
+            category: "Entertainment".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: dec!(100),
+            budget: Some(dec!(50)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: dec!(100),
+            all_cleared: false,
+        };
+        // balance = 0 + (0 - 100) + 50 = -50
+        // committed = 0 + 0 + 100 = 100
+        // available = -50 - 100 = -150
+        assert_eq!(cs.available(), dec!(-150));
     }
 
     #[test]

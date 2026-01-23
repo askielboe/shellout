@@ -209,17 +209,19 @@ This is similar to YNAB's "Ready to Assign" concept. Mark your income categories
 
 ### Stats Line
 
-The header shows aggregated totals for the selected month:
-- **Status dot (●)**: Overall budget health indicator:
-  - Red: Available is negative or can't cover scheduled payments
-  - Yellow: Can cover scheduled payments but not all targets/future needs
-  - Green: Fully funded (available covers all needs)
-  - Blue: Overfunded (available exceeds committed)
-- **Inflow**: Total positive transactions from categories marked as inflow sources (press `O` to mark)
+The header shows aggregated totals for the selected month, split into left and right sections:
+
+**Left side (inputs):**
 - **Budget**: Total budgeted amount (or "-" if no budgets set)
-- **Activity**: Net spending across all categories (Inflow - Outflow)
-- **Committed**: Sum of committed amounts across all categories
-- **Available**: Sum of available amounts across all categories
+  - Shows ⚠ warning (yellow) when overbudgeted (Budget > Inflow)
+  - Overbudget amount shown in red: `(+123.45)`
+- **Inflow**: Total income across all categories (green)
+- **Activity**: Net spending (Inflow - Outflow), colored red/white/green
+
+**Right side (status):**
+- **Committed**: Sum of committed amounts (grey)
+- **Available**: Sum of available amounts, colored red/white/green
+- **Overspent**: Sum of negative Available values (red, only shown when non-zero)
 
 ### Budget
 
