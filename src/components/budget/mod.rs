@@ -29,21 +29,22 @@ pub use calculations::{
 };
 pub use rollover::calculate_rollover_for_month;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum BalanceUrgency {
-    Funded,
-    Overfunded,
-    Warning,
-    Critical,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ObligationStatus {
+    Green,
+    Yellow,
+    Red,
+    Hidden,
 }
 
-impl BalanceUrgency {
-    pub fn style(self) -> Style {
-        match self {
-            BalanceUrgency::Critical => Style::new().fg(Color::Red),
-            BalanceUrgency::Warning => Style::new().fg(Color::Yellow),
-            BalanceUrgency::Funded => Style::new().fg(Color::Green),
-            BalanceUrgency::Overfunded => Style::new().fg(Color::Blue),
+impl ObligationStatus {
+    pub fn worst(self, other: Self) -> Self {
+        if self == Self::Hidden {
+            other
+        } else if other == Self::Hidden {
+            self
+        } else {
+            self.max(other)
         }
     }
 }
@@ -91,17 +92,19 @@ impl CategorySum {
         (required - self.rollover - self.net()).max(Decimal::ZERO)
     }
 
-    pub fn balance_urgency(&self) -> BalanceUrgency {
-        let balance = self.balance();
-        let needed = self.needed();
-        if balance < Decimal::ZERO || balance < self.scheduled_due {
-            BalanceUrgency::Critical
-        } else if balance > needed || self.budget.is_some_and(|b| b > needed) {
-            BalanceUrgency::Overfunded
-        } else if balance >= needed || self.budget.is_some_and(|b| b >= needed) {
-            BalanceUrgency::Funded
+    pub fn obligation_status(&self) -> ObligationStatus {
+        let obligations = self.obligations();
+        if obligations == Decimal::ZERO {
+            ObligationStatus::Hidden
         } else {
-            BalanceUrgency::Warning
+            let balance = self.balance();
+            if balance >= obligations {
+                ObligationStatus::Green
+            } else if balance >= self.scheduled_due {
+                ObligationStatus::Yellow
+            } else {
+                ObligationStatus::Red
+            }
         }
     }
 }
@@ -145,7 +148,7 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
 }
 
 pub enum BudgetItem {
-    Header(String, Option<CategorySum>),
+    Header(String, Option<CategorySum>, ObligationStatus),
     Category(CategorySum),
 }
 
@@ -574,7 +577,7 @@ impl BudgetView {
 
     fn order_key_for_item(&self, item: &BudgetItem) -> String {
         match item {
-            BudgetItem::Header(name, _) => make_header_entry(name),
+            BudgetItem::Header(name, ..) => make_header_entry(name),
             BudgetItem::Category(sum) => sum.category.clone(),
         }
     }
@@ -628,7 +631,7 @@ impl BudgetView {
     fn ensure_order_complete(&mut self) {
         for item in &self.items {
             let key = match item {
-                BudgetItem::Header(name, _) => {
+                BudgetItem::Header(name, ..) => {
                     if is_auto_generated_header(name) {
                         continue;
                     }
@@ -685,7 +688,7 @@ impl BudgetView {
         let selected = self.table_state.selected()?;
         let item = self.items.get(selected)?;
 
-        if let BudgetItem::Header(name, _) = item {
+        if let BudgetItem::Header(name, ..) = item {
             let name = name.clone();
             let key = make_header_entry(&name);
             if let Some(pos) = self.category_order.iter().position(|c| c == &key) {
@@ -749,7 +752,7 @@ impl BudgetView {
             }
         }
         for item in &mut self.items {
-            if let BudgetItem::Header(name, _) = item
+            if let BudgetItem::Header(name, ..) = item
                 && *name == old_name
             {
                 *name = new_name.to_string();
@@ -763,7 +766,7 @@ impl BudgetView {
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Category(cs) => Some(cs.category.as_str()),
-                BudgetItem::Header(_, _) => None,
+                BudgetItem::Header(..) => None,
             })
     }
 
@@ -772,7 +775,7 @@ impl BudgetView {
             .selected()
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
-                BudgetItem::Header(name, _) => Some(name.as_str()),
+                BudgetItem::Header(name, ..) => Some(name.as_str()),
                 BudgetItem::Category(_) => None,
             })
     }
@@ -783,7 +786,7 @@ impl BudgetView {
             .and_then(|i| self.items.get(i))
             .and_then(|item| match item {
                 BudgetItem::Category(cs) => Some(cs),
-                BudgetItem::Header(_, _) => None,
+                BudgetItem::Header(..) => None,
             })
     }
 
@@ -819,6 +822,12 @@ impl BudgetView {
                 break;
             }
         }
+        for cs in &mut self.all_category_sums {
+            if cs.category == category {
+                cs.budget = Some(amount);
+                break;
+            }
+        }
     }
 
     pub fn clear_budget(&mut self, category: &str) {
@@ -830,6 +839,12 @@ impl BudgetView {
             if let BudgetItem::Category(cs) = item
                 && cs.category == category
             {
+                cs.budget = None;
+                break;
+            }
+        }
+        for cs in &mut self.all_category_sums {
+            if cs.category == category {
                 cs.budget = None;
                 break;
             }
@@ -1062,7 +1077,7 @@ impl BudgetView {
             self.table_state.select(Some(clicked_index));
             self.scroll_state = self.scroll_state.position(clicked_index);
 
-            if let Some(BudgetItem::Header(name, _)) = self.items.get(clicked_index) {
+            if let Some(BudgetItem::Header(name, ..)) = self.items.get(clicked_index) {
                 let table_content_x = area.x + 1;
                 if col >= table_content_x && col < table_content_x + 4 {
                     return Some(BudgetClickAction::ToggleFold(name.clone()));
@@ -1301,7 +1316,7 @@ impl super::Component for BudgetView {
             let mut max = 8_u16;
             for item in &self.items {
                 let name = match item {
-                    BudgetItem::Header(name, _) => name,
+                    BudgetItem::Header(name, ..) => name,
                     BudgetItem::Category(cs) => &cs.category,
                 };
                 max = max.max(name.width() as u16 + 4);
@@ -1315,7 +1330,9 @@ impl super::Component for BudgetView {
             .items
             .iter()
             .map(|item| match item {
-                BudgetItem::Header(name, aggregate) => render_header_row(name, aggregate),
+                BudgetItem::Header(name, aggregate, worst_status) => {
+                    render_header_row(name, aggregate, *worst_status)
+                }
                 BudgetItem::Category(cs) => {
                     let is_greyed = ignored_categories.contains(&cs.category)
                         || hidden_categories.contains(&cs.category);
@@ -1336,13 +1353,8 @@ impl super::Component for BudgetView {
 
         let table = Table::new(rows, widths)
             .header(header)
-            .row_highlight_style(
-                Style::new()
-                    .add_modifier(Modifier::REVERSED)
-                    .fg(Color::Cyan),
-            )
-            // Highlight extends 1 char left of content for visual padding
-            .highlight_symbol(" ")
+            .row_highlight_style(Style::new().bg(Color::DarkGray))
+            .highlight_symbol("│ ")
             .highlight_spacing(HighlightSpacing::Always)
             .block(
                 Block::default()
@@ -1547,91 +1559,6 @@ mod tests {
             all_cleared: false,
         };
         assert_eq!(cs.needed(), dec!(130));
-    }
-
-    #[test]
-    fn test_balance_urgency_overfunded_when_balance_gt_needed() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: dec!(50),
-            inflow: Decimal::ZERO,
-            outflow: dec!(50),
-            budget: Some(dec!(100)),
-            scheduled_due: dec!(50),
-            scheduled_savings_needed: Decimal::ZERO,
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        // balance = 50 + (0-50) + 100 = 100
-        // needed = (50 - 50 - (0-50)).max(0) = 50
-        // balance > needed → Overfunded
-        assert_eq!(cs.balance_urgency(), BalanceUrgency::Overfunded);
-    }
-
-    #[test]
-    fn test_balance_urgency_warning_when_balance_lt_needed() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: dec!(60),
-            inflow: Decimal::ZERO,
-            outflow: dec!(50),
-            budget: Some(dec!(50)),
-            scheduled_due: dec!(50),
-            scheduled_savings_needed: dec!(100),
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.balance_urgency(), BalanceUrgency::Warning);
-    }
-
-    #[test]
-    fn test_balance_urgency_critical_when_balance_negative() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
-            outflow: dec!(150),
-            budget: Some(dec!(100)),
-            scheduled_due: dec!(50),
-            scheduled_savings_needed: Decimal::ZERO,
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.balance_urgency(), BalanceUrgency::Critical);
-    }
-
-    #[test]
-    fn test_balance_urgency_critical_when_balance_lt_scheduled_due() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
-            outflow: dec!(50),
-            budget: Some(dec!(50)),
-            scheduled_due: dec!(100),
-            scheduled_savings_needed: Decimal::ZERO,
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.balance_urgency(), BalanceUrgency::Critical);
-    }
-
-    #[test]
-    fn test_balance_urgency_funded_when_budget_gte_needed() {
-        let cs = CategorySum {
-            category: "Food".to_string(),
-            rollover: Decimal::ZERO,
-            inflow: Decimal::ZERO,
-            outflow: dec!(100),
-            budget: Some(dec!(100)),
-            scheduled_due: Decimal::ZERO,
-            scheduled_savings_needed: Decimal::ZERO,
-            target_needed: Decimal::ZERO,
-            all_cleared: false,
-        };
-        assert_eq!(cs.balance(), Decimal::ZERO);
-        assert_eq!(cs.needed(), dec!(100));
-        assert_eq!(cs.balance_urgency(), BalanceUrgency::Funded);
     }
 
     #[test]
@@ -2111,5 +2038,162 @@ mod tests {
                 "Selected row should be preserved when items count allows"
             );
         }
+    }
+
+    #[test]
+    fn test_set_budget_updates_items_and_all_category_sums() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-20", "Transport", dec!(-30)),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        let item_budget_before = budget
+            .items
+            .iter()
+            .find_map(|item| {
+                if let BudgetItem::Category(cs) = item {
+                    if cs.category == "Food" {
+                        return Some(cs.budget);
+                    }
+                }
+                None
+            })
+            .flatten();
+
+        let all_sums_budget_before = budget
+            .all_category_sums
+            .iter()
+            .find(|cs| cs.category == "Food")
+            .map(|cs| cs.budget)
+            .flatten();
+
+        assert_eq!(item_budget_before, None);
+        assert_eq!(all_sums_budget_before, None);
+
+        budget.set_budget("Food", dec!(200));
+
+        let item_budget_after = budget
+            .items
+            .iter()
+            .find_map(|item| {
+                if let BudgetItem::Category(cs) = item {
+                    if cs.category == "Food" {
+                        return Some(cs.budget);
+                    }
+                }
+                None
+            })
+            .flatten();
+
+        let all_sums_budget_after = budget
+            .all_category_sums
+            .iter()
+            .find(|cs| cs.category == "Food")
+            .map(|cs| cs.budget)
+            .flatten();
+
+        assert_eq!(
+            item_budget_after,
+            Some(dec!(200)),
+            "items should be updated"
+        );
+        assert_eq!(
+            all_sums_budget_after,
+            Some(dec!(200)),
+            "all_category_sums should be updated for stats row"
+        );
+    }
+
+    #[test]
+    fn test_clear_budget_updates_items_and_all_category_sums() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-50))];
+
+        let mut budgets = HashMap::new();
+        let mut month_budgets = HashMap::new();
+        month_budgets.insert("Food".to_string(), dec!(200));
+        budgets.insert("2025-01".to_string(), month_budgets);
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        let item_budget_before = budget
+            .items
+            .iter()
+            .find_map(|item| {
+                if let BudgetItem::Category(cs) = item {
+                    if cs.category == "Food" {
+                        return Some(cs.budget);
+                    }
+                }
+                None
+            })
+            .flatten();
+
+        let all_sums_budget_before = budget
+            .all_category_sums
+            .iter()
+            .find(|cs| cs.category == "Food")
+            .map(|cs| cs.budget)
+            .flatten();
+
+        assert_eq!(item_budget_before, Some(dec!(200)));
+        assert_eq!(all_sums_budget_before, Some(dec!(200)));
+
+        budget.clear_budget("Food");
+
+        let item_budget_after = budget
+            .items
+            .iter()
+            .find_map(|item| {
+                if let BudgetItem::Category(cs) = item {
+                    if cs.category == "Food" {
+                        return Some(cs.budget);
+                    }
+                }
+                None
+            })
+            .flatten();
+
+        let all_sums_budget_after = budget
+            .all_category_sums
+            .iter()
+            .find(|cs| cs.category == "Food")
+            .map(|cs| cs.budget)
+            .flatten();
+
+        assert_eq!(item_budget_after, None, "items should be cleared");
+        assert_eq!(
+            all_sums_budget_after, None,
+            "all_category_sums should be cleared for stats row"
+        );
     }
 }

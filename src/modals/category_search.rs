@@ -39,7 +39,7 @@ impl CategorySearchModal {
                     budget_index: i,
                     name: sum.category.clone(),
                 }),
-                BudgetItem::Header(_, _) => None,
+                BudgetItem::Header(..) => None,
             })
             .collect();
         Self(SearchModal::new(
@@ -70,7 +70,7 @@ impl Modal for CategorySearchModal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::budget::CategorySum;
+    use crate::components::budget::{CategorySum, ObligationStatus};
     use crossterm::event::KeyCode;
     use rust_decimal::Decimal;
 
@@ -99,7 +99,7 @@ mod tests {
     fn test_new_with_categories() {
         let items = vec![
             BudgetItem::Category(make_category_sum("Food")),
-            BudgetItem::Header("Section".to_string(), None),
+            BudgetItem::Header("Section".to_string(), None, ObligationStatus::Hidden),
             BudgetItem::Category(make_category_sum("Transport")),
         ];
         let modal = CategorySearchModal::new(&items);
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn test_selected_returns_budget_index() {
         let items = vec![
-            BudgetItem::Header("Header".to_string(), None),
+            BudgetItem::Header("Header".to_string(), None, ObligationStatus::Hidden),
             BudgetItem::Category(make_category_sum("Food")),
             BudgetItem::Category(make_category_sum("Transport")),
         ];
@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn test_enter_returns_jump_action() {
         let items = vec![
-            BudgetItem::Header("Header".to_string(), None),
+            BudgetItem::Header("Header".to_string(), None, ObligationStatus::Hidden),
             BudgetItem::Category(make_category_sum("Food")),
         ];
         let mut modal = CategorySearchModal::new(&items);

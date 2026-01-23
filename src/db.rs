@@ -270,7 +270,9 @@ pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
             SELECT category_name AS category FROM transactions WHERE category_name != ''
             UNION
             SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''
-        ) ORDER BY category"
+            UNION
+            SELECT category_name AS category FROM category_order WHERE category_name NOT LIKE '=%'
+        ) ORDER BY category",
     )?;
     let categories = stmt
         .query_map([], |row| row.get(0))?

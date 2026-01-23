@@ -3,8 +3,8 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
-    text::Line,
-    widgets::{Block, Borders, Clear, List, ListItem, Paragraph, Scrollbar, ScrollbarOrientation},
+    text::{Line, Span},
+    widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation},
 };
 use rust_decimal::Decimal;
 
@@ -38,6 +38,8 @@ pub struct ScheduleEditorModal {
     pub next_date: TextInput,
     pub field_focus: ScheduleField,
     pub category_picker: CategoryPicker,
+    pub payee_create_selected: bool,
+    pub category_create_selected: bool,
 }
 
 fn recurrence_display_names() -> Vec<String> {
@@ -52,14 +54,22 @@ fn render_picker_suggestions(
     picker: &StringPicker,
     inner: Rect,
     field_rect: Rect,
+    allow_create: bool,
+    create_selected: bool,
 ) {
-    if picker.filtered.is_empty() {
+    let input_text = picker.input.text.trim();
+    let has_create_option = allow_create
+        && !input_text.is_empty()
+        && !picker.filtered.iter().any(|f| f.eq_ignore_ascii_case(input_text));
+
+    if picker.filtered.is_empty() && !has_create_option {
         return;
     }
 
     let max_visible = 6;
+    let item_count = picker.filtered.len() + if has_create_option { 1 } else { 0 };
     let suggestions_height =
-        (max_visible as u16 + 2).min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
+        (item_count.min(max_visible) as u16 + 2).min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
     let suggestions_area = Rect {
         x: field_rect.x,
         y: field_rect.y + 3,
@@ -73,13 +83,20 @@ fn render_picker_suggestions(
         .borders(Borders::ALL)
         .border_style(Style::new().fg(Color::Cyan));
 
-    let items: Vec<ListItem> = picker
+    let mut items: Vec<ListItem> = picker
         .filtered
         .iter()
+        .take(if has_create_option { max_visible - 1 } else { max_visible })
         .map(|item| ListItem::new(Line::from(item.as_str())))
         .collect();
 
-    let list = List::new(items)
+    if has_create_option {
+        let create_text = format!("+ Create: {}", input_text);
+        let style = Style::new().fg(Color::Green);
+        items.push(ListItem::new(Line::from(Span::styled(create_text, style))));
+    }
+
+    let list = List::new(items.clone())
         .block(suggestions_block)
         .highlight_style(
             Style::new()
@@ -88,7 +105,14 @@ fn render_picker_suggestions(
         )
         .highlight_symbol("> ");
 
-    frame.render_stateful_widget(list, suggestions_area, &mut picker.list_state.clone());
+    let mut list_state = if create_selected && has_create_option {
+        let mut state = ListState::default();
+        state.select(Some(items.len() - 1));
+        state
+    } else {
+        picker.list_state.clone()
+    };
+    frame.render_stateful_widget(list, suggestions_area, &mut list_state);
 
     if picker.filtered.len() > max_visible {
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
@@ -140,6 +164,8 @@ impl ScheduleEditorModal {
             next_date: TextInput::with_text(today),
             field_focus: ScheduleField::Description,
             category_picker: CategoryPicker::new(categories),
+            payee_create_selected: false,
+            category_create_selected: false,
         }
     }
 
@@ -168,6 +194,8 @@ impl ScheduleEditorModal {
             next_date: TextInput::with_text(schedule.next_date.clone()),
             field_focus: ScheduleField::Description,
             category_picker,
+            payee_create_selected: false,
+            category_create_selected: false,
         }
     }
 
@@ -196,6 +224,8 @@ impl ScheduleEditorModal {
             next_date: TextInput::with_text(suggestion.next_date.clone()),
             field_focus: ScheduleField::Description,
             category_picker,
+            payee_create_selected: false,
+            category_create_selected: false,
         }
     }
 
@@ -236,6 +266,8 @@ impl ScheduleEditorModal {
             next_date: TextInput::with_text(date.to_string()),
             field_focus: ScheduleField::Description,
             category_picker,
+            payee_create_selected: false,
+            category_create_selected: false,
         }
     }
 
@@ -260,6 +292,8 @@ impl ScheduleEditorModal {
     }
 
     fn next_field(&mut self) {
+        self.payee_create_selected = false;
+        self.category_create_selected = false;
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::Category,
             ScheduleField::Category => ScheduleField::Amount,
@@ -273,6 +307,8 @@ impl ScheduleEditorModal {
     }
 
     fn prev_field(&mut self) {
+        self.payee_create_selected = false;
+        self.category_create_selected = false;
         self.field_focus = match self.field_focus {
             ScheduleField::Description => ScheduleField::NextDate,
             ScheduleField::Category => ScheduleField::Description,
@@ -283,6 +319,26 @@ impl ScheduleEditorModal {
         if let Some(input) = self.current_input_mut() {
             input.cursor_pos = input.char_count();
         }
+    }
+
+    fn has_payee_create_option(&self) -> bool {
+        let input_text = self.payee_picker.input.text.trim();
+        !input_text.is_empty()
+            && !self
+                .payee_picker
+                .filtered
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(input_text))
+    }
+
+    fn has_category_create_option(&self) -> bool {
+        let input_text = self.category_picker.input.text.trim();
+        !input_text.is_empty()
+            && !self
+                .category_picker
+                .filtered
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(input_text))
     }
 
     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
@@ -335,22 +391,78 @@ impl ScheduleEditorModal {
             }
             KeyCode::Enter => self.handle_enter(),
             KeyCode::Down if self.field_focus == ScheduleField::Description => {
-                self.payee_picker.next();
-                self.description = self.payee_picker.input_or_selected().to_string();
+                if self.payee_create_selected {
+                } else if self.payee_picker.filtered.is_empty() {
+                    if self.has_payee_create_option() {
+                        self.payee_create_selected = true;
+                    }
+                } else {
+                    let current = self.payee_picker.list_state.selected().unwrap_or(0);
+                    if current >= self.payee_picker.filtered.len() - 1 {
+                        if self.has_payee_create_option() {
+                            self.payee_picker.list_state.select(None);
+                            self.payee_create_selected = true;
+                        }
+                    } else {
+                        self.payee_picker.next();
+                    }
+                }
+                if self.payee_create_selected {
+                    self.description = self.payee_picker.input.text.trim().to_string();
+                } else {
+                    self.description = self.payee_picker.input_or_selected().to_string();
+                }
                 ModalResult::Continue
             }
             KeyCode::Up if self.field_focus == ScheduleField::Description => {
-                self.payee_picker.previous();
+                if self.payee_create_selected {
+                    self.payee_create_selected = false;
+                    if !self.payee_picker.filtered.is_empty() {
+                        self.payee_picker
+                            .list_state
+                            .select(Some(self.payee_picker.filtered.len() - 1));
+                    }
+                } else {
+                    self.payee_picker.previous();
+                }
                 self.description = self.payee_picker.input_or_selected().to_string();
                 ModalResult::Continue
             }
             KeyCode::Down if self.field_focus == ScheduleField::Category => {
-                self.category_picker.next();
-                self.category = self.category_picker.input_or_selected().to_string();
+                if self.category_create_selected {
+                } else if self.category_picker.filtered.is_empty() {
+                    if self.has_category_create_option() {
+                        self.category_create_selected = true;
+                    }
+                } else {
+                    let current = self.category_picker.list_state.selected().unwrap_or(0);
+                    if current >= self.category_picker.filtered.len() - 1 {
+                        if self.has_category_create_option() {
+                            self.category_picker.list_state.select(None);
+                            self.category_create_selected = true;
+                        }
+                    } else {
+                        self.category_picker.next();
+                    }
+                }
+                if self.category_create_selected {
+                    self.category = self.category_picker.input.text.trim().to_string();
+                } else {
+                    self.category = self.category_picker.input_or_selected().to_string();
+                }
                 ModalResult::Continue
             }
             KeyCode::Up if self.field_focus == ScheduleField::Category => {
-                self.category_picker.previous();
+                if self.category_create_selected {
+                    self.category_create_selected = false;
+                    if !self.category_picker.filtered.is_empty() {
+                        self.category_picker
+                            .list_state
+                            .select(Some(self.category_picker.filtered.len() - 1));
+                    }
+                } else {
+                    self.category_picker.previous();
+                }
                 self.category = self.category_picker.input_or_selected().to_string();
                 ModalResult::Continue
             }
@@ -371,10 +483,12 @@ impl ScheduleEditorModal {
                     input.handle_key(key.code);
                 }
                 if self.field_focus == ScheduleField::Description {
+                    self.payee_create_selected = false;
                     self.payee_picker.update_filter();
                     self.description = self.payee_picker.input_or_selected().to_string();
                 }
                 if self.field_focus == ScheduleField::Category {
+                    self.category_create_selected = false;
                     self.category_picker.update_filter();
                     self.category = self.category_picker.input_or_selected().to_string();
                 }
@@ -396,10 +510,12 @@ impl ScheduleEditorModal {
                         input.handle_key(key.code);
                     }
                     if self.field_focus == ScheduleField::Description {
+                        self.payee_create_selected = false;
                         self.payee_picker.update_filter();
                         self.description = self.payee_picker.input_or_selected().to_string();
                     }
                     if self.field_focus == ScheduleField::Category {
+                        self.category_create_selected = false;
                         self.category_picker.update_filter();
                         self.category = self.category_picker.input_or_selected().to_string();
                     }
@@ -539,13 +655,13 @@ impl Modal for ScheduleEditorModal {
         self.render_fields(frame, &field_layout);
 
         if self.field_focus == ScheduleField::Description {
-            render_picker_suggestions(frame, &self.payee_picker, inner, field_layout[0]);
+            render_picker_suggestions(frame, &self.payee_picker, inner, field_layout[0], true, self.payee_create_selected);
         }
         if self.field_focus == ScheduleField::Category {
-            render_picker_suggestions(frame, &self.category_picker, inner, field_layout[1]);
+            render_picker_suggestions(frame, &self.category_picker, inner, field_layout[1], true, self.category_create_selected);
         }
         if self.field_focus == ScheduleField::Recurrence {
-            render_picker_suggestions(frame, &self.recurrence_picker, inner, field_layout[3]);
+            render_picker_suggestions(frame, &self.recurrence_picker, inner, field_layout[3], false, false);
         }
     }
 

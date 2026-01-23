@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::Datelike;
 use ratatui::{
     style::{Color, Style, Stylize},
+    text::{Line, Span},
     widgets::{Cell, Row},
 };
 use rust_decimal::Decimal;
@@ -10,7 +11,7 @@ use rust_decimal::Decimal;
 use crate::models::{CategoryTarget, Recurrence, ScheduledTransaction, Transaction};
 
 use super::{
-    BalanceUrgency, BudgetItem, CategorySum, MonthStats, aggregate_category_sums, header_name,
+    BudgetItem, CategorySum, MonthStats, ObligationStatus, aggregate_category_sums, header_name,
     is_header_entry,
 };
 
@@ -267,10 +268,6 @@ fn calculate_scheduled_savings_needed(
             continue;
         }
 
-        if schedule.recurrence == Recurrence::Once {
-            continue;
-        }
-
         let created_month = schedule.created_at.get(0..7).unwrap_or("");
         if viewing_month < created_month {
             continue;
@@ -278,22 +275,36 @@ fn calculate_scheduled_savings_needed(
 
         let amount_needed = schedule.amount.abs();
         let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
+
+        if schedule.recurrence == Recurrence::Once {
+            if viewing_month < today_month {
+                continue;
+            }
+            if viewing_month >= schedule_month {
+                continue;
+            }
+            let months_until_due = months_between(viewing_month, schedule_month);
+            if months_until_due < 1 {
+                continue;
+            }
+            let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
+            let months_to_spread = months_until_due + 1;
+            let savings_this_month = (remaining / Decimal::from(months_to_spread)).round_dp(2);
+            total += savings_this_month;
+            continue;
+        }
+
         let steady_state =
             (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
 
         let savings_this_month = if viewing_month < today_month {
-            // Historical month: use steady-state
             steady_state
         } else if viewing_month == schedule_month {
-            // Payment month: handled by scheduled_due, not savings
             continue;
         } else if viewing_month > schedule_month {
-            // After payment: use steady-state (payment will have reset the cycle)
             steady_state
         } else {
-            // Current or future month before payment: use catch-up rate
             if schedule.recurrence.occurrences_per_month() >= Decimal::ONE {
-                // Monthly or more frequent: no savings needed
                 continue;
             }
 
@@ -497,7 +508,7 @@ fn append_special_header(
         return;
     }
     let is_folded = folded_headers.contains(&name.to_string());
-    let aggregate = if is_folded {
+    let (aggregate, worst_status) = if is_folded {
         let sums: Vec<&CategorySum> = special_items
             .iter()
             .filter_map(|item| match item {
@@ -506,14 +517,22 @@ fn append_special_header(
             })
             .collect();
         if !sums.is_empty() {
-            Some(aggregate_category_sums(&sums))
+            let worst = sums
+                .iter()
+                .map(|cs| cs.obligation_status())
+                .fold(ObligationStatus::Hidden, |acc, s| acc.worst(s));
+            (Some(aggregate_category_sums(&sums)), worst)
         } else {
-            None
+            (None, ObligationStatus::Hidden)
         }
     } else {
-        None
+        (None, ObligationStatus::Hidden)
     };
-    items.push(BudgetItem::Header(name.to_string(), aggregate));
+    items.push(BudgetItem::Header(
+        name.to_string(),
+        aggregate,
+        worst_status,
+    ));
     if !is_folded {
         items.extend(special_items);
     }
@@ -552,7 +571,7 @@ fn build_items_from_sums(
             }
             let is_folded = folded_headers.contains(&name);
 
-            let aggregate = if is_folded {
+            let (aggregate, worst_status) = if is_folded {
                 let mut folded_sums: Vec<&CategorySum> = Vec::new();
                 for future_entry in category_order.iter().skip(i + 1) {
                     if is_header_entry(future_entry) {
@@ -572,16 +591,20 @@ fn build_items_from_sums(
                     }
                 }
                 if !folded_sums.is_empty() {
-                    Some(aggregate_category_sums(&folded_sums))
+                    let worst = folded_sums
+                        .iter()
+                        .map(|cs| cs.obligation_status())
+                        .fold(ObligationStatus::Hidden, |acc, s| acc.worst(s));
+                    (Some(aggregate_category_sums(&folded_sums)), worst)
                 } else {
-                    None
+                    (None, ObligationStatus::Hidden)
                 }
             } else {
-                None
+                (None, ObligationStatus::Hidden)
             };
 
             current_header_folded = is_folded;
-            items.push(BudgetItem::Header(name, aggregate));
+            items.push(BudgetItem::Header(name, aggregate, worst_status));
         } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
             used_categories.insert(sum.category.clone());
             if current_header_folded {
@@ -703,22 +726,28 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         Cell::from(format_amount(activity)).style(activity_style_val)
     };
 
-    let obligations_style = if is_ignored {
-        grey_style
-    } else if obligations == Decimal::ZERO {
-        grey_style
-    } else {
-        let urgency = cs.balance_urgency();
-        match urgency {
-            BalanceUrgency::Overfunded | BalanceUrgency::Funded => Style::new().fg(Color::Green),
-            BalanceUrgency::Warning | BalanceUrgency::Critical => Style::new().fg(Color::Red),
-        }
-    };
-
     let obligations_cell = if is_inflow {
         Cell::from(DASH_CELL)
     } else {
-        Cell::from(format_amount(obligations)).style(obligations_style)
+        let number_style = if is_ignored { grey_style } else { Style::new() };
+        let status_indicator = if is_ignored {
+            Span::styled(" ●", grey_style)
+        } else if obligations == Decimal::ZERO {
+            Span::raw("  ")
+        } else {
+            let balance = cs.balance();
+            if balance >= obligations {
+                Span::styled(" ●", Style::new().fg(Color::Green))
+            } else if balance >= cs.scheduled_due {
+                Span::styled(" ●", Style::new().fg(Color::Yellow))
+            } else {
+                Span::styled(" ●", Style::new().fg(Color::Red))
+            }
+        };
+        Cell::from(Line::from(vec![
+            Span::styled(format_amount(obligations), number_style),
+            status_indicator,
+        ]))
     };
 
     let available_cell = if is_inflow {
@@ -742,10 +771,8 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
 
     let status_cell = if is_inflow {
         Cell::from("●").style(activity_style(activity))
-    } else if is_ignored {
-        Cell::from("●").style(grey_style)
     } else {
-        Cell::from("●").style(cs.balance_urgency().style())
+        Cell::from("")
     };
 
     Row::new(vec![
@@ -762,7 +789,11 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
     ])
 }
 
-pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'static> {
+pub fn render_header_row(
+    name: &str,
+    aggregate: &Option<CategorySum>,
+    worst_status: ObligationStatus,
+) -> Row<'static> {
     let indicator = if aggregate.is_some() { "▶" } else { "▼" };
     let header_style = Style::new().bold().fg(Color::Yellow);
     let is_special_header = name == "Ignored" || name == "Hidden";
@@ -773,13 +804,23 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
         let obligations = agg.obligations();
         let available = agg.available();
 
+        let status_indicator = match worst_status {
+            ObligationStatus::Hidden => Span::raw("  "),
+            ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
+            ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
+            ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
+        };
+
         if is_special_header {
             let agg_style = Style::new().bold().fg(Color::DarkGray);
             Row::new(vec![
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text).style(agg_style),
                 Cell::from(format_amount(activity)).style(agg_style),
-                Cell::from(format_amount(obligations)).style(agg_style),
+                Cell::from(Line::from(vec![
+                    Span::styled(format_amount(obligations), agg_style),
+                    Span::styled(" ●", agg_style),
+                ])),
                 Cell::from(format_amount(available)).style(agg_style),
                 Cell::from(""),
             ])
@@ -788,7 +829,10 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text),
                 Cell::from(format_amount(activity)).style(activity_style(activity)),
-                Cell::from(format_amount(obligations)),
+                Cell::from(Line::from(vec![
+                    Span::raw(format_amount(obligations)),
+                    status_indicator,
+                ])),
                 Cell::from(format_amount(available)).style(activity_style(available)),
                 Cell::from(""),
             ])
@@ -1017,7 +1061,87 @@ mod tests {
     }
 
     #[test]
-    fn test_scheduled_savings_excludes_once_recurrence() {
+    fn test_scheduled_savings_includes_once_recurrence() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-400),
+            Recurrence::Once,
+            "2025-06-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(100));
+    }
+
+    #[test]
+    fn test_scheduled_savings_once_next_month() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-200),
+            Recurrence::Once,
+            "2025-02-15",
+            "2025-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-01",
+            Decimal::ZERO,
+            "2025-01",
+        );
+        assert_eq!(result, dec!(100));
+    }
+
+    #[test]
+    fn test_scheduled_savings_once_two_months_out() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Once,
+            "2025-03-15",
+            "2025-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-01",
+            Decimal::ZERO,
+            "2025-01",
+        );
+        assert_eq!(result, dec!(100));
+    }
+
+    #[test]
+    fn test_scheduled_savings_once_due_month_is_zero() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Once,
+            "2025-03-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_once_historical_is_zero() {
         use crate::models::Recurrence;
         let schedules = vec![make_schedule(
             "Bills",
@@ -1029,7 +1153,7 @@ mod tests {
         let result = calculate_scheduled_savings_needed(
             &schedules,
             "Bills",
-            "2025-03",
+            "2025-02",
             Decimal::ZERO,
             "2025-03",
         );
