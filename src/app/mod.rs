@@ -224,20 +224,6 @@ impl App {
     pub(crate) fn update_filter(&mut self) {
         if self.account_panel.is_budget_selected() {
             self.view_mode = ViewMode::Budget;
-            let previous_month = self
-                .budget_view
-                .as_ref()
-                .map(|bv| bv.selected_month().to_string());
-            let months: Vec<String> = self
-                .all_transactions
-                .iter()
-                .filter(|t| !self.archived_account_names.contains(&t.account_name))
-                .map(|t| t.date.get(0..7).unwrap_or("").to_string())
-                .collect();
-            let mut sorted_months = months;
-            sorted_months.sort();
-            sorted_months.dedup();
-            sorted_months.reverse();
             let all_budgets = self.load_all_budgets();
             let schedules = self
                 .schedule_view
@@ -245,39 +231,42 @@ impl App {
                 .map(|sv| sv.schedules.clone())
                 .unwrap_or_default();
             let targets = self.load_targets();
-            self.budget_view = Some(BudgetView::new(
-                &self.all_transactions,
-                &self.archived_account_names,
-                self.category_order.clone(),
-                all_budgets,
-                self.hidden_categories.clone(),
-                self.ignored_categories.clone(),
-                self.inflow_categories.clone(),
-                self.folded_headers.clone(),
-                schedules,
-                targets,
-                self.budget_start_date.clone(),
-            ));
-            if let Some(ref prev_month) = previous_month
-                && let Some(ref mut bv) = self.budget_view
-            {
-                bv.go_to_month(
-                    prev_month,
+            if let Some(ref mut bv) = self.budget_view {
+                bv.refresh_data(
                     &self.all_transactions,
                     &self.archived_account_names,
+                    self.category_order.clone(),
+                    all_budgets,
+                    self.hidden_categories.clone(),
+                    self.ignored_categories.clone(),
+                    self.inflow_categories.clone(),
+                    schedules,
+                    targets,
+                    self.budget_start_date.clone(),
                 );
+            } else {
+                self.budget_view = Some(BudgetView::new(
+                    &self.all_transactions,
+                    &self.archived_account_names,
+                    self.category_order.clone(),
+                    all_budgets,
+                    self.hidden_categories.clone(),
+                    self.ignored_categories.clone(),
+                    self.inflow_categories.clone(),
+                    self.folded_headers.clone(),
+                    schedules,
+                    targets,
+                    self.budget_start_date.clone(),
+                ));
             }
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
-            self.budget_view = None;
             self.close_category_panel();
         } else if self.account_panel.is_settings_selected() {
             self.view_mode = ViewMode::Settings;
-            self.budget_view = None;
             self.close_category_panel();
         } else {
             self.view_mode = ViewMode::Transactions;
-            self.budget_view = None;
             self.close_category_panel();
 
             let account_filter = self.account_panel.selected_account();

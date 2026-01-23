@@ -23,9 +23,9 @@ use crate::state::AppState;
 
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
-    build_budget_items, calculate_cleared_accounts, calculate_cleared_months,
-    calculate_complete_stats, current_month, extract_month, generate_future_months,
-    is_auto_generated_header, is_future_month, render_category_row, render_header_row,
+    build_budget_items, build_months_list, calculate_cleared_accounts, calculate_cleared_months,
+    calculate_complete_stats, current_month, is_auto_generated_header, is_future_month,
+    render_category_row, render_header_row,
 };
 pub use rollover::{RolloverResult, build_rollover_cache};
 
@@ -219,25 +219,7 @@ impl BudgetView {
             folded_headers.push("Hidden".to_string());
         }
         let cur_month = current_month();
-
-        let mut months: Vec<String> = transactions
-            .iter()
-            .filter(|t| !archived.contains(&t.account_name))
-            .filter(|t| {
-                budget_start_date
-                    .as_ref()
-                    .is_none_or(|start| t.date.as_str() >= start.as_str())
-            })
-            .map(|t| extract_month(&t.date))
-            .collect();
-        months.push(cur_month.clone());
-        months.sort();
-        months.dedup();
-
-        let latest_month = months.last().cloned().unwrap_or_else(|| cur_month.clone());
-        let future_months = generate_future_months(&latest_month, 12);
-        months.extend(future_months);
-        months.dedup();
+        let months = build_months_list(transactions, archived, budget_start_date.as_deref());
 
         let selected_month_idx = months.iter().position(|m| m == &cur_month).unwrap_or(0);
         let month_scroll_offset = selected_month_idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
@@ -317,6 +299,106 @@ impl BudgetView {
             viewport_height: DEFAULT_VIEWPORT,
             rollover_cache,
             cleared_months,
+        }
+    }
+
+    pub fn refresh_data(
+        &mut self,
+        transactions: &[Transaction],
+        archived: &[String],
+        category_order: Vec<String>,
+        all_budgets: HashMap<String, HashMap<String, Decimal>>,
+        hidden_categories: Vec<String>,
+        ignored_categories: Vec<String>,
+        inflow_categories: Vec<String>,
+        schedules: Vec<ScheduledTransaction>,
+        targets: Vec<CategoryTarget>,
+        budget_start_date: Option<String>,
+    ) {
+        let category_order: Vec<String> = category_order
+            .into_iter()
+            .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
+            .collect();
+        let cur_month = current_month();
+        let months = build_months_list(transactions, archived, budget_start_date.as_deref());
+
+        let prev_selected_month = self.selected_month().to_string();
+        let selected_month_idx = months
+            .iter()
+            .position(|m| m == &prev_selected_month)
+            .or_else(|| months.iter().position(|m| m == &cur_month))
+            .unwrap_or(0);
+
+        let selected_month = months.get(selected_month_idx).cloned().unwrap_or_default();
+
+        self.months = months;
+        self.current_month = cur_month;
+        self.selected_month_idx = selected_month_idx;
+        self.category_order = category_order;
+        self.hidden_categories = hidden_categories;
+        self.ignored_categories = ignored_categories;
+        self.inflow_categories = inflow_categories;
+        self.all_budgets = all_budgets;
+        self.schedules = schedules;
+        self.targets = targets;
+        self.budget_start_date = budget_start_date;
+
+        self.rollover_cache = build_rollover_cache(
+            transactions,
+            archived,
+            &self.all_budgets,
+            self.budget_start_date.as_deref(),
+            &self.inflow_categories,
+        );
+
+        let (items, all_category_sums, total_overspent) = build_budget_items(
+            transactions,
+            &selected_month,
+            archived,
+            &self.category_order,
+            &self.all_budgets,
+            &self.hidden_categories,
+            &self.ignored_categories,
+            &self.folded_headers,
+            &self.schedules,
+            &self.targets,
+            &self.rollover_cache,
+            self.budget_start_date.as_deref(),
+        );
+
+        self.items = items;
+        self.all_category_sums = all_category_sums;
+
+        let total_rollover = self
+            .rollover_cache
+            .get(&selected_month)
+            .map(|r| r.total_rollover)
+            .unwrap_or(Decimal::ZERO);
+        self.stats = calculate_complete_stats(
+            transactions,
+            &selected_month,
+            archived,
+            &self.ignored_categories,
+            &self.inflow_categories,
+            &self.items,
+            total_overspent,
+            total_rollover,
+            self.budget_start_date.as_deref(),
+        );
+        self.cleared_months = calculate_cleared_months(
+            transactions,
+            &self.months,
+            archived,
+            self.budget_start_date.as_deref(),
+        );
+
+        self.scroll_state = ScrollbarState::new(self.items.len());
+        let selected = self.table_state.selected().unwrap_or(0);
+        if !self.items.is_empty() {
+            self.table_state
+                .select(Some(selected.min(self.items.len() - 1)));
+        } else {
+            self.table_state.select(None);
         }
     }
 
@@ -1926,5 +2008,72 @@ mod tests {
 
         assert_eq!(stats_before, stats_after);
         assert_eq!(stats_after, dec!(-180));
+    }
+
+    #[test]
+    fn test_refresh_data_preserves_ui_state() {
+        let transactions = vec![
+            tx("Bank", "2025-01-15", "Groceries", dec!(-50)),
+            tx("Bank", "2025-01-20", "Transport", dec!(-30)),
+            tx("Bank", "2025-02-10", "Groceries", dec!(-60)),
+        ];
+
+        let category_order = vec![
+            "## Food".to_string(),
+            "Groceries".to_string(),
+            "## Other".to_string(),
+            "Transport".to_string(),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order.clone(),
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+        budget.table_state.select(Some(2));
+        budget.toggle_fold("Food", &transactions, &[]);
+
+        let selected_before = budget.table_state.selected();
+        let folded_before = budget.folded_headers.clone();
+        let month_before = budget.selected_month().to_string();
+
+        budget.refresh_data(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        assert_eq!(budget.selected_month(), month_before);
+        assert_eq!(budget.folded_headers, folded_before);
+        assert!(budget.table_state.selected().is_some());
+        let selected_after = budget.table_state.selected().unwrap();
+        assert!(
+            selected_after <= budget.items.len().saturating_sub(1),
+            "Selected row should be clamped to valid range"
+        );
+        if budget.items.len() > 2 {
+            assert_eq!(
+                budget.table_state.selected(),
+                selected_before,
+                "Selected row should be preserved when items count allows"
+            );
+        }
     }
 }

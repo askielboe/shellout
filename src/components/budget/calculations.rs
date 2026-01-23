@@ -78,6 +78,31 @@ pub fn generate_future_months(from_month: &str, count: usize) -> Vec<String> {
     result
 }
 
+pub fn build_months_list(
+    transactions: &[Transaction],
+    archived: &[String],
+    budget_start_date: Option<&str>,
+) -> Vec<String> {
+    let cur_month = current_month();
+
+    let mut months: Vec<String> = transactions
+        .iter()
+        .filter(|t| !archived.contains(&t.account_name))
+        .filter(|t| budget_start_date.is_none_or(|start| t.date.as_str() >= start))
+        .map(|t| extract_month(&t.date))
+        .collect();
+    months.push(cur_month.clone());
+    months.sort();
+    months.dedup();
+
+    let latest_month = months.last().cloned().unwrap_or_else(|| cur_month);
+    let future_months = generate_future_months(&latest_month, 12);
+    months.extend(future_months);
+    months.dedup();
+
+    months
+}
+
 pub fn is_future_month(month: &str, current: &str) -> bool {
     month > current
 }
