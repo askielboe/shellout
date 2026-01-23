@@ -544,6 +544,7 @@ fn build_items_from_sums(
     hidden_categories: &[String],
     ignored_categories: &[String],
     folded_headers: &[String],
+    inflow_categories: &[String],
 ) -> Vec<BudgetItem> {
     let mut items: Vec<BudgetItem> = Vec::new();
     let mut hidden_items: Vec<BudgetItem> = Vec::new();
@@ -576,6 +577,9 @@ fn build_items_from_sums(
                 for future_entry in category_order.iter().skip(i + 1) {
                     if is_header_entry(future_entry) {
                         break;
+                    }
+                    if inflow_categories.contains(future_entry) {
+                        continue;
                     }
                     if let Some(sum) = sums.iter().find(|s| &s.category == future_entry)
                         && matches!(
@@ -692,6 +696,7 @@ pub fn build_budget_items(
         hidden_categories,
         ignored_categories,
         folded_headers,
+        inflow_categories,
     );
     (items, all_sums, rollover_result.total_overspent)
 }
@@ -769,11 +774,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
     let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
     let inflow_indicator = if is_inflow { "↓" } else { " " };
 
-    let status_cell = if is_inflow {
-        Cell::from("●").style(activity_style(activity))
-    } else {
-        Cell::from("")
-    };
+    let status_cell = Cell::from("");
 
     Row::new(vec![
         Cell::from(format!(
