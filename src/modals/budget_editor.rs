@@ -70,9 +70,7 @@ impl BudgetEditorModal {
         avg_12: Decimal,
     ) -> Self {
         let mut options = Vec::new();
-        if let Some(n) = needed
-            && n > Decimal::ZERO
-        {
+        if let Some(n) = needed {
             options.push(BudgetOption::Needed(n));
         }
         if net != Decimal::ZERO {
@@ -144,7 +142,7 @@ impl Modal for BudgetEditorModal {
                 ModalResult::Continue
             }
             KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
-                self.selected = self.options.len() - 1;
+                self.selected = self.options.len() - 2;
                 self.manual_input.push(c);
                 ModalResult::Continue
             }
@@ -273,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn test_new_with_zero_needed_excluded() {
+    fn test_new_with_zero_needed_included() {
         let modal = BudgetEditorModal::new(
             "Food".into(),
             Some(dec!(0)),
@@ -283,7 +281,11 @@ mod tests {
             dec!(120),
             dec!(100),
         );
-        assert_eq!(modal.options.len(), 6);
+        assert_eq!(modal.options.len(), 7);
+        assert!(matches!(modal.options[0], BudgetOption::Needed(_)));
+        if let BudgetOption::Needed(v) = modal.options[0] {
+            assert_eq!(v, dec!(0));
+        }
     }
 
     #[test]
@@ -484,7 +486,7 @@ mod tests {
         assert_eq!(modal.selected, 0);
 
         modal.handle_key(key(KeyCode::Char('5')), &test_state());
-        assert_eq!(modal.selected, modal.options.len() - 1);
+        assert_eq!(modal.selected, modal.options.len() - 2);
         assert_eq!(modal.manual_input, "5");
     }
 
@@ -597,5 +599,49 @@ mod tests {
 
         modal.selected = modal.options.len() - 2;
         assert!(modal.is_manual_selected());
+    }
+
+    #[test]
+    fn test_negative_manual_input() {
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
+        modal.handle_key(key(KeyCode::Char('-')), &test_state());
+        modal.handle_key(key(KeyCode::Char('5')), &test_state());
+        modal.handle_key(key(KeyCode::Char('0')), &test_state());
+
+        assert_eq!(modal.manual_input, "-50");
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        match result {
+            ModalResult::Action(Action::SetBudget(_, amount)) => {
+                assert_eq!(amount, dec!(-50));
+            }
+            _ => panic!("Expected SetBudget action"),
+        }
+    }
+
+    #[test]
+    fn test_invalid_manual_input_continues() {
+        let mut modal = BudgetEditorModal::new(
+            "Food".into(),
+            None,
+            Decimal::ZERO,
+            None,
+            dec!(150),
+            dec!(120),
+            dec!(100),
+        );
+        modal.selected = modal.options.len() - 2;
+        modal.manual_input = "5-0".into();
+
+        let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+        assert!(matches!(result, ModalResult::Continue));
     }
 }
