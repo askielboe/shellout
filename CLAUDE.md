@@ -187,9 +187,10 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 ### Key Concepts
 
 **Available** is the most important number: it shows how much you can spend freely without dipping into money reserved for scheduled payments or targets. It is calculated as:
-- Available = max(0, Activity + Budget - Obligations)
+- Available = max(0, Balance - Obligations)
+- Balance = Rollover + Activity + Budget
 
-Rollover is committed savings for scheduled payments and is NOT included in the available calculation. Only this month's contribution (Activity + Budget) minus obligations determines what's available. When behind on savings, the catch-up is distributed across remaining months via `scheduled_savings_needed`.
+Rollover from previous months is included in the balance, but obligations are subtracted first. This means previous months' unspent funds roll into available, but only after covering any scheduled payments or savings targets.
 
 **Obligations** shows the total amount reserved for:
 - Scheduled transactions due this month

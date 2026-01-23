@@ -83,7 +83,7 @@ impl CategorySum {
     }
 
     pub fn available(&self) -> Decimal {
-        (self.net() + self.budget.unwrap_or(Decimal::ZERO) - self.obligations()).max(Decimal::ZERO)
+        (self.balance() - self.obligations()).max(Decimal::ZERO)
     }
 
     pub fn needed(&self) -> Decimal {
@@ -1467,7 +1467,7 @@ mod tests {
     }
 
     #[test]
-    fn test_category_sum_available_rollover_is_committed() {
+    fn test_category_sum_available_includes_rollover() {
         let cs = CategorySum {
             category: "Savings".to_string(),
             rollover: dec!(200),
@@ -1479,11 +1479,10 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        // net = 0, budget = 50, obligations = 100
-        // available = max(0, 0 + 50 - 100) = max(0, -50) = 0
-        // Even with rollover = 200, the available is 0 because rollover is committed
-        // Only this month's budget counts towards available
-        assert_eq!(cs.available(), Decimal::ZERO);
+        // balance = rollover + net + budget = 200 + 0 + 50 = 250
+        // obligations = 100
+        // available = max(0, 250 - 100) = 150
+        assert_eq!(cs.available(), dec!(150));
     }
 
     #[test]
