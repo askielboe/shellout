@@ -808,47 +808,46 @@ impl BudgetView {
         }
     }
 
-    pub fn set_budget(&mut self, category: &str, amount: Decimal) {
+    pub fn set_budget(
+        &mut self,
+        category: &str,
+        amount: Decimal,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         let month = self.selected_month().to_string();
         self.all_budgets
             .entry(month)
             .or_default()
             .insert(category.to_string(), amount);
-        for item in &mut self.items {
-            if let BudgetItem::Category(cs) = item
-                && cs.category == category
-            {
-                cs.budget = Some(amount);
-                break;
-            }
-        }
-        for cs in &mut self.all_category_sums {
-            if cs.category == category {
-                cs.budget = Some(amount);
-                break;
-            }
-        }
+        self.update_items(transactions, archived);
     }
 
-    pub fn clear_budget(&mut self, category: &str) {
+    pub fn clear_budget(
+        &mut self,
+        category: &str,
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
         let month = self.selected_month().to_string();
         if let Some(budgets) = self.all_budgets.get_mut(&month) {
             budgets.remove(category);
         }
-        for item in &mut self.items {
-            if let BudgetItem::Category(cs) = item
-                && cs.category == category
-            {
-                cs.budget = None;
-                break;
-            }
+        self.update_items(transactions, archived);
+    }
+
+    pub fn set_budgets_bulk(
+        &mut self,
+        budgets: &[(String, Decimal)],
+        transactions: &[Transaction],
+        archived: &[String],
+    ) {
+        let month = self.selected_month().to_string();
+        let month_budgets = self.all_budgets.entry(month).or_default();
+        for (category, amount) in budgets {
+            month_budgets.insert(category.clone(), *amount);
         }
-        for cs in &mut self.all_category_sums {
-            if cs.category == category {
-                cs.budget = None;
-                break;
-            }
-        }
+        self.update_items(transactions, archived);
     }
 
     pub fn update_budgets(
@@ -2086,7 +2085,7 @@ mod tests {
         assert_eq!(item_budget_before, None);
         assert_eq!(all_sums_budget_before, None);
 
-        budget.set_budget("Food", dec!(200));
+        budget.set_budget("Food", dec!(200), &transactions, &[]);
 
         let item_budget_after = budget
             .items
@@ -2168,7 +2167,7 @@ mod tests {
         assert_eq!(item_budget_before, Some(dec!(200)));
         assert_eq!(all_sums_budget_before, Some(dec!(200)));
 
-        budget.clear_budget("Food");
+        budget.clear_budget("Food", &transactions, &[]);
 
         let item_budget_after = budget
             .items

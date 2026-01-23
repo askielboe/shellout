@@ -125,7 +125,7 @@ impl App {
                         .get(&month)
                         .and_then(|m| m.get(&category))
                         .copied();
-                    budget.set_budget(&category, amount);
+                    budget.set_budget(&category, amount, &self.all_transactions, &self.archived_account_names);
                     self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
                     self.push_undo(UndoAction::SetBudget {
                         category,
@@ -142,7 +142,7 @@ impl App {
                         .get(&month)
                         .and_then(|m| m.get(&category))
                         .copied();
-                    budget.clear_budget(&category);
+                    budget.clear_budget(&category, &self.all_transactions, &self.archived_account_names);
                     self.with_db(|conn| delete_budget(conn, &category, &month))?;
                     if old_amount.is_some() {
                         self.push_undo(UndoAction::SetBudget {
@@ -176,10 +176,14 @@ impl App {
                     None
                 };
                 if let Some((assignments, month, old_values)) = assignments_and_month {
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.set_budgets_bulk(
+                            &assignments,
+                            &self.all_transactions,
+                            &self.archived_account_names,
+                        );
+                    }
                     for (category, amount) in &assignments {
-                        if let Some(ref mut budget) = self.budget_view {
-                            budget.set_budget(category, *amount);
-                        }
                         self.with_db(|conn| save_budget(conn, category, &month, *amount))?;
                     }
                     let undo_actions: Vec<_> = old_values
