@@ -1168,14 +1168,7 @@ impl super::Component for BudgetView {
         let overbudgeted = total_budget - total_inflow;
         let is_overbudgeted = has_budget && overbudgeted > Decimal::ZERO;
         let mut stats_left = Vec::new();
-        if is_overbudgeted {
-            stats_left.push(ratatui::text::Span::styled(
-                " ⚠ ",
-                Style::new().fg(Color::Yellow),
-            ));
-        } else {
-            stats_left.push(ratatui::text::Span::raw(" "));
-        }
+        stats_left.push(ratatui::text::Span::raw(" "));
         stats_left.push(ratatui::text::Span::styled("Budget: ", Style::new()));
         stats_left.push(ratatui::text::Span::styled(
             if has_budget {
