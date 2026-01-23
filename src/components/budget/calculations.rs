@@ -582,7 +582,7 @@ pub fn build_budget_items(
     targets: &[CategoryTarget],
     rollover_cache: &HashMap<String, RolloverResult>,
     budget_start_date: Option<&str>,
-) -> (Vec<BudgetItem>, Decimal) {
+) -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal) {
     let mut category_map =
         calculate_monthly_totals(transactions, month, archived, budget_start_date);
     for entry in category_order {
@@ -601,6 +601,7 @@ pub fn build_budget_items(
         targets,
     );
     sort_category_sums(&mut sums, category_order);
+    let all_sums = sums.clone();
     let items = build_items_from_sums(
         sums,
         category_order,
@@ -608,7 +609,7 @@ pub fn build_budget_items(
         ignored_categories,
         folded_headers,
     );
-    (items, rollover_result.total_overspent)
+    (items, all_sums, rollover_result.total_overspent)
 }
 
 pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {
@@ -745,7 +746,7 @@ pub fn calculate_category_sums(
 ) -> Vec<CategorySum> {
     use super::rollover::build_rollover_cache;
     let rollover_cache = build_rollover_cache(transactions, archived, &HashMap::new(), None, &[]);
-    let (items, _) = build_budget_items(
+    let (items, _, _) = build_budget_items(
         transactions,
         month,
         archived,

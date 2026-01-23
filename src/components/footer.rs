@@ -35,7 +35,7 @@ impl Footer {
         match status {
             SyncStatus::Idle => Line::from(vec![
                 Span::styled("Not synced ", Style::new().fg(Color::DarkGray)),
-                Span::styled("○", Style::new().fg(Color::DarkGray)),
+                Span::styled("○ ", Style::new().fg(Color::DarkGray)),
             ])
             .alignment(Alignment::Right),
             SyncStatus::Syncing { started } => {
@@ -44,7 +44,7 @@ impl Footer {
                 let idx = (elapsed_ms / 80) as usize % spinners.len();
                 Line::from(vec![
                     Span::styled("Syncing... ", Style::new().fg(Color::Yellow)),
-                    Span::styled(spinners[idx], Style::new().fg(Color::Yellow)),
+                    Span::styled(format!("{} ", spinners[idx]), Style::new().fg(Color::Yellow)),
                 ])
                 .alignment(Alignment::Right)
             }
@@ -64,7 +64,7 @@ impl Footer {
                         format!("{}{}", detail, time_str),
                         Style::new().fg(Color::Gray),
                     ),
-                    Span::styled(" ●", Style::new().fg(Color::Green)),
+                    Span::styled(" ● ", Style::new().fg(Color::Green)),
                 ])
                 .alignment(Alignment::Right)
             }
@@ -72,7 +72,7 @@ impl Footer {
                 let display_msg = truncate(message, 30);
                 Line::from(vec![
                     Span::styled(format!("{} ", display_msg), Style::new().fg(Color::Red)),
-                    Span::styled("●", Style::new().fg(Color::Red)),
+                    Span::styled("● ", Style::new().fg(Color::Red)),
                 ])
                 .alignment(Alignment::Right)
             }

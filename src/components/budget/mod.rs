@@ -183,6 +183,7 @@ pub struct BudgetView {
     pub inflow_categories: Vec<String>,
     pub folded_headers: Vec<String>,
     pub items: Vec<BudgetItem>,
+    pub all_category_sums: Vec<CategorySum>,
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
     pub all_budgets: HashMap<String, HashMap<String, Decimal>>,
@@ -251,7 +252,7 @@ impl BudgetView {
             budget_start_date.as_deref(),
             &inflow_categories,
         );
-        let (items, total_overspent) = build_budget_items(
+        let (items, all_category_sums, total_overspent) = build_budget_items(
             transactions,
             selected_month,
             archived,
@@ -305,6 +306,7 @@ impl BudgetView {
             inflow_categories,
             folded_headers,
             items,
+            all_category_sums,
             table_state,
             scroll_state: ScrollbarState::new(len),
             all_budgets,
@@ -383,7 +385,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
-        let (items, total_overspent) = build_budget_items(
+        let (items, all_category_sums, total_overspent) = build_budget_items(
             transactions,
             &month,
             archived,
@@ -398,6 +400,7 @@ impl BudgetView {
             self.budget_start_date.as_deref(),
         );
         self.items = items;
+        self.all_category_sums = all_category_sums;
         let total_rollover = self
             .rollover_cache
             .get(&month)
@@ -1130,14 +1133,9 @@ impl super::Component for BudgetView {
         frame.render_widget(tabs, layout[0]);
 
         let category_sums: Vec<&CategorySum> = self
-            .items
+            .all_category_sums
             .iter()
-            .filter_map(|item| match item {
-                BudgetItem::Category(cs) if !self.ignored_categories.contains(&cs.category) => {
-                    Some(cs)
-                }
-                _ => None,
-            })
+            .filter(|cs| !self.ignored_categories.contains(&cs.category))
             .collect();
 
         let mut total_budget = Decimal::ZERO;
@@ -1887,5 +1885,54 @@ mod tests {
         let result = calculate_cleared_accounts(&transactions, &accounts, None);
         assert!(result.contains("Checking"));
         assert!(!result.contains("Savings"));
+    }
+
+    #[test]
+    fn test_stats_independent_of_folded_headers() {
+        let transactions = vec![
+            tx("Checking", "2025-01-10", "Groceries", dec!(-100)),
+            tx("Checking", "2025-01-15", "Restaurants", dec!(-50)),
+            tx("Checking", "2025-01-20", "Transport", dec!(-30)),
+        ];
+
+        let category_order = vec![
+            "## Food".to_string(),
+            "Groceries".to_string(),
+            "Restaurants".to_string(),
+            "## Other".to_string(),
+            "Transport".to_string(),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        let stats_before: Decimal = budget
+            .all_category_sums
+            .iter()
+            .map(|cs| cs.net())
+            .sum();
+
+        budget.toggle_fold("Food", &transactions, &[]);
+
+        let stats_after: Decimal = budget
+            .all_category_sums
+            .iter()
+            .map(|cs| cs.net())
+            .sum();
+
+        assert_eq!(stats_before, stats_after);
+        assert_eq!(stats_after, dec!(-180));
     }
 }
