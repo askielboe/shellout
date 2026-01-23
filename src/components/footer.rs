@@ -6,15 +6,11 @@ use ratatui::{
 };
 
 use crate::sync::{SyncStatus, format_relative_time};
+use crate::utils::truncate;
 
 pub struct Footer;
 
 impl Footer {
-    #[allow(dead_code)]
-    pub fn render(frame: &mut Frame, area: Rect, help_text: &str) {
-        Self::render_with_sync(frame, area, help_text, None);
-    }
-
     pub fn render_with_sync(
         frame: &mut Frame,
         area: Rect,
@@ -72,11 +68,14 @@ impl Footer {
                 ])
                 .alignment(Alignment::Right)
             }
-            SyncStatus::Error { .. } => Line::from(vec![
-                Span::styled("Sync failed ", Style::new().fg(Color::Red)),
-                Span::styled("●", Style::new().fg(Color::Red)),
-            ])
-            .alignment(Alignment::Right),
+            SyncStatus::Error { message } => {
+                let display_msg = truncate(message, 30);
+                Line::from(vec![
+                    Span::styled(format!("{} ", display_msg), Style::new().fg(Color::Red)),
+                    Span::styled("●", Style::new().fg(Color::Red)),
+                ])
+                .alignment(Alignment::Right)
+            }
         }
     }
 }

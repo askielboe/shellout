@@ -16,12 +16,6 @@ impl TextInput {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn with_text(text: String) -> Self {
-        let cursor_pos = text.chars().count();
-        Self { text, cursor_pos }
-    }
-
     pub(crate) fn char_count(&self) -> usize {
         self.text.chars().count()
     }
@@ -93,20 +87,9 @@ impl TextInput {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn handle_key_filtered(&mut self, key: KeyCode, filter: fn(char) -> bool) -> bool {
-        if let KeyCode::Char(c) = key
-            && !filter(c)
-        {
-            return false;
-        }
-        self.handle_key(key)
-    }
-
-    #[allow(dead_code)]
-    pub fn clear(&mut self) {
-        self.text.clear();
-        self.cursor_pos = 0;
+    pub fn with_text(text: String) -> Self {
+        let cursor_pos = text.chars().count();
+        Self { text, cursor_pos }
     }
 }
 
@@ -142,15 +125,6 @@ mod tests {
     }
 
     #[test]
-    fn test_filtered_input() {
-        let mut input = TextInput::new();
-        input.handle_key_filtered(KeyCode::Char('1'), |c| c.is_ascii_digit());
-        input.handle_key_filtered(KeyCode::Char('a'), |c| c.is_ascii_digit());
-        input.handle_key_filtered(KeyCode::Char('2'), |c| c.is_ascii_digit());
-        assert_eq!(input.text, "12");
-    }
-
-    #[test]
     fn test_text_input_insert_middle() {
         let mut input = TextInput::with_text("hllo".into());
         input.cursor_pos = 1;
@@ -177,14 +151,6 @@ mod tests {
     }
 
     #[test]
-    fn test_text_input_clear() {
-        let mut input = TextInput::with_text("hello".into());
-        input.clear();
-        assert_eq!(input.text, "");
-        assert_eq!(input.cursor_pos, 0);
-    }
-
-    #[test]
     fn test_text_input_left_boundary() {
         let mut input = TextInput::new();
         assert!(!input.handle_key(KeyCode::Left));
@@ -196,13 +162,6 @@ mod tests {
         let mut input = TextInput::with_text("hi".into());
         assert!(!input.handle_key(KeyCode::Right));
         assert_eq!(input.cursor_pos, 2);
-    }
-
-    #[test]
-    fn test_filtered_backspace_still_works() {
-        let mut input = TextInput::with_text("123".into());
-        input.handle_key_filtered(KeyCode::Backspace, |c| c.is_ascii_digit());
-        assert_eq!(input.text, "12");
     }
 
     #[test]

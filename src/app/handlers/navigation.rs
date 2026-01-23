@@ -10,7 +10,6 @@ use super::super::{App, Focus, ViewMode};
 impl App {
     pub(crate) fn handle_navigation_action(&mut self, action: Action) -> Result<()> {
         match action {
-            Action::TogglePanel => self.toggle_panel(),
             Action::ClosePanel => {
                 if self.focus == Focus::CategoryPanel {
                     self.focus = Focus::Main;

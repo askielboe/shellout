@@ -162,6 +162,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Custom account order stored in `account_order` table
 - **Always run `cargo fmt` before committing** to maintain consistent formatting
 - **Table header alignment**: Align column headers with their content (right-align numeric columns like Amount/Balance/Budget, left-align text columns like Payee/Category/Date)
+- **Never keep dead code around** - remove unused functions, methods, fields, and variants. Do not use `#[allow(dead_code)]` to suppress warnings.
 
 ## Budget View
 
@@ -341,7 +342,7 @@ The sync process:
 
 ## Testing
 
-Unit tests cover core business logic (663 tests):
+Unit tests cover core business logic (655 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation

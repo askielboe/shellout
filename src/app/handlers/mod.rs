@@ -23,8 +23,7 @@ impl App {
             Action::Quit => return Ok(true),
             Action::Noop => {}
 
-            Action::TogglePanel
-            | Action::ClosePanel
+            Action::ClosePanel
             | Action::SwitchFocus
             | Action::SelectItem
             | Action::NavigateLeft

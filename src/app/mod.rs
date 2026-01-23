@@ -893,8 +893,8 @@ impl App {
         for event in events {
             if let Some(json_path) = self.sync_state.handle_event(event) {
                 let conn = Connection::open(&self.db_path)?;
-                let (imported, skipped) = import_transactions(&conn, &json_path)?;
-                self.sync_state.update_import_stats(imported, skipped);
+                let (imported, _) = import_transactions(&conn, &json_path)?;
+                self.sync_state.update_import_stats(imported);
 
                 if let Some(ts) = self.sync_state.last_sync {
                     let _ = save_last_sync(&conn, ts);
@@ -1024,36 +1024,14 @@ impl App {
 }
 
 pub(crate) fn dummy_state() -> crate::state::AppState {
-    crate::state::AppState::new(
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        PathBuf::new(),
-    )
+    crate::state::AppState::new(vec![])
 }
 
 pub(crate) fn create_temp_state(
     transactions: &[Transaction],
     filtered: &[usize],
 ) -> crate::state::AppState {
-    let mut state = crate::state::AppState::new(
-        transactions.to_vec(),
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        PathBuf::new(),
-    );
+    let mut state = crate::state::AppState::new(transactions.to_vec());
     state.filtered_indices = filtered.to_vec();
     state
 }

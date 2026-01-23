@@ -142,18 +142,7 @@ mod tests {
     }
 
     fn dummy_state() -> AppState {
-        AppState::new(
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            std::path::PathBuf::new(),
-        )
+        crate::app::dummy_state()
     }
 
     fn make_modal(line_count: usize) -> ScrollableTextModal {

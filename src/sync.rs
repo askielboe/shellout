@@ -19,13 +19,8 @@ pub enum SyncStatus {
     Success {
         timestamp: DateTime<Local>,
         imported: usize,
-        #[allow(dead_code)]
-        skipped: usize,
     },
     Error {
-        #[allow(dead_code)]
-        timestamp: DateTime<Local>,
-        #[allow(dead_code)]
         message: String,
     },
 }
@@ -66,7 +61,6 @@ impl SyncState {
             Some(timestamp) => SyncStatus::Success {
                 timestamp,
                 imported: 0,
-                skipped: 0,
             },
             None => SyncStatus::Idle,
         };
@@ -124,29 +118,24 @@ impl SyncState {
                 self.status = SyncStatus::Success {
                     timestamp: now,
                     imported: 0,
-                    skipped: 0,
                 };
                 self.last_sync = Some(now);
                 self.receiver = None;
                 Some(json_path)
             }
             SyncEvent::Error(message) => {
-                self.status = SyncStatus::Error {
-                    timestamp: Local::now(),
-                    message,
-                };
+                self.status = SyncStatus::Error { message };
                 self.receiver = None;
                 None
             }
         }
     }
 
-    pub fn update_import_stats(&mut self, imported: usize, skipped: usize) {
+    pub fn update_import_stats(&mut self, imported: usize) {
         if let SyncStatus::Success { timestamp, .. } = self.status {
             self.status = SyncStatus::Success {
                 timestamp,
                 imported,
-                skipped,
             };
         }
     }
@@ -413,17 +402,12 @@ mod tests {
         state.status = SyncStatus::Success {
             timestamp: Local::now(),
             imported: 0,
-            skipped: 0,
         };
 
-        state.update_import_stats(100, 5);
+        state.update_import_stats(100);
 
-        if let SyncStatus::Success {
-            imported, skipped, ..
-        } = state.status
-        {
+        if let SyncStatus::Success { imported, .. } = state.status {
             assert_eq!(imported, 100);
-            assert_eq!(skipped, 5);
         } else {
             panic!("Expected Success status");
         }
@@ -432,7 +416,7 @@ mod tests {
     #[test]
     fn test_sync_state_update_import_stats_noop_when_not_success() {
         let mut state = SyncState::with_last_sync(None);
-        state.update_import_stats(100, 5);
+        state.update_import_stats(100);
         assert!(matches!(state.status, SyncStatus::Idle));
     }
 

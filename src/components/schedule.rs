@@ -157,11 +157,6 @@ impl ScheduleView {
         }
     }
 
-    #[allow(dead_code)]
-    fn is_ignored_header(&self, index: usize) -> bool {
-        !self.ignored_suggestions.is_empty() && index == self.suggestions.len()
-    }
-
     pub fn next(&mut self) {
         match self.section {
             ScheduleSection::Schedules => {
@@ -222,19 +217,6 @@ impl ScheduleView {
         } else {
             None
         }
-    }
-
-    #[allow(dead_code)]
-    pub fn is_selected_suggestion_ignored(&self) -> bool {
-        if self.section == ScheduleSection::Suggestions
-            && let Some(i) = self.suggestions_nav.selected()
-        {
-            return self
-                .suggestion_at_index(i)
-                .map(|(_, ignored)| ignored)
-                .unwrap_or(false);
-        }
-        false
     }
 
     pub fn delete_selected(&mut self) -> Option<String> {

@@ -29,7 +29,6 @@ pub enum UndoAction {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-#[allow(dead_code)]
 pub enum Action {
     Noop,
     Quit,
@@ -47,7 +46,6 @@ pub enum Action {
     MoveUp,
     MoveDown,
 
-    TogglePanel,
     ClosePanel,
     SwitchFocus,
     SelectItem,

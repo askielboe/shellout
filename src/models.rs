@@ -243,21 +243,6 @@ impl Transaction {
         self.user_category.as_deref().unwrap_or(&self.category_name)
     }
 
-    #[allow(dead_code)]
-    pub fn status_icon(&self) -> &'static str {
-        if self.cleared { "✓" } else { " " }
-    }
-
-    #[allow(dead_code)]
-    pub fn is_expense(&self) -> bool {
-        self.amount < Decimal::ZERO
-    }
-
-    #[allow(dead_code)]
-    pub fn display_date(&self) -> &str {
-        self.date.split('T').next().unwrap_or(&self.date)
-    }
-
     pub fn effective_month(&self) -> String {
         let base_month = self.date.get(0..7).unwrap_or("").to_string();
         if self.next_month {
@@ -769,51 +754,5 @@ mod table_tests {
             cleared: false,
             next_month: false,
         }
-    }
-
-    #[test]
-    fn test_transaction_date_display() {
-        let t = test_transaction();
-        assert_eq!(t.display_date(), "2025-01-15");
-    }
-
-    #[test]
-    fn test_transaction_date_display_no_time() {
-        let mut t = test_transaction();
-        t.date = "2025-01-15".into();
-        assert_eq!(t.display_date(), "2025-01-15");
-    }
-
-    #[test]
-    fn test_cleared_transaction_shows_checkmark() {
-        let mut t = test_transaction();
-        t.cleared = true;
-        assert_eq!(t.status_icon(), "✓");
-    }
-
-    #[test]
-    fn test_uncleared_transaction_shows_blank() {
-        let t = test_transaction();
-        assert_eq!(t.status_icon(), " ");
-    }
-
-    #[test]
-    fn test_negative_amount_is_expense() {
-        let t = test_transaction();
-        assert!(t.is_expense());
-    }
-
-    #[test]
-    fn test_positive_amount_is_not_expense() {
-        let mut t = test_transaction();
-        t.amount = dec!(100);
-        assert!(!t.is_expense());
-    }
-
-    #[test]
-    fn test_zero_amount_is_not_expense() {
-        let mut t = test_transaction();
-        t.amount = Decimal::ZERO;
-        assert!(!t.is_expense());
     }
 }

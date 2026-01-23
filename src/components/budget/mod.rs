@@ -710,11 +710,6 @@ impl BudgetView {
             })
     }
 
-    #[allow(dead_code)]
-    pub fn is_header_folded(&self, name: &str) -> bool {
-        self.folded_headers.contains(&name.to_string())
-    }
-
     pub fn toggle_fold(
         &mut self,
         header: &str,

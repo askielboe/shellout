@@ -2,9 +2,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
 
 #[cfg(test)]
-use std::path::PathBuf;
-
-#[cfg(test)]
 use crate::state::AppState;
 
 #[cfg(test)]
@@ -25,18 +22,7 @@ pub fn key(code: KeyCode) -> KeyEvent {
 
 #[cfg(test)]
 pub fn test_state() -> AppState {
-    AppState::new(
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-        PathBuf::new(),
-    )
+    AppState::new(vec![])
 }
 
 #[cfg(test)]
