@@ -415,7 +415,7 @@ pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
              GROUP BY account_name
          ) t2 ON t1.account_name = t2.account_name AND t1.date = t2.max_date
          GROUP BY t1.account_name
-         ORDER BY t1.account_name"
+         ORDER BY t1.account_name",
     )?;
 
     let accounts = stmt

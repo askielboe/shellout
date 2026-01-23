@@ -1918,19 +1918,11 @@ mod tests {
         );
         budget.go_to_month("2025-01", &transactions, &[]);
 
-        let stats_before: Decimal = budget
-            .all_category_sums
-            .iter()
-            .map(|cs| cs.net())
-            .sum();
+        let stats_before: Decimal = budget.all_category_sums.iter().map(|cs| cs.net()).sum();
 
         budget.toggle_fold("Food", &transactions, &[]);
 
-        let stats_after: Decimal = budget
-            .all_category_sums
-            .iter()
-            .map(|cs| cs.net())
-            .sum();
+        let stats_after: Decimal = budget.all_category_sums.iter().map(|cs| cs.net()).sum();
 
         assert_eq!(stats_before, stats_after);
         assert_eq!(stats_after, dec!(-180));

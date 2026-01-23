@@ -44,7 +44,10 @@ impl Footer {
                 let idx = (elapsed_ms / 80) as usize % spinners.len();
                 Line::from(vec![
                     Span::styled("Syncing... ", Style::new().fg(Color::Yellow)),
-                    Span::styled(format!("{} ", spinners[idx]), Style::new().fg(Color::Yellow)),
+                    Span::styled(
+                        format!("{} ", spinners[idx]),
+                        Style::new().fg(Color::Yellow),
+                    ),
                 ])
                 .alignment(Alignment::Right)
             }

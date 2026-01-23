@@ -22,7 +22,12 @@ pub const EMPTY_AMOUNT: &str = "      0.00";
 const DASH_CELL: &str = "         -";
 
 pub fn format_amount(value: Decimal) -> String {
-    format!("{:>10.2}", value)
+    let normalized = if value.is_zero() {
+        Decimal::ZERO
+    } else {
+        value
+    };
+    format!("{:>10.2}", normalized)
 }
 
 pub fn activity_style(value: Decimal) -> Style {
@@ -767,4 +772,37 @@ pub fn calculate_category_sums(
             BudgetItem::Header(_, _) => None,
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rust_decimal_macros::dec;
+
+    #[test]
+    fn test_format_amount_positive() {
+        assert_eq!(format_amount(dec!(123.45)), "    123.45");
+    }
+
+    #[test]
+    fn test_format_amount_negative() {
+        assert_eq!(format_amount(dec!(-123.45)), "   -123.45");
+    }
+
+    #[test]
+    fn test_format_amount_zero() {
+        assert_eq!(format_amount(dec!(0)), "      0.00");
+    }
+
+    #[test]
+    fn test_format_amount_negative_zero() {
+        let negative_zero = dec!(-0.00);
+        assert_eq!(format_amount(negative_zero), "      0.00");
+    }
+
+    #[test]
+    fn test_format_amount_negative_zero_from_arithmetic() {
+        let result = dec!(-5.00) + dec!(5.00);
+        assert_eq!(format_amount(result), "      0.00");
+    }
 }
