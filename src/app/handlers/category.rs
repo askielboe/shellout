@@ -11,7 +11,40 @@ use crate::modals::CategoryPickerModal;
 
 use super::super::{ActiveModal, App, Focus};
 
+enum ToggleField {
+    Cleared,
+    NextMonth,
+}
+
 impl App {
+    fn toggle_field_db_and_undo(
+        &mut self,
+        id: &str,
+        old_value: bool,
+        field: ToggleField,
+    ) -> Result<()> {
+        let new_value = !old_value;
+        match field {
+            ToggleField::Cleared => {
+                self.push_undo(UndoAction::SetCleared {
+                    transaction_id: id.to_string(),
+                    old_cleared: old_value,
+                });
+                let conn = Connection::open(&self.db_path)?;
+                set_transaction_cleared(&conn, id, new_value)?;
+            }
+            ToggleField::NextMonth => {
+                self.push_undo(UndoAction::SetNextMonth {
+                    transaction_id: id.to_string(),
+                    old_next_month: old_value,
+                });
+                let conn = Connection::open(&self.db_path)?;
+                set_transaction_next_month(&conn, id, new_value)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn handle_category_action(&mut self, action: Action) -> Result<()> {
         match action {
             Action::OpenCategoryPicker => self.open_category_picker(None)?,
@@ -244,17 +277,11 @@ impl App {
         if self.focus == Focus::CategoryPanel {
             return self.toggle_cleared_category_panel();
         }
-        let undo_data = self
+        if let Some((id, old_cleared)) = self
             .selected_transaction()
-            .map(|t| (t.id.clone(), t.cleared));
-        if let Some((id, old_cleared)) = undo_data {
-            self.push_undo(UndoAction::SetCleared {
-                transaction_id: id.clone(),
-                old_cleared,
-            });
-            let new_cleared = !old_cleared;
-            let conn = Connection::open(&self.db_path)?;
-            set_transaction_cleared(&conn, &id, new_cleared)?;
+            .map(|t| (t.id.clone(), t.cleared))
+        {
+            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
@@ -263,17 +290,11 @@ impl App {
     }
 
     fn toggle_cleared_category_panel(&mut self) -> Result<()> {
-        let undo_data = self
+        if let Some((id, old_cleared)) = self
             .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.cleared));
-        if let Some((id, old_cleared)) = undo_data {
-            self.push_undo(UndoAction::SetCleared {
-                transaction_id: id.clone(),
-                old_cleared,
-            });
-            let new_cleared = !old_cleared;
-            let conn = Connection::open(&self.db_path)?;
-            set_transaction_cleared(&conn, &id, new_cleared)?;
+            .map(|t| (t.id.clone(), t.cleared))
+        {
+            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
@@ -283,18 +304,12 @@ impl App {
     }
 
     fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
-        let undo_data = self
+        if let Some((id, old_cleared)) = self
             .all_transactions
             .get(idx)
-            .map(|t| (t.id.clone(), t.cleared));
-        if let Some((id, old_cleared)) = undo_data {
-            self.push_undo(UndoAction::SetCleared {
-                transaction_id: id.clone(),
-                old_cleared,
-            });
-            let new_cleared = !old_cleared;
-            let conn = Connection::open(&self.db_path)?;
-            set_transaction_cleared(&conn, &id, new_cleared)?;
+            .map(|t| (t.id.clone(), t.cleared))
+        {
+            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.cleared = !transaction.cleared;
@@ -307,17 +322,11 @@ impl App {
         if self.focus == Focus::CategoryPanel {
             return self.toggle_next_month_category_panel();
         }
-        let undo_data = self
+        if let Some((id, old_next_month)) = self
             .selected_transaction()
-            .map(|t| (t.id.clone(), t.next_month));
-        if let Some((id, old_next_month)) = undo_data {
-            self.push_undo(UndoAction::SetNextMonth {
-                transaction_id: id.clone(),
-                old_next_month,
-            });
-            let new_next_month = !old_next_month;
-            let conn = Connection::open(&self.db_path)?;
-            set_transaction_next_month(&conn, &id, new_next_month)?;
+            .map(|t| (t.id.clone(), t.next_month))
+        {
+            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
@@ -326,17 +335,11 @@ impl App {
     }
 
     fn toggle_next_month_category_panel(&mut self) -> Result<()> {
-        let undo_data = self
+        if let Some((id, old_next_month)) = self
             .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.next_month));
-        if let Some((id, old_next_month)) = undo_data {
-            self.push_undo(UndoAction::SetNextMonth {
-                transaction_id: id.clone(),
-                old_next_month,
-            });
-            let new_next_month = !old_next_month;
-            let conn = Connection::open(&self.db_path)?;
-            set_transaction_next_month(&conn, &id, new_next_month)?;
+            .map(|t| (t.id.clone(), t.next_month))
+        {
+            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
@@ -346,18 +349,12 @@ impl App {
     }
 
     fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
-        let undo_data = self
+        if let Some((id, old_next_month)) = self
             .all_transactions
             .get(idx)
-            .map(|t| (t.id.clone(), t.next_month));
-        if let Some((id, old_next_month)) = undo_data {
-            self.push_undo(UndoAction::SetNextMonth {
-                transaction_id: id.clone(),
-                old_next_month,
-            });
-            let new_next_month = !old_next_month;
-            let conn = Connection::open(&self.db_path)?;
-            set_transaction_next_month(&conn, &id, new_next_month)?;
+            .map(|t| (t.id.clone(), t.next_month))
+        {
+            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.next_month = !transaction.next_month;

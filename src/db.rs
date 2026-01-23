@@ -24,6 +24,27 @@ fn make_placeholders(count: usize) -> String {
         .join(", ")
 }
 
+fn load_string_set(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+    let sql = format!("SELECT {} FROM {}", column, table);
+    let mut stmt = conn.prepare(&sql)?;
+    let items = stmt
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(items)
+}
+
+fn add_to_string_set(conn: &Connection, table: &str, column: &str, value: &str) -> Result<()> {
+    let sql = format!("INSERT OR IGNORE INTO {} ({}) VALUES (?1)", table, column);
+    conn.execute(&sql, params![value])?;
+    Ok(())
+}
+
+fn remove_from_string_set(conn: &Connection, table: &str, column: &str, value: &str) -> Result<()> {
+    let sql = format!("DELETE FROM {} WHERE {} = ?1", table, column);
+    conn.execute(&sql, params![value])?;
+    Ok(())
+}
+
 fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
     Ok(Transaction {
         id: row.get(0)?,
@@ -530,75 +551,39 @@ pub fn delete_budget(conn: &Connection, category: &str, month: &str) -> Result<(
 }
 
 pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT category_name FROM hidden_categories")?;
-    let hidden = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(hidden)
+    load_string_set(conn, "hidden_categories", "category_name")
 }
 
 pub fn hide_category(conn: &Connection, category: &str) -> Result<()> {
-    conn.execute(
-        "INSERT OR IGNORE INTO hidden_categories (category_name) VALUES (?1)",
-        params![category],
-    )?;
-    Ok(())
+    add_to_string_set(conn, "hidden_categories", "category_name", category)
 }
 
 pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM hidden_categories WHERE category_name = ?1",
-        params![category],
-    )?;
-    Ok(())
+    remove_from_string_set(conn, "hidden_categories", "category_name", category)
 }
 
 pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT category_name FROM ignored_categories")?;
-    let ignored = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(ignored)
+    load_string_set(conn, "ignored_categories", "category_name")
 }
 
 pub fn ignore_category(conn: &Connection, category: &str) -> Result<()> {
-    conn.execute(
-        "INSERT OR IGNORE INTO ignored_categories (category_name) VALUES (?1)",
-        params![category],
-    )?;
-    Ok(())
+    add_to_string_set(conn, "ignored_categories", "category_name", category)
 }
 
 pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM ignored_categories WHERE category_name = ?1",
-        params![category],
-    )?;
-    Ok(())
+    remove_from_string_set(conn, "ignored_categories", "category_name", category)
 }
 
 pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT category_name FROM inflow_categories")?;
-    let inflow = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(inflow)
+    load_string_set(conn, "inflow_categories", "category_name")
 }
 
 pub fn add_inflow_category(conn: &Connection, category: &str) -> Result<()> {
-    conn.execute(
-        "INSERT OR IGNORE INTO inflow_categories (category_name) VALUES (?1)",
-        params![category],
-    )?;
-    Ok(())
+    add_to_string_set(conn, "inflow_categories", "category_name", category)
 }
 
 pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM inflow_categories WHERE category_name = ?1",
-        params![category],
-    )?;
-    Ok(())
+    remove_from_string_set(conn, "inflow_categories", "category_name", category)
 }
 
 pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
@@ -832,27 +817,15 @@ pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
 }
 
 pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT header_name FROM folded_headers")?;
-    let folded = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(folded)
+    load_string_set(conn, "folded_headers", "header_name")
 }
 
 pub fn fold_header(conn: &Connection, header: &str) -> Result<()> {
-    conn.execute(
-        "INSERT OR IGNORE INTO folded_headers (header_name) VALUES (?1)",
-        params![header],
-    )?;
-    Ok(())
+    add_to_string_set(conn, "folded_headers", "header_name", header)
 }
 
 pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM folded_headers WHERE header_name = ?1",
-        params![header],
-    )?;
-    Ok(())
+    remove_from_string_set(conn, "folded_headers", "header_name", header)
 }
 
 pub fn load_matched_transaction_ids(
