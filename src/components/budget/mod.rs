@@ -27,7 +27,7 @@ pub use calculations::{
     calculate_complete_stats, current_month, is_auto_generated_header, is_future_month,
     render_category_row, render_header_row,
 };
-pub use rollover::{RolloverResult, build_rollover_cache};
+pub use rollover::calculate_rollover_for_month;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BalanceUrgency {
@@ -78,20 +78,17 @@ impl CategorySum {
         self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
     }
 
-    pub fn committed(&self) -> Decimal {
+    pub fn obligations(&self) -> Decimal {
         self.scheduled_due + self.scheduled_savings_needed + self.target_needed
     }
 
     pub fn available(&self) -> Decimal {
-        self.balance() - self.committed()
+        (self.net() + self.budget.unwrap_or(Decimal::ZERO) - self.obligations()).max(Decimal::ZERO)
     }
 
     pub fn needed(&self) -> Decimal {
-        let required = self
-            .scheduled_due
-            .max(self.scheduled_savings_needed)
-            .max(self.target_needed);
-        (required - self.net()).max(Decimal::ZERO)
+        let required = self.scheduled_due + self.scheduled_savings_needed + self.target_needed;
+        (required - self.rollover - self.net()).max(Decimal::ZERO)
     }
 
     pub fn balance_urgency(&self) -> BalanceUrgency {
@@ -192,7 +189,6 @@ pub struct BudgetView {
     pub stats: MonthStats,
     pub budget_start_date: Option<String>,
     viewport_height: usize,
-    rollover_cache: HashMap<String, RolloverResult>,
     cleared_months: HashSet<String>,
 }
 
@@ -227,13 +223,6 @@ impl BudgetView {
             .get(selected_month_idx)
             .map(|s| s.as_str())
             .unwrap_or("");
-        let rollover_cache = build_rollover_cache(
-            transactions,
-            archived,
-            &all_budgets,
-            budget_start_date.as_deref(),
-            &inflow_categories,
-        );
         let (items, all_category_sums, total_overspent) = build_budget_items(
             transactions,
             selected_month,
@@ -245,8 +234,9 @@ impl BudgetView {
             &folded_headers,
             &schedules,
             &targets,
-            &rollover_cache,
+            &inflow_categories,
             budget_start_date.as_deref(),
+            &cur_month,
         );
 
         let mut table_state = TableState::default();
@@ -255,10 +245,16 @@ impl BudgetView {
         }
 
         let len = items.len();
-        let total_rollover = rollover_cache
-            .get(selected_month)
-            .map(|r| r.total_rollover)
-            .unwrap_or(Decimal::ZERO);
+        let rollover_result = calculate_rollover_for_month(
+            transactions,
+            archived,
+            &all_budgets,
+            budget_start_date.as_deref(),
+            &inflow_categories,
+            &schedules,
+            selected_month,
+        );
+        let total_rollover = rollover_result.total_rollover;
         let stats = calculate_complete_stats(
             transactions,
             selected_month,
@@ -297,7 +293,6 @@ impl BudgetView {
             stats,
             budget_start_date,
             viewport_height: DEFAULT_VIEWPORT,
-            rollover_cache,
             cleared_months,
         }
     }
@@ -343,14 +338,6 @@ impl BudgetView {
         self.targets = targets;
         self.budget_start_date = budget_start_date;
 
-        self.rollover_cache = build_rollover_cache(
-            transactions,
-            archived,
-            &self.all_budgets,
-            self.budget_start_date.as_deref(),
-            &self.inflow_categories,
-        );
-
         let (items, all_category_sums, total_overspent) = build_budget_items(
             transactions,
             &selected_month,
@@ -362,18 +349,24 @@ impl BudgetView {
             &self.folded_headers,
             &self.schedules,
             &self.targets,
-            &self.rollover_cache,
+            &self.inflow_categories,
             self.budget_start_date.as_deref(),
+            &self.current_month,
         );
 
         self.items = items;
         self.all_category_sums = all_category_sums;
 
-        let total_rollover = self
-            .rollover_cache
-            .get(&selected_month)
-            .map(|r| r.total_rollover)
-            .unwrap_or(Decimal::ZERO);
+        let rollover_result = calculate_rollover_for_month(
+            transactions,
+            archived,
+            &self.all_budgets,
+            self.budget_start_date.as_deref(),
+            &self.inflow_categories,
+            &self.schedules,
+            &selected_month,
+        );
+        let total_rollover = rollover_result.total_rollover;
         self.stats = calculate_complete_stats(
             transactions,
             &selected_month,
@@ -449,13 +442,6 @@ impl BudgetView {
     }
 
     pub fn refresh(&mut self, transactions: &[Transaction], archived: &[String]) {
-        self.rollover_cache = build_rollover_cache(
-            transactions,
-            archived,
-            &self.all_budgets,
-            self.budget_start_date.as_deref(),
-            &self.inflow_categories,
-        );
         self.cleared_months = calculate_cleared_months(
             transactions,
             &self.months,
@@ -478,16 +464,22 @@ impl BudgetView {
             &self.folded_headers,
             &self.schedules,
             &self.targets,
-            &self.rollover_cache,
+            &self.inflow_categories,
             self.budget_start_date.as_deref(),
+            &self.current_month,
         );
         self.items = items;
         self.all_category_sums = all_category_sums;
-        let total_rollover = self
-            .rollover_cache
-            .get(&month)
-            .map(|r| r.total_rollover)
-            .unwrap_or(Decimal::ZERO);
+        let rollover_result = calculate_rollover_for_month(
+            transactions,
+            archived,
+            &self.all_budgets,
+            self.budget_start_date.as_deref(),
+            &self.inflow_categories,
+            &self.schedules,
+            &month,
+        );
+        let total_rollover = rollover_result.total_rollover;
         self.stats = calculate_complete_stats(
             transactions,
             &month,
@@ -851,13 +843,6 @@ impl BudgetView {
         archived: &[String],
     ) {
         self.all_budgets = all_budgets;
-        self.rollover_cache = build_rollover_cache(
-            transactions,
-            archived,
-            &self.all_budgets,
-            self.budget_start_date.as_deref(),
-            &self.inflow_categories,
-        );
         self.update_items(transactions, archived);
     }
 
@@ -925,13 +910,6 @@ impl BudgetView {
                 self.inflow_categories.push(category);
                 true
             };
-        self.rollover_cache = build_rollover_cache(
-            transactions,
-            archived,
-            &self.all_budgets,
-            self.budget_start_date.as_deref(),
-            &self.inflow_categories,
-        );
         self.update_items(transactions, archived);
         is_now_inflow
     }
@@ -1223,7 +1201,7 @@ impl super::Component for BudgetView {
         let mut total_budget = Decimal::ZERO;
         let mut has_budget = false;
         let mut total_activity = Decimal::ZERO;
-        let mut total_committed = Decimal::ZERO;
+        let mut total_obligations = Decimal::ZERO;
         let mut total_available = Decimal::ZERO;
         let mut total_overspent = Decimal::ZERO;
 
@@ -1235,7 +1213,7 @@ impl super::Component for BudgetView {
                     total_budget += b;
                     has_budget = true;
                 }
-                total_committed += cs.committed();
+                total_obligations += cs.obligations();
                 let available = cs.available();
                 total_available += available;
                 if available < Decimal::ZERO {
@@ -1281,9 +1259,9 @@ impl super::Component for BudgetView {
             ),
         ]);
         let mut stats_right = vec![
-            ratatui::text::Span::styled("Committed: ", Style::new()),
+            ratatui::text::Span::styled("Obligations: ", Style::new()),
             ratatui::text::Span::styled(
-                format!("{:.2}", total_committed),
+                format!("{:.2}", total_obligations),
                 Style::new().fg(Color::DarkGray),
             ),
             ratatui::text::Span::styled("  Available: ", Style::new()),
@@ -1312,7 +1290,7 @@ impl super::Component for BudgetView {
             Cell::from("Category"),
             Cell::from(format!("{:>10}", "Budget")),
             Cell::from(format!("{:>10}", "Activity")),
-            Cell::from(format!("{:>10}", "Committed")),
+            Cell::from(format!("{:>10}", "Obligations")),
             Cell::from(format!("{:>10}", "Available")),
             Cell::from(""),
         ])
@@ -1394,6 +1372,7 @@ impl super::Component for BudgetView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::components::budget::calculations::extract_month;
     use crate::test_utils::TestTransaction;
     use rust_decimal_macros::dec;
 
@@ -1431,7 +1410,7 @@ mod tests {
     }
 
     #[test]
-    fn test_category_sum_committed() {
+    fn test_category_sum_obligations() {
         let cs = CategorySum {
             category: "Entertainment".to_string(),
             rollover: dec!(100),
@@ -1443,7 +1422,9 @@ mod tests {
             target_needed: dec!(100),
             all_cleared: false,
         };
-        assert_eq!(cs.committed(), dec!(145));
+        // obligations = scheduled_due + scheduled_savings_needed + target_needed
+        // = 15 + 30 + 100 = 145
+        assert_eq!(cs.obligations(), dec!(145));
     }
 
     #[test]
@@ -1460,13 +1441,14 @@ mod tests {
             all_cleared: false,
         };
         // balance = 0 + (0 - 15) + 200 = 185
-        // committed = 15 + 30 + 100 = 145
-        // available = 185 - 145 = 40
+        // obligations = 15 + 30 + 100 = 145
+        // excess_rollover = max(0, 0 - 145) = 0
+        // available = 185 - 145 - 0 = 40
         assert_eq!(cs.available(), dec!(40));
     }
 
     #[test]
-    fn test_category_sum_available_negative_when_overspent() {
+    fn test_category_sum_available_zero_when_budget_less_than_obligations() {
         let cs = CategorySum {
             category: "Entertainment".to_string(),
             rollover: Decimal::ZERO,
@@ -1478,10 +1460,30 @@ mod tests {
             target_needed: dec!(100),
             all_cleared: false,
         };
-        // balance = 0 + (0 - 100) + 50 = -50
-        // committed = 0 + 0 + 100 = 100
-        // available = -50 - 100 = -150
-        assert_eq!(cs.available(), dec!(-150));
+        // net = -100, budget = 50, obligations = 100
+        // available = max(0, -100 + 50 - 100) = max(0, -150) = 0
+        // Rollover is committed, so available is based only on this month's contribution
+        assert_eq!(cs.available(), Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_category_sum_available_rollover_is_committed() {
+        let cs = CategorySum {
+            category: "Savings".to_string(),
+            rollover: dec!(200),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(50)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(100),
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // net = 0, budget = 50, obligations = 100
+        // available = max(0, 0 + 50 - 100) = max(0, -50) = 0
+        // Even with rollover = 200, the available is 0 because rollover is committed
+        // Only this month's budget counts towards available
+        assert_eq!(cs.available(), Decimal::ZERO);
     }
 
     #[test]
@@ -1517,7 +1519,39 @@ mod tests {
     }
 
     #[test]
-    fn test_balance_urgency_funded_when_balance_gte_needed() {
+    fn test_category_sum_needed_sums_all_commitments() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None,
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: dec!(50),
+            target_needed: dec!(30),
+            all_cleared: false,
+        };
+        assert_eq!(cs.needed(), dec!(180));
+    }
+
+    #[test]
+    fn test_category_sum_needed_subtracts_net_activity() {
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: dec!(80),
+            outflow: dec!(30),
+            budget: None,
+            scheduled_due: dec!(100),
+            scheduled_savings_needed: dec!(50),
+            target_needed: dec!(30),
+            all_cleared: false,
+        };
+        assert_eq!(cs.needed(), dec!(130));
+    }
+
+    #[test]
+    fn test_balance_urgency_overfunded_when_balance_gt_needed() {
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: dec!(50),
@@ -1529,7 +1563,10 @@ mod tests {
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
-        assert_eq!(cs.balance_urgency(), BalanceUrgency::Funded);
+        // balance = 50 + (0-50) + 100 = 100
+        // needed = (50 - 50 - (0-50)).max(0) = 50
+        // balance > needed → Overfunded
+        assert_eq!(cs.balance_urgency(), BalanceUrgency::Overfunded);
     }
 
     #[test]

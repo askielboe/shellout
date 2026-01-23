@@ -168,7 +168,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 - Select "Budget" from the account panel to view spending by category and month
 - Shows all months with transaction data (past on left, future on right), centered on current month
-- Categories display columns in this order: Budget, Activity, Committed, Available
+- Categories display columns in this order: Budget, Activity, Obligations, Available
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
 - A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been approved
@@ -180,16 +180,18 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 |--------|-------------|-------|
 | **Budget** | Amount budgeted for this category this month | white |
 | **Activity** | Net spending (Inflow - Outflow) | red < 0, white = 0, green > 0 |
-| **Committed** | Money reserved for scheduled transactions and targets | grey |
-| **Available** | What you can freely spend (Balance - Committed) | red < 0, white = 0, green > 0 |
+| **Obligations** | Money reserved for scheduled transactions and targets | grey |
+| **Available** | What you can freely spend (Balance - Obligations) | red < 0, white = 0, green > 0 |
 | **Status ●** | Funding status indicator (red/yellow/green based on whether needs are covered) | varies |
 
 ### Key Concepts
 
 **Available** is the most important number: it shows how much you can spend freely without dipping into money reserved for scheduled payments or targets. It is calculated as:
-- Available = Rollover + Activity + Budget - Committed
+- Available = max(0, Activity + Budget - Obligations)
 
-**Committed** shows the total amount reserved for:
+Rollover is committed savings for scheduled payments and is NOT included in the available calculation. Only this month's contribution (Activity + Budget) minus obligations determines what's available. When behind on savings, the catch-up is distributed across remaining months via `scheduled_savings_needed`.
+
+**Obligations** shows the total amount reserved for:
 - Scheduled transactions due this month
 - Savings needed for future scheduled transactions
 - Savings needed for targets
@@ -200,7 +202,7 @@ This design helps you know exactly what you can sustainably spend, given your fi
 
 Press `O` to mark a category as an inflow source. When marked:
 - The category shows a `↓` indicator next to its name
-- The Budget, Committed, and Available columns show `-` (not tracked)
+- The Budget, Obligations, and Available columns show `-` (not tracked)
 - The status indicator (●) uses Activity color (green/red/white)
 - Only positive transactions (inflows) from this category count towards the "Inflow" stat in the header
 - The category's balance rolls into the global rollover pool
@@ -219,7 +221,7 @@ The header shows aggregated totals for the selected month, split into left and r
 - **Activity**: Net spending (Inflow - Outflow), colored red/white/green
 
 **Right side (status):**
-- **Committed**: Sum of committed amounts (grey)
+- **Obligations**: Sum of obligations amounts (grey)
 - **Available**: Sum of available amounts, colored red/white/green
 - **Overspent**: Sum of negative Available values (red, only shown when non-zero)
 
@@ -233,7 +235,7 @@ Press `B` to open the bulk budget assignment picker. This allows you to quickly 
 
 - **Assigned Last Month**: Copy all budget assignments from the previous month
 - **Average Assigned**: Use the average of all historical budget assignments for each category
-- **Needed**: Set each category's budget to cover committed amounts
+- **Needed**: Set each category's budget to cover obligations amounts
 - **Activity**: Set each category's budget to offset its activity, bringing Available to zero
 
 Use number keys `1-4` for quick selection or `j/k` to navigate and `Enter` to confirm.
@@ -251,7 +253,7 @@ To delete a target, open the editor and clear the amount field (or set to 0), th
 A colored dot (●) appears at the end of each category row showing the funding status:
 - **Red**: Available is negative or can't cover this month's scheduled payments
 - **Yellow**: Can cover scheduled payments but not targets/future needs
-- **Green**: Fully funded (available covers all committed amounts)
+- **Green**: Fully funded (available covers all obligations amounts)
 
 ### Category Details Panel
 
@@ -259,9 +261,9 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 
 - **Stats**: Average spending over all time, 12 months, 6 months, and 3 months
 - **Spending History**: Sparkline visualization of the last 12 months
-- **Next Scheduled**: The next upcoming scheduled transaction for this category (date, amount, description)
+- **Scheduled**: All scheduled transactions for this category, sorted by date. Future months' dates are shown in magenta.
 - **Target**: Progress towards any savings target with a visual progress bar showing percentage complete
-- **Committed Breakdown**: Shows the components of Committed (scheduled due, scheduled savings, target savings)
+- **Obligations Breakdown**: Shows the components of Obligations (scheduled due, scheduled savings, target savings)
 - **Transactions**: List of transactions in this category for the selected month
 
 ## Status Indicators

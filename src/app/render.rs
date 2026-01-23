@@ -10,10 +10,35 @@ use rust_decimal::prelude::ToPrimitive;
 
 use crate::components::{CategorySum, Component, Footer, calculate_cleared_accounts};
 use crate::modals::Modal;
-use crate::models::Transaction;
+use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::utils::{calculate_category_stats, truncate};
 
 use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
+
+fn advance_schedule_to_month(
+    schedule: &ScheduledTransaction,
+    target_month: &str,
+) -> Option<ScheduledTransaction> {
+    let schedule_month = schedule.next_date.get(0..7)?;
+    if schedule_month >= target_month {
+        return Some(schedule.clone());
+    }
+
+    if schedule.recurrence == Recurrence::Once {
+        return None;
+    }
+
+    let mut advanced = schedule.clone();
+    loop {
+        let current_month = advanced.next_date.get(0..7)?;
+        if current_month >= target_month {
+            return Some(advanced);
+        }
+        advanced.next_date = advanced
+            .recurrence
+            .calculate_next_date(&advanced.next_date)?;
+    }
+}
 
 impl App {
     pub(crate) fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
@@ -73,12 +98,13 @@ impl App {
         let category = category.to_string();
         let month = budget.selected_month().to_string();
 
-        let next_schedule = budget
+        let mut category_schedules: Vec<_> = budget
             .schedules
             .iter()
             .filter(|s| s.category == category)
-            .min_by(|a, b| a.next_date.cmp(&b.next_date))
-            .cloned();
+            .filter_map(|s| advance_schedule_to_month(s, &month))
+            .collect();
+        category_schedules.sort_by(|a, b| a.next_date.cmp(&b.next_date));
 
         let target = budget
             .targets
@@ -95,10 +121,16 @@ impl App {
 
         let category_sum = budget.selected_category_sum().cloned();
 
+        let scheduled_height = if category_schedules.is_empty() {
+            4
+        } else {
+            (category_schedules.len() + 2).min(10) as u16
+        };
+
         let layout = Layout::vertical([
             Constraint::Length(7),
             Constraint::Length(5),
-            Constraint::Length(4),
+            Constraint::Length(scheduled_height),
             Constraint::Length(4),
             Constraint::Length(6),
             Constraint::Min(5),
@@ -107,9 +139,9 @@ impl App {
 
         self.render_category_stats(frame, layout[0], &category, &stats);
         self.render_category_sparkline(frame, layout[1], &stats);
-        self.render_category_schedule(frame, layout[2], next_schedule.as_ref());
+        self.render_category_schedules(frame, layout[2], &category_schedules, &month);
         self.render_category_target(frame, layout[3], target.as_ref());
-        self.render_category_needed(frame, layout[4], category_sum.as_ref());
+        self.render_category_obligations(frame, layout[4], category_sum.as_ref());
         self.render_category_transactions(frame, layout[5], &month);
     }
 
@@ -188,38 +220,6 @@ impl App {
         frame.render_widget(sparkline, area);
     }
 
-    fn render_category_schedule(
-        &self,
-        frame: &mut Frame,
-        area: Rect,
-        schedule: Option<&crate::models::ScheduledTransaction>,
-    ) {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::new().fg(Color::Cyan))
-            .title(" Next Scheduled ")
-            .title_style(Style::new().bold());
-
-        let desc_width = (area.width as usize).saturating_sub(25);
-
-        let text = if let Some(s) = schedule {
-            let amount_style = if s.amount < Decimal::ZERO {
-                Style::new().fg(Color::Red)
-            } else {
-                Style::new().fg(Color::Green)
-            };
-            vec![Line::from(vec![
-                Span::raw(format!(" {}  ", s.next_date)),
-                Span::styled(format!("{:>8.2}", s.amount), amount_style),
-                Span::raw(format!("  {}", truncate(&s.description, desc_width))),
-            ])]
-        } else {
-            vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
-        };
-
-        frame.render_widget(Paragraph::new(text).block(block), area);
-    }
-
     fn render_category_target(
         &self,
         frame: &mut Frame,
@@ -269,7 +269,7 @@ impl App {
         frame.render_widget(Paragraph::new(text).block(block), area);
     }
 
-    fn render_category_needed(
+    fn render_category_obligations(
         &self,
         frame: &mut Frame,
         area: Rect,
@@ -278,21 +278,70 @@ impl App {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::new().fg(Color::Cyan))
-            .title(" Needed Breakdown ")
+            .title(" Obligations Breakdown ")
             .title_style(Style::new().bold());
 
         let text = if let Some(cs) = category_sum {
             vec![
-                Line::from(format!(" Net:        {:>10.2}", cs.net())),
+                Line::from(format!(" Balance:       {:>10.2}", cs.balance())),
+                Line::from(format!(" Sched. Due:    {:>10.2}", cs.scheduled_due)),
                 Line::from(format!(
-                    " Scheduled:  {:>10.2}",
-                    cs.scheduled_due.max(cs.scheduled_savings_needed)
+                    " Sched. Saving: {:>10.2}",
+                    cs.scheduled_savings_needed
                 )),
-                Line::from(format!(" Target:     {:>10.2}", cs.target_needed)),
-                Line::from(format!(" Needed:     {:>10.2}", cs.needed())),
+                Line::from(format!(" Target:        {:>10.2}", cs.target_needed)),
+                Line::from(format!(" Obligations:   {:>10.2}", cs.obligations())),
+                Line::from(format!(" Needed:        {:>10.2}", cs.needed())),
+                Line::from(format!(" Available:     {:>10.2}", cs.available())),
             ]
         } else {
             vec![Line::from(" No data".fg(Color::DarkGray))]
+        };
+
+        frame.render_widget(Paragraph::new(text).block(block), area);
+    }
+
+    fn render_category_schedules(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        schedules: &[ScheduledTransaction],
+        selected_month: &str,
+    ) {
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(" Scheduled ")
+            .title_style(Style::new().bold());
+
+        let desc_width = (area.width as usize).saturating_sub(25);
+
+        let text: Vec<Line> = if schedules.is_empty() {
+            vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
+        } else {
+            schedules
+                .iter()
+                .map(|s| {
+                    let schedule_month = s.next_date.get(0..7).unwrap_or("");
+                    let is_future = schedule_month > selected_month;
+
+                    let date_style = if is_future {
+                        Style::new().fg(Color::Rgb(140, 110, 170))
+                    } else {
+                        Style::new()
+                    };
+                    let amount_style = if s.amount < Decimal::ZERO {
+                        Style::new().fg(Color::Red)
+                    } else {
+                        Style::new().fg(Color::Green)
+                    };
+                    Line::from(vec![
+                        Span::styled(format!(" {}  ", s.next_date), date_style),
+                        Span::styled(format!("{:>8.2}", s.amount), amount_style),
+                        Span::raw(format!("  {}", truncate(&s.description, desc_width))),
+                    ])
+                })
+                .collect()
         };
 
         frame.render_widget(Paragraph::new(text).block(block), area);

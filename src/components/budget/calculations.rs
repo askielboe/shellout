@@ -7,9 +7,8 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
+use crate::models::{CategoryTarget, Recurrence, ScheduledTransaction, Transaction};
 
-use super::rollover::RolloverResult;
 use super::{
     BudgetItem, CategorySum, MonthStats, aggregate_category_sums, header_name, is_header_entry,
 };
@@ -256,44 +255,60 @@ fn calculate_scheduled_due(
 fn calculate_scheduled_savings_needed(
     schedules: &[ScheduledTransaction],
     category: &str,
-    current_month: &str,
-    already_saved: Decimal,
+    viewing_month: &str,
+    accumulated_savings: Decimal,
+    today_month: &str,
 ) -> Decimal {
-    let future_schedules: Vec<_> = schedules
-        .iter()
-        .filter(|s| s.category == category)
-        .filter(|s| s.amount < Decimal::ZERO)
-        .filter(|s| {
-            let schedule_month = s.next_date.get(0..7).unwrap_or("");
-            let months_remaining = months_between(current_month, schedule_month);
-            months_remaining > 1
-        })
-        .collect();
+    let mut total = Decimal::ZERO;
 
-    if future_schedules.is_empty() {
-        return Decimal::ZERO;
+    for schedule in schedules {
+        if schedule.category != category || schedule.amount >= Decimal::ZERO {
+            continue;
+        }
+
+        if schedule.recurrence == Recurrence::Once {
+            continue;
+        }
+
+        let created_month = schedule.created_at.get(0..7).unwrap_or("");
+        if viewing_month < created_month {
+            continue;
+        }
+
+        let amount_needed = schedule.amount.abs();
+        let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
+        let steady_state =
+            (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
+
+        let savings_this_month = if viewing_month < today_month {
+            // Historical month: use steady-state
+            steady_state
+        } else if viewing_month == schedule_month {
+            // Payment month: handled by scheduled_due, not savings
+            continue;
+        } else if viewing_month > schedule_month {
+            // After payment: use steady-state (payment will have reset the cycle)
+            steady_state
+        } else {
+            // Current or future month before payment: use catch-up rate
+            if schedule.recurrence.occurrences_per_month() >= Decimal::ONE {
+                // Monthly or more frequent: no savings needed
+                continue;
+            }
+
+            let months_until_due = months_between(viewing_month, schedule_month);
+            if months_until_due < 1 {
+                continue;
+            }
+
+            let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
+            (remaining / Decimal::from(months_until_due)).round_dp(2)
+        };
+
+        total += savings_this_month;
     }
 
-    let nearest = future_schedules
-        .iter()
-        .min_by_key(|s| &s.next_date)
-        .unwrap();
-
-    let target_month = nearest.next_date.get(0..7).unwrap_or("");
-    let months_remaining = months_between(current_month, target_month);
-
-    if months_remaining <= 0 {
-        return Decimal::ZERO;
-    }
-
-    let amount_needed = nearest.amount.abs();
-    let remaining_to_save = amount_needed - already_saved;
-
-    if remaining_to_save <= Decimal::ZERO {
-        return Decimal::ZERO;
-    }
-
-    (remaining_to_save / Decimal::from(months_remaining)).round_dp(2)
+    total.round_dp(2)
 }
 
 pub fn months_between(from: &str, to: &str) -> i32 {
@@ -396,6 +411,7 @@ fn create_category_sums(
     rollovers: &HashMap<String, Decimal>,
     schedules: &[ScheduledTransaction],
     targets: &[CategoryTarget],
+    today_month: &str,
 ) -> Vec<CategorySum> {
     category_map
         .into_iter()
@@ -404,9 +420,14 @@ fn create_category_sums(
             let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
             let net = totals.inflow - totals.outflow;
-            let already_saved = net.max(Decimal::ZERO);
-            let scheduled_savings_needed =
-                calculate_scheduled_savings_needed(schedules, &category, month, already_saved);
+            let accumulated_savings = (rollover + net).max(Decimal::ZERO);
+            let scheduled_savings_needed = calculate_scheduled_savings_needed(
+                schedules,
+                &category,
+                month,
+                accumulated_savings,
+                today_month,
+            );
             let target_needed = calculate_target_needed(targets, &category, month);
             let all_cleared = !totals.has_transactions || totals.all_cleared;
             CategorySum {
@@ -609,8 +630,9 @@ pub fn build_budget_items(
     folded_headers: &[String],
     schedules: &[ScheduledTransaction],
     targets: &[CategoryTarget],
-    rollover_cache: &HashMap<String, RolloverResult>,
+    inflow_categories: &[String],
     budget_start_date: Option<&str>,
+    today_month: &str,
 ) -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal) {
     let mut category_map =
         calculate_monthly_totals(transactions, month, archived, budget_start_date);
@@ -620,7 +642,15 @@ pub fn build_budget_items(
         }
     }
     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
-    let rollover_result = rollover_cache.get(month).cloned().unwrap_or_default();
+    let rollover_result = super::rollover::calculate_rollover_for_month(
+        transactions,
+        archived,
+        all_budgets,
+        budget_start_date,
+        inflow_categories,
+        schedules,
+        month,
+    );
     let mut sums = create_category_sums(
         category_map,
         month,
@@ -628,6 +658,7 @@ pub fn build_budget_items(
         &rollover_result.rollovers,
         schedules,
         targets,
+        today_month,
     );
     sort_category_sums(&mut sums, category_order);
     let all_sums = sums.clone();
@@ -651,7 +682,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         activity_style(activity)
     };
 
-    let committed = cs.committed();
+    let obligations = cs.obligations();
     let available = cs.available();
 
     let budget_cell = if is_inflow {
@@ -671,12 +702,12 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         Cell::from(format_amount(activity)).style(activity_style_val)
     };
 
-    let committed_cell = if is_inflow {
+    let obligations_cell = if is_inflow {
         Cell::from(DASH_CELL)
     } else if is_ignored {
-        Cell::from(format_amount(committed)).style(grey_style)
+        Cell::from(format_amount(obligations)).style(grey_style)
     } else {
-        Cell::from(format_amount(committed)).style(grey_style)
+        Cell::from(format_amount(obligations))
     };
 
     let available_cell = if is_inflow {
@@ -714,7 +745,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         .style(category_style),
         budget_cell,
         activity_cell,
-        committed_cell,
+        obligations_cell,
         available_cell,
         status_cell,
     ])
@@ -723,13 +754,12 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
 pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'static> {
     let indicator = if aggregate.is_some() { "▶" } else { "▼" };
     let header_style = Style::new().bold().fg(Color::Yellow);
-    let grey_style = Style::new().fg(Color::DarkGray);
     let is_special_header = name == "Ignored" || name == "Hidden";
 
     if let Some(agg) = aggregate {
         let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
         let activity = agg.net();
-        let committed = agg.committed();
+        let obligations = agg.obligations();
         let available = agg.available();
 
         if is_special_header {
@@ -738,7 +768,7 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text).style(agg_style),
                 Cell::from(format_amount(activity)).style(agg_style),
-                Cell::from(format_amount(committed)).style(agg_style),
+                Cell::from(format_amount(obligations)).style(agg_style),
                 Cell::from(format_amount(available)).style(agg_style),
                 Cell::from(""),
             ])
@@ -747,7 +777,7 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text),
                 Cell::from(format_amount(activity)).style(activity_style(activity)),
-                Cell::from(format_amount(committed)).style(grey_style),
+                Cell::from(format_amount(obligations)),
                 Cell::from(format_amount(available)).style(activity_style(available)),
                 Cell::from(""),
             ])
@@ -762,38 +792,6 @@ pub fn render_header_row(name: &str, aggregate: &Option<CategorySum>) -> Row<'st
             Cell::from(""),
         ])
     }
-}
-
-#[cfg(test)]
-pub fn calculate_category_sums(
-    transactions: &[Transaction],
-    month: &str,
-    archived: &[String],
-    category_order: &[String],
-) -> Vec<CategorySum> {
-    use super::rollover::build_rollover_cache;
-    let rollover_cache = build_rollover_cache(transactions, archived, &HashMap::new(), None, &[]);
-    let (items, _, _) = build_budget_items(
-        transactions,
-        month,
-        archived,
-        category_order,
-        &HashMap::new(),
-        &[],
-        &[],
-        &[],
-        &[],
-        &[],
-        &rollover_cache,
-        None,
-    );
-    items
-        .into_iter()
-        .filter_map(|item| match item {
-            BudgetItem::Category(sum) => Some(sum),
-            BudgetItem::Header(_, _) => None,
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -826,5 +824,343 @@ mod tests {
     fn test_format_amount_negative_zero_from_arithmetic() {
         let result = dec!(-5.00) + dec!(5.00);
         assert_eq!(format_amount(result), "      0.00");
+    }
+
+    fn make_schedule(
+        category: &str,
+        amount: Decimal,
+        recurrence: crate::models::Recurrence,
+        next_date: &str,
+        created_at: &str,
+    ) -> crate::models::ScheduledTransaction {
+        crate::models::ScheduledTransaction {
+            id: "test".to_string(),
+            description: "Test".to_string(),
+            category: category.to_string(),
+            amount,
+            currency: "DKK".to_string(),
+            recurrence,
+            next_date: next_date.to_string(),
+            created_at: created_at.to_string(),
+        }
+    }
+
+    #[test]
+    fn test_scheduled_savings_quarterly_steady_state() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-06-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(100.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_yearly_steady_state() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-1200),
+            Recurrence::Yearly,
+            "2025-12-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-06",
+        );
+        assert_eq!(result, dec!(100.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_excludes_due_this_month() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-03-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_includes_due_next_month() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-04-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(300.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_catch_up_when_behind() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-05-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(150.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_reduced_when_ahead() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-05-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            dec!(200),
+            "2025-03",
+        );
+        assert_eq!(result, dec!(50.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_zero_when_fully_funded() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-05-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            dec!(300),
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_zero_when_over_funded() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-05-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            dec!(500),
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_excludes_once_recurrence() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Once,
+            "2025-06-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_excludes_inflows() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Income",
+            dec!(1000),
+            Recurrence::Monthly(15),
+            "2025-04-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Income",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_sums_multiple_schedules_steady_state() {
+        use crate::models::Recurrence;
+        let schedules = vec![
+            make_schedule(
+                "Bills",
+                dec!(-300),
+                Recurrence::Quarterly,
+                "2025-06-15",
+                "2024-01-01",
+            ),
+            make_schedule(
+                "Bills",
+                dec!(-1200),
+                Recurrence::Yearly,
+                "2025-12-15",
+                "2024-01-01",
+            ),
+        ];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-06",
+        );
+        assert_eq!(result, dec!(200.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_sums_multiple_schedules_catch_up() {
+        use crate::models::Recurrence;
+        let schedules = vec![
+            make_schedule(
+                "Bills",
+                dec!(-300),
+                Recurrence::Quarterly,
+                "2025-06-15",
+                "2024-01-01",
+            ),
+            make_schedule(
+                "Bills",
+                dec!(-1200),
+                Recurrence::Yearly,
+                "2025-12-15",
+                "2024-01-01",
+            ),
+        ];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(233.33));
+    }
+
+    #[test]
+    fn test_scheduled_savings_historical_uses_steady_state() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-06-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-01",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(100.00));
+    }
+
+    #[test]
+    fn test_scheduled_savings_future_increases_as_payment_approaches() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-06-15",
+            "2024-01-01",
+        )];
+        // Viewing May with payment in June = 1 month to save $300
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-05",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, dec!(300));
+    }
+
+    #[test]
+    fn test_scheduled_savings_excludes_before_creation() {
+        use crate::models::Recurrence;
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-06-15",
+            "2025-02-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-01",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result, Decimal::ZERO);
     }
 }

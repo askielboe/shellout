@@ -734,25 +734,3 @@ mod tests {
         assert_eq!(total, dec!(1.00));
     }
 }
-
-#[cfg(test)]
-mod table_tests {
-    use super::*;
-    use rust_decimal_macros::dec;
-
-    fn test_transaction() -> Transaction {
-        Transaction {
-            id: "1".into(),
-            account_name: "Checking".into(),
-            date: "2025-01-15T10:00:00".into(),
-            description: "Coffee Shop".into(),
-            category_name: "Food".into(),
-            user_category: None,
-            amount: dec!(-5.50),
-            balance: dec!(1000),
-            currency: "DKK".into(),
-            cleared: false,
-            next_month: false,
-        }
-    }
-}

@@ -186,8 +186,8 @@ fn build_budget_help_lines() -> Vec<Line<'static>> {
     lines.push(Line::from(""));
     add_column(
         &mut lines,
-        "Needed",
-        "Amount needed for scheduled payments/targets",
+        "Obligations",
+        "Amount reserved for scheduled payments/targets",
     );
     add_text(
         &mut lines,
@@ -202,9 +202,9 @@ fn build_budget_help_lines() -> Vec<Line<'static>> {
         "Budget",
         "Amount budgeted for this category this month",
     );
-    add_text(&mut lines, "Red: budget < Needed");
-    add_text(&mut lines, "White: budget = Needed");
-    add_text(&mut lines, "Green: budget > Needed");
+    add_text(&mut lines, "Red: budget < Obligations");
+    add_text(&mut lines, "White: budget = Obligations");
+    add_text(&mut lines, "Green: budget > Obligations");
 
     lines.push(Line::from(""));
     add_column(&mut lines, "Balance", "Rollover + Net + Budget");
@@ -212,8 +212,8 @@ fn build_budget_help_lines() -> Vec<Line<'static>> {
         &mut lines,
         "Red: negative or insufficient for scheduled payments",
     );
-    add_text(&mut lines, "Yellow: insufficient for full Needed amount");
-    add_text(&mut lines, "Green: fully funded (balance >= Needed)");
+    add_text(&mut lines, "Yellow: insufficient for full Obligations");
+    add_text(&mut lines, "Green: fully funded (balance >= Obligations)");
 
     add_header(&mut lines, "Stats Line");
     add_column(&mut lines, "Inflow", "Total income for the month");
