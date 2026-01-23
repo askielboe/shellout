@@ -8,7 +8,6 @@ use ratatui::{
 use rust_decimal::Decimal;
 
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
-use crate::utils::truncate;
 
 use super::rollover::RolloverResult;
 use super::{
@@ -685,9 +684,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
     Row::new(vec![
         Cell::from(format!(
             "{}{} {}",
-            cleared_indicator,
-            inflow_indicator,
-            truncate(category_name, 27)
+            cleared_indicator, inflow_indicator, category_name
         ))
         .style(category_style),
         budget_cell,
