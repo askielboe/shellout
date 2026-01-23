@@ -67,6 +67,10 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC)",
         [],
     )?;
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account_name, date DESC)",
+        [],
+    )?;
     let _ = conn.execute("ALTER TABLE transactions ADD COLUMN user_category TEXT", []); // Ignore error if column already exists (schema migration)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS archived_accounts (
@@ -403,10 +407,15 @@ pub fn rename_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Resu
 
 pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
     let mut stmt = conn.prepare(
-        "SELECT account_name, balance, currency FROM transactions t1
-         WHERE date = (SELECT MAX(date) FROM transactions t2 WHERE t2.account_name = t1.account_name)
-         GROUP BY account_name
-         ORDER BY account_name"
+        "SELECT t1.account_name, t1.balance, t1.currency 
+         FROM transactions t1
+         INNER JOIN (
+             SELECT account_name, MAX(date) as max_date
+             FROM transactions
+             GROUP BY account_name
+         ) t2 ON t1.account_name = t2.account_name AND t1.date = t2.max_date
+         GROUP BY t1.account_name
+         ORDER BY t1.account_name"
     )?;
 
     let accounts = stmt
@@ -1344,5 +1353,78 @@ mod tests {
 
         assert_eq!(desc1, "Netflix Subscription");
         assert_eq!(desc2, "Spotify");
+    }
+
+    #[test]
+    fn test_load_accounts_returns_most_recent_balance() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-01', 'Old', 'Cat', -100, 1000, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t2', 'Checking', '2024-01-15', 'New', 'Cat', -50, 950, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].name, "Checking");
+        assert_eq!(accounts[0].balance, Decimal::from(950));
+    }
+
+    #[test]
+    fn test_load_accounts_multiple_accounts() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'Test', 'Cat', -100, 500, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t2', 'Savings', '2024-01-10', 'Test', 'Cat', 0, 2000, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert_eq!(accounts.len(), 2);
+        assert_eq!(accounts[0].name, "Checking");
+        assert_eq!(accounts[0].balance, Decimal::from(500));
+        assert_eq!(accounts[1].name, "Savings");
+        assert_eq!(accounts[1].balance, Decimal::from(2000));
+    }
+
+    #[test]
+    fn test_load_accounts_same_date_multiple_transactions() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'First', 'Cat', -100, 900, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t2', 'Checking', '2024-01-15', 'Second', 'Cat', -50, 850, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].name, "Checking");
+    }
+
+    #[test]
+    fn test_load_accounts_empty_database() {
+        let conn = setup_test_db();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert!(accounts.is_empty());
     }
 }
