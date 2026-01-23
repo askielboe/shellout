@@ -90,7 +90,7 @@ src/
 | `r` | Rename selected category or header |
 | `x` | Delete selected header or category (with confirmation) |
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
-| `O` | Toggle category rollover (when disabled, balance rolls into global Rollover) |
+| `O` | Toggle inflow category (marks category as source of "Ready to Assign" funds) |
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
@@ -196,15 +196,16 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 
 This design helps you know exactly what you can sustainably spend, given your fixed commitments and flexible goals.
 
-### Per-Category Rollover Toggle
+### Inflow Categories (Ready to Assign)
 
-Press `O` to disable rollover for a category. When disabled:
-- The category shows a `Ø` indicator next to its name
+Press `O` to mark a category as an inflow source. When marked:
+- The category shows a `↓` indicator next to its name
 - The Budget, Committed, and Available columns show `-` (not tracked)
 - The status indicator (●) uses Activity color (green/red/white)
-- Its activity still counts in totals, but budget/committed/available are excluded
+- Only positive transactions (inflows) from this category count towards the "Inflow" stat in the header
+- The category's balance rolls into the global rollover pool
 
-This is useful for categories where you don't want to track accumulated savings (e.g., monthly bills).
+This is similar to YNAB's "Ready to Assign" concept. Mark your income categories (e.g., "Salary", "Interest") as inflow sources so that only actual income counts as available funds to assign to other categories.
 
 ### Stats Line
 
@@ -214,6 +215,7 @@ The header shows aggregated totals for the selected month:
   - Yellow: Can cover scheduled payments but not all targets/future needs
   - Green: Fully funded (available covers all needs)
   - Blue: Overfunded (available exceeds committed)
+- **Inflow**: Total positive transactions from categories marked as inflow sources (press `O` to mark)
 - **Budget**: Total budgeted amount (or "-" if no budgets set)
 - **Activity**: Net spending across all categories (Inflow - Outflow)
 - **Committed**: Sum of committed amounts across all categories

@@ -257,17 +257,17 @@ impl App {
                     }
                 }
             }
-            Action::ToggleRollover => {
+            Action::ToggleInflowCategory => {
                 if let Some(ref mut budget) = self.budget_view
                     && let Some(category) = budget.selected_category().map(|s| s.to_string())
                 {
-                    let is_now_disabled = budget.toggle_rollover(
+                    let is_now_inflow = budget.toggle_inflow_category(
                         &category,
                         &self.all_transactions,
                         &self.archived_account_names,
                     );
-                    self.rollover_disabled_categories = budget.rollover_disabled_categories.clone();
-                    self.save_rollover_disabled(&category, is_now_disabled)?;
+                    self.inflow_categories = budget.inflow_categories.clone();
+                    self.save_inflow_category(&category, is_now_inflow)?;
                 }
             }
             Action::ToggleCategoryPanel => {

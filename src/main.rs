@@ -25,9 +25,9 @@ use app::App;
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
     load_archived_accounts, load_budget_start_date, load_category_order, load_folded_headers,
-    load_hidden_categories, load_ignored_categories, load_last_sync, load_panel_sizes,
-    load_rollover_disabled_categories, load_scheduled_transactions, load_sync_config,
-    load_sync_setting, load_transactions,
+    load_hidden_categories, load_ignored_categories, load_inflow_categories, load_last_sync,
+    load_panel_sizes, load_scheduled_transactions, load_sync_config, load_sync_setting,
+    load_transactions,
 };
 use sync::SyncConfig;
 
@@ -70,7 +70,7 @@ fn main() -> Result<()> {
             let category_order = load_category_order(&conn)?;
             let hidden_categories = load_hidden_categories(&conn)?;
             let ignored_categories = load_ignored_categories(&conn)?;
-            let rollover_disabled_categories = load_rollover_disabled_categories(&conn)?;
+            let inflow_categories = load_inflow_categories(&conn)?;
             let folded_headers = load_folded_headers(&conn)?;
             let schedules = load_scheduled_transactions(&conn)?;
             let panel_sizes = load_panel_sizes(&conn)?;
@@ -98,7 +98,7 @@ fn main() -> Result<()> {
                 category_order,
                 hidden_categories,
                 ignored_categories,
-                rollover_disabled_categories,
+                inflow_categories,
                 folded_headers,
                 schedules,
                 db_path,

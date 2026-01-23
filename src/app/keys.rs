@@ -252,7 +252,7 @@ impl App {
             KeyCode::Char('t') => Action::OpenTargetEditor,
             KeyCode::Char('H') => Action::ToggleHidden,
             KeyCode::Char('I') => Action::ToggleIgnored,
-            KeyCode::Char('O') => Action::ToggleRollover,
+            KeyCode::Char('O') => Action::ToggleInflowCategory,
             KeyCode::F(1) => Action::OpenBudgetHelp,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Char('/') => Action::OpenCategorySearch,

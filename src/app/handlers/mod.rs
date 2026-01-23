@@ -70,7 +70,7 @@ impl App {
             | Action::DeleteTarget(_)
             | Action::ToggleHidden
             | Action::ToggleIgnored
-            | Action::ToggleRollover
+            | Action::ToggleInflowCategory
             | Action::ToggleCategoryPanel
             | Action::ToggleFold
             | Action::GoToCurrentMonth => {

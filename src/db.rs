@@ -110,7 +110,7 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         [],
     )?;
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS rollover_disabled_categories (
+        "CREATE TABLE IF NOT EXISTS inflow_categories (
             category_name TEXT PRIMARY KEY
         )",
         [],
@@ -370,7 +370,7 @@ pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Res
     )?;
 
     conn.execute(
-        "UPDATE rollover_disabled_categories SET category_name = ?1 WHERE category_name = ?2",
+        "UPDATE inflow_categories SET category_name = ?1 WHERE category_name = ?2",
         params![new_name, old_name],
     )?;
 
@@ -566,25 +566,25 @@ pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn load_rollover_disabled_categories(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT category_name FROM rollover_disabled_categories")?;
-    let disabled = stmt
+pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT category_name FROM inflow_categories")?;
+    let inflow = stmt
         .query_map([], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
-    Ok(disabled)
+    Ok(inflow)
 }
 
-pub fn disable_category_rollover(conn: &Connection, category: &str) -> Result<()> {
+pub fn add_inflow_category(conn: &Connection, category: &str) -> Result<()> {
     conn.execute(
-        "INSERT OR IGNORE INTO rollover_disabled_categories (category_name) VALUES (?1)",
+        "INSERT OR IGNORE INTO inflow_categories (category_name) VALUES (?1)",
         params![category],
     )?;
     Ok(())
 }
 
-pub fn enable_category_rollover(conn: &Connection, category: &str) -> Result<()> {
+pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
     conn.execute(
-        "DELETE FROM rollover_disabled_categories WHERE category_name = ?1",
+        "DELETE FROM inflow_categories WHERE category_name = ?1",
         params![category],
     )?;
     Ok(())

@@ -145,6 +145,7 @@ pub fn calculate_month_stats(
     month: &str,
     archived: &[String],
     ignored_categories: &[String],
+    inflow_categories: &[String],
     budget_start_date: Option<&str>,
 ) -> MonthStats {
     let mut total_inflow = Decimal::ZERO;
@@ -163,7 +164,7 @@ pub fn calculate_month_stats(
         if ignored_categories.contains(&category.to_string()) {
             continue;
         }
-        if t.amount > Decimal::ZERO {
+        if t.amount > Decimal::ZERO && inflow_categories.contains(&category.to_string()) {
             total_inflow += t.amount;
         }
     }
@@ -181,7 +182,7 @@ pub fn calculate_complete_stats(
     month: &str,
     archived: &[String],
     ignored_categories: &[String],
-    rollover_disabled_categories: &[String],
+    inflow_categories: &[String],
     items: &[BudgetItem],
     total_overspent: Decimal,
     total_rollover: Decimal,
@@ -192,24 +193,11 @@ pub fn calculate_complete_stats(
         month,
         archived,
         ignored_categories,
+        inflow_categories,
         budget_start_date,
     );
     stats.total_overspent = total_overspent;
     stats.total_rollover = total_rollover;
-
-    let rollover_disabled_balance: Decimal = items
-        .iter()
-        .filter_map(|item| match item {
-            BudgetItem::Category(cs)
-                if rollover_disabled_categories.contains(&cs.category)
-                    && !ignored_categories.contains(&cs.category) =>
-            {
-                Some(cs.balance())
-            }
-            _ => None,
-        })
-        .sum();
-    stats.total_inflow += rollover_disabled_balance;
 
     stats.total_needed = items
         .iter()
@@ -623,11 +611,7 @@ pub fn build_budget_items(
     (items, rollover_result.total_overspent)
 }
 
-pub fn render_category_row(
-    cs: &CategorySum,
-    is_ignored: bool,
-    rollover_disabled: bool,
-) -> Row<'static> {
+pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {
     let grey_style = Style::new().fg(Color::DarkGray);
 
     let activity = cs.net();
@@ -640,7 +624,7 @@ pub fn render_category_row(
     let committed = cs.committed();
     let available = cs.available();
 
-    let budget_cell = if rollover_disabled {
+    let budget_cell = if is_inflow {
         Cell::from(DASH_CELL)
     } else {
         let budget_text = cs
@@ -657,7 +641,7 @@ pub fn render_category_row(
         Cell::from(format_amount(activity)).style(activity_style_val)
     };
 
-    let committed_cell = if rollover_disabled {
+    let committed_cell = if is_inflow {
         Cell::from(DASH_CELL)
     } else if is_ignored {
         Cell::from(format_amount(committed)).style(grey_style)
@@ -665,7 +649,7 @@ pub fn render_category_row(
         Cell::from(format_amount(committed)).style(grey_style)
     };
 
-    let available_cell = if rollover_disabled {
+    let available_cell = if is_inflow {
         Cell::from(DASH_CELL)
     } else if is_ignored {
         Cell::from(format_amount(available)).style(grey_style)
@@ -682,9 +666,9 @@ pub fn render_category_row(
     };
 
     let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
-    let rollover_indicator = if rollover_disabled { "Ø" } else { " " };
+    let inflow_indicator = if is_inflow { "↓" } else { " " };
 
-    let status_cell = if rollover_disabled {
+    let status_cell = if is_inflow {
         Cell::from("●").style(activity_style(activity))
     } else if is_ignored {
         Cell::from("●").style(grey_style)
@@ -696,7 +680,7 @@ pub fn render_category_row(
         Cell::from(format!(
             "{}{} {}",
             cleared_indicator,
-            rollover_indicator,
+            inflow_indicator,
             truncate(category_name, 27)
         ))
         .style(category_style),

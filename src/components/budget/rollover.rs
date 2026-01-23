@@ -41,12 +41,12 @@ fn process_month_rollovers<S: std::hash::BuildHasher>(
     }
 }
 
-fn apply_disabled_categories(
+fn apply_inflow_categories(
     rollovers: &mut HashMap<String, Decimal>,
-    rollover_disabled_categories: &[String],
+    inflow_categories: &[String],
 ) -> Decimal {
     let mut total_rollover = Decimal::ZERO;
-    for category in rollover_disabled_categories {
+    for category in inflow_categories {
         if let Some(rollover) = rollovers.get(category) {
             total_rollover += *rollover;
             rollovers.insert(category.clone(), Decimal::ZERO);
@@ -62,7 +62,7 @@ pub fn calculate_rollovers(
     archived: &[String],
     all_budgets: &HashMap<String, HashMap<String, Decimal>>,
     budget_start_date: Option<&str>,
-    rollover_disabled_categories: &[String],
+    inflow_categories: &[String],
 ) -> RolloverResult {
     let all_categories: HashSet<String> = transactions
         .iter()
@@ -99,7 +99,7 @@ pub fn calculate_rollovers(
             &month_totals,
             all_budgets.get(month),
         );
-        total_rollover = apply_disabled_categories(&mut rollovers, rollover_disabled_categories);
+        total_rollover = apply_inflow_categories(&mut rollovers, inflow_categories);
     }
 
     RolloverResult {
@@ -114,7 +114,7 @@ pub fn build_rollover_cache(
     archived: &[String],
     all_budgets: &HashMap<String, HashMap<String, Decimal>>,
     budget_start_date: Option<&str>,
-    rollover_disabled_categories: &[String],
+    inflow_categories: &[String],
 ) -> HashMap<String, RolloverResult> {
     let all_categories: HashSet<String> = transactions
         .iter()
@@ -165,7 +165,7 @@ pub fn build_rollover_cache(
             month_totals,
             all_budgets.get(month),
         );
-        total_rollover = apply_disabled_categories(&mut rollovers, rollover_disabled_categories);
+        total_rollover = apply_inflow_categories(&mut rollovers, inflow_categories);
 
         if let Some(next_month) = all_months.get(i + 1) {
             cache.insert(

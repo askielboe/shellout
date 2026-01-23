@@ -180,7 +180,7 @@ pub struct BudgetView {
     pub category_order: Vec<String>,
     pub hidden_categories: Vec<String>,
     pub ignored_categories: Vec<String>,
-    pub rollover_disabled_categories: Vec<String>,
+    pub inflow_categories: Vec<String>,
     pub folded_headers: Vec<String>,
     pub items: Vec<BudgetItem>,
     pub table_state: TableState,
@@ -203,7 +203,7 @@ impl BudgetView {
         all_budgets: HashMap<String, HashMap<String, Decimal>>,
         hidden_categories: Vec<String>,
         ignored_categories: Vec<String>,
-        rollover_disabled_categories: Vec<String>,
+        inflow_categories: Vec<String>,
         folded_headers: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         targets: Vec<CategoryTarget>,
@@ -249,7 +249,7 @@ impl BudgetView {
             archived,
             &all_budgets,
             budget_start_date.as_deref(),
-            &rollover_disabled_categories,
+            &inflow_categories,
         );
         let (items, total_overspent) = build_budget_items(
             transactions,
@@ -281,7 +281,7 @@ impl BudgetView {
             selected_month,
             archived,
             &ignored_categories,
-            &rollover_disabled_categories,
+            &inflow_categories,
             &items,
             total_overspent,
             total_rollover,
@@ -302,7 +302,7 @@ impl BudgetView {
             category_order,
             hidden_categories,
             ignored_categories,
-            rollover_disabled_categories,
+            inflow_categories,
             folded_headers,
             items,
             table_state,
@@ -370,7 +370,7 @@ impl BudgetView {
             archived,
             &self.all_budgets,
             self.budget_start_date.as_deref(),
-            &self.rollover_disabled_categories,
+            &self.inflow_categories,
         );
         self.cleared_months = calculate_cleared_months(
             transactions,
@@ -408,7 +408,7 @@ impl BudgetView {
             &month,
             archived,
             &self.ignored_categories,
-            &self.rollover_disabled_categories,
+            &self.inflow_categories,
             &self.items,
             total_overspent,
             total_rollover,
@@ -644,7 +644,7 @@ impl BudgetView {
         rename_in_list(&mut self.category_order, old_name, new_name);
         rename_in_list(&mut self.hidden_categories, old_name, new_name);
         rename_in_list(&mut self.ignored_categories, old_name, new_name);
-        rename_in_list(&mut self.rollover_disabled_categories, old_name, new_name);
+        rename_in_list(&mut self.inflow_categories, old_name, new_name);
         for target in &mut self.targets {
             if target.category_name == old_name {
                 target.category_name = new_name.to_string();
@@ -771,7 +771,7 @@ impl BudgetView {
             archived,
             &self.all_budgets,
             self.budget_start_date.as_deref(),
-            &self.rollover_disabled_categories,
+            &self.inflow_categories,
         );
         self.update_items(transactions, archived);
     }
@@ -825,40 +825,30 @@ impl BudgetView {
         }
     }
 
-    pub fn toggle_rollover(
+    pub fn toggle_inflow_category(
         &mut self,
         category: &str,
         transactions: &[Transaction],
         archived: &[String],
     ) -> bool {
         let category = category.to_string();
-        if let Some(pos) = self
-            .rollover_disabled_categories
-            .iter()
-            .position(|c| c == &category)
-        {
-            self.rollover_disabled_categories.remove(pos);
-            self.rollover_cache = build_rollover_cache(
-                transactions,
-                archived,
-                &self.all_budgets,
-                self.budget_start_date.as_deref(),
-                &self.rollover_disabled_categories,
-            );
-            self.update_items(transactions, archived);
-            false
-        } else {
-            self.rollover_disabled_categories.push(category);
-            self.rollover_cache = build_rollover_cache(
-                transactions,
-                archived,
-                &self.all_budgets,
-                self.budget_start_date.as_deref(),
-                &self.rollover_disabled_categories,
-            );
-            self.update_items(transactions, archived);
-            true
-        }
+        let is_now_inflow =
+            if let Some(pos) = self.inflow_categories.iter().position(|c| c == &category) {
+                self.inflow_categories.remove(pos);
+                false
+            } else {
+                self.inflow_categories.push(category);
+                true
+            };
+        self.rollover_cache = build_rollover_cache(
+            transactions,
+            archived,
+            &self.all_budgets,
+            self.budget_start_date.as_deref(),
+            &self.inflow_categories,
+        );
+        self.update_items(transactions, archived);
+        is_now_inflow
     }
 
     pub fn get_bulk_budget_assignments(&self, option: BulkBudgetOption) -> Vec<(String, Decimal)> {
@@ -1158,9 +1148,9 @@ impl super::Component for BudgetView {
         let mut total_scheduled_due = Decimal::ZERO;
 
         for cs in &category_sums {
-            let is_rollover_disabled = self.rollover_disabled_categories.contains(&cs.category);
+            let is_inflow = self.inflow_categories.contains(&cs.category);
             total_activity += cs.net();
-            if !is_rollover_disabled {
+            if !is_inflow {
                 if let Some(b) = cs.budget {
                     total_budget += b;
                     has_budget = true;
@@ -1182,9 +1172,15 @@ impl super::Component for BudgetView {
                 BalanceUrgency::Warning
             };
 
+        let total_inflow = self.stats.total_inflow;
         let stats_spans = vec![
             ratatui::text::Span::styled(" ● ", overall_urgency.style()),
-            ratatui::text::Span::styled("Budget: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled("Inflow: ", Style::new().fg(Color::DarkGray)),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_inflow),
+                activity_style(total_inflow),
+            ),
+            ratatui::text::Span::styled("  Budget: ", Style::new().fg(Color::DarkGray)),
             ratatui::text::Span::styled(
                 if has_budget {
                     format!("{:.2}", total_budget)
@@ -1245,9 +1241,8 @@ impl super::Component for BudgetView {
                 BudgetItem::Category(cs) => {
                     let is_greyed = ignored_categories.contains(&cs.category)
                         || hidden_categories.contains(&cs.category);
-                    let rollover_disabled =
-                        self.rollover_disabled_categories.contains(&cs.category);
-                    render_category_row(cs, is_greyed, rollover_disabled)
+                    let is_inflow = self.inflow_categories.contains(&cs.category);
+                    render_category_row(cs, is_greyed, is_inflow)
                 }
             })
             .collect();
@@ -1608,10 +1603,10 @@ mod tests {
     }
 
     #[test]
-    fn test_rollover_disabled_balance_adds_to_inflow() {
+    fn test_inflow_only_from_inflow_categories() {
         let transactions = vec![
-            tx("Checking", "2025-01-15", "Food", dec!(-50)),
-            tx("Checking", "2025-01-20", "Savings", dec!(-100)),
+            tx("Checking", "2025-01-15", "Food", dec!(200)),
+            tx("Checking", "2025-01-20", "Income", dec!(1000)),
         ];
 
         let mut budget = BudgetView::new(
@@ -1621,7 +1616,7 @@ mod tests {
             HashMap::new(),
             vec![],
             vec![],
-            vec!["Savings".to_string()],
+            vec!["Income".to_string()],
             vec![],
             vec![],
             vec![],
@@ -1630,7 +1625,86 @@ mod tests {
 
         budget.go_to_month("2025-01", &transactions, &[]);
 
-        assert_eq!(budget.stats.total_inflow, dec!(-100));
+        assert_eq!(budget.stats.total_inflow, dec!(1000));
+    }
+
+    #[test]
+    fn test_inflow_zero_when_no_inflow_categories() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(200)),
+            tx("Checking", "2025-01-20", "Income", dec!(1000)),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        assert_eq!(budget.stats.total_inflow, dec!(0));
+    }
+
+    #[test]
+    fn test_inflow_ignores_negative_transactions() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Income", dec!(-500)),
+            tx("Checking", "2025-01-20", "Income", dec!(1000)),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec!["Income".to_string()],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        assert_eq!(budget.stats.total_inflow, dec!(1000));
+    }
+
+    #[test]
+    fn test_inflow_from_multiple_categories() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Salary", dec!(3000)),
+            tx("Checking", "2025-01-20", "Interest", dec!(50)),
+            tx("Checking", "2025-01-25", "Groceries", dec!(200)),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec!["Salary".to_string(), "Interest".to_string()],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+
+        assert_eq!(budget.stats.total_inflow, dec!(3050));
     }
 
     #[test]
