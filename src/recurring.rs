@@ -51,7 +51,7 @@ impl IntervalPattern {
         }
     }
 
-    fn to_recurrence(&self, day_of_month: Option<u8>) -> Recurrence {
+    fn to_recurrence(self, day_of_month: Option<u8>) -> Recurrence {
         match self {
             IntervalPattern::Weekly => Recurrence::Weekly,
             IntervalPattern::Biweekly => Recurrence::Biweekly,
@@ -288,7 +288,7 @@ impl<'a> RecurringDetector<'a> {
                 let regularity = (1.0 - (std_dev / target).min(1.0)) * 1000.0;
                 let confidence = regularity as u32;
 
-                if best_match.is_none() || confidence > best_match.unwrap().1 {
+                if best_match.is_none_or(|(_, best_conf)| confidence > best_conf) {
                     best_match = Some((pattern, confidence));
                 }
             }

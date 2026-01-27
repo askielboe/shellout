@@ -58,7 +58,7 @@ pub enum Recurrence {
 }
 
 impl Recurrence {
-    pub fn to_db_string(&self) -> String {
+    pub fn to_db_string(self) -> String {
         match self {
             Recurrence::Once => "once".into(),
             Recurrence::Weekly => "weekly".into(),
@@ -195,10 +195,9 @@ fn days_in_month(year: i32, month: u32) -> u32 {
         (year, month + 1)
     };
     NaiveDate::from_ymd_opt(next_year, next_month, 1)
-        .unwrap()
-        .pred_opt()
-        .unwrap()
-        .day()
+        .and_then(|d| d.pred_opt())
+        .map(|d| d.day())
+        .unwrap_or(30)
 }
 
 fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
