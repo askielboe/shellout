@@ -2065,13 +2065,9 @@ mod tests {
         let item_budget_before = budget
             .items
             .iter()
-            .find_map(|item| {
-                if let BudgetItem::Category(cs) = item {
-                    if cs.category == "Food" {
-                        return Some(cs.budget);
-                    }
-                }
-                None
+            .find_map(|item| match item {
+                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.budget),
+                _ => None,
             })
             .flatten();
 
@@ -2079,8 +2075,7 @@ mod tests {
             .all_category_sums
             .iter()
             .find(|cs| cs.category == "Food")
-            .map(|cs| cs.budget)
-            .flatten();
+            .and_then(|cs| cs.budget);
 
         assert_eq!(item_budget_before, None);
         assert_eq!(all_sums_budget_before, None);
@@ -2090,13 +2085,9 @@ mod tests {
         let item_budget_after = budget
             .items
             .iter()
-            .find_map(|item| {
-                if let BudgetItem::Category(cs) = item {
-                    if cs.category == "Food" {
-                        return Some(cs.budget);
-                    }
-                }
-                None
+            .find_map(|item| match item {
+                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.budget),
+                _ => None,
             })
             .flatten();
 
@@ -2104,8 +2095,7 @@ mod tests {
             .all_category_sums
             .iter()
             .find(|cs| cs.category == "Food")
-            .map(|cs| cs.budget)
-            .flatten();
+            .and_then(|cs| cs.budget);
 
         assert_eq!(
             item_budget_after,
@@ -2147,13 +2137,9 @@ mod tests {
         let item_budget_before = budget
             .items
             .iter()
-            .find_map(|item| {
-                if let BudgetItem::Category(cs) = item {
-                    if cs.category == "Food" {
-                        return Some(cs.budget);
-                    }
-                }
-                None
+            .find_map(|item| match item {
+                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.budget),
+                _ => None,
             })
             .flatten();
 
@@ -2161,8 +2147,7 @@ mod tests {
             .all_category_sums
             .iter()
             .find(|cs| cs.category == "Food")
-            .map(|cs| cs.budget)
-            .flatten();
+            .and_then(|cs| cs.budget);
 
         assert_eq!(item_budget_before, Some(dec!(200)));
         assert_eq!(all_sums_budget_before, Some(dec!(200)));
@@ -2172,13 +2157,9 @@ mod tests {
         let item_budget_after = budget
             .items
             .iter()
-            .find_map(|item| {
-                if let BudgetItem::Category(cs) = item {
-                    if cs.category == "Food" {
-                        return Some(cs.budget);
-                    }
-                }
-                None
+            .find_map(|item| match item {
+                BudgetItem::Category(cs) if cs.category == "Food" => Some(cs.budget),
+                _ => None,
             })
             .flatten();
 
@@ -2186,8 +2167,7 @@ mod tests {
             .all_category_sums
             .iter()
             .find(|cs| cs.category == "Food")
-            .map(|cs| cs.budget)
-            .flatten();
+            .and_then(|cs| cs.budget);
 
         assert_eq!(item_budget_after, None, "items should be cleared");
         assert_eq!(

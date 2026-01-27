@@ -96,7 +96,7 @@ pub fn build_months_list(
     months.sort();
     months.dedup();
 
-    let latest_month = months.last().cloned().unwrap_or_else(|| cur_month);
+    let latest_month = months.last().cloned().unwrap_or(cur_month);
     let future_months = generate_future_months(&latest_month, 12);
     months.extend(future_months);
     months.dedup();
@@ -719,7 +719,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
     } else {
         let budget_text = cs
             .budget
-            .map(|a| format_amount(a))
+            .map(format_amount)
             .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
         let budget_style = if is_ignored { grey_style } else { Style::new() };
         Cell::from(budget_text).style(budget_style)

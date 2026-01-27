@@ -679,7 +679,7 @@ mod tests {
 
         view.update_count(3);
 
-        let items = vec!["a", "b", "c"];
+        let items = ["a", "b", "c"];
         let rendered: Vec<_> = view
             .sorted_indices
             .iter()

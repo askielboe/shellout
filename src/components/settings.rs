@@ -116,9 +116,7 @@ impl SettingsView {
     }
 
     pub fn confirm_editing(&mut self) -> Option<(SettingKey, String)> {
-        let Some(key) = self.editing_key else {
-            return None;
-        };
+        let key = self.editing_key?;
 
         let trimmed = self.input.trim();
         if trimmed.is_empty() {
@@ -161,10 +159,10 @@ impl SettingsView {
     }
 
     pub fn move_up(&mut self) {
-        if let Some(selected) = self.list_state.selected() {
-            if selected > 0 {
-                self.list_state.select(Some(selected - 1));
-            }
+        if let Some(selected) = self.list_state.selected()
+            && selected > 0
+        {
+            self.list_state.select(Some(selected - 1));
         }
     }
 
