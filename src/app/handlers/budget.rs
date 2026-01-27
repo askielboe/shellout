@@ -125,7 +125,12 @@ impl App {
                         .get(&month)
                         .and_then(|m| m.get(&category))
                         .copied();
-                    budget.set_budget(&category, amount, &self.all_transactions, &self.archived_account_names);
+                    budget.set_budget(
+                        &category,
+                        amount,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
                     self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
                     self.push_undo(UndoAction::SetBudget {
                         category,
@@ -142,7 +147,11 @@ impl App {
                         .get(&month)
                         .and_then(|m| m.get(&category))
                         .copied();
-                    budget.clear_budget(&category, &self.all_transactions, &self.archived_account_names);
+                    budget.clear_budget(
+                        &category,
+                        &self.all_transactions,
+                        &self.archived_account_names,
+                    );
                     self.with_db(|conn| delete_budget(conn, &category, &month))?;
                     if old_amount.is_some() {
                         self.push_undo(UndoAction::SetBudget {

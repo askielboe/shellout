@@ -4,7 +4,10 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation},
+    widgets::{
+        Block, Borders, Clear, List, ListItem, ListState, Paragraph, Scrollbar,
+        ScrollbarOrientation,
+    },
 };
 use rust_decimal::Decimal;
 
@@ -60,7 +63,10 @@ fn render_picker_suggestions(
     let input_text = picker.input.text.trim();
     let has_create_option = allow_create
         && !input_text.is_empty()
-        && !picker.filtered.iter().any(|f| f.eq_ignore_ascii_case(input_text));
+        && !picker
+            .filtered
+            .iter()
+            .any(|f| f.eq_ignore_ascii_case(input_text));
 
     if picker.filtered.is_empty() && !has_create_option {
         return;
@@ -68,8 +74,8 @@ fn render_picker_suggestions(
 
     let max_visible = 6;
     let item_count = picker.filtered.len() + if has_create_option { 1 } else { 0 };
-    let suggestions_height =
-        (item_count.min(max_visible) as u16 + 2).min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
+    let suggestions_height = (item_count.min(max_visible) as u16 + 2)
+        .min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
     let suggestions_area = Rect {
         x: field_rect.x,
         y: field_rect.y + 3,
@@ -86,7 +92,11 @@ fn render_picker_suggestions(
     let mut items: Vec<ListItem> = picker
         .filtered
         .iter()
-        .take(if has_create_option { max_visible - 1 } else { max_visible })
+        .take(if has_create_option {
+            max_visible - 1
+        } else {
+            max_visible
+        })
         .map(|item| ListItem::new(Line::from(item.as_str())))
         .collect();
 
@@ -655,13 +665,34 @@ impl Modal for ScheduleEditorModal {
         self.render_fields(frame, &field_layout);
 
         if self.field_focus == ScheduleField::Description {
-            render_picker_suggestions(frame, &self.payee_picker, inner, field_layout[0], true, self.payee_create_selected);
+            render_picker_suggestions(
+                frame,
+                &self.payee_picker,
+                inner,
+                field_layout[0],
+                true,
+                self.payee_create_selected,
+            );
         }
         if self.field_focus == ScheduleField::Category {
-            render_picker_suggestions(frame, &self.category_picker, inner, field_layout[1], true, self.category_create_selected);
+            render_picker_suggestions(
+                frame,
+                &self.category_picker,
+                inner,
+                field_layout[1],
+                true,
+                self.category_create_selected,
+            );
         }
         if self.field_focus == ScheduleField::Recurrence {
-            render_picker_suggestions(frame, &self.recurrence_picker, inner, field_layout[3], false, false);
+            render_picker_suggestions(
+                frame,
+                &self.recurrence_picker,
+                inner,
+                field_layout[3],
+                false,
+                false,
+            );
         }
     }
 

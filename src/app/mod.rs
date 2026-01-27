@@ -1457,14 +1457,12 @@ mod tests {
             transaction_id,
             old_category,
         } = undo_action
-        {
-            if let Some(tx) = app
+            && let Some(tx) = app
                 .all_transactions
                 .iter_mut()
                 .find(|t| t.id == transaction_id)
-            {
-                tx.user_category = old_category;
-            }
+        {
+            tx.user_category = old_category;
         }
 
         assert_eq!(app.all_transactions[0].user_category, None);
@@ -1494,14 +1492,12 @@ mod tests {
             transaction_id,
             old_cleared,
         } = undo_action
-        {
-            if let Some(tx) = app
+            && let Some(tx) = app
                 .all_transactions
                 .iter_mut()
                 .find(|t| t.id == transaction_id)
-            {
-                tx.cleared = old_cleared;
-            }
+        {
+            tx.cleared = old_cleared;
         }
 
         assert!(!app.all_transactions[0].cleared);
@@ -1531,14 +1527,12 @@ mod tests {
             transaction_id,
             old_next_month,
         } = undo_action
-        {
-            if let Some(tx) = app
+            && let Some(tx) = app
                 .all_transactions
                 .iter_mut()
                 .find(|t| t.id == transaction_id)
-            {
-                tx.next_month = old_next_month;
-            }
+        {
+            tx.next_month = old_next_month;
         }
 
         assert!(!app.all_transactions[0].next_month);
@@ -1575,14 +1569,12 @@ mod tests {
                     transaction_id,
                     old_cleared,
                 } = action
-                {
-                    if let Some(tx) = app
+                    && let Some(tx) = app
                         .all_transactions
                         .iter_mut()
                         .find(|t| t.id == transaction_id)
-                    {
-                        tx.cleared = old_cleared;
-                    }
+                {
+                    tx.cleared = old_cleared;
                 }
             }
         }
@@ -1631,14 +1623,12 @@ mod tests {
             transaction_id,
             old_cleared,
         } = redo_action
-        {
-            if let Some(tx) = app
+            && let Some(tx) = app
                 .all_transactions
                 .iter_mut()
                 .find(|t| t.id == transaction_id)
-            {
-                tx.cleared = old_cleared;
-            }
+        {
+            tx.cleared = old_cleared;
         }
 
         assert!(app.all_transactions[0].cleared);

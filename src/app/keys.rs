@@ -75,12 +75,11 @@ impl App {
     }
 
     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
-        if self.view_mode == ViewMode::Settings {
-            if let Some(ref settings) = self.settings_view {
-                if settings.editing {
-                    return self.handle_settings_key(key);
-                }
-            }
+        if self.view_mode == ViewMode::Settings
+            && let Some(ref settings) = self.settings_view
+            && settings.editing
+        {
+            return self.handle_settings_key(key);
         }
 
         if key.code == KeyCode::Esc
