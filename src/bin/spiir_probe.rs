@@ -39,7 +39,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\n  Form fields:");
     for input in document.select(&input_selector) {
         let name = input.value().attr("name").unwrap_or("");
-        let _input_type = input.value().attr("type").unwrap_or("text");
         let value = input.value().attr("value").unwrap_or("");
 
         if !name.is_empty() {

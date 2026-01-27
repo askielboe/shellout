@@ -9,8 +9,7 @@ use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::state::AppState;
-use crate::test_utils::is_valid_month;
-use crate::utils::{display_width, truncate};
+use crate::utils::{display_width, is_valid_month, truncate};
 
 use super::{Modal, ModalResult, render_popup_frame};
 

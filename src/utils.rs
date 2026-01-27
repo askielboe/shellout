@@ -5,6 +5,22 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::models::Transaction;
 
+pub fn is_valid_month(s: &str) -> bool {
+    if s.len() < 7 {
+        return false;
+    }
+    let bytes = s.as_bytes();
+    if bytes[4] != b'-' {
+        return false;
+    }
+    let year: Option<i32> = s[0..4].parse().ok();
+    let month: Option<u32> = s[5..7].parse().ok();
+    match (year, month) {
+        (Some(y), Some(m)) => (1900..=9999).contains(&y) && (1..=12).contains(&m),
+        _ => false,
+    }
+}
+
 pub fn truncate(s: &str, max: usize) -> String {
     if s.width() <= max {
         s.to_string()
@@ -618,5 +634,24 @@ mod tests {
 
         assert_eq!(neg_spans[1].style.fg, Some(Color::Red));
         assert_eq!(pos_spans[1].style.fg, Some(Color::Green));
+    }
+
+    #[test]
+    fn test_valid_month_formats() {
+        assert!(is_valid_month("2025-01"));
+        assert!(is_valid_month("2025-12"));
+        assert!(is_valid_month("1999-06"));
+        assert!(is_valid_month("2025-01-15"));
+    }
+
+    #[test]
+    fn test_invalid_month_formats() {
+        assert!(!is_valid_month("2025-00"));
+        assert!(!is_valid_month("2025-13"));
+        assert!(!is_valid_month("2025-99"));
+        assert!(!is_valid_month("202512"));
+        assert!(!is_valid_month("25-12"));
+        assert!(!is_valid_month(""));
+        assert!(!is_valid_month("abcd-ef"));
     }
 }
