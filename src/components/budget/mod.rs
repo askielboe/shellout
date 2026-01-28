@@ -84,7 +84,12 @@ impl CategorySum {
     }
 
     pub fn available(&self) -> Decimal {
-        (self.balance() - self.obligations()).max(Decimal::ZERO)
+        let balance = self.balance();
+        if balance < Decimal::ZERO {
+            balance
+        } else {
+            (balance - self.obligations()).max(Decimal::ZERO)
+        }
     }
 
     pub fn needed(&self) -> Decimal {
@@ -1453,7 +1458,7 @@ mod tests {
     }
 
     #[test]
-    fn test_category_sum_available_zero_when_budget_less_than_obligations() {
+    fn test_category_sum_available_negative_when_balance_negative() {
         let cs = CategorySum {
             category: "Entertainment".to_string(),
             rollover: Decimal::ZERO,
@@ -1465,10 +1470,9 @@ mod tests {
             target_needed: dec!(100),
             all_cleared: false,
         };
-        // net = -100, budget = 50, obligations = 100
-        // available = max(0, -100 + 50 - 100) = max(0, -150) = 0
-        // Rollover is committed, so available is based only on this month's contribution
-        assert_eq!(cs.available(), Decimal::ZERO);
+        // balance = rollover + net + budget = 0 + (-100) + 50 = -50
+        // Since balance is negative, available returns the negative balance
+        assert_eq!(cs.available(), dec!(-50));
     }
 
     #[test]
