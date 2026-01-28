@@ -2,7 +2,12 @@ use rust_decimal::Decimal;
 use std::collections::HashMap;
 
 use crate::models::Transaction;
-use crate::picker::{fuzzy_score, payee_similarity};
+use crate::picker::{MAX_SIMILARITY_SCORE, fuzzy_score, payee_similarity};
+
+const WEIGHT_PAYEE: f64 = 0.60;
+const WEIGHT_ACCOUNT: f64 = 0.20;
+const WEIGHT_AMOUNT: f64 = 0.10;
+const WEIGHT_RECENCY: f64 = 0.10;
 
 struct CategorySuggestion {
     category: String,
@@ -70,10 +75,10 @@ impl CategorySuggester {
         let amount_score = Self::amount_score(current.amount, historical.amount);
         let recency_score = Self::recency_score(&historical.date, current_days);
 
-        let weighted = (payee_score as f64 * 0.60)
-            + (account_score as f64 * 0.20)
-            + (amount_score as f64 * 0.10)
-            + (recency_score as f64 * 0.10);
+        let weighted = (payee_score as f64 * WEIGHT_PAYEE)
+            + (account_score as f64 * WEIGHT_ACCOUNT)
+            + (amount_score as f64 * WEIGHT_AMOUNT)
+            + (recency_score as f64 * WEIGHT_RECENCY);
 
         weighted as u32
     }
@@ -83,7 +88,11 @@ impl CategorySuggester {
     }
 
     fn account_score(current: &str, historical: &str) -> u32 {
-        if current == historical { 1000 } else { 0 }
+        if current == historical {
+            MAX_SIMILARITY_SCORE
+        } else {
+            0
+        }
     }
 
     fn amount_score(current: Decimal, historical: Decimal) -> u32 {
@@ -91,19 +100,19 @@ impl CategorySuggester {
         let h = historical.abs();
 
         if c.is_zero() && h.is_zero() {
-            return 1000;
+            return MAX_SIMILARITY_SCORE;
         }
 
         let max_val = c.max(h);
         if max_val.is_zero() {
-            return 1000;
+            return MAX_SIMILARITY_SCORE;
         }
 
         let diff = (c - h).abs();
         let ratio = diff / max_val;
 
         let ratio_f64: f64 = ratio.try_into().unwrap_or(1.0);
-        let score = (1.0 - ratio_f64.min(1.0)) * 1000.0;
+        let score = (1.0 - ratio_f64.min(1.0)) * MAX_SIMILARITY_SCORE as f64;
         score as u32
     }
 
@@ -112,7 +121,7 @@ impl CategorySuggester {
         let days_diff = (current_days - historical_days).abs();
 
         if days_diff <= 7 {
-            1000
+            MAX_SIMILARITY_SCORE
         } else if days_diff <= 30 {
             800
         } else if days_diff <= 90 {

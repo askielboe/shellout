@@ -196,6 +196,7 @@ pub struct BudgetView {
 }
 
 impl BudgetView {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         transactions: &[Transaction],
         archived: &[String],
@@ -300,6 +301,7 @@ impl BudgetView {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn refresh_data(
         &mut self,
         transactions: &[Transaction],

@@ -207,6 +207,7 @@ pub fn calculate_month_stats(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn calculate_complete_stats(
     transactions: &[Transaction],
     month: &str,
@@ -647,6 +648,7 @@ fn build_items_from_sums(
     items
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_budget_items(
     transactions: &[Transaction],
     month: &str,

@@ -350,7 +350,7 @@ The sync process:
 
 ## Testing
 
-Unit tests cover core business logic (655 tests):
+Unit tests cover core business logic (693 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation

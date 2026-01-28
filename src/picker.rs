@@ -6,6 +6,8 @@ use ratatui::widgets::{ListState, ScrollbarState};
 
 use crate::input::TextInput;
 
+pub const MAX_SIMILARITY_SCORE: u32 = 1000;
+
 thread_local! {
     static MATCHER: std::cell::RefCell<Matcher> = std::cell::RefCell::new(Matcher::new(Config::DEFAULT));
     static BUF: std::cell::RefCell<Vec<char>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -41,13 +43,13 @@ pub fn payee_similarity(payee1: &str, payee2: &str) -> u32 {
     let p2_lower = payee2.to_lowercase();
 
     if p1_lower == p2_lower {
-        return 1000;
+        return MAX_SIMILARITY_SCORE;
     }
 
     let score1 = fuzzy_score(&p1_lower, &p2_lower).unwrap_or(0);
     let score2 = fuzzy_score(&p2_lower, &p1_lower).unwrap_or(0);
 
-    score1.max(score2).min(1000)
+    score1.max(score2).min(MAX_SIMILARITY_SCORE)
 }
 
 #[cfg(test)]

@@ -16,6 +16,8 @@ enum ToggleField {
     NextMonth,
 }
 
+use crate::models::Transaction;
+
 impl App {
     fn toggle_field_db_and_undo(
         &mut self,
@@ -41,6 +43,58 @@ impl App {
                 let conn = Connection::open(&self.db_path)?;
                 set_transaction_next_month(&conn, id, new_value)?;
             }
+        }
+        Ok(())
+    }
+
+    fn toggle_field_bulk(
+        &mut self,
+        field: ToggleField,
+        get_field: fn(&Transaction) -> bool,
+        set_field: fn(&mut Transaction, bool),
+    ) -> Result<()> {
+        let selected_indices = self.get_selected_all_indices();
+        if selected_indices.is_empty() {
+            return Ok(());
+        }
+
+        let any_false = selected_indices
+            .iter()
+            .any(|&idx| !get_field(&self.all_transactions[idx]));
+        let new_value = any_false;
+
+        let undo_actions: Vec<UndoAction> = selected_indices
+            .iter()
+            .map(|&idx| {
+                let t = &self.all_transactions[idx];
+                match field {
+                    ToggleField::Cleared => UndoAction::SetCleared {
+                        transaction_id: t.id.clone(),
+                        old_cleared: t.cleared,
+                    },
+                    ToggleField::NextMonth => UndoAction::SetNextMonth {
+                        transaction_id: t.id.clone(),
+                        old_next_month: t.next_month,
+                    },
+                }
+            })
+            .collect();
+        self.push_undo(UndoAction::Batch(undo_actions));
+
+        let ids: Vec<String> = selected_indices
+            .iter()
+            .map(|&idx| self.all_transactions[idx].id.clone())
+            .collect();
+        let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+        let conn = Connection::open(&self.db_path)?;
+
+        match field {
+            ToggleField::Cleared => set_transactions_cleared_bulk(&conn, &id_refs, new_value)?,
+            ToggleField::NextMonth => set_transactions_next_month_bulk(&conn, &id_refs, new_value)?,
+        }
+
+        for &idx in &selected_indices {
+            set_field(&mut self.all_transactions[idx], new_value);
         }
         Ok(())
     }
@@ -96,70 +150,16 @@ impl App {
             Action::ToggleCleared => self.toggle_cleared_selected()?,
             Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
             Action::ToggleClearedBulk => {
-                let selected_indices = self.get_selected_all_indices();
-                let any_uncleared = selected_indices
-                    .iter()
-                    .any(|&idx| !self.all_transactions[idx].cleared);
-                let new_cleared = any_uncleared;
-
-                let undo_actions: Vec<UndoAction> = selected_indices
-                    .iter()
-                    .map(|&idx| UndoAction::SetCleared {
-                        transaction_id: self.all_transactions[idx].id.clone(),
-                        old_cleared: self.all_transactions[idx].cleared,
-                    })
-                    .collect();
-                if !undo_actions.is_empty() {
-                    self.push_undo(UndoAction::Batch(undo_actions));
-                }
-
-                let ids: Vec<String> = selected_indices
-                    .iter()
-                    .map(|&idx| self.all_transactions[idx].id.clone())
-                    .collect();
-
-                if !ids.is_empty() {
-                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                    let conn = Connection::open(&self.db_path)?;
-                    set_transactions_cleared_bulk(&conn, &id_refs, new_cleared)?;
-                    for &idx in &selected_indices {
-                        self.all_transactions[idx].cleared = new_cleared;
-                    }
-                }
+                self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v)?;
             }
             Action::ToggleNextMonth => self.toggle_next_month_selected()?,
             Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
             Action::ToggleNextMonthBulk => {
-                let selected_indices = self.get_selected_all_indices();
-                let any_not_next = selected_indices
-                    .iter()
-                    .any(|&idx| !self.all_transactions[idx].next_month);
-                let new_next_month = any_not_next;
-
-                let undo_actions: Vec<UndoAction> = selected_indices
-                    .iter()
-                    .map(|&idx| UndoAction::SetNextMonth {
-                        transaction_id: self.all_transactions[idx].id.clone(),
-                        old_next_month: self.all_transactions[idx].next_month,
-                    })
-                    .collect();
-                if !undo_actions.is_empty() {
-                    self.push_undo(UndoAction::Batch(undo_actions));
-                }
-
-                let ids: Vec<String> = selected_indices
-                    .iter()
-                    .map(|&idx| self.all_transactions[idx].id.clone())
-                    .collect();
-
-                if !ids.is_empty() {
-                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                    let conn = Connection::open(&self.db_path)?;
-                    set_transactions_next_month_bulk(&conn, &id_refs, new_next_month)?;
-                    for &idx in &selected_indices {
-                        self.all_transactions[idx].next_month = new_next_month;
-                    }
-                }
+                self.toggle_field_bulk(
+                    ToggleField::NextMonth,
+                    |t| t.next_month,
+                    |t, v| t.next_month = v,
+                )?;
             }
             Action::ToggleHideCleared => {
                 self.hide_cleared = !self.hide_cleared;
