@@ -1,10 +1,11 @@
 use color_eyre::Result;
+use rusqlite::Connection;
 
 use crate::action::{Action, UndoAction};
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::db::{
     delete_budget, delete_category_target, reassign_category, save_budget, save_category_target,
-    unassign_category,
+    set_transactions_cleared_bulk, unassign_category,
 };
 use crate::modals::{
     BudgetEditorModal, CategoryPickerModal, ConfirmModal, TargetEditorModal, TextEditorKind,
@@ -313,6 +314,47 @@ impl App {
                         &self.archived_account_names,
                     );
                     self.save_folded_header(&header, is_now_folded)?;
+                }
+            }
+            Action::ApproveCategoryTransactions => {
+                let indices = self.category_panel_transaction_indices();
+
+                let any_uncleared = indices
+                    .iter()
+                    .any(|&idx| !self.all_transactions[idx].cleared);
+
+                if any_uncleared {
+                    let undo_actions: Vec<UndoAction> = indices
+                        .iter()
+                        .filter(|&&idx| !self.all_transactions[idx].cleared)
+                        .map(|&idx| UndoAction::SetCleared {
+                            transaction_id: self.all_transactions[idx].id.clone(),
+                            old_cleared: false,
+                        })
+                        .collect();
+                    if !undo_actions.is_empty() {
+                        self.push_undo(UndoAction::Batch(undo_actions));
+                    }
+
+                    let ids: Vec<String> = indices
+                        .iter()
+                        .filter(|&&idx| !self.all_transactions[idx].cleared)
+                        .map(|&idx| self.all_transactions[idx].id.clone())
+                        .collect();
+
+                    if !ids.is_empty() {
+                        let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+                        let conn = Connection::open(&self.db_path)?;
+                        set_transactions_cleared_bulk(&conn, &id_refs, true)?;
+                        for &idx in &indices {
+                            self.all_transactions[idx].cleared = true;
+                        }
+                    }
+
+                    if let Some(ref mut budget) = self.budget_view {
+                        budget.refresh(&self.all_transactions, &self.archived_account_names);
+                    }
+                    self.reset_category_panel();
                 }
             }
             _ => {}

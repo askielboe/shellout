@@ -73,7 +73,8 @@ impl App {
             | Action::ToggleInflowCategory
             | Action::ToggleCategoryPanel
             | Action::ToggleFold
-            | Action::GoToCurrentMonth => {
+            | Action::GoToCurrentMonth
+            | Action::ApproveCategoryTransactions => {
                 self.handle_budget_action(action)?;
             }
 

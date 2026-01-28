@@ -260,6 +260,7 @@ impl App {
             KeyCode::Char('O') => Action::ToggleInflowCategory,
             KeyCode::F(1) => Action::OpenBudgetHelp,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
+            KeyCode::Char(' ') => Action::ApproveCategoryTransactions,
             KeyCode::Char('/') => Action::OpenCategorySearch,
             KeyCode::Char('r') => {
                 if let Some(ref budget) = self.budget_view {

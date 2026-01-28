@@ -80,6 +80,7 @@ src/
 | `gg/G` | Home/End |
 | `←/→` or `h/l` | Navigate left/right between months |
 | `.` | Go to current month |
+| `Space` | Approve all transactions in selected category for current month |
 | `zz` | Center view on selected row |
 | `/` | Search categories (fuzzy search) |
 | `b` | Set monthly budget for category |

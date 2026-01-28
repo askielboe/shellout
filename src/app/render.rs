@@ -395,7 +395,7 @@ impl App {
                     " /: search | s: similar | S: schedule | Space: approve | m: next | c: category | r: rename | ^Q: quit"
                 }
                 ViewMode::Budget => {
-                    " F1: help | /: search | Enter: details | b: budget | B: bulk | t: target | ^Q: quit"
+                    " F1: help | /: search | Enter: details | Space: approve | b: budget | B: bulk | t: target | ^Q: quit"
                 }
                 ViewMode::Schedule => " n: new | e: edit | x: delete | m: match | ^Q: quit",
                 ViewMode::Settings => " Enter: edit | x: clear | ^Q: quit",

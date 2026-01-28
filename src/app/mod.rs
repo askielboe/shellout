@@ -2444,4 +2444,108 @@ mod tests {
             .and_then(|m| m.get("Food"));
         assert!(food_budget.is_none());
     }
+
+    #[test]
+    fn test_approve_category_transactions_sets_all_cleared() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+            create_test_transaction("3", "Bank", "2025-01-03", "Transport", dec!(-20)),
+        ];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            for (i, item) in budget.items.iter().enumerate() {
+                if let crate::components::budget::BudgetItem::Category(s) = item {
+                    if s.category == "Food" {
+                        budget.table_state.select(Some(i));
+                        break;
+                    }
+                }
+            }
+        }
+
+        assert!(!app.all_transactions[0].cleared);
+        assert!(!app.all_transactions[1].cleared);
+        assert!(!app.all_transactions[2].cleared);
+
+        app.handle_action(Action::ApproveCategoryTransactions)
+            .unwrap();
+
+        assert!(app.all_transactions[0].cleared);
+        assert!(app.all_transactions[1].cleared);
+        assert!(!app.all_transactions[2].cleared);
+    }
+
+    #[test]
+    fn test_approve_category_transactions_creates_batch_undo() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            for (i, item) in budget.items.iter().enumerate() {
+                if let crate::components::budget::BudgetItem::Category(s) = item {
+                    if s.category == "Food" {
+                        budget.table_state.select(Some(i));
+                        break;
+                    }
+                }
+            }
+        }
+
+        app.handle_action(Action::ApproveCategoryTransactions)
+            .unwrap();
+
+        assert_eq!(app.undo_stack.len(), 1);
+        match &app.undo_stack[0] {
+            UndoAction::Batch(actions) => {
+                assert_eq!(actions.len(), 2);
+            }
+            _ => panic!("Expected Batch undo action"),
+        }
+    }
+
+    #[test]
+    fn test_approve_category_transactions_noop_when_all_cleared() {
+        let mut tx1 = create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50));
+        tx1.cleared = true;
+        let mut tx2 = create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30));
+        tx2.cleared = true;
+        let transactions = vec![tx1, tx2];
+        let (mut app, _temp) = create_test_app_with_db(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            for (i, item) in budget.items.iter().enumerate() {
+                if let crate::components::budget::BudgetItem::Category(s) = item {
+                    if s.category == "Food" {
+                        budget.table_state.select(Some(i));
+                        break;
+                    }
+                }
+            }
+        }
+
+        app.handle_action(Action::ApproveCategoryTransactions)
+            .unwrap();
+
+        assert!(app.undo_stack.is_empty());
+    }
 }

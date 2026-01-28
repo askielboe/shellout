@@ -73,6 +73,7 @@ pub enum Action {
     ToggleInflowCategory,
     ToggleCategoryPanel,
     ToggleFold,
+    ApproveCategoryTransactions,
 
     OpenScheduleEditor,
     OpenScheduleEditorFromSuggestion,
