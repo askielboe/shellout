@@ -9,7 +9,7 @@ use ratatui::{
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Text},
     widgets::{
-        Block, Borders, Cell, HighlightSpacing, Padding, Paragraph, Row, Scrollbar,
+        Block, BorderType, Borders, Cell, HighlightSpacing, Padding, Paragraph, Row, Scrollbar,
         ScrollbarOrientation, ScrollbarState, Table, TableState,
     },
 };
@@ -1121,10 +1121,10 @@ impl ListNavigable for BudgetView {
 
 impl super::Component for BudgetView {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
-        let border_style = if focused {
-            Style::new()
+        let (border_style, border_type) = if focused {
+            (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {
-            Style::new().fg(Color::DarkGray)
+            (Style::new().fg(Color::DarkGray), BorderType::Plain)
         };
 
         let layout = Layout::vertical([
@@ -1200,6 +1200,7 @@ impl super::Component for BudgetView {
         let tabs = Paragraph::new(tabs_text).block(
             Block::default()
                 .borders(Borders::ALL)
+                .border_type(border_type)
                 .border_style(border_style)
                 .title(" Budget ")
                 .title_style(Style::new().bold()),
@@ -1358,8 +1359,8 @@ impl super::Component for BudgetView {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .border_type(border_type)
                     .border_style(border_style)
-                    // Left padding 1, right padding 2 to clear the scrollbar
                     .padding(Padding::new(1, 2, 0, 0)),
             );
 

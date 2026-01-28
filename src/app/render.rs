@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph, Sparkline},
+    widgets::{Block, BorderType, Borders, Paragraph, Sparkline},
 };
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -89,6 +89,7 @@ impl App {
 
     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.category_panel = Some(area);
+        let focused = self.focus == Focus::CategoryPanel;
         let Some(ref budget) = self.budget_view else {
             return;
         };
@@ -137,11 +138,11 @@ impl App {
         ])
         .split(area);
 
-        self.render_category_stats(frame, layout[0], &category, &stats);
-        self.render_category_sparkline(frame, layout[1], &stats);
-        self.render_category_schedules(frame, layout[2], &category_schedules, &month);
-        self.render_category_target(frame, layout[3], target.as_ref());
-        self.render_category_obligations(frame, layout[4], category_sum.as_ref());
+        self.render_category_stats(frame, layout[0], &category, &stats, focused);
+        self.render_category_sparkline(frame, layout[1], &stats, focused);
+        self.render_category_schedules(frame, layout[2], &category_schedules, &month, focused);
+        self.render_category_target(frame, layout[3], target.as_ref(), focused);
+        self.render_category_obligations(frame, layout[4], category_sum.as_ref(), focused);
         self.render_category_transactions(frame, layout[5], &month);
     }
 
@@ -151,6 +152,7 @@ impl App {
         area: Rect,
         category: &str,
         stats: &crate::utils::CategoryStats,
+        focused: bool,
     ) {
         let (display_name, title_style) = if category.is_empty() {
             ("Uncategorized", Style::new().bold().fg(Color::Red))
@@ -158,8 +160,15 @@ impl App {
             (category, Style::new().bold())
         };
 
+        let border_type = if focused {
+            BorderType::Double
+        } else {
+            BorderType::Plain
+        };
+
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(border_type)
             .border_style(Style::new().fg(Color::Cyan))
             .title(format!(" {} ", truncate(display_name, 30)))
             .title_style(title_style);
@@ -179,6 +188,7 @@ impl App {
         frame: &mut Frame,
         area: Rect,
         stats: &crate::utils::CategoryStats,
+        focused: bool,
     ) {
         let inner_width = area.width.saturating_sub(2) as usize;
 
@@ -200,8 +210,15 @@ impl App {
             String::new()
         };
 
+        let border_type = if focused {
+            BorderType::Double
+        } else {
+            BorderType::Plain
+        };
+
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(border_type)
             .border_style(Style::new().fg(Color::Cyan))
             .title(" Spending History ")
             .title_style(Style::new().bold())
@@ -225,9 +242,17 @@ impl App {
         frame: &mut Frame,
         area: Rect,
         target: Option<&crate::models::CategoryTarget>,
+        focused: bool,
     ) {
+        let border_type = if focused {
+            BorderType::Double
+        } else {
+            BorderType::Plain
+        };
+
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(border_type)
             .border_style(Style::new().fg(Color::Cyan))
             .title(" Target ")
             .title_style(Style::new().bold());
@@ -274,9 +299,17 @@ impl App {
         frame: &mut Frame,
         area: Rect,
         category_sum: Option<&CategorySum>,
+        focused: bool,
     ) {
+        let border_type = if focused {
+            BorderType::Double
+        } else {
+            BorderType::Plain
+        };
+
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(border_type)
             .border_style(Style::new().fg(Color::Cyan))
             .title(" Obligations Breakdown ")
             .title_style(Style::new().bold());
@@ -307,9 +340,17 @@ impl App {
         area: Rect,
         schedules: &[ScheduledTransaction],
         selected_month: &str,
+        focused: bool,
     ) {
+        let border_type = if focused {
+            BorderType::Double
+        } else {
+            BorderType::Plain
+        };
+
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(border_type)
             .border_style(Style::new().fg(Color::Cyan))
             .title(" Scheduled ")
             .title_style(Style::new().bold());

@@ -2,7 +2,7 @@ use ratatui::{
     Frame,
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
+    widgets::{Block, BorderType, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
 };
 use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
@@ -269,10 +269,10 @@ impl super::Component for TransactionsView {
         let viewport_height = area.height.saturating_sub(3) as usize;
         self.nav.set_viewport_height(viewport_height);
 
-        let border_style = if focused {
-            Style::new()
+        let (border_style, border_type) = if focused {
+            (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {
-            Style::new().fg(Color::DarkGray)
+            (Style::new().fg(Color::DarkGray), BorderType::Plain)
         };
 
         let cols = &self.columns;
@@ -477,6 +477,7 @@ impl super::Component for TransactionsView {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .border_type(border_type)
                     .border_style(border_style)
                     .title(title)
                     .title_style(Style::new().bold()),

@@ -2,7 +2,7 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
+    widgets::{Block, BorderType, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
 };
 use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
@@ -470,10 +470,10 @@ impl super::Component for ScheduleView {
         let viewport_height = schedule_area.height.saturating_sub(3) as usize;
         self.nav.set_viewport_height(viewport_height);
 
-        let border_style = if focused && self.section == ScheduleSection::Schedules {
-            Style::new()
+        let (border_style, border_type) = if focused && self.section == ScheduleSection::Schedules {
+            (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {
-            Style::new().fg(Color::DarkGray)
+            (Style::new().fg(Color::DarkGray), BorderType::Plain)
         };
 
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -590,6 +590,7 @@ impl super::Component for ScheduleView {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .border_type(border_type)
                     .border_style(border_style)
                     .title(title)
                     .title_style(Style::new().bold()),
@@ -660,10 +661,11 @@ impl ScheduleView {
         let viewport_height = area.height.saturating_sub(3) as usize;
         self.suggestions_nav.set_viewport_height(viewport_height);
 
-        let border_style = if focused && self.section == ScheduleSection::Suggestions {
-            Style::new()
+        let (border_style, border_type) = if focused && self.section == ScheduleSection::Suggestions
+        {
+            (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {
-            Style::new().fg(Color::DarkGray)
+            (Style::new().fg(Color::DarkGray), BorderType::Plain)
         };
 
         let header = Row::new(vec![
@@ -736,6 +738,7 @@ impl ScheduleView {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .border_type(border_type)
                     .border_style(border_style)
                     .title(title)
                     .title_style(Style::new().bold()),

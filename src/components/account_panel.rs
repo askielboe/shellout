@@ -5,7 +5,7 @@ use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Borders, List, ListItem, ListState},
+    widgets::{Block, BorderType, Borders, List, ListItem, ListState},
 };
 
 use crate::models::Account;
@@ -333,14 +333,15 @@ impl AccountPanel {
 
 impl super::Component for AccountPanel {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
-        let border_style = if focused {
-            Style::new().fg(Color::Cyan)
+        let (border_style, border_type) = if focused {
+            (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {
-            Style::new().fg(Color::DarkGray)
+            (Style::new().fg(Color::DarkGray), BorderType::Plain)
         };
 
         let block = Block::default()
             .borders(Borders::ALL)
+            .border_type(border_type)
             .border_style(border_style)
             .title(" Accounts ")
             .title_style(Style::new().bold());
