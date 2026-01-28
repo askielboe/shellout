@@ -1215,14 +1215,12 @@ impl super::Component for BudgetView {
 
         let mut total_budget = Decimal::ZERO;
         let mut has_budget = false;
-        let mut total_activity = Decimal::ZERO;
         let mut total_obligations = Decimal::ZERO;
         let mut total_available = Decimal::ZERO;
         let mut total_overspent = Decimal::ZERO;
 
         for cs in &category_sums {
             let is_inflow = self.inflow_categories.contains(&cs.category);
-            total_activity += cs.net();
             if !is_inflow {
                 if let Some(b) = cs.budget {
                     total_budget += b;
@@ -1242,7 +1240,12 @@ impl super::Component for BudgetView {
         let is_overbudgeted = has_budget && overbudgeted > Decimal::ZERO;
         let mut stats_left = Vec::new();
         stats_left.push(ratatui::text::Span::raw(" "));
-        stats_left.push(ratatui::text::Span::styled("Budget: ", Style::new()));
+        stats_left.push(ratatui::text::Span::styled("Inflow: ", Style::new()));
+        stats_left.push(ratatui::text::Span::styled(
+            format!("{:.2}", total_inflow),
+            Style::new().fg(Color::Green),
+        ));
+        stats_left.push(ratatui::text::Span::styled("  Budget: ", Style::new()));
         stats_left.push(ratatui::text::Span::styled(
             if has_budget {
                 format!("{:.2}", total_budget)
@@ -1261,18 +1264,6 @@ impl super::Component for BudgetView {
                 Style::new().fg(Color::Red),
             ));
         }
-        stats_left.extend([
-            ratatui::text::Span::styled("  Inflow: ", Style::new()),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_inflow),
-                Style::new().fg(Color::Green),
-            ),
-            ratatui::text::Span::styled("  Activity: ", Style::new()),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_activity),
-                activity_style(total_activity),
-            ),
-        ]);
         let mut stats_right = vec![
             ratatui::text::Span::styled("Obligations: ", Style::new()),
             ratatui::text::Span::styled(
