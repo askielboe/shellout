@@ -57,7 +57,7 @@ pub struct MonthStats {
     pub total_rollover: Decimal,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct CategorySum {
     pub category: String,
     pub rollover: Decimal,

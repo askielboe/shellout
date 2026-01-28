@@ -25,6 +25,7 @@ path = "src/bin/spiir_probe.rs"
 
 [dev-dependencies]
 tempfile = "3"
+proptest = "1.4"
 
 [profile.release]
 lto = true
