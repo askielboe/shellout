@@ -222,6 +222,7 @@ impl App {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -270,6 +271,7 @@ impl App {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -286,6 +288,7 @@ impl App {
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
         }
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -315,6 +318,7 @@ impl App {
             transaction.cleared = !transaction.cleared;
         }
         self.sync_similar_transactions_modal(idx);
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -331,6 +335,7 @@ impl App {
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
         }
+        self.refresh_budget_view();
         Ok(())
     }
 
@@ -360,6 +365,7 @@ impl App {
             transaction.next_month = !transaction.next_month;
         }
         self.sync_similar_transactions_modal(idx);
+        self.refresh_budget_view();
         Ok(())
     }
 
