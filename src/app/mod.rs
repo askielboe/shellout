@@ -2519,7 +2519,7 @@ mod tests {
     }
 
     #[test]
-    fn test_approve_category_transactions_noop_when_all_cleared() {
+    fn test_approve_category_transactions_toggles_to_uncleared() {
         let mut tx1 = create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50));
         tx1.cleared = true;
         let mut tx2 = create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30));
@@ -2543,9 +2543,14 @@ mod tests {
             }
         }
 
+        assert!(app.all_transactions[0].cleared);
+        assert!(app.all_transactions[1].cleared);
+
         app.handle_action(Action::ApproveCategoryTransactions)
             .unwrap();
 
-        assert!(app.undo_stack.is_empty());
+        assert!(!app.all_transactions[0].cleared);
+        assert!(!app.all_transactions[1].cleared);
+        assert_eq!(app.undo_stack.len(), 1);
     }
 }

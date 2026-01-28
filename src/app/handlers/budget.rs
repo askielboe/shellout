@@ -319,43 +319,46 @@ impl App {
             Action::ApproveCategoryTransactions => {
                 let indices = self.category_panel_transaction_indices();
 
+                if indices.is_empty() {
+                    return Ok(());
+                }
+
                 let any_uncleared = indices
                     .iter()
                     .any(|&idx| !self.all_transactions[idx].cleared);
+                let new_cleared = any_uncleared;
 
-                if any_uncleared {
-                    let undo_actions: Vec<UndoAction> = indices
-                        .iter()
-                        .filter(|&&idx| !self.all_transactions[idx].cleared)
-                        .map(|&idx| UndoAction::SetCleared {
-                            transaction_id: self.all_transactions[idx].id.clone(),
-                            old_cleared: false,
-                        })
-                        .collect();
-                    if !undo_actions.is_empty() {
-                        self.push_undo(UndoAction::Batch(undo_actions));
-                    }
-
-                    let ids: Vec<String> = indices
-                        .iter()
-                        .filter(|&&idx| !self.all_transactions[idx].cleared)
-                        .map(|&idx| self.all_transactions[idx].id.clone())
-                        .collect();
-
-                    if !ids.is_empty() {
-                        let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                        let conn = Connection::open(&self.db_path)?;
-                        set_transactions_cleared_bulk(&conn, &id_refs, true)?;
-                        for &idx in &indices {
-                            self.all_transactions[idx].cleared = true;
-                        }
-                    }
-
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.refresh(&self.all_transactions, &self.archived_account_names);
-                    }
-                    self.reset_category_panel();
+                let undo_actions: Vec<UndoAction> = indices
+                    .iter()
+                    .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+                    .map(|&idx| UndoAction::SetCleared {
+                        transaction_id: self.all_transactions[idx].id.clone(),
+                        old_cleared: self.all_transactions[idx].cleared,
+                    })
+                    .collect();
+                if !undo_actions.is_empty() {
+                    self.push_undo(UndoAction::Batch(undo_actions));
                 }
+
+                let ids: Vec<String> = indices
+                    .iter()
+                    .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+                    .map(|&idx| self.all_transactions[idx].id.clone())
+                    .collect();
+
+                if !ids.is_empty() {
+                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+                    let conn = Connection::open(&self.db_path)?;
+                    set_transactions_cleared_bulk(&conn, &id_refs, new_cleared)?;
+                    for &idx in &indices {
+                        self.all_transactions[idx].cleared = new_cleared;
+                    }
+                }
+
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+                }
+                self.reset_category_panel();
             }
             _ => {}
         }
