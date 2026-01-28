@@ -8,6 +8,11 @@ where
     Option::<Decimal>::deserialize(deserializer).map(|opt| opt.unwrap_or(Decimal::ZERO))
 }
 
+/// Raw transaction data as imported from JSON files.
+///
+/// Fields use PascalCase to match the import format. Optional fields
+/// default to sensible values during conversion to [`Transaction`].
+
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct JsonTransaction {
@@ -22,6 +27,12 @@ pub struct JsonTransaction {
     pub balance: Decimal,
     pub currency: Option<String>,
 }
+
+/// A financial transaction record.
+///
+/// Represents a single transaction with its metadata, categorization,
+/// and approval status. The `user_category` field stores manual overrides
+/// while `category_name` preserves the original imported category.
 
 #[derive(Clone)]
 pub struct Transaction {
@@ -38,12 +49,17 @@ pub struct Transaction {
     pub next_month: bool,
 }
 
+/// A bank account with its current balance.
 pub struct Account {
     pub name: String,
     pub balance: Decimal,
     pub currency: String,
 }
 
+/// Defines how often a scheduled transaction repeats.
+///
+/// `Monthly(day)` specifies the day of month (1-31), while `MonthlyLast`
+/// always schedules on the last day of each month.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Recurrence {
     Once,
@@ -58,6 +74,7 @@ pub enum Recurrence {
 }
 
 impl Recurrence {
+    /// Converts to database string representation.
     pub fn to_db_string(self) -> String {
         match self {
             Recurrence::Once => "once".into(),
@@ -72,6 +89,7 @@ impl Recurrence {
         }
     }
 
+    /// Parses from database string representation.
     pub fn from_db_string(s: &str) -> Option<Self> {
         match s {
             "once" => Some(Recurrence::Once),
@@ -91,6 +109,7 @@ impl Recurrence {
         }
     }
 
+    /// Returns a human-readable description.
     pub fn display(&self) -> String {
         match self {
             Recurrence::Once => "Once".into(),
@@ -105,6 +124,9 @@ impl Recurrence {
         }
     }
 
+    /// Calculates the next occurrence date after the given date.
+    ///
+    /// Returns `None` for `Once` recurrence.
     pub fn calculate_next_date(&self, current_date: &str) -> Option<String> {
         use chrono::{Datelike, NaiveDate};
 
@@ -156,6 +178,7 @@ impl Recurrence {
         }
     }
 
+    /// Returns all available recurrence options for UI selection.
     pub fn all_options() -> Vec<Recurrence> {
         vec![
             Recurrence::Once,
@@ -170,6 +193,7 @@ impl Recurrence {
         ]
     }
 
+    /// Returns average monthly frequency for budget calculations.
     pub fn occurrences_per_month(&self) -> rust_decimal::Decimal {
         use rust_decimal::Decimal;
         use rust_decimal_macros::dec;
@@ -215,6 +239,10 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
     )
 }
 
+/// A recurring or one-time scheduled transaction.
+///
+/// Used for budgeting obligations and matching against actual transactions.
+
 #[derive(Clone)]
 pub struct ScheduledTransaction {
     pub id: String,
@@ -227,6 +255,10 @@ pub struct ScheduledTransaction {
     pub created_at: String,
 }
 
+/// A savings target for a budget category.
+///
+/// Tracks progress toward a goal amount by a target date.
+
 #[derive(Clone)]
 pub struct CategoryTarget {
     pub id: String,
@@ -238,10 +270,14 @@ pub struct CategoryTarget {
 }
 
 impl Transaction {
+    /// Returns the effective category, preferring user override if set.
     pub fn display_category(&self) -> &str {
         self.user_category.as_deref().unwrap_or(&self.category_name)
     }
 
+    /// Returns the month (YYYY-MM) this transaction counts toward.
+    ///
+    /// If `next_month` is set, returns the following month.
     pub fn effective_month(&self) -> String {
         let base_month = self.date.get(0..7).unwrap_or("").to_string();
         if self.next_month {
@@ -263,6 +299,9 @@ impl Transaction {
         }
     }
 
+    /// Returns true if this transaction is on or after the budget start date.
+    ///
+    /// For `next_month` transactions, compares the effective month instead.
     pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
         budget_start_date.is_none_or(|start| {
             if self.next_month {
@@ -276,6 +315,7 @@ impl Transaction {
 }
 
 impl JsonTransaction {
+    /// Converts to a [`Transaction`], generating an ID if missing.
     pub fn into_transaction(self) -> Transaction {
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};

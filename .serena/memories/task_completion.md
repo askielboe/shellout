@@ -9,7 +9,7 @@ When completing a task, ensure:
 4. Run `cargo build` to verify compilation
 
 ## Before Committing
-- Never add comments or docstrings
+- Add rustdoc comments to public APIs (structs, functions, methods)
 - Use Decimal for all money values
 - No `.unwrap()` in event handlers
 - Changes follow the Action enum pattern for state mutations

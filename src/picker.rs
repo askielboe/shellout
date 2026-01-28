@@ -57,6 +57,10 @@ pub fn fuzzy_match(query: &str, target: &str) -> bool {
     fuzzy_score(query, target).is_some()
 }
 
+/// A generic fuzzy-search picker for selecting items from a list.
+///
+/// Supports real-time filtering as the user types, with items
+/// ranked by match quality.
 pub struct FuzzyPicker<T> {
     pub input: TextInput,
     all_items: Vec<T>,

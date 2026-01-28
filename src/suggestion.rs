@@ -14,6 +14,10 @@ struct CategorySuggestion {
     score: u32,
 }
 
+/// Suggests categories for a transaction based on historical data.
+///
+/// Scores are computed using payee similarity, account match,
+/// amount proximity, and recency.
 pub struct CategorySuggester {
     suggestions: Vec<CategorySuggestion>,
 }

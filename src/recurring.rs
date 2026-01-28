@@ -9,6 +9,8 @@ use crate::picker::payee_similarity;
 
 const PAYEE_SIMILARITY_THRESHOLD: u32 = 800;
 
+/// A detected recurring transaction pattern that can become a schedule.
+
 #[derive(Clone, Debug)]
 pub struct RecurringSuggestion {
     pub id: String,
@@ -78,6 +80,10 @@ impl IntervalPattern {
     }
 }
 
+/// Analyzes transaction history to detect recurring payment patterns.
+///
+/// Groups similar payees and identifies weekly, monthly, quarterly,
+/// or yearly patterns based on date intervals and amount consistency.
 pub struct RecurringDetector<'a> {
     transactions: &'a [Transaction],
     matched_transaction_ids: HashSet<String>,

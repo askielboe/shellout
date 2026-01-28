@@ -39,6 +39,7 @@ pub struct SyncConfig {
     pub password: String,
 }
 
+/// Tracks the state of a background sync operation.
 pub struct SyncState {
     pub status: SyncStatus,
     pub last_sync: Option<DateTime<Local>>,

@@ -25,6 +25,7 @@ pub struct NavigationSnapshot {
     pub schedule_suggestions_offset: usize,
 }
 
+/// Vim-like jumplist for navigating back/forward through views.
 pub struct NavigationHistory {
     back_stack: Vec<NavigationSnapshot>,
     forward_stack: Vec<NavigationSnapshot>,

@@ -69,6 +69,7 @@ pub fn get_db_path() -> Result<PathBuf> {
     Ok(data_dir.join("transactions.db"))
 }
 
+/// Initializes the database schema, creating tables and running migrations.
 pub fn init_db(conn: &Connection) -> Result<()> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS transactions (
@@ -245,6 +246,9 @@ pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> 
     Ok(())
 }
 
+/// Imports transactions from a JSON file.
+///
+/// Returns `(imported, skipped)` counts. Existing transactions (by ID) are skipped.
 pub fn import_transactions(conn: &mut Connection, path: &PathBuf) -> Result<(usize, usize)> {
     let content = std::fs::read_to_string(path)?;
     let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
@@ -274,6 +278,7 @@ pub fn import_transactions(conn: &mut Connection, path: &PathBuf) -> Result<(usi
     Ok((imported, skipped))
 }
 
+/// Loads all transactions from the database, ordered by date descending.
 pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     let mut stmt = conn.prepare(
         "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month
@@ -287,6 +292,7 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     Ok(transactions)
 }
 
+/// Loads all unique category names from transactions.
 pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
     let mut stmt = conn.prepare(
         "SELECT DISTINCT category FROM (
@@ -313,6 +319,7 @@ pub fn load_payees(conn: &Connection) -> Result<Vec<String>> {
     Ok(payees)
 }
 
+/// Sets the user-defined category for a transaction.
 pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
     conn.execute(
         "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
@@ -438,6 +445,7 @@ pub fn rename_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Resu
     Ok(ids)
 }
 
+/// Loads all accounts with their most recent balance.
 pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>> {
     let mut stmt = conn.prepare(
         "SELECT t1.account_name, t1.balance, t1.currency 
@@ -547,6 +555,7 @@ pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<Str
     Ok(result)
 }
 
+/// Saves a budget amount for a category in a specific month.
 pub fn save_budget(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
     conn.execute(
         "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
@@ -599,6 +608,7 @@ pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
     remove_from_string_set(conn, "inflow_categories", "category_name", category)
 }
 
+/// Loads all scheduled transactions, ordered by next date.
 pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
     let mut stmt = conn.prepare(
         "SELECT id, description, category, amount, currency, recurrence, next_date, created_at
@@ -626,6 +636,7 @@ pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTra
     Ok(schedules)
 }
 
+/// Inserts or replaces a scheduled transaction.
 pub fn save_scheduled_transaction(
     conn: &Connection,
     schedule: &ScheduledTransaction,
@@ -785,6 +796,7 @@ pub fn set_transactions_next_month_bulk(
     Ok(())
 }
 
+/// Loads all savings targets for categories.
 pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
     let mut stmt = conn.prepare(
         "SELECT id, category_name, target_amount, target_date, saved_amount, created_at
