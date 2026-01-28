@@ -245,11 +245,12 @@ pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> 
     Ok(())
 }
 
-pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usize)> {
+pub fn import_transactions(conn: &mut Connection, path: &PathBuf) -> Result<(usize, usize)> {
     let content = std::fs::read_to_string(path)?;
     let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
     let json_transactions: Vec<JsonTransaction> = serde_json::from_str(content)?;
 
+    let tx = conn.transaction()?;
     let mut imported = 0;
     let mut skipped = 0;
 
@@ -257,7 +258,7 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
         let t = jt.into_transaction();
         let amount_f64 = decimal_to_db(t.amount);
         let balance_f64 = decimal_to_db(t.balance);
-        let result = conn.execute(
+        let result = tx.execute(
             "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![t.id, t.account_name, t.date, t.description, t.category_name, amount_f64, balance_f64, t.currency],
@@ -269,6 +270,7 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
         }
     }
 
+    tx.commit()?;
     Ok((imported, skipped))
 }
 
@@ -365,52 +367,60 @@ pub fn reassign_category(
     Ok(ids)
 }
 
-pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+pub fn rename_category(
+    conn: &mut Connection,
+    old_name: &str,
+    new_name: &str,
+) -> Result<Vec<String>> {
+    let tx = conn.transaction()?;
+
+    let mut stmt = tx.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
     let ids: Vec<String> = stmt
         .query_map(params![old_name], |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
 
-    conn.execute(
+    tx.execute(
         "UPDATE transactions SET user_category = ?1 WHERE user_category = ?2",
         params![new_name, old_name],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE category_order SET category_name = ?1 WHERE category_name = ?2",
         params![new_name, old_name],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE budget_allowances SET category_name = ?1 WHERE category_name = ?2",
         params![new_name, old_name],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE hidden_categories SET category_name = ?1 WHERE category_name = ?2",
         params![new_name, old_name],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE ignored_categories SET category_name = ?1 WHERE category_name = ?2",
         params![new_name, old_name],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE inflow_categories SET category_name = ?1 WHERE category_name = ?2",
         params![new_name, old_name],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE category_targets SET category_name = ?1, id = ?3 WHERE category_name = ?2",
         params![new_name, old_name, format!("target-{}", new_name)],
     )?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE scheduled_transactions SET category = ?1 WHERE category = ?2",
         params![new_name, old_name],
     )?;
 
+    tx.commit()?;
     Ok(ids)
 }
 
@@ -488,16 +498,19 @@ fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String
     Ok(order)
 }
 
-fn save_order(conn: &Connection, table: &str, column: &str, items: &[String]) -> Result<()> {
-    conn.execute(&format!("DELETE FROM {}", table), [])?;
+fn save_order(conn: &mut Connection, table: &str, column: &str, items: &[String]) -> Result<()> {
+    let tx = conn.transaction()?;
+    tx.execute(&format!("DELETE FROM {}", table), [])?;
     let sql = format!(
         "INSERT INTO {} ({}, position) VALUES (?1, ?2)",
         table, column
     );
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = tx.prepare(&sql)?;
     for (i, name) in items.iter().enumerate() {
         stmt.execute(params![name, i as i64])?;
     }
+    drop(stmt);
+    tx.commit()?;
     Ok(())
 }
 
@@ -505,7 +518,7 @@ pub fn load_account_order(conn: &Connection) -> Result<Vec<String>> {
     load_order(conn, "account_order", "account_name")
 }
 
-pub fn save_account_order(conn: &Connection, accounts: &[String]) -> Result<()> {
+pub fn save_account_order(conn: &mut Connection, accounts: &[String]) -> Result<()> {
     save_order(conn, "account_order", "account_name", accounts)
 }
 
@@ -513,7 +526,7 @@ pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
     load_order(conn, "category_order", "category_name")
 }
 
-pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
+pub fn save_category_order(conn: &mut Connection, categories: &[String]) -> Result<()> {
     save_order(conn, "category_order", "category_name", categories)
 }
 
@@ -1161,12 +1174,12 @@ mod tests {
 
     #[test]
     fn test_rename_category_returns_affected_ids() {
-        let conn = setup_test_db();
+        let mut conn = setup_test_db();
         insert_test_transaction(&conn, "t1", Some("Food"));
         insert_test_transaction(&conn, "t2", Some("Food"));
         insert_test_transaction(&conn, "t3", Some("Transport"));
 
-        let affected = rename_category(&conn, "Food", "Groceries").unwrap();
+        let affected = rename_category(&mut conn, "Food", "Groceries").unwrap();
 
         assert_eq!(affected.len(), 2);
         assert!(affected.contains(&"t1".to_string()));
@@ -1175,11 +1188,11 @@ mod tests {
 
     #[test]
     fn test_rename_category_updates_transactions() {
-        let conn = setup_test_db();
+        let mut conn = setup_test_db();
         insert_test_transaction(&conn, "t1", Some("Food"));
         insert_test_transaction(&conn, "t2", Some("Transport"));
 
-        rename_category(&conn, "Food", "Groceries").unwrap();
+        rename_category(&mut conn, "Food", "Groceries").unwrap();
 
         let mut stmt = conn
             .prepare("SELECT user_category FROM transactions WHERE id = ?1")
@@ -1193,13 +1206,13 @@ mod tests {
 
     #[test]
     fn test_rename_category_updates_budget_allowances() {
-        let conn = setup_test_db();
+        let mut conn = setup_test_db();
         conn.execute(
             "INSERT INTO budget_allowances (category_name, month, amount) VALUES ('Food', '2025-01', 100.0)",
             [],
         ).unwrap();
 
-        rename_category(&conn, "Food", "Groceries").unwrap();
+        rename_category(&mut conn, "Food", "Groceries").unwrap();
 
         let mut stmt = conn
             .prepare("SELECT category_name FROM budget_allowances WHERE month = '2025-01'")
@@ -1210,14 +1223,14 @@ mod tests {
 
     #[test]
     fn test_rename_category_updates_category_order() {
-        let conn = setup_test_db();
+        let mut conn = setup_test_db();
         conn.execute(
             "INSERT INTO category_order (category_name, position) VALUES ('Food', 0)",
             [],
         )
         .unwrap();
 
-        rename_category(&conn, "Food", "Groceries").unwrap();
+        rename_category(&mut conn, "Food", "Groceries").unwrap();
 
         let mut stmt = conn
             .prepare("SELECT category_name FROM category_order WHERE position = 0")

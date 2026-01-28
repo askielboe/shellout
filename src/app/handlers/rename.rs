@@ -37,7 +37,7 @@ impl App {
             }
             Action::RenameCategory(old_name, new_name) => {
                 let affected_ids =
-                    self.with_db(|conn| rename_category(conn, &old_name, &new_name))?;
+                    self.with_db_mut(|conn| rename_category(conn, &old_name, &new_name))?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_name.clone());

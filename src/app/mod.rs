@@ -333,8 +333,8 @@ impl App {
     }
 
     pub(crate) fn save_category_order(&self) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        save_category_order(&conn, &self.category_order)?;
+        let mut conn = Connection::open(&self.db_path)?;
+        save_category_order(&mut conn, &self.category_order)?;
         Ok(())
     }
 
@@ -491,6 +491,14 @@ impl App {
     {
         let conn = Connection::open(&self.db_path)?;
         f(&conn)
+    }
+
+    pub(crate) fn with_db_mut<F, T>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&mut Connection) -> Result<T>,
+    {
+        let mut conn = Connection::open(&self.db_path)?;
+        f(&mut conn)
     }
 
     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
@@ -882,8 +890,8 @@ impl App {
         let events = self.sync_state.poll_events();
         for event in events {
             if let Some(json_path) = self.sync_state.handle_event(event) {
-                let conn = Connection::open(&self.db_path)?;
-                let (imported, _) = import_transactions(&conn, &json_path)?;
+                let mut conn = Connection::open(&self.db_path)?;
+                let (imported, _) = import_transactions(&mut conn, &json_path)?;
                 self.sync_state.update_import_stats(imported);
 
                 if let Some(ts) = self.sync_state.last_sync {

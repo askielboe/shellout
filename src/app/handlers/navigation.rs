@@ -80,7 +80,7 @@ impl App {
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_down() {
-                        self.with_db(|conn| {
+                        self.with_db_mut(|conn| {
                             save_account_order(conn, &self.account_panel.get_order())
                         })?;
                     }
@@ -96,7 +96,7 @@ impl App {
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_up() {
-                        self.with_db(|conn| {
+                        self.with_db_mut(|conn| {
                             save_account_order(conn, &self.account_panel.get_order())
                         })?;
                     }
