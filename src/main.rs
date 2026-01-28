@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use color_eyre::Result;
 use rusqlite::Connection;
 
-use app::App;
+use app::{App, AppConfig};
 use db::{
     get_db_path, import_transactions, init_db, load_account_order, load_accounts,
     load_archived_accounts, load_budget_start_date, load_category_order, load_folded_headers,
@@ -90,7 +90,7 @@ fn main() -> Result<()> {
                 return Ok(());
             }
 
-            let mut app = App::new(
+            let mut app = App::new(AppConfig {
                 transactions,
                 accounts,
                 archived,
@@ -105,7 +105,7 @@ fn main() -> Result<()> {
                 panel_sizes,
                 budget_start_date,
                 last_sync,
-            );
+            });
             app.sync_config = sync_config;
             if let Some(ref mut settings) = app.settings_view {
                 settings.set_sync_config(sync_user, sync_pass);

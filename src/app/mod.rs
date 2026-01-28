@@ -92,6 +92,23 @@ pub struct ComponentAreas {
     pub category_panel: Option<Rect>,
 }
 
+pub struct AppConfig {
+    pub transactions: Vec<Transaction>,
+    pub accounts: Vec<Account>,
+    pub archived: Vec<String>,
+    pub account_order: Vec<String>,
+    pub category_order: Vec<String>,
+    pub hidden_categories: Vec<String>,
+    pub ignored_categories: Vec<String>,
+    pub inflow_categories: Vec<String>,
+    pub folded_headers: Vec<String>,
+    pub schedules: Vec<ScheduledTransaction>,
+    pub db_path: PathBuf,
+    pub panel_sizes: (u16, u16),
+    pub budget_start_date: Option<String>,
+    pub last_sync: Option<chrono::DateTime<chrono::Local>>,
+}
+
 pub struct App {
     pub(crate) all_transactions: Vec<Transaction>,
     pub(crate) filtered_indices: Vec<usize>,
@@ -133,38 +150,22 @@ pub struct App {
 }
 
 impl App {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        transactions: Vec<Transaction>,
-        accounts: Vec<Account>,
-        archived: Vec<String>,
-        account_order: Vec<String>,
-        category_order: Vec<String>,
-        hidden_categories: Vec<String>,
-        ignored_categories: Vec<String>,
-        inflow_categories: Vec<String>,
-        folded_headers: Vec<String>,
-        schedules: Vec<ScheduledTransaction>,
-        db_path: PathBuf,
-        panel_sizes: (u16, u16),
-        budget_start_date: Option<String>,
-        last_sync: Option<chrono::DateTime<chrono::Local>>,
-    ) -> Self {
-        let len = transactions.len();
+    pub fn new(config: AppConfig) -> Self {
+        let len = config.transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
-        let archived_names = archived.clone();
+        let archived_names = config.archived.clone();
 
         let mut s = Self {
-            all_transactions: transactions,
+            all_transactions: config.transactions,
             filtered_indices: filtered,
             archived_account_names: archived_names,
-            category_order,
-            hidden_categories,
-            ignored_categories,
-            inflow_categories,
-            folded_headers,
-            db_path,
-            budget_start_date: budget_start_date.clone(),
+            category_order: config.category_order,
+            hidden_categories: config.hidden_categories,
+            ignored_categories: config.ignored_categories,
+            inflow_categories: config.inflow_categories,
+            folded_headers: config.folded_headers,
+            db_path: config.db_path,
+            budget_start_date: config.budget_start_date.clone(),
 
             view_mode: ViewMode::Budget,
             focus: Focus::Main,
@@ -174,23 +175,27 @@ impl App {
 
             transactions_view: TransactionsView::new(len),
             category_panel_view: TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
-            account_panel: AccountPanel::new(accounts, archived, account_order),
+            account_panel: AccountPanel::new(
+                config.accounts,
+                config.archived,
+                config.account_order,
+            ),
             budget_view: None,
-            schedule_view: Some(ScheduleView::new(schedules)),
-            settings_view: Some(SettingsView::new(budget_start_date)),
+            schedule_view: Some(ScheduleView::new(config.schedules)),
+            settings_view: Some(SettingsView::new(config.budget_start_date)),
 
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
 
-            left_panel_width: panel_sizes.0,
-            right_panel_width: panel_sizes.1,
+            left_panel_width: config.panel_sizes.0,
+            right_panel_width: config.panel_sizes.1,
             drag_state: DragState::None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
-            sync_state: SyncState::with_last_sync(last_sync),
+            sync_state: SyncState::with_last_sync(config.last_sync),
             sync_config: None,
         };
 
