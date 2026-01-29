@@ -15,6 +15,7 @@ mod proptests;
 mod recurring;
 mod repository;
 mod state;
+mod status;
 mod suggestion;
 mod sync;
 mod test_utils;

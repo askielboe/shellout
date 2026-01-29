@@ -19,6 +19,7 @@ src/
 ├── action.rs            # Action enum for state changes
 ├── input.rs             # Input handling utilities
 ├── tui.rs               # Terminal setup/restore
+├── status.rs            # StatusMessage enum for footer feedback messages
 ├── picker.rs            # Generic fuzzy search picker
 ├── suggestion.rs        # Category suggestion scoring
 ├── recurring.rs         # Recurring transaction detection

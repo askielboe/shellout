@@ -38,6 +38,7 @@ src/
   sync.rs       # Spiir sync - HTTP login, transaction download
   notification.rs # User-facing notifications (warnings/errors in footer)
   logging.rs    # File logging with tracing
+  status.rs     # StatusMessage enum for footer feedback messages
   app/          # TUI application (modular structure)
     mod.rs      # App struct, state, main loop
     handlers/   # Action handlers

@@ -2,6 +2,7 @@ use color_eyre::Result;
 
 use crate::action::Action;
 use crate::modals::{ConfirmModal, ScheduleEditorModal, TransactionMatcherModal};
+use crate::status::StatusMessage;
 
 use super::super::{ActiveModal, App};
 
@@ -47,6 +48,7 @@ impl App {
                     && let Some(id) = schedule_view.delete_selected()
                 {
                     self.repo.delete_schedule(&id)?;
+                    self.set_status(StatusMessage::success("Schedule deleted"));
                 }
             }
             Action::OpenTransactionMatcher => {
@@ -90,6 +92,7 @@ impl App {
                 if let Some(ref mut schedule_view) = self.schedule_view {
                     schedule_view.ignore_selected_suggestion();
                 }
+                self.set_status(StatusMessage::success("Suggestion ignored"));
             }
             _ => {}
         }
@@ -113,6 +116,7 @@ impl App {
             }
         }
         self.detect_recurring_suggestions();
+        self.set_status(StatusMessage::success("Schedule saved"));
         Ok(())
     }
 
@@ -133,6 +137,7 @@ impl App {
             let schedules = self.repo.load_schedules()?;
             schedule_view.refresh(schedules);
         }
+        self.set_status(StatusMessage::success("Transaction matched"));
         Ok(())
     }
 }

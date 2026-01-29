@@ -6,6 +6,7 @@ use crate::modals::{
     BudgetEditorModal, CategoryPickerModal, ConfirmModal, TargetEditorModal, TextEditorKind,
     TextEditorModal, bulk_budget_picker, category_delete_picker,
 };
+use crate::status::StatusMessage;
 use crate::utils::calculate_category_stats;
 
 use super::super::{ActiveModal, App, ViewMode};
@@ -40,6 +41,7 @@ impl App {
                     self.category_order = budget.category_order.clone();
                     self.save_category_order()?;
                     self.save_folded_header(&deleted_header, false)?;
+                    self.set_status(StatusMessage::success("Header deleted"));
                 }
             }
             Action::ConfirmDeleteCategory => {
@@ -69,6 +71,7 @@ impl App {
                     }
                 }
                 self.finalize_category_deletion(&old_category)?;
+                self.set_status(StatusMessage::success("Category deleted"));
             }
             Action::DeleteCategoryUnassign(category) => {
                 let affected_ids = self.repo.unassign_category(&category)?;
@@ -78,6 +81,7 @@ impl App {
                     }
                 }
                 self.finalize_category_deletion(&category)?;
+                self.set_status(StatusMessage::success("Category deleted"));
             }
             Action::OpenBudgetEditor => {
                 if let Some(ref budget) = self.budget_view
@@ -132,6 +136,7 @@ impl App {
                         month,
                         old_amount,
                     });
+                    self.set_status(StatusMessage::success("Budget saved"));
                 }
             }
             Action::ClearBudget(category) => {
@@ -154,6 +159,7 @@ impl App {
                             month,
                             old_amount,
                         });
+                        self.set_status(StatusMessage::success("Budget cleared"));
                     }
                 }
             }
@@ -180,6 +186,7 @@ impl App {
                     None
                 };
                 if let Some((assignments, month, old_values)) = assignments_and_month {
+                    let count = assignments.len();
                     if let Some(ref mut budget) = self.budget_view {
                         budget.set_budgets_bulk(
                             &assignments,
@@ -200,6 +207,12 @@ impl App {
                         .collect();
                     if !undo_actions.is_empty() {
                         self.push_undo(UndoAction::Batch(undo_actions));
+                    }
+                    if count > 0 {
+                        self.set_status(StatusMessage::success(format!(
+                            "{} budgets updated",
+                            count
+                        )));
                     }
                 }
             }
@@ -226,11 +239,13 @@ impl App {
                 };
                 self.repo.save_target(&target)?;
                 self.reload_targets();
+                self.set_status(StatusMessage::success("Target saved"));
             }
             Action::DeleteTarget(category) => {
                 let id = format!("target-{}", category);
                 self.repo.delete_target(&id)?;
                 self.reload_targets();
+                self.set_status(StatusMessage::success("Target deleted"));
             }
             Action::ToggleHidden => {
                 if let Some(ref mut budget) = self.budget_view
@@ -346,6 +361,12 @@ impl App {
                     for &idx in &indices {
                         self.all_transactions[idx].cleared = new_cleared;
                     }
+                    let msg = if new_cleared {
+                        format!("{} approved", ids.len())
+                    } else {
+                        format!("{} unapproved", ids.len())
+                    };
+                    self.set_status(StatusMessage::success(msg));
                 }
 
                 if let Some(ref mut budget) = self.budget_view {

@@ -3,6 +3,7 @@ use color_eyre::Result;
 use crate::action::{Action, UndoAction};
 use crate::modals::CategoryPickerModal;
 use crate::models::Transaction;
+use crate::status::StatusMessage;
 
 use super::super::{ActiveModal, App, Focus};
 
@@ -111,6 +112,7 @@ impl App {
             Action::ApplyCategory(category) => self.apply_category(&category)?,
             Action::ApplyCategoryBulk(category) => {
                 let selected_indices = self.get_selected_all_indices();
+                let count = selected_indices.len();
                 if !selected_indices.is_empty() {
                     let undo_actions: Vec<UndoAction> = selected_indices
                         .iter()
@@ -132,22 +134,37 @@ impl App {
                         self.all_transactions[idx].user_category = Some(category.clone());
                         self.all_transactions[idx].cleared = true;
                     }
+                    self.set_status(StatusMessage::success(format!(
+                        "{} categories updated",
+                        count
+                    )));
                 }
                 self.active_modal = ActiveModal::None;
             }
             Action::ToggleCleared => self.toggle_cleared_selected()?,
             Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
             Action::ToggleClearedBulk => {
+                let count = self.get_selected_all_indices().len();
                 self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v)?;
+                if count > 0 {
+                    self.set_status(StatusMessage::success(format!("{} approved", count)));
+                }
             }
             Action::ToggleNextMonth => self.toggle_next_month_selected()?,
             Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
             Action::ToggleNextMonthBulk => {
+                let count = self.get_selected_all_indices().len();
                 self.toggle_field_bulk(
                     ToggleField::NextMonth,
                     |t| t.next_month,
                     |t, v| t.next_month = v,
                 )?;
+                if count > 0 {
+                    self.set_status(StatusMessage::success(format!(
+                        "{} next month toggled",
+                        count
+                    )));
+                }
             }
             Action::ToggleHideCleared => {
                 self.hide_cleared = !self.hide_cleared;
@@ -188,6 +205,7 @@ impl App {
             self.apply_category_to_selected(category)?;
         }
         self.active_modal = ActiveModal::None;
+        self.set_status(StatusMessage::success("Category updated"));
         Ok(())
     }
 
@@ -263,6 +281,7 @@ impl App {
         if self.focus == Focus::CategoryPanel {
             return self.toggle_cleared_category_panel();
         }
+        let was_cleared = self.selected_transaction().map(|t| t.cleared);
         if let Some((id, old_cleared)) = self
             .selected_transaction()
             .map(|t| (t.id.clone(), t.cleared))
@@ -273,10 +292,19 @@ impl App {
             transaction.cleared = !transaction.cleared;
         }
         self.refresh_budget_view();
+        let msg = if was_cleared == Some(true) {
+            "Unapproved"
+        } else {
+            "Approved"
+        };
+        self.set_status(StatusMessage::success(msg));
         Ok(())
     }
 
     fn toggle_cleared_category_panel(&mut self) -> Result<()> {
+        let was_cleared = self
+            .category_panel_selected_transaction()
+            .map(|t| t.cleared);
         if let Some((id, old_cleared)) = self
             .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.cleared))
@@ -287,10 +315,17 @@ impl App {
             transaction.cleared = !transaction.cleared;
         }
         self.refresh_budget_view();
+        let msg = if was_cleared == Some(true) {
+            "Unapproved"
+        } else {
+            "Approved"
+        };
+        self.set_status(StatusMessage::success(msg));
         Ok(())
     }
 
     fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
+        let was_cleared = self.all_transactions.get(idx).map(|t| t.cleared);
         if let Some((id, old_cleared)) = self
             .all_transactions
             .get(idx)
@@ -303,6 +338,12 @@ impl App {
         }
         self.sync_similar_transactions_modal(idx);
         self.refresh_budget_view();
+        let msg = if was_cleared == Some(true) {
+            "Unapproved"
+        } else {
+            "Approved"
+        };
+        self.set_status(StatusMessage::success(msg));
         Ok(())
     }
 
@@ -310,6 +351,7 @@ impl App {
         if self.focus == Focus::CategoryPanel {
             return self.toggle_next_month_category_panel();
         }
+        let was_next_month = self.selected_transaction().map(|t| t.next_month);
         if let Some((id, old_next_month)) = self
             .selected_transaction()
             .map(|t| (t.id.clone(), t.next_month))
@@ -320,10 +362,19 @@ impl App {
             transaction.next_month = !transaction.next_month;
         }
         self.refresh_budget_view();
+        let msg = if was_next_month == Some(true) {
+            "Next month off"
+        } else {
+            "Next month on"
+        };
+        self.set_status(StatusMessage::success(msg));
         Ok(())
     }
 
     fn toggle_next_month_category_panel(&mut self) -> Result<()> {
+        let was_next_month = self
+            .category_panel_selected_transaction()
+            .map(|t| t.next_month);
         if let Some((id, old_next_month)) = self
             .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.next_month))
@@ -334,10 +385,17 @@ impl App {
             transaction.next_month = !transaction.next_month;
         }
         self.refresh_budget_view();
+        let msg = if was_next_month == Some(true) {
+            "Next month off"
+        } else {
+            "Next month on"
+        };
+        self.set_status(StatusMessage::success(msg));
         Ok(())
     }
 
     fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
+        let was_next_month = self.all_transactions.get(idx).map(|t| t.next_month);
         if let Some((id, old_next_month)) = self
             .all_transactions
             .get(idx)
@@ -350,6 +408,12 @@ impl App {
         }
         self.sync_similar_transactions_modal(idx);
         self.refresh_budget_view();
+        let msg = if was_next_month == Some(true) {
+            "Next month off"
+        } else {
+            "Next month on"
+        };
+        self.set_status(StatusMessage::success(msg));
         Ok(())
     }
 

@@ -2,6 +2,7 @@ use color_eyre::Result;
 
 use crate::action::Action;
 use crate::modals::{TextEditorKind, TextEditorModal};
+use crate::status::StatusMessage;
 
 use super::super::{ActiveModal, App};
 
@@ -28,6 +29,7 @@ impl App {
                     self.save_folded_header(&old_name, false)?;
                     self.save_folded_header(&new_name, true)?;
                 }
+                self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
             }
             Action::OpenRenameCategory(old_name) => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
@@ -53,6 +55,7 @@ impl App {
                         }
                     }
                 }
+                self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
             }
             Action::OpenRenamePayee(old_payee) => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
@@ -66,6 +69,7 @@ impl App {
                         tx.description = new_payee.clone();
                     }
                 }
+                self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));
             }
             Action::OpenRenameSchedulePayee(old_payee) => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
@@ -81,6 +85,7 @@ impl App {
                         }
                     }
                 }
+                self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));
             }
             _ => {}
         }

@@ -31,6 +31,7 @@ use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
+use crate::status::{StatusMessage, STATUS_MESSAGE_TIMEOUT_SECS};
 use crate::sync::{SyncConfig, SyncState};
 
 const MIN_PANEL_WIDTH: u16 = 20;
@@ -140,6 +141,7 @@ pub struct App {
     pub(crate) sync_state: SyncState,
     pub(crate) sync_config: Option<SyncConfig>,
     pub(crate) notification_queue: NotificationQueue,
+    pub(crate) status_message: StatusMessage,
 }
 
 impl App {
@@ -191,6 +193,7 @@ impl App {
             sync_state: SyncState::with_last_sync(config.last_sync),
             sync_config: None,
             notification_queue: NotificationQueue::new(),
+            status_message: StatusMessage::default(),
         };
 
         s.detect_recurring_suggestions();
@@ -465,6 +468,18 @@ impl App {
         };
     }
 
+    /// Set a status message to display in the footer.
+    pub(crate) fn set_status(&mut self, message: StatusMessage) {
+        self.status_message = message;
+    }
+
+    /// Clear the status message if it has expired.
+    pub(crate) fn clear_expired_status(&mut self) {
+        if self.status_message.is_expired(STATUS_MESSAGE_TIMEOUT_SECS) {
+            self.status_message = StatusMessage::None;
+        }
+    }
+
     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
         let (
             schedule_section,
@@ -582,6 +597,7 @@ impl App {
 
             self.poll_sync_events()?;
             self.notification_queue.tick();
+            self.clear_expired_status();
 
             if event::poll(Duration::from_millis(100))? {
                 let term_size = terminal.size()?;
@@ -910,6 +926,7 @@ mod tests {
             sync_state: SyncState::with_last_sync(None),
             sync_config: None,
             notification_queue: NotificationQueue::new(),
+            status_message: StatusMessage::default(),
         }
     }
 

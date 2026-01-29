@@ -6,6 +6,7 @@ use ratatui::{
 };
 
 use crate::notification::{Notification, NotificationLevel};
+use crate::status::StatusMessage;
 use crate::sync::{SyncStatus, format_relative_time};
 use crate::utils::truncate;
 
@@ -18,11 +19,17 @@ impl Footer {
         help_text: &str,
         sync_status: Option<&SyncStatus>,
         notifications: impl Iterator<Item = &'a Notification>,
+        status_message: Option<&StatusMessage>,
     ) {
         let sync_width = if sync_status.is_some() { 20 } else { 0 };
+        let status_width = Self::status_message_width(status_message);
 
-        let chunks =
-            Layout::horizontal([Constraint::Min(0), Constraint::Length(sync_width)]).split(area);
+        let chunks = Layout::horizontal([
+            Constraint::Min(0),
+            Constraint::Length(status_width),
+            Constraint::Length(sync_width),
+        ])
+        .split(area);
 
         // Format notifications if any, otherwise show help text
         let notification_spans: Vec<Span> = notifications
@@ -43,9 +50,44 @@ impl Footer {
 
         frame.render_widget(left_line, chunks[0]);
 
+        if let Some(msg) = status_message {
+            let status_line = Self::format_status_message(msg);
+            frame.render_widget(status_line, chunks[1]);
+        }
+
         if let Some(status) = sync_status {
             let sync_line = Self::format_sync_status(status);
-            frame.render_widget(sync_line, chunks[1]);
+            frame.render_widget(sync_line, chunks[2]);
+        }
+    }
+
+    fn status_message_width(status_message: Option<&StatusMessage>) -> u16 {
+        match status_message {
+            Some(StatusMessage::Success { message, .. })
+            | Some(StatusMessage::Error { message, .. }) => {
+                // Message length + 3 for icon and spaces (e.g., "msg ✓ ")
+                (message.len() + 3) as u16
+            }
+            _ => 0,
+        }
+    }
+
+    fn format_status_message(status: &StatusMessage) -> Line<'static> {
+        match status {
+            StatusMessage::Success { message, .. } => Line::from(vec![
+                Span::styled(format!("{} ", message), Style::new().fg(Color::Green)),
+                Span::styled("✓ ", Style::new().fg(Color::Green)),
+            ])
+            .alignment(Alignment::Right),
+            StatusMessage::Error { message, .. } => {
+                let display_msg = truncate(message, 40);
+                Line::from(vec![
+                    Span::styled(format!("{} ", display_msg), Style::new().fg(Color::Red)),
+                    Span::styled("✗ ", Style::new().fg(Color::Red)),
+                ])
+                .alignment(Alignment::Right)
+            }
+            StatusMessage::None => Line::default(),
         }
     }
 

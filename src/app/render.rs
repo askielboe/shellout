@@ -447,12 +447,17 @@ impl App {
         } else {
             None
         };
+        let status_message = match &self.status_message {
+            crate::status::StatusMessage::None => None,
+            msg => Some(msg),
+        };
         Footer::render_with_sync(
             frame,
             area,
             help_text,
             sync_status,
             self.notification_queue.visible(),
+            status_message,
         );
     }
 
