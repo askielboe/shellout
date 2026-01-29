@@ -4,41 +4,57 @@
 src/
 ├── main.rs              # CLI entry point, argument parsing
 ├── models.rs            # Data models: Transaction, Account, ScheduledTransaction, Recurrence
-├── db.rs                # SQLite operations (init, import, load, update, reconcile)
+├── db/                  # SQLite operations (modular structure)
+│   ├── mod.rs           # init_db, get_db_path, rename_category, tests
+│   ├── helpers.rs       # Private helpers (decimal conversion, SQL utilities)
+│   ├── accounts.rs      # Account loading, archiving, ordering
+│   ├── budgets.rs       # Budget CRUD, category metadata (hidden/ignored/inflow)
+│   ├── schedules.rs     # Scheduled transactions, recurring detection
+│   ├── settings.rs      # App settings, sync config, panel sizes
+│   └── transactions.rs  # Transaction CRUD, bulk operations
 ├── repository/          # Repository pattern for database abstraction
 │   ├── mod.rs           # Trait definitions (TransactionRepository, etc.)
-│   ├── sqlite.rs        # SQLite implementation delegating to db.rs
+│   ├── sqlite.rs        # SQLite implementation delegating to db/
 │   └── mock.rs          # In-memory mock for testing
-├── state.rs             # Application state management
 ├── action.rs            # Action enum for state changes
 ├── input.rs             # Input handling utilities
 ├── tui.rs               # Terminal setup/restore
 ├── picker.rs            # Generic fuzzy search picker
+├── suggestion.rs        # Category suggestion scoring
+├── recurring.rs         # Recurring transaction detection
+├── history.rs           # Navigation history (jumplist)
+├── sync.rs              # Spiir sync - HTTP login, transaction download
+├── navigation.rs        # Navigation utilities (mouse, scroll)
 ├── utils.rs             # Utility functions
 ├── app/
 │   ├── mod.rs           # App struct and main loop
-│   ├── handlers.rs      # Event handlers
+│   ├── handlers/        # Event handlers (modular)
 │   ├── keys.rs          # Key binding definitions
+│   ├── mouse.rs         # Mouse event handling
 │   └── render.rs        # UI rendering
 ├── components/
-│   ├── mod.rs           # Component trait
+│   ├── mod.rs           # Component exports
 │   ├── transactions.rs  # Transaction list view
 │   ├── budget.rs        # Budget/spending by category view
 │   ├── account_panel.rs # Account selection panel
 │   ├── schedule.rs      # Scheduled transactions view
+│   ├── settings.rs      # Settings view
+│   ├── category_panel.rs # Category details panel
 │   └── footer.rs        # Footer component
 └── modals/
     ├── mod.rs           # Modal management
     ├── category_picker.rs    # Category selection with fuzzy search
-    ├── reconciliation.rs     # Reconciliation dialog
     ├── transaction_matcher.rs # Match transactions to schedules
-    ├── header_editor.rs      # Edit budget headers
-    ├── allowance_editor.rs   # Edit budget allowances
-    └── schedule_editor.rs    # Edit scheduled transactions
+    ├── schedule_editor.rs    # Edit scheduled transactions
+    ├── budget_editor.rs      # Edit budget amounts
+    ├── target_editor.rs      # Edit category targets
+    └── ...                   # Other modals
 ```
 
 ## Key Data Flow
-1. User input → `input.rs` → Event handlers in `app/handlers.rs`
-2. Handlers create `Action` variants
-3. Actions processed to update state in `state.rs`
-4. Components render based on current state
+1. User input → Event handlers in `app/handlers/`
+2. Mouse events → `app/mouse.rs`
+3. Handlers create `Action` variants
+4. Actions processed to update state
+5. Components render based on current state
+6. DB operations via `db/` modules (all re-exported from `db/mod.rs`)

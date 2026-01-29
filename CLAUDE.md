@@ -17,10 +17,17 @@ cargo test                     # Run unit tests
 src/
   main.rs       # CLI entry point, argument parsing
   models.rs     # Transaction, JsonTransaction, Account structs
-  db.rs         # SQLite operations (init, import, load, update)
+  db/           # SQLite operations (modular structure)
+    mod.rs      # init_db, get_db_path, rename_category, tests
+    helpers.rs  # Private helpers (decimal conversion, SQL utilities)
+    accounts.rs # Account loading, archiving, ordering
+    budgets.rs  # Budget CRUD, category metadata (hidden/ignored/inflow)
+    schedules.rs # Scheduled transactions, recurring detection
+    settings.rs # App settings, sync config, panel sizes
+    transactions.rs # Transaction CRUD, bulk operations
   repository/   # Repository traits and implementations
     mod.rs      # Trait definitions (TransactionRepository, etc.)
-    sqlite.rs   # SQLite implementation delegating to db.rs
+    sqlite.rs   # SQLite implementation delegating to db/
     mock.rs     # In-memory mock for testing (test-only)
   picker.rs     # CategoryPicker with fuzzy search
   suggestion.rs # Category suggestion scoring (payee, account, amount, recency)
@@ -29,7 +36,12 @@ src/
   settings.rs   # SettingsView, budget start date configuration
   history.rs    # Navigation history (jumplist) for Ctrl+O/Ctrl+I
   sync.rs       # Spiir sync - HTTP login, transaction download
-  app.rs        # TUI App, rendering, event handling, account panel
+  app/          # TUI application (modular structure)
+    mod.rs      # App struct, state, main loop
+    handlers/   # Action handlers
+    keys.rs     # Key binding definitions
+    mouse.rs    # Mouse event handling
+    render.rs   # UI rendering
 ```
 
 ## Data Storage
