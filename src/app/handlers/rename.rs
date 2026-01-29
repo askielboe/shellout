@@ -1,7 +1,6 @@
 use color_eyre::Result;
 
 use crate::action::Action;
-use crate::db::{rename_category, rename_payee, rename_schedule_payee};
 use crate::modals::{TextEditorKind, TextEditorModal};
 
 use super::super::{ActiveModal, App};
@@ -36,8 +35,7 @@ impl App {
                 ));
             }
             Action::RenameCategory(old_name, new_name) => {
-                let affected_ids =
-                    self.with_db_mut(|conn| rename_category(conn, &old_name, &new_name))?;
+                let affected_ids = self.repo.rename_category(&old_name, &new_name)?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_name.clone());
@@ -62,8 +60,7 @@ impl App {
                 ));
             }
             Action::RenamePayee(old_payee, new_payee) => {
-                let affected_ids =
-                    self.with_db(|conn| rename_payee(conn, &old_payee, &new_payee))?;
+                let affected_ids = self.repo.rename_payee(&old_payee, &new_payee)?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.description = new_payee.clone();
@@ -76,7 +73,7 @@ impl App {
                 ));
             }
             Action::RenameSchedulePayee(old_payee, new_payee) => {
-                self.with_db(|conn| rename_schedule_payee(conn, &old_payee, &new_payee))?;
+                self.repo.rename_schedule_payee(&old_payee, &new_payee)?;
                 if let Some(ref mut schedule_view) = self.schedule_view {
                     for schedule in &mut schedule_view.schedules {
                         if schedule.description == old_payee {

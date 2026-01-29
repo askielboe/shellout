@@ -3,7 +3,6 @@ mod keys;
 mod render;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::time::Duration;
 
 use color_eyre::Result;
@@ -14,7 +13,6 @@ use ratatui::{
     DefaultTerminal, Frame,
     layout::{Constraint, Layout, Rect},
 };
-use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::action::UndoAction;
@@ -23,12 +21,6 @@ use crate::components::schedule::ScheduleSection;
 use crate::components::{
     AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView,
     ViewSelection,
-};
-use crate::db::{
-    add_inflow_category, fold_header, hide_category, ignore_category, load_all_budgets,
-    load_category_targets, load_ignored_recurring_suggestions, load_matched_transaction_ids,
-    remove_inflow_category, save_category_order, save_panel_sizes, unfold_header, unhide_category,
-    unignore_category,
 };
 use crate::history::{NavigationHistory, NavigationSnapshot};
 use crate::modals::{
@@ -39,6 +31,7 @@ use crate::modals::{
 };
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::recurring::RecurringDetector;
+use crate::repository::Repository;
 use crate::sync::{SyncConfig, SyncState};
 
 const MIN_PANEL_WIDTH: u16 = 20;
@@ -93,6 +86,7 @@ pub struct ComponentAreas {
 }
 
 pub struct AppConfig {
+    pub repo: Box<dyn Repository>,
     pub transactions: Vec<Transaction>,
     pub accounts: Vec<Account>,
     pub archived: Vec<String>,
@@ -103,13 +97,13 @@ pub struct AppConfig {
     pub inflow_categories: Vec<String>,
     pub folded_headers: Vec<String>,
     pub schedules: Vec<ScheduledTransaction>,
-    pub db_path: PathBuf,
     pub panel_sizes: (u16, u16),
     pub budget_start_date: Option<String>,
     pub last_sync: Option<chrono::DateTime<chrono::Local>>,
 }
 
 pub struct App {
+    pub(crate) repo: Box<dyn Repository>,
     pub(crate) all_transactions: Vec<Transaction>,
     pub(crate) filtered_indices: Vec<usize>,
     pub(crate) archived_account_names: Vec<String>,
@@ -118,7 +112,6 @@ pub struct App {
     pub(crate) ignored_categories: Vec<String>,
     pub(crate) inflow_categories: Vec<String>,
     pub(crate) folded_headers: Vec<String>,
-    pub(crate) db_path: PathBuf,
     pub(crate) budget_start_date: Option<String>,
 
     pub(crate) view_mode: ViewMode,
@@ -156,6 +149,7 @@ impl App {
         let archived_names = config.archived.clone();
 
         let mut s = Self {
+            repo: config.repo,
             all_transactions: config.transactions,
             filtered_indices: filtered,
             archived_account_names: archived_names,
@@ -164,7 +158,6 @@ impl App {
             ignored_categories: config.ignored_categories,
             inflow_categories: config.inflow_categories,
             folded_headers: config.folded_headers,
-            db_path: config.db_path,
             budget_start_date: config.budget_start_date.clone(),
 
             view_mode: ViewMode::Budget,
@@ -205,18 +198,14 @@ impl App {
     }
 
     fn detect_recurring_suggestions(&mut self) {
-        let Ok(conn) = Connection::open(&self.db_path) else {
-            return;
-        };
-
         let schedules = if let Some(ref sv) = self.schedule_view {
             sv.schedules.clone()
         } else {
             return;
         };
 
-        let matched_ids = load_matched_transaction_ids(&conn).unwrap_or_default();
-        let ignored_ids = load_ignored_recurring_suggestions(&conn).unwrap_or_default();
+        let matched_ids = self.repo.load_matched_transaction_ids().unwrap_or_default();
+        let ignored_ids = self.repo.load_ignored_suggestions().unwrap_or_default();
 
         let detector =
             RecurringDetector::new(&self.all_transactions, matched_ids, &schedules, ignored_ids);
@@ -302,17 +291,11 @@ impl App {
     }
 
     pub(crate) fn load_all_budgets(&self) -> HashMap<String, HashMap<String, Decimal>> {
-        Connection::open(&self.db_path)
-            .ok()
-            .and_then(|conn| load_all_budgets(&conn).ok())
-            .unwrap_or_default()
+        self.repo.load_all_budgets().unwrap_or_default()
     }
 
     pub(crate) fn load_targets(&self) -> Vec<CategoryTarget> {
-        Connection::open(&self.db_path)
-            .ok()
-            .and_then(|conn| load_category_targets(&conn).ok())
-            .unwrap_or_default()
+        self.repo.load_targets().unwrap_or_default()
     }
 
     pub(crate) fn reload_budgets(&mut self) {
@@ -338,49 +321,23 @@ impl App {
     }
 
     pub(crate) fn save_category_order(&self) -> Result<()> {
-        let mut conn = Connection::open(&self.db_path)?;
-        save_category_order(&mut conn, &self.category_order)?;
-        Ok(())
+        self.repo.save_category_order(&self.category_order)
     }
 
     pub(crate) fn save_hidden_category(&self, category: &str, hidden: bool) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        if hidden {
-            hide_category(&conn, category)?;
-        } else {
-            unhide_category(&conn, category)?;
-        }
-        Ok(())
+        self.repo.set_hidden(category, hidden)
     }
 
     pub(crate) fn save_ignored_category(&self, category: &str, ignored: bool) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        if ignored {
-            ignore_category(&conn, category)?;
-        } else {
-            unignore_category(&conn, category)?;
-        }
-        Ok(())
+        self.repo.set_ignored(category, ignored)
     }
 
     pub(crate) fn save_folded_header(&self, header: &str, folded: bool) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        if folded {
-            fold_header(&conn, header)?;
-        } else {
-            unfold_header(&conn, header)?;
-        }
-        Ok(())
+        self.repo.set_folded(header, folded)
     }
 
     pub(crate) fn save_inflow_category(&self, category: &str, is_inflow: bool) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        if is_inflow {
-            add_inflow_category(&conn, category)?;
-        } else {
-            remove_inflow_category(&conn, category)?;
-        }
-        Ok(())
+        self.repo.set_inflow(category, is_inflow)
     }
 
     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
@@ -488,22 +445,6 @@ impl App {
         } else {
             Focus::Main
         };
-    }
-
-    pub(crate) fn with_db<F, T>(&self, f: F) -> Result<T>
-    where
-        F: FnOnce(&Connection) -> Result<T>,
-    {
-        let conn = Connection::open(&self.db_path)?;
-        f(&conn)
-    }
-
-    pub(crate) fn with_db_mut<F, T>(&self, f: F) -> Result<T>
-    where
-        F: FnOnce(&mut Connection) -> Result<T>,
-    {
-        let mut conn = Connection::open(&self.db_path)?;
-        f(&mut conn)
     }
 
     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
@@ -666,10 +607,10 @@ impl App {
                 DragState::None => {}
             },
             MouseEventKind::Up(MouseButton::Left) => {
-                if self.drag_state != DragState::None
-                    && let Ok(conn) = Connection::open(&self.db_path)
-                {
-                    let _ = save_panel_sizes(&conn, self.left_panel_width, self.right_panel_width);
+                if self.drag_state != DragState::None {
+                    let _ = self
+                        .repo
+                        .save_panel_sizes(self.left_panel_width, self.right_panel_width);
                 }
                 self.drag_state = DragState::None;
             }
@@ -890,22 +831,18 @@ impl App {
     }
 
     fn poll_sync_events(&mut self) -> Result<()> {
-        use crate::db::{import_transactions, save_last_sync};
-
         let events = self.sync_state.poll_events();
         for event in events {
             if let Some(json_path) = self.sync_state.handle_event(event) {
-                let mut conn = Connection::open(&self.db_path)?;
-                let (imported, _) = import_transactions(&mut conn, &json_path)?;
+                let (imported, _) = self.repo.import_transactions(&json_path)?;
                 self.sync_state.update_import_stats(imported);
 
                 if let Some(ts) = self.sync_state.last_sync {
-                    let _ = save_last_sync(&conn, ts);
+                    let _ = self.repo.save_last_sync(ts);
                 }
 
                 if imported > 0 {
-                    let transactions = crate::db::load_transactions(&conn)?;
-                    self.all_transactions = transactions;
+                    self.all_transactions = self.repo.load_transactions()?;
                     let len = self.all_transactions.len();
                     self.filtered_indices = (0..len).collect();
                     self.transactions_view = TransactionsView::new(len);
@@ -1050,6 +987,7 @@ mod tests {
     use rusqlite::{Connection, params};
     use rust_decimal_macros::dec;
     use std::collections::HashMap;
+    use std::path::PathBuf;
     use tempfile::TempDir;
 
     fn create_test_transaction(
@@ -1074,11 +1012,20 @@ mod tests {
         }
     }
 
-    fn build_test_app(
+    fn build_test_app(transactions: Vec<Transaction>, view_mode: ViewMode, focus: Focus) -> App {
+        build_test_app_with_repo(
+            transactions,
+            view_mode,
+            focus,
+            Box::new(crate::repository::MockRepository::new()),
+        )
+    }
+
+    fn build_test_app_with_repo(
         transactions: Vec<Transaction>,
-        db_path: PathBuf,
         view_mode: ViewMode,
         focus: Focus,
+        repo: Box<dyn crate::repository::Repository>,
     ) -> App {
         let len = transactions.len();
         let filtered: Vec<usize> = (0..len).collect();
@@ -1098,6 +1045,7 @@ mod tests {
         let category_panel_open = matches!(view_mode, ViewMode::Budget);
 
         App {
+            repo,
             all_transactions: transactions,
             filtered_indices: filtered,
             archived_account_names: vec![],
@@ -1106,7 +1054,6 @@ mod tests {
             ignored_categories: vec![],
             inflow_categories: vec![],
             folded_headers: vec![],
-            db_path,
             budget_start_date: None,
             view_mode,
             focus,
@@ -1140,15 +1087,10 @@ mod tests {
     }
 
     fn create_test_app_with_transactions(transactions: Vec<Transaction>) -> App {
-        build_test_app(
-            transactions,
-            PathBuf::new(),
-            ViewMode::Budget,
-            Focus::CategoryPanel,
-        )
+        build_test_app(transactions, ViewMode::Budget, Focus::CategoryPanel)
     }
 
-    fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, TempDir) {
+    fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, PathBuf, TempDir) {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("test.db");
         let conn = Connection::open(&db_path).unwrap();
@@ -1168,8 +1110,9 @@ mod tests {
             ).unwrap();
         }
 
-        let app = build_test_app(transactions, db_path, ViewMode::Transactions, Focus::Main);
-        (app, temp_dir)
+        let repo = Box::new(crate::repository::SqliteRepository::new(db_path.clone()));
+        let app = build_test_app_with_repo(transactions, ViewMode::Transactions, Focus::Main, repo);
+        (app, db_path, temp_dir)
     }
 
     #[test]
@@ -1352,7 +1295,7 @@ mod tests {
             create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
             create_test_transaction("3", "Bank", "2025-01-03", "Transport", dec!(-20)),
         ];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -1683,7 +1626,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
@@ -1704,13 +1647,13 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
             .unwrap();
 
-        let conn = Connection::open(&app.db_path).unwrap();
+        let conn = Connection::open(&db_path).unwrap();
         let category: Option<String> = conn
             .query_row(
                 "SELECT user_category FROM transactions WHERE id = ?1",
@@ -1725,7 +1668,7 @@ mod tests {
     fn test_handle_action_apply_category_creates_undo_entry() {
         let mut t = create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50));
         t.user_category = Some("Original".to_string());
-        let (mut app, _temp) = create_test_app_with_db(vec![t]);
+        let (mut app, _, _temp) = create_test_app_with_db(vec![t]);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
@@ -1753,7 +1696,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         assert!(!app.all_transactions[0].cleared);
@@ -1770,7 +1713,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ToggleCleared).unwrap();
@@ -1797,7 +1740,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         assert!(!app.all_transactions[0].next_month);
@@ -1814,7 +1757,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ToggleNextMonth).unwrap();
@@ -1841,7 +1784,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
@@ -1864,7 +1807,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ToggleCleared).unwrap();
@@ -1883,7 +1826,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ToggleNextMonth).unwrap();
@@ -1902,7 +1845,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
@@ -1926,7 +1869,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
@@ -1948,7 +1891,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
         app.handle_action(Action::Undo).unwrap();
         assert!(app.undo_stack.is_empty());
@@ -1963,14 +1906,14 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
         app.transactions_view.select(0);
 
         app.handle_action(Action::ApplyCategory("Transport".to_string()))
             .unwrap();
         app.handle_action(Action::Undo).unwrap();
 
-        let conn = Connection::open(&app.db_path).unwrap();
+        let conn = Connection::open(&db_path).unwrap();
         let category: String = conn
             .query_row(
                 "SELECT COALESCE(user_category, '') FROM transactions WHERE id = ?1",
@@ -1990,7 +1933,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2020,7 +1963,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2033,7 +1976,7 @@ mod tests {
         app.handle_action(Action::SetBudget("Food".to_string(), dec!(500)))
             .unwrap();
 
-        let conn = Connection::open(&app.db_path).unwrap();
+        let conn = Connection::open(&db_path).unwrap();
         let amount: f64 = conn
             .query_row(
                 "SELECT amount FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
@@ -2053,7 +1996,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2093,7 +2036,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2108,7 +2051,7 @@ mod tests {
         app.handle_action(Action::ClearBudget("Food".to_string()))
             .unwrap();
 
-        let conn = Connection::open(&app.db_path).unwrap();
+        let conn = Connection::open(&db_path).unwrap();
         let count: i32 = conn
             .query_row(
                 "SELECT COUNT(*) FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
@@ -2128,7 +2071,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2165,7 +2108,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2198,7 +2141,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2237,7 +2180,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2270,7 +2213,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2302,7 +2245,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2342,7 +2285,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2367,7 +2310,7 @@ mod tests {
             "Food",
             dec!(-50),
         )];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2381,7 +2324,7 @@ mod tests {
             .unwrap();
         app.handle_action(Action::Undo).unwrap();
 
-        let conn = Connection::open(&app.db_path).unwrap();
+        let conn = Connection::open(&db_path).unwrap();
         let count: i32 = conn
             .query_row(
                 "SELECT COUNT(*) FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
@@ -2398,7 +2341,7 @@ mod tests {
             create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
             create_test_transaction("2", "Bank", "2025-01-02", "Transport", dec!(-30)),
         ];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2429,7 +2372,7 @@ mod tests {
             create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
             create_test_transaction("2", "Bank", "2025-01-02", "Transport", dec!(-30)),
         ];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
         app.view_mode = ViewMode::Budget;
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2466,7 +2409,7 @@ mod tests {
             create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
             create_test_transaction("3", "Bank", "2025-01-03", "Transport", dec!(-20)),
         ];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2502,7 +2445,7 @@ mod tests {
             create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
             create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
         ];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(
@@ -2539,7 +2482,7 @@ mod tests {
         let mut tx2 = create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30));
         tx2.cleared = true;
         let transactions = vec![tx1, tx2];
-        let (mut app, _temp) = create_test_app_with_db(transactions);
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
         if let Some(ref mut budget) = app.budget_view {
             budget.go_to_month(

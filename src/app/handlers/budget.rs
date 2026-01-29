@@ -1,12 +1,7 @@
 use color_eyre::Result;
-use rusqlite::Connection;
 
 use crate::action::{Action, UndoAction};
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
-use crate::db::{
-    delete_budget, delete_category_target, reassign_category, save_budget, save_category_target,
-    set_transactions_cleared_bulk, unassign_category,
-};
 use crate::modals::{
     BudgetEditorModal, CategoryPickerModal, ConfirmModal, TargetEditorModal, TextEditorKind,
     TextEditorModal, bulk_budget_picker, category_delete_picker,
@@ -67,8 +62,7 @@ impl App {
                 );
             }
             Action::DeleteCategoryReassign(old_category, new_category) => {
-                let affected_ids =
-                    self.with_db(|conn| reassign_category(conn, &old_category, &new_category))?;
+                let affected_ids = self.repo.reassign_category(&old_category, &new_category)?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_category.clone());
@@ -77,7 +71,7 @@ impl App {
                 self.finalize_category_deletion(&old_category)?;
             }
             Action::DeleteCategoryUnassign(category) => {
-                let affected_ids = self.with_db(|conn| unassign_category(conn, &category))?;
+                let affected_ids = self.repo.unassign_category(&category)?;
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = None;
@@ -132,7 +126,7 @@ impl App {
                         &self.all_transactions,
                         &self.archived_account_names,
                     );
-                    self.with_db(|conn| save_budget(conn, &category, &month, amount))?;
+                    self.repo.save_budget(&category, &month, amount)?;
                     self.push_undo(UndoAction::SetBudget {
                         category,
                         month,
@@ -153,7 +147,7 @@ impl App {
                         &self.all_transactions,
                         &self.archived_account_names,
                     );
-                    self.with_db(|conn| delete_budget(conn, &category, &month))?;
+                    self.repo.delete_budget(&category, &month)?;
                     if old_amount.is_some() {
                         self.push_undo(UndoAction::SetBudget {
                             category,
@@ -194,7 +188,7 @@ impl App {
                         );
                     }
                     for (category, amount) in &assignments {
-                        self.with_db(|conn| save_budget(conn, category, &month, *amount))?;
+                        self.repo.save_budget(category, &month, *amount)?;
                     }
                     let undo_actions: Vec<_> = old_values
                         .into_iter()
@@ -230,12 +224,12 @@ impl App {
                     saved_amount: rust_decimal::Decimal::ZERO,
                     created_at: chrono::Local::now().format("%Y-%m-%d").to_string(),
                 };
-                self.with_db(|conn| save_category_target(conn, &target))?;
+                self.repo.save_target(&target)?;
                 self.reload_targets();
             }
             Action::DeleteTarget(category) => {
                 let id = format!("target-{}", category);
-                self.with_db(|conn| delete_category_target(conn, &id))?;
+                self.repo.delete_target(&id)?;
                 self.reload_targets();
             }
             Action::ToggleHidden => {
@@ -348,8 +342,7 @@ impl App {
 
                 if !ids.is_empty() {
                     let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                    let conn = Connection::open(&self.db_path)?;
-                    set_transactions_cleared_bulk(&conn, &id_refs, new_cleared)?;
+                    self.repo.set_cleared_bulk(&id_refs, new_cleared)?;
                     for &idx in &indices {
                         self.all_transactions[idx].cleared = new_cleared;
                     }

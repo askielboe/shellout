@@ -1,13 +1,8 @@
 use color_eyre::Result;
-use rusqlite::Connection;
 
 use crate::action::{Action, UndoAction};
-use crate::db::{
-    load_categories, set_transaction_cleared, set_transaction_next_month,
-    set_transactions_cleared_bulk, set_transactions_next_month_bulk, update_user_category,
-    update_user_category_bulk,
-};
 use crate::modals::CategoryPickerModal;
+use crate::models::Transaction;
 
 use super::super::{ActiveModal, App, Focus};
 
@@ -15,8 +10,6 @@ enum ToggleField {
     Cleared,
     NextMonth,
 }
-
-use crate::models::Transaction;
 
 impl App {
     fn toggle_field_db_and_undo(
@@ -32,16 +25,14 @@ impl App {
                     transaction_id: id.to_string(),
                     old_cleared: old_value,
                 });
-                let conn = Connection::open(&self.db_path)?;
-                set_transaction_cleared(&conn, id, new_value)?;
+                self.repo.set_cleared(id, new_value)?;
             }
             ToggleField::NextMonth => {
                 self.push_undo(UndoAction::SetNextMonth {
                     transaction_id: id.to_string(),
                     old_next_month: old_value,
                 });
-                let conn = Connection::open(&self.db_path)?;
-                set_transaction_next_month(&conn, id, new_value)?;
+                self.repo.set_next_month(id, new_value)?;
             }
         }
         Ok(())
@@ -86,11 +77,10 @@ impl App {
             .map(|&idx| self.all_transactions[idx].id.clone())
             .collect();
         let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-        let conn = Connection::open(&self.db_path)?;
 
         match field {
-            ToggleField::Cleared => set_transactions_cleared_bulk(&conn, &id_refs, new_value)?,
-            ToggleField::NextMonth => set_transactions_next_month_bulk(&conn, &id_refs, new_value)?,
+            ToggleField::Cleared => self.repo.set_cleared_bulk(&id_refs, new_value)?,
+            ToggleField::NextMonth => self.repo.set_next_month_bulk(&id_refs, new_value)?,
         }
 
         for &idx in &selected_indices {
@@ -106,8 +96,7 @@ impl App {
                 self.open_category_picker(Some(idx))?
             }
             Action::OpenCategoryPickerBulk => {
-                let conn = Connection::open(&self.db_path)?;
-                let categories = load_categories(&conn)?;
+                let categories = self.repo.load_categories()?;
                 let first_tx = if self.focus == Focus::CategoryPanel {
                     self.category_panel_selected_transaction()
                 } else {
@@ -137,9 +126,8 @@ impl App {
                         .map(|&idx| self.all_transactions[idx].id.clone())
                         .collect();
                     let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                    let conn = Connection::open(&self.db_path)?;
-                    update_user_category_bulk(&conn, &id_refs, &category)?;
-                    set_transactions_cleared_bulk(&conn, &id_refs, true)?;
+                    self.repo.update_user_category_bulk(&id_refs, &category)?;
+                    self.repo.set_cleared_bulk(&id_refs, true)?;
                     for &idx in &selected_indices {
                         self.all_transactions[idx].user_category = Some(category.clone());
                         self.all_transactions[idx].cleared = true;
@@ -171,8 +159,7 @@ impl App {
     }
 
     fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        let categories = load_categories(&conn)?;
+        let categories = self.repo.load_categories()?;
 
         let current_tx = match target_idx {
             Some(idx) => self.all_transactions.get(idx).cloned(),
@@ -214,9 +201,8 @@ impl App {
                 transaction_id: id.clone(),
                 old_category,
             });
-            let conn = Connection::open(&self.db_path)?;
-            update_user_category(&conn, &id, category)?;
-            set_transaction_cleared(&conn, &id, true)?;
+            self.repo.update_user_category(&id, category)?;
+            self.repo.set_cleared(&id, true)?;
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.user_category = Some(category.to_string());
@@ -242,9 +228,8 @@ impl App {
                 transaction_id: id.clone(),
                 old_category,
             });
-            let conn = Connection::open(&self.db_path)?;
-            update_user_category(&conn, &id, category)?;
-            set_transaction_cleared(&conn, &id, true)?;
+            self.repo.update_user_category(&id, category)?;
+            self.repo.set_cleared(&id, true)?;
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());
@@ -263,9 +248,8 @@ impl App {
                 transaction_id: id.clone(),
                 old_category,
             });
-            let conn = Connection::open(&self.db_path)?;
-            update_user_category(&conn, &id, category)?;
-            set_transaction_cleared(&conn, &id, true)?;
+            self.repo.update_user_category(&id, category)?;
+            self.repo.set_cleared(&id, true)?;
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());

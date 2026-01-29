@@ -1,9 +1,7 @@
 use color_eyre::Result;
-use rusqlite::Connection;
 
 use crate::action::Action;
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
-use crate::db::{archive_account, save_account_order, unarchive_account};
 
 use super::super::{App, Focus, ViewMode};
 
@@ -80,9 +78,7 @@ impl App {
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_down() {
-                        self.with_db_mut(|conn| {
-                            save_account_order(conn, &self.account_panel.get_order())
-                        })?;
+                        self.repo.save_order(&self.account_panel.get_order())?;
                     }
                     self.update_filter();
                 }
@@ -96,9 +92,7 @@ impl App {
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_up() {
-                        self.with_db_mut(|conn| {
-                            save_account_order(conn, &self.account_panel.get_order())
-                        })?;
+                        self.repo.save_order(&self.account_panel.get_order())?;
                     }
                     self.update_filter();
                 }
@@ -116,13 +110,12 @@ impl App {
         else {
             return Ok(());
         };
-        let conn = Connection::open(&self.db_path)?;
         if self.archived_account_names.contains(&account_name) {
-            unarchive_account(&conn, &account_name)?;
+            self.repo.set_archived(&account_name, false)?;
             self.archived_account_names.retain(|n| n != &account_name);
             self.account_panel.unarchive_selected();
         } else {
-            archive_account(&conn, &account_name)?;
+            self.repo.set_archived(&account_name, true)?;
             self.archived_account_names.push(account_name);
             self.account_panel.archive_selected();
         }

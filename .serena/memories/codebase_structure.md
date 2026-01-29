@@ -5,6 +5,10 @@ src/
 ├── main.rs              # CLI entry point, argument parsing
 ├── models.rs            # Data models: Transaction, Account, ScheduledTransaction, Recurrence
 ├── db.rs                # SQLite operations (init, import, load, update, reconcile)
+├── repository/          # Repository pattern for database abstraction
+│   ├── mod.rs           # Trait definitions (TransactionRepository, etc.)
+│   ├── sqlite.rs        # SQLite implementation delegating to db.rs
+│   └── mock.rs          # In-memory mock for testing
 ├── state.rs             # Application state management
 ├── action.rs            # Action enum for state changes
 ├── input.rs             # Input handling utilities

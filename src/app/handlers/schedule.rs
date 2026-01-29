@@ -1,12 +1,6 @@
 use color_eyre::Result;
-use rusqlite::Connection;
 
 use crate::action::Action;
-use crate::db::{
-    delete_scheduled_transaction, get_candidate_transactions, ignore_recurring_suggestion,
-    load_scheduled_transactions, save_schedule_match, save_scheduled_transaction,
-    update_schedule_next_date,
-};
 use crate::modals::{ConfirmModal, ScheduleEditorModal, TransactionMatcherModal};
 
 use super::super::{ActiveModal, App};
@@ -50,15 +44,14 @@ impl App {
                 if let Some(ref mut schedule_view) = self.schedule_view
                     && let Some(id) = schedule_view.delete_selected()
                 {
-                    self.with_db(|conn| delete_scheduled_transaction(conn, &id))?;
+                    self.repo.delete_schedule(&id)?;
                 }
             }
             Action::OpenTransactionMatcher => {
                 if let Some(ref schedule_view) = self.schedule_view
                     && let Some(schedule) = schedule_view.selected()
                 {
-                    let conn = Connection::open(&self.db_path)?;
-                    let candidates = get_candidate_transactions(&conn, schedule)?;
+                    let candidates = self.repo.get_candidate_transactions(schedule)?;
                     self.active_modal = ActiveModal::TransactionMatcher(
                         TransactionMatcherModal::new(schedule.id.clone(), candidates),
                     );
@@ -88,7 +81,7 @@ impl App {
                 }
             }
             Action::IgnoreRecurringSuggestion(suggestion_id) => {
-                self.with_db(|conn| ignore_recurring_suggestion(conn, &suggestion_id))?;
+                self.repo.ignore_suggestion(&suggestion_id)?;
                 if let Some(ref mut schedule_view) = self.schedule_view {
                     schedule_view.ignore_selected_suggestion();
                 }
@@ -105,11 +98,10 @@ impl App {
         let Some(schedule) = editor.to_scheduled_transaction() else {
             return Ok(());
         };
-        let conn = Connection::open(&self.db_path)?;
-        save_scheduled_transaction(&conn, &schedule)?;
+        self.repo.save_schedule(&schedule)?;
         if let Some(ref mut schedule_view) = self.schedule_view {
             if editor.id.is_some() {
-                let schedules = load_scheduled_transactions(&conn)?;
+                let schedules = self.repo.load_schedules()?;
                 schedule_view.refresh(schedules);
             } else {
                 schedule_view.add(schedule);
@@ -120,21 +112,20 @@ impl App {
     }
 
     fn match_transaction(&mut self, schedule_id: &str, transaction_id: &str) -> Result<()> {
-        let conn = Connection::open(&self.db_path)?;
-        save_schedule_match(&conn, schedule_id, transaction_id)?;
+        self.repo.save_match(schedule_id, transaction_id)?;
 
         if let Some(ref schedule_view) = self.schedule_view
             && let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id)
         {
             if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
-                update_schedule_next_date(&conn, schedule_id, &next_date)?;
+                self.repo.update_next_date(schedule_id, &next_date)?;
             } else {
-                delete_scheduled_transaction(&conn, schedule_id)?;
+                self.repo.delete_schedule(schedule_id)?;
             }
         }
 
         if let Some(ref mut schedule_view) = self.schedule_view {
-            let schedules = load_scheduled_transactions(&conn)?;
+            let schedules = self.repo.load_schedules()?;
             schedule_view.refresh(schedules);
         }
         Ok(())

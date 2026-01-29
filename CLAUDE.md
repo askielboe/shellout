@@ -18,6 +18,10 @@ src/
   main.rs       # CLI entry point, argument parsing
   models.rs     # Transaction, JsonTransaction, Account structs
   db.rs         # SQLite operations (init, import, load, update)
+  repository/   # Repository traits and implementations
+    mod.rs      # Trait definitions (TransactionRepository, etc.)
+    sqlite.rs   # SQLite implementation delegating to db.rs
+    mock.rs     # In-memory mock for testing (test-only)
   picker.rs     # CategoryPicker with fuzzy search
   suggestion.rs # Category suggestion scoring (payee, account, amount, recency)
   recurring.rs  # Recurring transaction detection and pattern matching

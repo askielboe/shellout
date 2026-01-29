@@ -11,6 +11,7 @@ mod picker;
 #[cfg(test)]
 mod proptests;
 mod recurring;
+mod repository;
 mod state;
 mod suggestion;
 mod sync;
@@ -24,12 +25,10 @@ use color_eyre::Result;
 use rusqlite::Connection;
 
 use app::{App, AppConfig};
-use db::{
-    get_db_path, import_transactions, init_db, load_account_order, load_accounts,
-    load_archived_accounts, load_budget_start_date, load_category_order, load_folded_headers,
-    load_hidden_categories, load_ignored_categories, load_inflow_categories, load_last_sync,
-    load_panel_sizes, load_scheduled_transactions, load_sync_config, load_sync_setting,
-    load_transactions,
+use db::{get_db_path, import_transactions, init_db};
+use repository::{
+    AccountRepository, BudgetRepository, CategoryRepository, ScheduleRepository,
+    SettingsRepository, SqliteRepository, TransactionRepository,
 };
 use sync::SyncConfig;
 
@@ -65,26 +64,10 @@ fn main() -> Result<()> {
             println!("Database: {}", db_path.display());
         }
         Some("view") | None => {
-            let transactions = load_transactions(&conn)?;
-            let accounts = load_accounts(&conn)?;
-            let archived = load_archived_accounts(&conn)?;
-            let account_order = load_account_order(&conn)?;
-            let category_order = load_category_order(&conn)?;
-            let hidden_categories = load_hidden_categories(&conn)?;
-            let ignored_categories = load_ignored_categories(&conn)?;
-            let inflow_categories = load_inflow_categories(&conn)?;
-            let folded_headers = load_folded_headers(&conn)?;
-            let schedules = load_scheduled_transactions(&conn)?;
-            let panel_sizes = load_panel_sizes(&conn)?;
-            let budget_start_date = load_budget_start_date(&conn)?;
-            let sync_user = load_sync_setting(&conn, "username")?;
-            let sync_pass = load_sync_setting(&conn, "password")?;
-            let sync_config = load_sync_config(&conn)?.map(|(user, pass)| SyncConfig {
-                username: user,
-                password: pass,
-            });
-            let last_sync = load_last_sync(&conn)?;
             drop(conn);
+
+            let repo = SqliteRepository::new(db_path);
+            let transactions = repo.load_transactions()?;
 
             if transactions.is_empty() {
                 eprintln!("No transactions found. Import some first:");
@@ -92,7 +75,27 @@ fn main() -> Result<()> {
                 return Ok(());
             }
 
+            let accounts = repo.load_accounts()?;
+            let archived = repo.load_archived()?;
+            let account_order = repo.load_order()?;
+            let category_order = repo.load_category_order()?;
+            let hidden_categories = repo.load_hidden_categories()?;
+            let ignored_categories = repo.load_ignored_categories()?;
+            let inflow_categories = repo.load_inflow_categories()?;
+            let folded_headers = repo.load_folded_headers()?;
+            let schedules = repo.load_schedules()?;
+            let panel_sizes = repo.load_panel_sizes()?;
+            let budget_start_date = repo.load_budget_start_date()?;
+            let sync_user = repo.load_sync_setting("username")?;
+            let sync_pass = repo.load_sync_setting("password")?;
+            let sync_config = repo.load_sync_config()?.map(|(user, pass)| SyncConfig {
+                username: user,
+                password: pass,
+            });
+            let last_sync = repo.load_last_sync()?;
+
             let mut app = App::new(AppConfig {
+                repo: Box::new(repo),
                 transactions,
                 accounts,
                 archived,
@@ -103,7 +106,6 @@ fn main() -> Result<()> {
                 inflow_categories,
                 folded_headers,
                 schedules,
-                db_path,
                 panel_sizes,
                 budget_start_date,
                 last_sync,

@@ -6,13 +6,8 @@ mod schedule;
 mod search;
 
 use color_eyre::Result;
-use rusqlite::Connection;
 
 use crate::action::{Action, UndoAction};
-use crate::db::{
-    delete_budget, load_categories, load_payees, save_budget, set_transaction_cleared,
-    set_transaction_next_month, update_user_category,
-};
 use crate::modals::{budget_help, keybindings_help};
 
 use super::{ActiveModal, App};
@@ -186,9 +181,8 @@ impl App {
                     .iter()
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.user_category.clone());
-                let conn = Connection::open(&self.db_path)?;
                 let cat = old_category.as_deref().unwrap_or("");
-                update_user_category(&conn, transaction_id, cat)?;
+                self.repo.update_user_category(transaction_id, cat)?;
                 if let Some(tx) = self
                     .all_transactions
                     .iter_mut()
@@ -214,8 +208,7 @@ impl App {
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.cleared)
                     .unwrap_or(false);
-                let conn = Connection::open(&self.db_path)?;
-                set_transaction_cleared(&conn, transaction_id, *old_cleared)?;
+                self.repo.set_cleared(transaction_id, *old_cleared)?;
                 if let Some(tx) = self
                     .all_transactions
                     .iter_mut()
@@ -238,8 +231,7 @@ impl App {
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.next_month)
                     .unwrap_or(false);
-                let conn = Connection::open(&self.db_path)?;
-                set_transaction_next_month(&conn, transaction_id, *old_next_month)?;
+                self.repo.set_next_month(transaction_id, *old_next_month)?;
                 if let Some(tx) = self
                     .all_transactions
                     .iter_mut()
@@ -263,9 +255,8 @@ impl App {
                     .and_then(|b| b.all_budgets.get(month))
                     .and_then(|m| m.get(category))
                     .copied();
-                let conn = Connection::open(&self.db_path)?;
                 if let Some(amount) = old_amount {
-                    save_budget(&conn, category, month, *amount)?;
+                    self.repo.save_budget(category, month, *amount)?;
                     if let Some(ref mut budget) = self.budget_view {
                         budget
                             .all_budgets
@@ -274,7 +265,7 @@ impl App {
                             .insert(category.clone(), *amount);
                     }
                 } else {
-                    delete_budget(&conn, category, month)?;
+                    self.repo.delete_budget(category, month)?;
                     if let Some(ref mut budget) = self.budget_view
                         && let Some(m) = budget.all_budgets.get_mut(month)
                     {
@@ -321,16 +312,10 @@ impl App {
     }
 
     pub(crate) fn load_categories_or_empty(&self) -> Vec<String> {
-        Connection::open(&self.db_path)
-            .ok()
-            .and_then(|conn| load_categories(&conn).ok())
-            .unwrap_or_default()
+        self.repo.load_categories().unwrap_or_default()
     }
 
     pub(crate) fn load_payees_or_empty(&self) -> Vec<String> {
-        Connection::open(&self.db_path)
-            .ok()
-            .and_then(|conn| load_payees(&conn).ok())
-            .unwrap_or_default()
+        self.repo.load_payees().unwrap_or_default()
     }
 }

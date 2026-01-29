@@ -1,7 +1,6 @@
 use color_eyre::Result;
 
 use crate::action::Action;
-use crate::db::save_budget_start_date;
 use crate::modals::{CategorySearchModal, SimilarTransactionsModal, TransactionSearchModal};
 
 use super::super::{ActiveModal, App, Focus, ViewMode};
@@ -68,7 +67,7 @@ impl App {
     }
 
     pub(crate) fn handle_save_budget_start_date(&mut self, date: Option<String>) -> Result<()> {
-        self.with_db(|conn| save_budget_start_date(conn, date.as_deref()))?;
+        self.repo.save_budget_start_date(date.as_deref())?;
         self.budget_start_date = date.clone();
         if let Some(ref mut settings) = self.settings_view {
             settings.budget_start_date = date;
@@ -81,9 +80,7 @@ impl App {
         key: String,
         value: Option<String>,
     ) -> Result<()> {
-        use crate::db::save_sync_setting;
-
-        self.with_db(|conn| save_sync_setting(conn, &key, value.as_deref()))?;
+        self.repo.save_sync_setting(&key, value.as_deref())?;
 
         if let Some(ref mut settings) = self.settings_view {
             match key.as_str() {

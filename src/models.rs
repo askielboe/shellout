@@ -50,6 +50,7 @@ pub struct Transaction {
 }
 
 /// A bank account with its current balance.
+#[derive(Clone)]
 pub struct Account {
     pub name: String,
     pub balance: Decimal,
