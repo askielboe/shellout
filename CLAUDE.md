@@ -36,6 +36,8 @@ src/
   settings.rs   # SettingsView, budget start date configuration
   history.rs    # Navigation history (jumplist) for Ctrl+O/Ctrl+I
   sync.rs       # Spiir sync - HTTP login, transaction download
+  notification.rs # User-facing notifications (warnings/errors in footer)
+  logging.rs    # File logging with tracing
   app/          # TUI application (modular structure)
     mod.rs      # App struct, state, main loop
     handlers/   # Action handlers
@@ -47,6 +49,7 @@ src/
 ## Data Storage
 
 - Database: `~/Library/Application Support/shellout/transactions.db` (macOS)
+- Logs: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling)
 - Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `next_month`
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
@@ -366,7 +369,7 @@ The sync process:
 
 ## Testing
 
-Unit tests cover core business logic (693 tests):
+Unit tests cover core business logic (704 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
@@ -375,6 +378,7 @@ Unit tests cover core business logic (693 tests):
 - **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
 - **settings.rs**: Date validation, editing state management
 - **sync.rs**: CSRF token extraction, relative time formatting, sync state management
+- **notification.rs**: Notification levels, TTL, queue management, expiration
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 

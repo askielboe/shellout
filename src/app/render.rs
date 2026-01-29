@@ -447,7 +447,13 @@ impl App {
         } else {
             None
         };
-        Footer::render_with_sync(frame, area, help_text, sync_status);
+        Footer::render_with_sync(
+            frame,
+            area,
+            help_text,
+            sync_status,
+            self.notification_queue.visible(),
+        );
     }
 
     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {

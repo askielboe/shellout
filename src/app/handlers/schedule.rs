@@ -16,13 +16,15 @@ impl App {
                 ));
             }
             Action::EditSchedule => {
-                if let Some(ref schedule_view) = self.schedule_view
-                    && let Some(schedule) = schedule_view.selected()
-                {
+                let schedule = self
+                    .schedule_view
+                    .as_ref()
+                    .and_then(|sv| sv.selected().cloned());
+                if let Some(schedule) = schedule {
                     let categories = self.load_categories_or_empty();
                     let payees = self.load_payees_or_empty();
                     self.active_modal = ActiveModal::ScheduleEditor(Box::new(
-                        ScheduleEditorModal::from_schedule(schedule, categories, payees),
+                        ScheduleEditorModal::from_schedule(&schedule, categories, payees),
                     ));
                 }
             }
@@ -61,22 +63,25 @@ impl App {
                 self.match_transaction(&schedule_id, &transaction_id)?;
             }
             Action::OpenScheduleEditorFromSuggestion => {
-                if let Some(ref schedule_view) = self.schedule_view
-                    && let Some(suggestion) = schedule_view.selected_suggestion()
-                {
+                let suggestion = self
+                    .schedule_view
+                    .as_ref()
+                    .and_then(|sv| sv.selected_suggestion().cloned());
+                if let Some(suggestion) = suggestion {
                     let categories = self.load_categories_or_empty();
                     let payees = self.load_payees_or_empty();
                     self.active_modal = ActiveModal::ScheduleEditor(Box::new(
-                        ScheduleEditorModal::from_suggestion(suggestion, categories, payees),
+                        ScheduleEditorModal::from_suggestion(&suggestion, categories, payees),
                     ));
                 }
             }
             Action::OpenScheduleEditorFromTransaction => {
-                if let Some(transaction) = self.selected_transaction() {
+                let transaction = self.selected_transaction().cloned();
+                if let Some(transaction) = transaction {
                     let categories = self.load_categories_or_empty();
                     let payees = self.load_payees_or_empty();
                     self.active_modal = ActiveModal::ScheduleEditor(Box::new(
-                        ScheduleEditorModal::from_transaction(transaction, categories, payees),
+                        ScheduleEditorModal::from_transaction(&transaction, categories, payees),
                     ));
                 }
             }

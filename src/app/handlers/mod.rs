@@ -311,11 +311,13 @@ impl App {
         }
     }
 
-    pub(crate) fn load_categories_or_empty(&self) -> Vec<String> {
-        self.repo.load_categories().unwrap_or_default()
+    pub(crate) fn load_categories_or_empty(&mut self) -> Vec<String> {
+        let result = self.repo.load_categories();
+        self.unwrap_or_warn(result, "Failed to load categories")
     }
 
-    pub(crate) fn load_payees_or_empty(&self) -> Vec<String> {
-        self.repo.load_payees().unwrap_or_default()
+    pub(crate) fn load_payees_or_empty(&mut self) -> Vec<String> {
+        let result = self.repo.load_payees();
+        self.unwrap_or_warn(result, "Failed to load payees")
     }
 }

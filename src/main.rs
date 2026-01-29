@@ -4,9 +4,11 @@ mod components;
 mod db;
 mod history;
 mod input;
+mod logging;
 mod modals;
 mod models;
 mod navigation;
+mod notification;
 mod picker;
 #[cfg(test)]
 mod proptests;
@@ -114,6 +116,9 @@ fn main() -> Result<()> {
             if let Some(ref mut settings) = app.settings_view {
                 settings.set_sync_config(sync_user, sync_pass);
             }
+
+            // Initialize logging (keep guard alive until app exits)
+            let _log_guard = logging::init();
 
             let terminal = tui::init()?;
             let result = app.run(terminal);

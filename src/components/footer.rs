@@ -5,25 +5,43 @@ use ratatui::{
     text::{Line, Span},
 };
 
+use crate::notification::{Notification, NotificationLevel};
 use crate::sync::{SyncStatus, format_relative_time};
 use crate::utils::truncate;
 
 pub struct Footer;
 
 impl Footer {
-    pub fn render_with_sync(
+    pub fn render_with_sync<'a>(
         frame: &mut Frame,
         area: Rect,
         help_text: &str,
         sync_status: Option<&SyncStatus>,
+        notifications: impl Iterator<Item = &'a Notification>,
     ) {
         let sync_width = if sync_status.is_some() { 20 } else { 0 };
 
         let chunks =
             Layout::horizontal([Constraint::Min(0), Constraint::Length(sync_width)]).split(area);
 
-        let help = Line::from(help_text).style(Style::new().fg(Color::Gray));
-        frame.render_widget(help, chunks[0]);
+        // Format notifications if any, otherwise show help text
+        let notification_spans: Vec<Span> = notifications
+            .map(|n| {
+                let color = match n.level {
+                    NotificationLevel::Warning => Color::Yellow,
+                    NotificationLevel::Error => Color::Red,
+                };
+                Span::styled(format!("{} ", n.message), Style::new().fg(color))
+            })
+            .collect();
+
+        let left_line = if notification_spans.is_empty() {
+            Line::from(help_text).style(Style::new().fg(Color::Gray))
+        } else {
+            Line::from(notification_spans)
+        };
+
+        frame.render_widget(left_line, chunks[0]);
 
         if let Some(status) = sync_status {
             let sync_line = Self::format_sync_status(status);

@@ -28,6 +28,7 @@ use crate::modals::{
     TransactionSearchModal,
 };
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
+use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::sync::{SyncConfig, SyncState};
@@ -138,6 +139,7 @@ pub struct App {
     pub(crate) component_areas: ComponentAreas,
     pub(crate) sync_state: SyncState,
     pub(crate) sync_config: Option<SyncConfig>,
+    pub(crate) notification_queue: NotificationQueue,
 }
 
 impl App {
@@ -188,6 +190,7 @@ impl App {
             component_areas: ComponentAreas::default(),
             sync_state: SyncState::with_last_sync(config.last_sync),
             sync_config: None,
+            notification_queue: NotificationQueue::new(),
         };
 
         s.detect_recurring_suggestions();
@@ -288,12 +291,29 @@ impl App {
         self.transactions_view.update_sorted_indices(&visible);
     }
 
-    pub(crate) fn load_all_budgets(&self) -> HashMap<String, HashMap<String, Decimal>> {
-        self.repo.load_all_budgets().unwrap_or_default()
+    /// Unwraps a Result, warning on error and returning default.
+    fn unwrap_or_warn<T: Default, E: std::fmt::Display>(
+        &mut self,
+        result: Result<T, E>,
+        context: &str,
+    ) -> T {
+        match result {
+            Ok(value) => value,
+            Err(e) => {
+                self.notify_warning(format!("{}: {}", context, e));
+                T::default()
+            }
+        }
     }
 
-    pub(crate) fn load_targets(&self) -> Vec<CategoryTarget> {
-        self.repo.load_targets().unwrap_or_default()
+    pub(crate) fn load_all_budgets(&mut self) -> HashMap<String, HashMap<String, Decimal>> {
+        let result = self.repo.load_all_budgets();
+        self.unwrap_or_warn(result, "Failed to load budgets")
+    }
+
+    pub(crate) fn load_targets(&mut self) -> Vec<CategoryTarget> {
+        let result = self.repo.load_targets();
+        self.unwrap_or_warn(result, "Failed to load targets")
     }
 
     pub(crate) fn reload_budgets(&mut self) {
@@ -561,6 +581,7 @@ impl App {
             terminal.draw(|frame| self.draw(frame))?;
 
             self.poll_sync_events()?;
+            self.notification_queue.tick();
 
             if event::poll(Duration::from_millis(100))? {
                 let term_size = terminal.size()?;
@@ -649,6 +670,17 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    /// Adds an error notification with context.
+    pub fn notify_error(&mut self, context: &str, error: impl std::fmt::Display) {
+        self.notification_queue
+            .push(Notification::error_with_context(context, error));
+    }
+
+    /// Adds a warning notification.
+    pub fn notify_warning(&mut self, message: impl Into<String>) {
+        self.notification_queue.push(Notification::warning(message));
     }
 
     fn trigger_sync(&mut self) {
@@ -877,6 +909,7 @@ mod tests {
             component_areas: ComponentAreas::default(),
             sync_state: SyncState::with_last_sync(None),
             sync_config: None,
+            notification_queue: NotificationQueue::new(),
         }
     }
 

@@ -59,7 +59,7 @@ impl App {
                     }
                     self.category_order = budget.category_order.clone();
                     if let Err(e) = self.save_category_order() {
-                        eprintln!("Failed to save category order: {}", e);
+                        self.notify_error("Failed to save category order", e);
                     }
                 }
                 self.active_modal = ActiveModal::None;

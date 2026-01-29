@@ -25,6 +25,8 @@ src/
 ├── history.rs           # Navigation history (jumplist)
 ├── sync.rs              # Spiir sync - HTTP login, transaction download
 ├── navigation.rs        # Navigation utilities (mouse, scroll)
+├── notification.rs      # User-facing notifications (warnings/errors)
+├── logging.rs           # File logging with tracing
 ├── utils.rs             # Utility functions
 ├── app/
 │   ├── mod.rs           # App struct and main loop
