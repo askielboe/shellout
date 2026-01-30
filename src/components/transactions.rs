@@ -467,13 +467,17 @@ impl super::Component for TransactionsView {
             format!(" Transactions ({}) ", state.filtered_indices.len())
         };
 
+        let highlight_style = if focused {
+            Style::new()
+                .add_modifier(Modifier::REVERSED)
+                .fg(Color::Cyan)
+        } else {
+            Style::new()
+        };
+
         let table = Table::new(rows, widths)
             .header(header)
-            .row_highlight_style(
-                Style::new()
-                    .add_modifier(Modifier::REVERSED)
-                    .fg(Color::Cyan),
-            )
+            .row_highlight_style(highlight_style)
             .block(
                 Block::default()
                     .borders(Borders::ALL)
