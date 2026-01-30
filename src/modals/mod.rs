@@ -359,7 +359,10 @@ where
                 ModalResult::Continue
             }
             KeyCode::Char(c) if c.is_ascii_digit() => {
-                let idx = c.to_digit(10).expect("is_ascii_digit guard ensures valid digit") as usize;
+                let idx = c
+                    .to_digit(10)
+                    .expect("is_ascii_digit guard ensures valid digit")
+                    as usize;
                 if idx >= 1 && idx <= self.options.len() {
                     return ModalResult::Action((self.make_action)(idx - 1));
                 }

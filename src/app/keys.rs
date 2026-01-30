@@ -173,6 +173,8 @@ impl App {
         }
 
         match key.code {
+            KeyCode::Char('h') => Action::FocusLeft,
+            KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Char('v') => {
                 if is_visual {
                     self.transactions_view.exit_visual_mode();
@@ -301,6 +303,7 @@ impl App {
         }
 
         match key.code {
+            KeyCode::Char('h') => Action::FocusLeft,
             KeyCode::Char('v') => {
                 if is_visual {
                     self.category_panel_view.exit_visual_mode();
@@ -353,6 +356,8 @@ impl App {
         }
 
         match key.code {
+            KeyCode::Char('h') => Action::FocusLeft,
+            KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Tab => {
                 if let Some(ref mut schedule) = self.schedule_view {
                     schedule.toggle_section();

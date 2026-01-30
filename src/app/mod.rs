@@ -31,7 +31,7 @@ use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
-use crate::status::{StatusMessage, STATUS_MESSAGE_TIMEOUT_SECS};
+use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
 use crate::sync::{SyncConfig, SyncState};
 
 const MIN_PANEL_WIDTH: u16 = 20;
