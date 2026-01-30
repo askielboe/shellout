@@ -95,20 +95,15 @@ impl App {
                         self.budget_start_date.as_deref(),
                     );
                     let selected_month = budget.selected_month().to_string();
-                    let last_month_budget = budget
-                        .all_budgets
-                        .get(&selected_month)
-                        .and_then(|m| m.get(&category))
-                        .copied();
+                    let last_month_budget =
+                        crate::components::budget::previous_month(&selected_month)
+                            .and_then(|prev| budget.all_budgets.get(&prev))
+                            .and_then(|m| m.get(&category))
+                            .copied();
                     let needed = cs.needed();
-                    let needed_opt = if needed > rust_decimal::Decimal::ZERO {
-                        Some(needed)
-                    } else {
-                        None
-                    };
                     self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
                         category,
-                        needed_opt,
+                        Some(needed),
                         last_month_budget,
                         stats.avg_3_months,
                         stats.avg_6_months,
