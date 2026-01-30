@@ -220,6 +220,96 @@ pub fn adjust_table_offset(
     }
 }
 
+/// Adjusts the list offset to maintain scrolloff distance from edges.
+pub fn adjust_list_offset(
+    list_state: &mut ListState,
+    new_selection: usize,
+    viewport_height: usize,
+) {
+    let offset = list_state.offset();
+    if new_selection < offset + SCROLLOFF {
+        *list_state.offset_mut() = new_selection.saturating_sub(SCROLLOFF);
+    } else if new_selection >= offset + viewport_height.saturating_sub(SCROLLOFF) {
+        *list_state.offset_mut() = (new_selection + SCROLLOFF + 1).saturating_sub(viewport_height);
+    }
+}
+
+/// A navigator for ratatui List widgets with scrolloff support.
+pub struct ListNavigator {
+    pub list_state: ListState,
+    pub scroll_state: ScrollbarState,
+    len: usize,
+    viewport_height: usize,
+}
+
+impl ListNavigator {
+    /// Creates a new navigator for a list with the given number of items.
+    /// Selects the first item if the list is non-empty.
+    pub fn new(len: usize) -> Self {
+        let mut list_state = ListState::default();
+        if len > 0 {
+            list_state.select(Some(0));
+        }
+        Self {
+            list_state,
+            scroll_state: ScrollbarState::new(len),
+            len,
+            viewport_height: DEFAULT_VIEWPORT,
+        }
+    }
+
+    /// Returns the currently selected index, if any.
+    pub fn selected(&self) -> Option<usize> {
+        self.list_state.selected()
+    }
+
+    /// Selects the item at the given index.
+    pub fn select(&mut self, index: Option<usize>) {
+        self.list_state.select(index);
+        if let Some(i) = index {
+            self.scroll_state = self.scroll_state.position(i);
+        }
+    }
+
+    fn adjust_scroll(&mut self, new_selection: usize) {
+        adjust_list_offset(&mut self.list_state, new_selection, self.viewport_height);
+    }
+
+    /// Moves selection to the next item, maintaining scrolloff.
+    /// Clamps at the end of the list.
+    pub fn next(&mut self) {
+        if self.len == 0 {
+            return;
+        }
+        let i = match self.list_state.selected() {
+            Some(i) => (i + 1).min(self.len - 1),
+            None => 0,
+        };
+        self.select(Some(i));
+        self.adjust_scroll(i);
+    }
+
+    /// Moves selection to the previous item, maintaining scrolloff.
+    /// Clamps at the beginning of the list.
+    pub fn previous(&mut self) {
+        if self.len == 0 {
+            return;
+        }
+        let i = match self.list_state.selected() {
+            Some(i) => i.saturating_sub(1),
+            None => 0,
+        };
+        self.select(Some(i));
+        self.adjust_scroll(i);
+    }
+
+    /// Scrolls the viewport by the given delta (positive = down, negative = up).
+    /// Adjusts selection to stay visible.
+    pub fn scroll_viewport(&mut self, delta: i16) {
+        scroll_list_viewport(&mut self.list_state, delta, self.len, self.viewport_height);
+    }
+}
+
 pub struct TableNavigator {
     pub table_state: TableState,
     pub scroll_state: ScrollbarState,
@@ -892,6 +982,68 @@ mod tests {
         *nav.table_state.offset_mut() = 5;
         nav.scroll_viewport(-100);
         assert_eq!(nav.offset(), 0);
+    }
+
+    // ListNavigator tests
+    #[test]
+    fn test_list_navigator_new_empty() {
+        let nav = ListNavigator::new(0);
+        assert_eq!(nav.selected(), None);
+    }
+
+    #[test]
+    fn test_list_navigator_new_with_items() {
+        let nav = ListNavigator::new(5);
+        assert_eq!(nav.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_list_navigator_next() {
+        let mut nav = ListNavigator::new(3);
+        nav.next();
+        assert_eq!(nav.selected(), Some(1));
+        nav.next();
+        assert_eq!(nav.selected(), Some(2));
+        nav.next();
+        // Clamped at end
+        assert_eq!(nav.selected(), Some(2));
+    }
+
+    #[test]
+    fn test_list_navigator_previous() {
+        let mut nav = ListNavigator::new(3);
+        nav.select(Some(2));
+        nav.previous();
+        assert_eq!(nav.selected(), Some(1));
+        nav.previous();
+        assert_eq!(nav.selected(), Some(0));
+        nav.previous();
+        // Clamped at start
+        assert_eq!(nav.selected(), Some(0));
+    }
+
+    #[test]
+    fn test_list_navigator_scrolloff() {
+        let mut nav = ListNavigator::new(50);
+        // Navigate down past scrolloff boundary
+        for _ in 0..20 {
+            nav.next();
+        }
+        // Offset should be adjusted to maintain scrolloff
+        assert!(nav.list_state.offset() > 0);
+        let selected = nav.selected().unwrap();
+        let offset = nav.list_state.offset();
+        // Selection should be within scrolloff distance from edge
+        assert!(selected >= offset + SCROLLOFF || selected < SCROLLOFF);
+    }
+
+    #[test]
+    fn test_list_navigator_navigation_on_empty() {
+        let mut nav = ListNavigator::new(0);
+        nav.next();
+        assert_eq!(nav.selected(), None);
+        nav.previous();
+        assert_eq!(nav.selected(), None);
     }
 
     #[test]

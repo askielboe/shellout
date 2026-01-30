@@ -4,11 +4,12 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{List, ListItem, ListState, Paragraph},
+    widgets::{List, ListItem, Paragraph},
 };
 
 use crate::action::Action;
 use crate::models::Transaction;
+use crate::navigation::ListNavigator;
 use crate::picker::payee_similarity;
 use crate::state::AppState;
 use crate::utils::{TransactionDisplayConfig, transaction_to_spans, truncate};
@@ -20,7 +21,7 @@ const SIMILARITY_THRESHOLD: u32 = 100;
 pub struct SimilarTransactionsModal {
     reference_payee: String,
     transactions: Vec<(usize, Transaction, u32)>,
-    list_state: ListState,
+    nav: ListNavigator,
 }
 
 impl SimilarTransactionsModal {
@@ -46,15 +47,10 @@ impl SimilarTransactionsModal {
 
         scored.sort_by(|a, b| b.2.cmp(&a.2));
 
-        let mut list_state = ListState::default();
-        if !scored.is_empty() {
-            list_state.select(Some(0));
-        }
-
         Self {
             reference_payee,
+            nav: ListNavigator::new(scored.len()),
             transactions: scored,
-            list_state,
         }
     }
 
@@ -62,43 +58,15 @@ impl SimilarTransactionsModal {
         self.transactions.is_empty()
     }
 
-    fn next(&mut self) {
-        if self.transactions.is_empty() {
-            return;
-        }
-        let i = match self.list_state.selected() {
-            Some(i) => (i + 1) % self.transactions.len(),
-            None => 0,
-        };
-        self.list_state.select(Some(i));
-    }
-
-    fn previous(&mut self) {
-        if self.transactions.is_empty() {
-            return;
-        }
-        let i = match self.list_state.selected() {
-            Some(i) => {
-                if i == 0 {
-                    self.transactions.len() - 1
-                } else {
-                    i - 1
-                }
-            }
-            None => 0,
-        };
-        self.list_state.select(Some(i));
-    }
-
     fn selected_index(&self) -> Option<usize> {
-        self.list_state
+        self.nav
             .selected()
             .and_then(|i| self.transactions.get(i))
             .map(|(idx, _, _)| *idx)
     }
 
     fn selected_transaction(&self) -> Option<&Transaction> {
-        self.list_state
+        self.nav
             .selected()
             .and_then(|i| self.transactions.get(i))
             .map(|(_, t, _)| t)
@@ -116,11 +84,11 @@ impl Modal for SimilarTransactionsModal {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Char('j') | KeyCode::Down => {
-                self.next();
+                self.nav.next();
                 ModalResult::Continue
             }
             KeyCode::Char('k') | KeyCode::Up => {
-                self.previous();
+                self.nav.previous();
                 ModalResult::Continue
             }
             KeyCode::Enter => {
@@ -197,16 +165,11 @@ impl Modal for SimilarTransactionsModal {
             )
             .highlight_symbol("> ");
 
-        frame.render_stateful_widget(list, layout[1], &mut self.list_state.clone());
+        frame.render_stateful_widget(list, layout[1], &mut self.nav.list_state.clone());
     }
 
     fn handle_mouse_scroll(&mut self, delta: i16) {
-        crate::navigation::scroll_list_viewport(
-            &mut self.list_state,
-            delta,
-            self.transactions.len(),
-            17,
-        );
+        self.nav.scroll_viewport(delta);
     }
 
     fn help_text(&self) -> &'static str {
@@ -254,15 +217,16 @@ mod tests {
             tx("3", "NETTO 3", None),
         ];
         let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-        assert_eq!(modal.list_state.selected(), Some(0));
-        modal.next();
-        assert_eq!(modal.list_state.selected(), Some(1));
-        modal.next();
-        assert_eq!(modal.list_state.selected(), Some(2));
-        modal.next();
-        assert_eq!(modal.list_state.selected(), Some(0));
-        modal.previous();
-        assert_eq!(modal.list_state.selected(), Some(2));
+        assert_eq!(modal.nav.selected(), Some(0));
+        modal.nav.next();
+        assert_eq!(modal.nav.selected(), Some(1));
+        modal.nav.next();
+        assert_eq!(modal.nav.selected(), Some(2));
+        modal.nav.next();
+        // Clamped at end (no wrap-around)
+        assert_eq!(modal.nav.selected(), Some(2));
+        modal.nav.previous();
+        assert_eq!(modal.nav.selected(), Some(1));
     }
 
     #[test]
@@ -336,14 +300,14 @@ mod tests {
             tx("2", "NETTO 2", None),
         ];
         let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-        assert_eq!(modal.list_state.selected(), Some(0));
+        assert_eq!(modal.nav.selected(), Some(0));
 
         let result = modal.handle_key(
             KeyEvent::from(KeyCode::Char('j')),
             &crate::app::dummy_state(),
         );
         assert!(matches!(result, ModalResult::Continue));
-        assert_eq!(modal.list_state.selected(), Some(1));
+        assert_eq!(modal.nav.selected(), Some(1));
     }
 
     #[test]
@@ -355,15 +319,15 @@ mod tests {
             tx("2", "NETTO 2", None),
         ];
         let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-        modal.next();
-        assert_eq!(modal.list_state.selected(), Some(1));
+        modal.nav.next();
+        assert_eq!(modal.nav.selected(), Some(1));
 
         let result = modal.handle_key(
             KeyEvent::from(KeyCode::Char('k')),
             &crate::app::dummy_state(),
         );
         assert!(matches!(result, ModalResult::Continue));
-        assert_eq!(modal.list_state.selected(), Some(0));
+        assert_eq!(modal.nav.selected(), Some(0));
     }
 
     #[test]
