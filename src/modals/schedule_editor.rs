@@ -92,11 +92,6 @@ fn render_picker_suggestions(
     let mut items: Vec<ListItem> = picker
         .filtered
         .iter()
-        .take(if has_create_option {
-            max_visible - 1
-        } else {
-            max_visible
-        })
         .map(|item| ListItem::new(Line::from(item.as_str())))
         .collect();
 

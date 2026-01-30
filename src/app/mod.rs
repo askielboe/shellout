@@ -1156,7 +1156,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn test_category_panel_shows_next_month_transactions() {
         // Transaction dated in January but moved to February budget
