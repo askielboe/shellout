@@ -233,8 +233,8 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Char('h') => Action::NavigateLeft,
-            KeyCode::Char('l') => Action::NavigateRight,
+            KeyCode::Char('h') => Action::FocusLeft,
+            KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Char('J') => Action::MoveDown,
             KeyCode::Char('K') => Action::MoveUp,
             KeyCode::Char('n') => Action::OpenCategoryEditor,

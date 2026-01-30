@@ -98,7 +98,7 @@ src/
 | `J/K` | Move category/header up/down in list (persisted) |
 | `Ctrl+d/u` | Half-page down/up |
 | `gg/G` | Home/End |
-| `←/→` or `h/l` | Navigate left/right between months |
+| `←/→` | Navigate left/right between months |
 | `.` | Go to current month |
 | `Space` | Toggle approved status for all transactions in selected category |
 | `zz` | Center view on selected row |
@@ -113,7 +113,7 @@ src/
 | `I` | Toggle category ignored (greyed out, excluded from totals) |
 | `O` | Toggle inflow category (marks category as source of "Ready to Assign" funds) |
 | `Enter` | Fold/unfold header, or show category details panel |
-| `Ctrl+h/l` | Focus left/right panels |
+| `h/l` or `Ctrl+h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
 | `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Esc` | Close panel/unfocus details |
