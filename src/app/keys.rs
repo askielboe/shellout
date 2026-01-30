@@ -97,9 +97,24 @@ impl App {
             return Action::Noop;
         }
 
+        // Check if any filter is showing (editing or has text applied)
+        let filter_showing = match self.view_mode {
+            ViewMode::Transactions => self.transaction_filter.should_show(),
+            ViewMode::Budget => self
+                .budget_view
+                .as_ref()
+                .is_some_and(|b| b.filter.should_show()),
+            ViewMode::Schedule => self
+                .schedule_view
+                .as_ref()
+                .is_some_and(|s| s.filter.should_show()),
+            ViewMode::Settings => false,
+        };
+
         match key.code {
             KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
-            KeyCode::Esc => Action::ClosePanel,
+            // Only close panel if no filter is showing; let view-specific handlers clear filters
+            KeyCode::Esc if !filter_showing => Action::ClosePanel,
             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
             KeyCode::Left => Action::NavigateLeft,
             KeyCode::Right => Action::NavigateRight,
