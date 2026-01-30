@@ -611,6 +611,15 @@ impl BudgetView {
         }
     }
 
+    fn find_header_section_end(&self, header_pos: usize) -> usize {
+        for (i, entry) in self.category_order.iter().enumerate().skip(header_pos + 1) {
+            if is_header_entry(entry) {
+                return i;
+            }
+        }
+        self.category_order.len()
+    }
+
     pub fn move_down(&mut self, transactions: &[Transaction], archived: &[String]) {
         let Some(selected) = self.table_state.selected() else {
             return;
@@ -621,17 +630,33 @@ impl BudgetView {
 
         self.ensure_order_complete();
         let key = self.order_key_for_item(&self.items[selected]);
-        let next_key = self.order_key_for_item(&self.items[selected + 1]);
+        let next_item = &self.items[selected + 1];
+        let next_key = self.order_key_for_item(next_item);
 
-        if let (Some(pos), Some(next_pos)) = (
-            self.category_order.iter().position(|c| c == &key),
-            self.category_order.iter().position(|c| c == &next_key),
-        ) {
-            self.category_order.swap(pos, next_pos);
+        let Some(pos) = self.category_order.iter().position(|c| c == &key) else {
+            return;
+        };
+        let Some(next_pos) = self.category_order.iter().position(|c| c == &next_key) else {
+            return;
+        };
+
+        if let BudgetItem::Header(name, ..) = next_item
+            && self.folded_headers.contains(name)
+        {
+            let end_pos = self.find_header_section_end(next_pos);
+            let item = self.category_order.remove(pos);
+            let insert_pos = if pos < next_pos { end_pos - 1 } else { end_pos };
+            self.category_order.insert(insert_pos, item);
             self.update_items(transactions, archived);
             self.table_state.select(Some(selected + 1));
             self.scroll_state = self.scroll_state.position(selected + 1);
+            return;
         }
+
+        self.category_order.swap(pos, next_pos);
+        self.update_items(transactions, archived);
+        self.table_state.select(Some(selected + 1));
+        self.scroll_state = self.scroll_state.position(selected + 1);
     }
 
     pub fn move_up(&mut self, transactions: &[Transaction], archived: &[String]) {
@@ -644,17 +669,31 @@ impl BudgetView {
 
         self.ensure_order_complete();
         let key = self.order_key_for_item(&self.items[selected]);
-        let prev_key = self.order_key_for_item(&self.items[selected - 1]);
+        let prev_item = &self.items[selected - 1];
+        let prev_key = self.order_key_for_item(prev_item);
 
-        if let (Some(pos), Some(prev_pos)) = (
-            self.category_order.iter().position(|c| c == &key),
-            self.category_order.iter().position(|c| c == &prev_key),
-        ) {
-            self.category_order.swap(pos, prev_pos);
+        let Some(pos) = self.category_order.iter().position(|c| c == &key) else {
+            return;
+        };
+        let Some(prev_pos) = self.category_order.iter().position(|c| c == &prev_key) else {
+            return;
+        };
+
+        if let BudgetItem::Header(name, ..) = prev_item
+            && self.folded_headers.contains(name)
+        {
+            let item = self.category_order.remove(pos);
+            self.category_order.insert(prev_pos, item);
             self.update_items(transactions, archived);
             self.table_state.select(Some(selected - 1));
             self.scroll_state = self.scroll_state.position(selected - 1);
+            return;
         }
+
+        self.category_order.swap(pos, prev_pos);
+        self.update_items(transactions, archived);
+        self.table_state.select(Some(selected - 1));
+        self.scroll_state = self.scroll_state.position(selected - 1);
     }
 
     fn ensure_order_complete(&mut self) {
@@ -1980,10 +2019,10 @@ mod tests {
         ];
 
         let category_order = vec![
-            "## Food".to_string(),
+            "=Food".to_string(),
             "Groceries".to_string(),
             "Restaurants".to_string(),
-            "## Other".to_string(),
+            "=Other".to_string(),
             "Transport".to_string(),
         ];
 
@@ -2021,9 +2060,9 @@ mod tests {
         ];
 
         let category_order = vec![
-            "## Food".to_string(),
+            "=Food".to_string(),
             "Groceries".to_string(),
-            "## Other".to_string(),
+            "=Other".to_string(),
             "Transport".to_string(),
         ];
 
@@ -2281,5 +2320,131 @@ mod tests {
 
         let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::AssignedLastMonth);
         assert!(assignments.is_empty());
+    }
+
+    #[test]
+    fn test_move_down_past_folded_header() {
+        let transactions = vec![
+            tx("Bank", "2025-01-10", "Cat1", dec!(-10)),
+            tx("Bank", "2025-01-11", "Groceries", dec!(-50)),
+            tx("Bank", "2025-01-12", "Restaurants", dec!(-30)),
+        ];
+
+        let category_order = vec![
+            "Cat1".to_string(),
+            "=Food".to_string(),
+            "Groceries".to_string(),
+            "Restaurants".to_string(),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec!["Food".to_string()],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+        budget.table_state.select(Some(0));
+
+        assert_eq!(
+            budget.category_order,
+            vec!["Cat1", "=Food", "Groceries", "Restaurants"]
+        );
+
+        budget.move_down(&transactions, &[]);
+
+        assert_eq!(
+            budget.category_order,
+            vec!["=Food", "Groceries", "Restaurants", "Cat1"]
+        );
+    }
+
+    #[test]
+    fn test_move_up_past_unfolded_header_still_swaps() {
+        let transactions = vec![
+            tx("Bank", "2025-01-10", "Cat1", dec!(-10)),
+            tx("Bank", "2025-01-11", "Cat2", dec!(-20)),
+            tx("Bank", "2025-01-12", "Groceries", dec!(-50)),
+        ];
+
+        let category_order = vec![
+            "=Food".to_string(),
+            "Groceries".to_string(),
+            "=Other".to_string(),
+            "Cat1".to_string(),
+            "Cat2".to_string(),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec!["Food".to_string()],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+        budget.table_state.select(Some(2));
+
+        assert_eq!(
+            budget.category_order,
+            vec!["=Food", "Groceries", "=Other", "Cat1", "Cat2"]
+        );
+
+        budget.move_up(&transactions, &[]);
+
+        assert_eq!(
+            budget.category_order,
+            vec!["=Food", "Groceries", "Cat1", "=Other", "Cat2"]
+        );
+    }
+
+    #[test]
+    fn test_move_down_past_unfolded_header_still_swaps() {
+        let transactions = vec![
+            tx("Bank", "2025-01-10", "Cat1", dec!(-10)),
+            tx("Bank", "2025-01-11", "Groceries", dec!(-50)),
+        ];
+
+        let category_order = vec![
+            "Cat1".to_string(),
+            "=Food".to_string(),
+            "Groceries".to_string(),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-01", &transactions, &[]);
+        budget.table_state.select(Some(0));
+
+        budget.move_down(&transactions, &[]);
+
+        assert_eq!(budget.category_order, vec!["=Food", "Cat1", "Groceries"]);
     }
 }
