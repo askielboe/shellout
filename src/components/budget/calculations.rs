@@ -52,6 +52,20 @@ pub fn increment_month(year: i32, month: u32) -> (i32, u32) {
     }
 }
 
+pub fn decrement_month(year: i32, month: u32) -> (i32, u32) {
+    if month <= 1 {
+        (year - 1, 12)
+    } else {
+        (year, month - 1)
+    }
+}
+
+pub fn previous_month(month: &str) -> Option<String> {
+    let (year, m) = parse_month(month)?;
+    let (prev_year, prev_month) = decrement_month(year, m);
+    Some(format!("{}-{:02}", prev_year, prev_month))
+}
+
 pub fn parse_month(m: &str) -> Option<(i32, u32)> {
     let parts: Vec<&str> = m.split('-').collect();
     if parts.len() >= 2 {
@@ -1300,5 +1314,31 @@ mod tests {
             "2025-03",
         );
         assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_decrement_month_middle_of_year() {
+        assert_eq!(decrement_month(2025, 6), (2025, 5));
+    }
+
+    #[test]
+    fn test_decrement_month_january_wraps_to_december() {
+        assert_eq!(decrement_month(2025, 1), (2024, 12));
+    }
+
+    #[test]
+    fn test_previous_month_middle_of_year() {
+        assert_eq!(previous_month("2025-06"), Some("2025-05".to_string()));
+    }
+
+    #[test]
+    fn test_previous_month_january_wraps_to_december() {
+        assert_eq!(previous_month("2025-01"), Some("2024-12".to_string()));
+    }
+
+    #[test]
+    fn test_previous_month_invalid_input() {
+        assert_eq!(previous_month("invalid"), None);
+        assert_eq!(previous_month(""), None);
     }
 }

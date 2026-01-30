@@ -25,7 +25,7 @@ pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
     build_budget_items, build_months_list, calculate_cleared_accounts, calculate_cleared_months,
     calculate_complete_stats, current_month, is_auto_generated_header, is_future_month,
-    render_category_row, render_header_row,
+    previous_month, render_category_row, render_header_row,
 };
 pub use rollover::calculate_rollover_for_month;
 
@@ -938,13 +938,11 @@ impl BudgetView {
     pub fn get_bulk_budget_assignments(&self, option: BulkBudgetOption) -> Vec<(String, Decimal)> {
         match option {
             BulkBudgetOption::AssignedLastMonth => {
-                let prev_month = if self.selected_month_idx > 0 {
-                    &self.months[self.selected_month_idx - 1]
-                } else {
+                let Some(prev_month) = previous_month(self.selected_month()) else {
                     return vec![];
                 };
                 self.all_budgets
-                    .get(prev_month)
+                    .get(&prev_month)
                     .map(|budgets| {
                         budgets
                             .iter()
@@ -2172,5 +2170,72 @@ mod tests {
             all_sums_budget_after, None,
             "all_category_sums should be cleared for stats row"
         );
+    }
+
+    #[test]
+    fn test_assigned_last_month_uses_calendar_month() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-03-15", "Food", dec!(-30)),
+        ];
+
+        let mut all_budgets = HashMap::new();
+        let mut feb_budgets = HashMap::new();
+        feb_budgets.insert("Food".to_string(), dec!(200));
+        feb_budgets.insert("Transport".to_string(), dec!(100));
+        all_budgets.insert("2025-02".to_string(), feb_budgets);
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            all_budgets,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        budget.go_to_month("2025-03", &transactions, &[]);
+        assert_eq!(budget.selected_month(), "2025-03");
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::AssignedLastMonth);
+
+        assert_eq!(assignments.len(), 2);
+        assert!(
+            assignments
+                .iter()
+                .any(|(cat, amt)| cat == "Food" && *amt == dec!(200))
+        );
+        assert!(
+            assignments
+                .iter()
+                .any(|(cat, amt)| cat == "Transport" && *amt == dec!(100))
+        );
+    }
+
+    #[test]
+    fn test_assigned_last_month_returns_empty_for_invalid_month() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Food", dec!(-50))];
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let assignments = budget.get_bulk_budget_assignments(BulkBudgetOption::AssignedLastMonth);
+        assert!(assignments.is_empty());
     }
 }
