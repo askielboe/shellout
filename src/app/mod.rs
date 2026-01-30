@@ -1200,11 +1200,11 @@ mod tests {
             );
             // Find and select Food category
             for (idx, item) in budget.items.iter().enumerate() {
-                if let crate::components::budget::BudgetItem::Category(cs) = item {
-                    if cs.category == "Food" {
-                        budget.table_state.select(Some(idx));
-                        break;
-                    }
+                if let crate::components::budget::BudgetItem::Category(cs) = item
+                    && cs.category == "Food"
+                {
+                    budget.table_state.select(Some(idx));
+                    break;
                 }
             }
         }

@@ -1164,16 +1164,30 @@ impl super::Component for BudgetView {
         let viewport_height = layout[2].height.saturating_sub(3) as usize;
         self.set_viewport_height(viewport_height);
 
-        let available_width = layout[0].width.saturating_sub(2).saturating_sub(10) as usize;
+        let inner_width = layout[0].width.saturating_sub(2) as usize; // subtract borders
         let month_width = MONTH_TAB_WIDTH;
-        let max_visible_months = available_width / month_width;
-
         let total_months = self.months.len();
         let start_idx = self.month_scroll_offset;
-        let end_idx = (start_idx + max_visible_months).min(total_months);
-
         let show_left_arrow = start_idx > 0;
-        let show_right_arrow = end_idx < total_months;
+
+        // Calculate available width for months, accounting for arrows
+        let left_arrow_width = 3; // " ← " or "   "
+        let right_arrow_width = 3; // " → " if needed
+
+        // First pass: calculate how many months fit assuming no right arrow
+        let available_without_right = inner_width.saturating_sub(left_arrow_width);
+        let max_months_without_right = available_without_right / month_width;
+        let tentative_end = (start_idx + max_months_without_right).min(total_months);
+
+        // If there are more months beyond what fits, we need the right arrow
+        let show_right_arrow = tentative_end < total_months;
+        let available_width = if show_right_arrow {
+            available_without_right.saturating_sub(right_arrow_width)
+        } else {
+            available_without_right
+        };
+        let max_visible_months = available_width / month_width;
+        let end_idx = (start_idx + max_visible_months).min(total_months);
 
         let selected_month = self.selected_month();
         let mut spans = Vec::new();
@@ -1220,6 +1234,14 @@ impl super::Component for BudgetView {
             spans.push(ratatui::text::Span::styled(
                 " → ",
                 Style::new().fg(Color::Yellow),
+            ));
+        }
+
+        // Fill remaining space to the right edge (handles integer division remainder)
+        let used_width: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+        if used_width < inner_width {
+            spans.push(ratatui::text::Span::raw(
+                " ".repeat(inner_width - used_width),
             ));
         }
 
