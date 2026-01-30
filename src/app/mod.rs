@@ -411,9 +411,21 @@ impl App {
             .iter()
             .enumerate()
             .filter(|(_, t)| {
-                !self.archived_account_names.contains(&t.account_name)
-                    && t.display_category() == category
-                    && t.effective_month() == month
+                if self.archived_account_names.contains(&t.account_name) {
+                    return false;
+                }
+                if t.display_category() != category {
+                    return false;
+                }
+                // Show transactions that count toward this month's budget
+                if t.effective_month() == month {
+                    return true;
+                }
+                // Also show transactions dated in this month but moved to next month
+                if t.next_month && t.date.get(0..7) == Some(month) {
+                    return true;
+                }
+                false
             })
             .map(|(idx, _)| idx)
             .collect()
@@ -434,15 +446,27 @@ impl App {
     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
         let budget = self.budget_view.as_ref()?;
         let category = budget.selected_category()?;
-        let month = budget.selected_month().to_string();
+        let month = budget.selected_month();
         let selected = self.category_panel_view.selected_index()?;
 
         self.all_transactions
             .iter_mut()
             .filter(|t| {
-                !self.archived_account_names.contains(&t.account_name)
-                    && t.display_category() == category
-                    && t.effective_month() == month
+                if self.archived_account_names.contains(&t.account_name) {
+                    return false;
+                }
+                if t.display_category() != category {
+                    return false;
+                }
+                // Show transactions that count toward this month's budget
+                if t.effective_month() == month {
+                    return true;
+                }
+                // Also show transactions dated in this month but moved to next month
+                if t.next_month && t.date.get(0..7) == Some(month) {
+                    return true;
+                }
+                false
             })
             .nth(selected)
     }
@@ -1130,6 +1154,50 @@ mod tests {
                 assert_ne!(first_id, second_id);
             }
         }
+    }
+
+
+    #[test]
+    fn test_category_panel_shows_next_month_transactions() {
+        // Transaction dated in January but moved to February budget
+        let mut tx_next_month =
+            create_test_transaction("1", "Bank", "2025-01-15", "Food", dec!(-50));
+        tx_next_month.next_month = true;
+
+        // Normal transaction in January
+        let tx_normal = create_test_transaction("2", "Bank", "2025-01-10", "Food", dec!(-30));
+
+        let transactions = vec![tx_next_month, tx_normal];
+        let mut app = create_test_app_with_transactions(transactions);
+
+        // Select Food category and view January
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            // Find and select Food category
+            for (idx, item) in budget.items.iter().enumerate() {
+                if let crate::components::budget::BudgetItem::Category(cs) = item {
+                    if cs.category == "Food" {
+                        budget.table_state.select(Some(idx));
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Both transactions should be visible in January:
+        // - tx_normal: effective_month is "2025-01"
+        // - tx_next_month: dated in "2025-01" with next_month=true
+        let panel_transactions = app.category_panel_transactions();
+        assert_eq!(panel_transactions.len(), 2);
+
+        // Verify we can find both transactions
+        let ids: Vec<&str> = panel_transactions.iter().map(|t| t.id.as_str()).collect();
+        assert!(ids.contains(&"1")); // next_month transaction
+        assert!(ids.contains(&"2")); // normal transaction
     }
 
     #[test]

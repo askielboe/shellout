@@ -50,7 +50,7 @@ fn main() -> Result<()> {
     let command = args.get(1).map(|s| s.as_str());
 
     let db_path = get_db_path()?;
-    let mut conn = Connection::open(&db_path)?;
+    let conn = Connection::open(&db_path)?;
     init_db(&conn)?;
 
     match command {
@@ -59,7 +59,7 @@ fn main() -> Result<()> {
                 .get(2)
                 .ok_or_else(|| color_eyre::eyre::eyre!("Usage: shellout import <file>"))?;
             let path = PathBuf::from(file);
-            let (imported, skipped) = import_transactions(&mut conn, &path)?;
+            let (imported, skipped) = import_transactions(&conn, &path)?;
             println!(
                 "Imported {} transactions ({} duplicates skipped)",
                 imported, skipped

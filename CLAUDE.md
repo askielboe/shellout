@@ -286,7 +286,7 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 - **Scheduled**: All scheduled transactions for this category, sorted by date. Future months' dates are shown in magenta.
 - **Target**: Progress towards any savings target with a visual progress bar showing percentage complete
 - **Obligations Breakdown**: Shows the components of Obligations (scheduled due, scheduled savings, target savings)
-- **Transactions**: List of transactions in this category for the selected month
+- **Transactions**: List of transactions in this category for the selected month (includes transactions dated in this month that were moved to next month's budget)
 
 ## Status Indicators
 
