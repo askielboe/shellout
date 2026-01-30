@@ -127,6 +127,7 @@ src/
 | `c` | Change category of selected transaction (bulk in visual mode) |
 | `Space` | Toggle approved status (bulk in visual mode) |
 | `m` | Toggle next month (bulk in visual mode) |
+| `S` | Make recurring (create schedule from transaction) |
 | `Enter` | Navigate to transaction in account view |
 | `h` | Return focus to budget categories |
 | `Esc` | Exit visual mode, or return focus to budget categories |

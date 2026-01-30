@@ -340,6 +340,7 @@ impl App {
                     Action::Noop
                 }
             }
+            KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
             _ => Action::Noop,
         }
     }
