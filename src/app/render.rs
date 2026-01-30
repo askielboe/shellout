@@ -17,17 +17,35 @@ use crate::utils::{calculate_category_stats, truncate};
 use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
 
 /// Renders a filter input box and returns the remaining area for content.
-/// Returns the original area if filter is not active.
+/// Returns the original area if filter should not be shown.
 fn render_filter_box(frame: &mut Frame, filter: &FilterState, area: Rect) -> Rect {
-    if !filter.active {
+    if !filter.should_show() {
         return area;
     }
-    let layout = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(area);
-    let filter_text = format!("/{}", filter.query());
-    let filter_widget = Paragraph::new(filter_text).style(Style::new().fg(Color::Yellow));
+    let layout = Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).split(area);
+    let filter_text = filter.query();
+    let border_style = if filter.is_editing() {
+        Style::new().fg(Color::Yellow)
+    } else {
+        Style::new().fg(Color::DarkGray)
+    };
+    let filter_widget = Paragraph::new(filter_text)
+        .style(Style::new().fg(Color::Yellow))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(border_style)
+                .title(" Filter ")
+                .title_style(Style::new().bold().fg(Color::Yellow)),
+        );
     frame.render_widget(filter_widget, layout[0]);
-    let cursor_x = layout[0].x + 1 + filter.input.cursor_display_offset() as u16;
-    frame.set_cursor_position((cursor_x, layout[0].y));
+    // Only show cursor when editing
+    if filter.is_editing() {
+        let cursor_x = layout[0].x + 1 + filter.input.cursor_display_offset() as u16;
+        let cursor_y = layout[0].y + 1;
+        frame.set_cursor_position((cursor_x, cursor_y));
+    }
     layout[1]
 }
 

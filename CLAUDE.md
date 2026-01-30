@@ -66,7 +66,7 @@ src/
 | `Ctrl+d/u` | Half-page down/up |
 | `gg/G` | Home/End |
 | `zz` | Center view on selected row |
-| `/` or `-` | Filter transactions inline (fuzzy match by payee/category/amount) |
+| `/` or `-` | Open filter box (fuzzy match by payee/category/amount). Enter: apply filter and navigate list. Esc: clear filter |
 | `s` | Find similar transactions (by payee) |
 | `S` | Make recurring (create schedule from transaction) |
 | `Ctrl+e` | Toggle account panel |
@@ -102,7 +102,7 @@ src/
 | `.` | Go to current month |
 | `Space` | Toggle approved status for all transactions in selected category |
 | `zz` | Center view on selected row |
-| `/` | Filter categories inline (fuzzy search) |
+| `/` | Open filter box (fuzzy search). Enter: apply filter and navigate list. Esc: clear filter |
 | `b` | Set monthly budget for category |
 | `B` | Bulk budget assignment (assign last month, average, or to assign for all categories) |
 | `t` | Set savings target for category |
@@ -140,7 +140,7 @@ src/
 | `Ctrl+d/u` | Half-page down/up |
 | `gg/G` | Home/End |
 | `zz` | Center view on selected row |
-| `/` | Filter schedules inline (fuzzy search by payee/category) |
+| `/` | Open filter box (fuzzy search by payee/category). Enter: apply filter and navigate list. Esc: clear filter |
 | `n` | Add new scheduled transaction |
 | `e` | Edit selected schedule |
 | `r` | Rename payee of selected schedule |

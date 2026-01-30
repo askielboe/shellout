@@ -161,8 +161,15 @@ impl App {
     }
 
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
-        // Handle filter mode first
-        if self.transaction_filter.active && self.transaction_filter.handle_key(key.code) {
+        // Handle filter editing mode first
+        if self.transaction_filter.is_editing() && self.transaction_filter.handle_key(key.code) {
+            self.update_filter();
+            return Action::Noop;
+        }
+
+        // Handle Esc when filter is applied but not editing
+        if key.code == KeyCode::Esc && self.transaction_filter.has_filter() {
+            self.transaction_filter.deactivate();
             self.update_filter();
             return Action::Noop;
         }
@@ -232,11 +239,21 @@ impl App {
     }
 
     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
-        // Handle filter mode first
+        // Handle filter editing mode first
         if let Some(ref mut budget) = self.budget_view
-            && budget.filter.active
+            && budget.filter.is_editing()
             && budget.filter.handle_key(key.code)
         {
+            budget.update_filter();
+            return Action::Noop;
+        }
+
+        // Handle Esc when filter is applied but not editing
+        if key.code == KeyCode::Esc
+            && let Some(ref mut budget) = self.budget_view
+            && budget.filter.has_filter()
+        {
+            budget.filter.deactivate();
             budget.update_filter();
             return Action::Noop;
         }
@@ -369,11 +386,21 @@ impl App {
     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
         use crate::components::schedule::ScheduleSection;
 
-        // Handle filter mode first
+        // Handle filter editing mode first
         if let Some(ref mut schedule) = self.schedule_view
-            && schedule.filter.active
+            && schedule.filter.is_editing()
             && schedule.filter.handle_key(key.code)
         {
+            schedule.update_filter();
+            return Action::Noop;
+        }
+
+        // Handle Esc when filter is applied but not editing
+        if key.code == KeyCode::Esc
+            && let Some(ref mut schedule) = self.schedule_view
+            && schedule.filter.has_filter()
+        {
+            schedule.filter.deactivate();
             schedule.update_filter();
             return Action::Noop;
         }

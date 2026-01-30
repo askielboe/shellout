@@ -523,11 +523,24 @@ impl BudgetView {
             total_rollover,
             self.budget_start_date.as_deref(),
         );
-        self.scroll_state = ScrollbarState::new(self.items.len());
+
+        // Re-apply filter after items change
+        if self.filter.has_filter() {
+            self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
+                BudgetItem::Header(name, _, _) => name.clone(),
+                BudgetItem::Category(sum) => sum.category.clone(),
+            });
+        } else {
+            self.filtered_indices = (0..self.items.len()).collect();
+        }
+
+        self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
         let selected = self.table_state.selected().unwrap_or(0);
-        if !self.items.is_empty() {
-            self.table_state
-                .select(Some(selected.min(self.items.len() - 1)));
+        // Try to keep current selection if it's still in filtered list
+        if self.position_in_filtered(selected).is_some() {
+            // Selection is still valid
+        } else if let Some(&first_idx) = self.filtered_indices.first() {
+            self.table_state.select(Some(first_idx));
         } else {
             self.table_state.select(None);
         }
@@ -544,58 +557,66 @@ impl BudgetView {
         }
     }
 
+    /// Returns the position of the given item index in filtered_indices, if present.
+    fn position_in_filtered(&self, item_idx: usize) -> Option<usize> {
+        self.filtered_indices.iter().position(|&i| i == item_idx)
+    }
+
+    /// Returns the current selection position in filtered_indices.
+    fn current_filtered_pos(&self) -> usize {
+        self.table_state
+            .selected()
+            .and_then(|idx| self.position_in_filtered(idx))
+            .unwrap_or(0)
+    }
+
+    /// Selects an item by its position in filtered_indices.
+    fn select_filtered_pos(&mut self, pos: usize) {
+        if let Some(&item_idx) = self.filtered_indices.get(pos) {
+            self.table_state.select(Some(item_idx));
+            self.scroll_state = self.scroll_state.position(pos);
+        }
+    }
+
     pub fn next(&mut self) {
-        if self.items.is_empty() {
+        if self.filtered_indices.is_empty() {
             return;
         }
-        let i = match self.table_state.selected() {
-            Some(i) => (i + 1).min(self.items.len() - 1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
-        self.adjust_scroll(i);
+        let current_pos = self.current_filtered_pos();
+        let new_pos = (current_pos + 1).min(self.filtered_indices.len() - 1);
+        self.select_filtered_pos(new_pos);
+        self.adjust_scroll(new_pos);
     }
 
     pub fn previous(&mut self) {
-        if self.items.is_empty() {
+        if self.filtered_indices.is_empty() {
             return;
         }
-        let i = match self.table_state.selected() {
-            Some(i) => i.saturating_sub(1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
-        self.adjust_scroll(i);
+        let new_pos = self.current_filtered_pos().saturating_sub(1);
+        self.select_filtered_pos(new_pos);
+        self.adjust_scroll(new_pos);
     }
 
     pub fn page_down(&mut self, page_size: usize) {
-        if self.items.is_empty() {
+        if self.filtered_indices.is_empty() {
             return;
         }
         let current_offset = self.table_state.offset();
-        let i = match self.table_state.selected() {
-            Some(i) => (i + page_size).min(self.items.len() - 1),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
-        let new_offset = (current_offset + page_size).min(self.items.len().saturating_sub(1));
+        let current_pos = self.current_filtered_pos();
+        let new_pos = (current_pos + page_size).min(self.filtered_indices.len() - 1);
+        self.select_filtered_pos(new_pos);
+        let new_offset =
+            (current_offset + page_size).min(self.filtered_indices.len().saturating_sub(1));
         *self.table_state.offset_mut() = new_offset;
     }
 
     pub fn page_up(&mut self, page_size: usize) {
-        if self.items.is_empty() {
+        if self.filtered_indices.is_empty() {
             return;
         }
         let current_offset = self.table_state.offset();
-        let i = match self.table_state.selected() {
-            Some(i) => i.saturating_sub(page_size),
-            None => 0,
-        };
-        self.table_state.select(Some(i));
-        self.scroll_state = self.scroll_state.position(i);
+        let new_pos = self.current_filtered_pos().saturating_sub(page_size);
+        self.select_filtered_pos(new_pos);
         let new_offset = current_offset.saturating_sub(page_size);
         *self.table_state.offset_mut() = new_offset;
     }
@@ -1065,27 +1086,32 @@ impl BudgetView {
     }
 
     pub fn center(&mut self) {
-        if let Some(selected) = self.table_state.selected() {
+        if let Some(selected) = self.table_state.selected()
+            && let Some(pos) = self.position_in_filtered(selected)
+        {
             let half = DEFAULT_VIEWPORT / 2;
-            let offset = selected.saturating_sub(half);
+            let offset = pos.saturating_sub(half);
             *self.table_state.offset_mut() = offset;
         }
     }
 
     pub fn home(&mut self) {
-        if !self.items.is_empty() {
-            self.table_state.select(Some(0));
+        if let Some(&first_idx) = self.filtered_indices.first() {
+            self.table_state.select(Some(first_idx));
             self.scroll_state = self.scroll_state.position(0);
             *self.table_state.offset_mut() = 0;
         }
     }
 
     pub fn end(&mut self) {
-        if !self.items.is_empty() {
-            let last = self.items.len() - 1;
-            self.table_state.select(Some(last));
-            self.scroll_state = self.scroll_state.position(last);
-            *self.table_state.offset_mut() = self.items.len().saturating_sub(self.viewport_height);
+        if let Some(&last_idx) = self.filtered_indices.last() {
+            let last_pos = self.filtered_indices.len() - 1;
+            self.table_state.select(Some(last_idx));
+            self.scroll_state = self.scroll_state.position(last_pos);
+            *self.table_state.offset_mut() = self
+                .filtered_indices
+                .len()
+                .saturating_sub(self.viewport_height);
         }
     }
 
@@ -1097,7 +1123,7 @@ impl BudgetView {
         crate::navigation::scroll_table_viewport(
             &mut self.table_state,
             delta,
-            self.items.len(),
+            self.filtered_indices.len(),
             self.viewport_height,
         );
         self.scroll_state = self.scroll_state.position(self.table_state.offset());
@@ -1136,13 +1162,14 @@ impl BudgetView {
         }
         let relative_row = (row - content_start) as usize;
         let scroll_offset = self.table_state.offset();
-        let clicked_index = scroll_offset + relative_row;
+        let clicked_pos = scroll_offset + relative_row;
 
-        if clicked_index < self.items.len() {
-            self.table_state.select(Some(clicked_index));
-            self.scroll_state = self.scroll_state.position(clicked_index);
+        if clicked_pos < self.filtered_indices.len() {
+            let item_idx = self.filtered_indices[clicked_pos];
+            self.table_state.select(Some(item_idx));
+            self.scroll_state = self.scroll_state.position(clicked_pos);
 
-            if let Some(BudgetItem::Header(name, ..)) = self.items.get(clicked_index) {
+            if let Some(BudgetItem::Header(name, ..)) = self.items.get(item_idx) {
                 let table_content_x = area.x + 1;
                 if col >= table_content_x && col < table_content_x + 4 {
                     return Some(BudgetClickAction::ToggleFold(name.clone()));
@@ -1393,12 +1420,14 @@ impl super::Component for BudgetView {
 
         let max_category = {
             let mut max = 8_u16;
-            for item in &self.items {
-                let name = match item {
-                    BudgetItem::Header(name, ..) => name,
-                    BudgetItem::Category(cs) => &cs.category,
-                };
-                max = max.max(name.width() as u16 + 4);
+            for &idx in &self.filtered_indices {
+                if let Some(item) = self.items.get(idx) {
+                    let name = match item {
+                        BudgetItem::Header(name, ..) => name,
+                        BudgetItem::Category(cs) => &cs.category,
+                    };
+                    max = max.max(name.width() as u16 + 4);
+                }
             }
             max
         };
@@ -1406,8 +1435,9 @@ impl super::Component for BudgetView {
         let ignored_categories = &self.ignored_categories;
         let hidden_categories = &self.hidden_categories;
         let rows: Vec<Row> = self
-            .items
+            .filtered_indices
             .iter()
+            .filter_map(|&idx| self.items.get(idx))
             .map(|item| match item {
                 BudgetItem::Header(name, aggregate, worst_status) => {
                     render_header_row(name, aggregate, *worst_status)
@@ -1430,6 +1460,15 @@ impl super::Component for BudgetView {
             Constraint::Length(2),
         ];
 
+        // Create a render state that maps item index to position in filtered list
+        let selected_pos = self
+            .table_state
+            .selected()
+            .and_then(|idx| self.position_in_filtered(idx));
+        let mut render_state = TableState::default()
+            .with_selected(selected_pos)
+            .with_offset(self.table_state.offset());
+
         let table = Table::new(rows, widths)
             .header(header)
             .row_highlight_style(Style::new().bg(Color::DarkGray))
@@ -1443,7 +1482,7 @@ impl super::Component for BudgetView {
                     .padding(Padding::new(1, 2, 0, 0)),
             );
 
-        frame.render_stateful_widget(table, layout[2], &mut self.table_state);
+        frame.render_stateful_widget(table, layout[2], &mut render_state);
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("↑"))
