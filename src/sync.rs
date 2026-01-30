@@ -5,8 +5,8 @@ use std::thread;
 use std::time::Instant;
 
 use chrono::{DateTime, Local};
+use reqwest::blocking::Client;
 use scraper::{Html, Selector};
-use ureq::{Agent, ResponseExt};
 
 const SPIIR_BASE_URL: &str = "https://mine.spiir.dk";
 
@@ -164,17 +164,18 @@ fn sync_spiir(
 ) -> Result<(), String> {
     let _ = sender.send(SyncEvent::Progress("Connecting to Spiir...".to_string()));
 
-    let agent: Agent = Agent::config_builder()
+    let client = Client::builder()
+        .cookie_store(true)
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36")
-        .max_redirects(10)
-        .timeout_global(Some(std::time::Duration::from_secs(60)))
+        .redirect(reqwest::redirect::Policy::limited(10))
+        .timeout(std::time::Duration::from_secs(60))
         .build()
-        .into();
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
     let _ = sender.send(SyncEvent::Progress("Fetching login page...".to_string()));
-    let mut login_page = agent
-        .get(&format!("{}/log-ind", SPIIR_BASE_URL))
-        .call()
+    let login_page = client
+        .get(format!("{}/log-ind", SPIIR_BASE_URL))
+        .send()
         .map_err(|e| format!("Failed to fetch login page: {}", e))?;
 
     if !login_page.status().is_success() {
@@ -185,27 +186,26 @@ fn sync_spiir(
     }
 
     let html = login_page
-        .body_mut()
-        .read_to_string()
+        .text()
         .map_err(|e| format!("Failed to read login page: {}", e))?;
 
     let csrf_token = extract_csrf_token(&html)?;
 
     let _ = sender.send(SyncEvent::Progress("Logging in...".to_string()));
-    let mut login_resp = agent
-        .post(&format!("{}/log-ind", SPIIR_BASE_URL))
-        .send_form([
+    let login_resp = client
+        .post(format!("{}/log-ind", SPIIR_BASE_URL))
+        .form(&[
             ("Email", config.username.as_str()),
             ("Password", config.password.as_str()),
             ("RememberEmail", "false"),
-            ("__RequestVerificationToken", csrf_token.as_str()),
+            ("__RequestVerificationToken", &csrf_token),
         ])
+        .send()
         .map_err(|e| format!("Login request failed: {}", e))?;
 
-    let final_url = login_resp.get_uri().to_string();
+    let final_url = login_resp.url().to_string();
     let body = login_resp
-        .body_mut()
-        .read_to_string()
+        .text()
         .map_err(|e| format!("Failed to read login response: {}", e))?;
 
     if body.contains("Forkert") || body.contains("ugyldig") {
@@ -219,12 +219,12 @@ fn sync_spiir(
     let _ = sender.send(SyncEvent::Progress(
         "Downloading transactions...".to_string(),
     ));
-    let mut export_resp = agent
-        .get(&format!(
+    let export_resp = client
+        .get(format!(
             "{}/Profile/ExportAllPostingsToJson",
             SPIIR_BASE_URL
         ))
-        .call()
+        .send()
         .map_err(|e| format!("Export request failed: {}", e))?;
 
     if !export_resp.status().is_success() {
@@ -232,8 +232,7 @@ fn sync_spiir(
     }
 
     let json_data = export_resp
-        .body_mut()
-        .read_to_string()
+        .text()
         .map_err(|e| format!("Failed to read export data: {}", e))?;
 
     if !json_data.starts_with('[') {

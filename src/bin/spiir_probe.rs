@@ -1,7 +1,8 @@
+use reqwest::blocking::Client;
 use scraper::{Html, Selector};
+use std::collections::HashMap;
 use std::env;
 use std::fs;
-use ureq::{Agent, ResponseExt};
 
 const BASE_URL: &str = "https://mine.spiir.dk";
 
@@ -11,16 +12,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("=== Spiir API Probe ===\n");
 
-    let agent: Agent = Agent::config_builder()
+    let client = Client::builder()
+        .cookie_store(true)
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-        .max_redirects(10)
-        .build()
-        .into();
+        .redirect(reqwest::redirect::Policy::limited(10))
+        .build()?;
 
     println!("Step 1: Fetching login page...");
-    let mut login_resp = agent.get(&format!("{}/log-ind", BASE_URL)).call()?;
+    let login_resp = client.get(format!("{}/log-ind", BASE_URL)).send()?;
     println!("  Status: {}", login_resp.status());
-    println!("  URL: {}", login_resp.get_uri());
+    println!("  URL: {}", login_resp.url());
 
     println!("\n  Cookies set:");
     for (name, value) in login_resp.headers() {
@@ -29,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    let html = login_resp.body_mut().read_to_string()?;
+    let html = login_resp.text()?;
 
     let document = Html::parse_document(&html);
     let input_selector = Selector::parse("input").unwrap();
@@ -64,23 +65,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let (Some(user), Some(pass)) = (&username, &password) {
         println!("\n\nStep 2: Attempting login to /log-ind...");
 
+        let mut form_data: HashMap<&str, &str> = HashMap::new();
+        form_data.insert("Email", user);
+        form_data.insert("Password", pass);
+        form_data.insert("RememberEmail", "false");
+        form_data.insert("__RequestVerificationToken", &csrf_token);
+
         println!(
             "  Form data: Email={}, Password=***, RememberEmail=false, __RequestVerificationToken={}...",
             user,
             &csrf_token[..30.min(csrf_token.len())]
         );
 
-        let login_result = agent.post(&format!("{}/log-ind", BASE_URL)).send_form([
-            ("Email", user.as_str()),
-            ("Password", pass.as_str()),
-            ("RememberEmail", "false"),
-            ("__RequestVerificationToken", csrf_token.as_str()),
-        ]);
+        let login_result = client
+            .post(format!("{}/log-ind", BASE_URL))
+            .form(&form_data)
+            .send();
 
         match login_result {
-            Ok(mut resp) => {
+            Ok(resp) => {
                 let status = resp.status();
-                let final_url = resp.get_uri().to_string();
+                let final_url = resp.url().to_string();
                 println!("  Status: {}", status);
                 println!("  Final URL: {}", final_url);
 
@@ -93,7 +98,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
 
-                let body = resp.body_mut().read_to_string()?;
+                let body = resp.text()?;
 
                 if body.contains("Forkert") || body.contains("ugyldig") {
                     println!("\n  ❌ Login FAILED (found error message)");
@@ -111,9 +116,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("\n  ✓ Login SUCCESSFUL!");
 
                     println!("\n\nStep 3: Trying export endpoint...");
-                    let mut export_resp = agent
-                        .get(&format!("{}/Profile/ExportAllPostingsToJson", BASE_URL))
-                        .call()?;
+                    let export_resp = client
+                        .get(format!("{}/Profile/ExportAllPostingsToJson", BASE_URL))
+                        .send()?;
 
                     println!("  Status: {}", export_resp.status());
                     println!(
@@ -133,7 +138,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             .unwrap_or("")
                             .to_string();
 
-                        let json_text = export_resp.body_mut().read_to_string()?;
+                        let json_text = export_resp.text()?;
 
                         if content_type.contains("json") || json_text.starts_with('[') {
                             println!("\n  ✓ SUCCESS! Got JSON ({} bytes)", json_text.len());
@@ -150,7 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     } else {
                         println!("  Export request failed");
-                        let body = export_resp.body_mut().read_to_string()?;
+                        let body = export_resp.text()?;
                         println!("  Body: {}", body.chars().take(500).collect::<String>());
                     }
                 } else {
