@@ -1,23 +1,13 @@
 use color_eyre::Result;
 
 use crate::action::Action;
-use crate::modals::{CategorySearchModal, SimilarTransactionsModal, TransactionSearchModal};
+use crate::modals::SimilarTransactionsModal;
 
 use super::super::{ActiveModal, App, Focus, ViewMode};
 
 impl App {
     pub(crate) fn handle_search_action(&mut self, action: Action) -> Result<()> {
         match action {
-            Action::OpenTransactionSearch => {
-                let transactions: Vec<(usize, _)> = self
-                    .filtered_indices
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, &idx)| self.all_transactions.get(idx).map(|t| (i, t.clone())))
-                    .collect();
-                self.active_modal =
-                    ActiveModal::TransactionSearch(TransactionSearchModal::new(transactions));
-            }
             Action::OpenSimilarTransactions => {
                 if let Some(transaction) = self.selected_transaction() {
                     let modal = SimilarTransactionsModal::new(transaction, &self.all_transactions);
@@ -25,9 +15,6 @@ impl App {
                         self.active_modal = ActiveModal::SimilarTransactions(Box::new(modal));
                     }
                 }
-            }
-            Action::JumpToTransaction(idx) => {
-                self.transactions_view.select(idx);
             }
             Action::NavigateToTransaction(id) => {
                 self.push_navigation_state();
@@ -47,19 +34,6 @@ impl App {
                     self.focus = Focus::Main;
                     self.view_mode = ViewMode::Transactions;
                 }
-            }
-            Action::OpenCategorySearch => {
-                if let Some(ref budget) = self.budget_view {
-                    self.active_modal =
-                        ActiveModal::CategorySearch(CategorySearchModal::new(&budget.items));
-                }
-            }
-            Action::JumpToCategory(idx) => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.table_state.select(Some(idx));
-                    budget.center();
-                }
-                self.reset_category_panel();
             }
             _ => {}
         }

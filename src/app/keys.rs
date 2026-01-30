@@ -16,8 +16,6 @@ impl App {
             ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::TransactionSearch(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::CategorySearch(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::SimilarTransactions(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::ScrollableText(modal) => modal.handle_key(key, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
@@ -163,6 +161,12 @@ impl App {
     }
 
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
+        // Handle filter mode first
+        if self.transaction_filter.active && self.transaction_filter.handle_key(key.code) {
+            self.update_filter();
+            return Action::Noop;
+        }
+
         let is_visual = self.transactions_view.is_visual_mode();
 
         let result =
@@ -204,7 +208,10 @@ impl App {
                     Action::ToggleNextMonth
                 }
             }
-            KeyCode::Char('/') | KeyCode::Char('-') => Action::OpenTransactionSearch,
+            KeyCode::Char('/') | KeyCode::Char('-') => {
+                self.transaction_filter.activate();
+                Action::Noop
+            }
             KeyCode::Char('H') => Action::ToggleHideCleared,
             KeyCode::Char('s') => Action::OpenSimilarTransactions,
             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
@@ -225,6 +232,15 @@ impl App {
     }
 
     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+        // Handle filter mode first
+        if let Some(ref mut budget) = self.budget_view
+            && budget.filter.active
+            && budget.filter.handle_key(key.code)
+        {
+            budget.update_filter();
+            return Action::Noop;
+        }
+
         if let Some(ref mut budget) = self.budget_view {
             let result = handle_list_navigation_key(budget, key, self.pending_nav_key);
             self.pending_nav_key = result.pending;
@@ -263,7 +279,12 @@ impl App {
             KeyCode::F(1) => Action::OpenBudgetHelp,
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Char(' ') => Action::ApproveCategoryTransactions,
-            KeyCode::Char('/') => Action::OpenCategorySearch,
+            KeyCode::Char('/') => {
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.filter.activate();
+                }
+                Action::Noop
+            }
             KeyCode::Char('r') => {
                 if let Some(ref budget) = self.budget_view {
                     if let Some(header) = budget.selected_header() {
@@ -348,6 +369,15 @@ impl App {
     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
         use crate::components::schedule::ScheduleSection;
 
+        // Handle filter mode first
+        if let Some(ref mut schedule) = self.schedule_view
+            && schedule.filter.active
+            && schedule.filter.handle_key(key.code)
+        {
+            schedule.update_filter();
+            return Action::Noop;
+        }
+
         if let Some(ref mut schedule) = self.schedule_view {
             let result = handle_list_navigation_key(schedule, key, self.pending_nav_key);
             self.pending_nav_key = result.pending;
@@ -362,6 +392,12 @@ impl App {
             KeyCode::Tab => {
                 if let Some(ref mut schedule) = self.schedule_view {
                     schedule.toggle_section();
+                }
+                Action::Noop
+            }
+            KeyCode::Char('/') => {
+                if let Some(ref mut schedule) = self.schedule_view {
+                    schedule.filter.activate();
                 }
                 Action::Noop
             }

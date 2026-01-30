@@ -25,6 +25,7 @@ src/
 ├── recurring.rs         # Recurring transaction detection
 ├── history.rs           # Navigation history (jumplist)
 ├── sync.rs              # Spiir sync - HTTP login, transaction download
+├── filter.rs            # Inline filter state for list views
 ├── navigation.rs        # Navigation utilities (mouse, scroll)
 ├── notification.rs      # User-facing notifications (warnings/errors)
 ├── logging.rs           # File logging with tracing

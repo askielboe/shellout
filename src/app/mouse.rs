@@ -69,8 +69,6 @@ impl App {
         if !matches!(self.active_modal, ActiveModal::None) {
             match &mut self.active_modal {
                 ActiveModal::CategoryPicker(m) => m.handle_mouse_scroll(delta),
-                ActiveModal::TransactionSearch(m) => m.handle_mouse_scroll(delta),
-                ActiveModal::CategorySearch(m) => m.handle_mouse_scroll(delta),
                 ActiveModal::SimilarTransactions(m) => m.handle_mouse_scroll(delta),
                 ActiveModal::ScrollableText(m) => m.handle_mouse_scroll(delta),
                 ActiveModal::TransactionMatcher(m) => m.handle_mouse_scroll(delta),

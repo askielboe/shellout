@@ -20,12 +20,12 @@ use crate::components::{
     AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView,
     ViewSelection,
 };
+use crate::filter::FilterState;
 use crate::history::{NavigationHistory, NavigationSnapshot};
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
-    CategorySearchModal, ConfirmModal, ScheduleEditorModal, ScrollableTextModal,
-    SimilarTransactionsModal, TargetEditorModal, TextEditorModal, TransactionMatcherModal,
-    TransactionSearchModal,
+    ConfirmModal, ScheduleEditorModal, ScrollableTextModal, SimilarTransactionsModal,
+    TargetEditorModal, TextEditorModal, TransactionMatcherModal,
 };
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::notification::{Notification, NotificationQueue};
@@ -64,8 +64,6 @@ pub(crate) enum ActiveModal {
     ScheduleEditor(Box<ScheduleEditorModal>),
     TransactionMatcher(TransactionMatcherModal),
     TargetEditor(TargetEditorModal),
-    TransactionSearch(TransactionSearchModal),
-    CategorySearch(CategorySearchModal),
     SimilarTransactions(Box<SimilarTransactionsModal>),
     ScrollableText(ScrollableTextModal),
     Confirm(ConfirmModal),
@@ -119,6 +117,7 @@ pub struct App {
     pub(crate) panel_open: bool,
     pub(crate) category_panel_open: bool,
     pub(crate) hide_cleared: bool,
+    pub(crate) transaction_filter: FilterState,
 
     pub(crate) transactions_view: TransactionsView,
     pub(crate) category_panel_view: TransactionsView,
@@ -167,6 +166,7 @@ impl App {
             panel_open: true,
             category_panel_open: false,
             hide_cleared: false,
+            transaction_filter: FilterState::new(),
 
             transactions_view: TransactionsView::new(len),
             category_panel_view: TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
@@ -270,7 +270,9 @@ impl App {
 
             let account_filter = self.account_panel.selected_account();
             let hide_cleared = self.hide_cleared;
-            self.filtered_indices = self
+
+            // First apply account and cleared filters
+            let base_indices: Vec<usize> = self
                 .all_transactions
                 .iter()
                 .enumerate()
@@ -278,6 +280,25 @@ impl App {
                 .filter(|(_, t)| !hide_cleared || !t.cleared)
                 .map(|(i, _)| i)
                 .collect();
+
+            // Then apply text filter if active
+            if self.transaction_filter.has_filter() {
+                let transactions: Vec<_> = base_indices
+                    .iter()
+                    .filter_map(|&i| self.all_transactions.get(i).map(|t| (i, t)))
+                    .collect();
+                let filtered = self
+                    .transaction_filter
+                    .filter_indices(&transactions, |(_, t)| {
+                        format!("{} {} {}", t.description, t.display_category(), t.amount)
+                    });
+                self.filtered_indices = filtered
+                    .into_iter()
+                    .filter_map(|i| transactions.get(i).map(|(idx, _)| *idx))
+                    .collect();
+            } else {
+                self.filtered_indices = base_indices;
+            }
 
             self.transactions_view
                 .update_count(self.filtered_indices.len());
@@ -926,6 +947,7 @@ mod tests {
             panel_open: false,
             category_panel_open,
             hide_cleared: false,
+            transaction_filter: FilterState::new(),
             transactions_view: crate::components::transactions::TransactionsView::new(len),
             category_panel_view: crate::components::transactions::TransactionsView::new(0)
                 .with_columns(ColumnVisibility::compact()),

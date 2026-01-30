@@ -86,12 +86,7 @@ impl App {
                 self.handle_schedule_action(action)?;
             }
 
-            Action::OpenTransactionSearch
-            | Action::OpenSimilarTransactions
-            | Action::JumpToTransaction(_)
-            | Action::NavigateToTransaction(_)
-            | Action::OpenCategorySearch
-            | Action::JumpToCategory(_) => {
+            Action::OpenSimilarTransactions | Action::NavigateToTransaction(_) => {
                 self.handle_search_action(action)?;
             }
 

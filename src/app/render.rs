@@ -9,11 +9,27 @@ use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
 use crate::components::{CategorySum, Component, Footer, calculate_cleared_accounts};
+use crate::filter::FilterState;
 use crate::modals::Modal;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::utils::{calculate_category_stats, truncate};
 
 use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
+
+/// Renders a filter input box and returns the remaining area for content.
+/// Returns the original area if filter is not active.
+fn render_filter_box(frame: &mut Frame, filter: &FilterState, area: Rect) -> Rect {
+    if !filter.active {
+        return area;
+    }
+    let layout = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).split(area);
+    let filter_text = format!("/{}", filter.query());
+    let filter_widget = Paragraph::new(filter_text).style(Style::new().fg(Color::Yellow));
+    frame.render_widget(filter_widget, layout[0]);
+    let cursor_x = layout[0].x + 1 + filter.input.cursor_display_offset() as u16;
+    frame.set_cursor_position((cursor_x, layout[0].y));
+    layout[1]
+}
 
 fn advance_schedule_to_month(
     schedule: &ScheduledTransaction,
@@ -62,21 +78,35 @@ impl App {
         self.component_areas.main_view = Some(area);
         let state = create_temp_state(&self.all_transactions, &self.filtered_indices);
         self.transactions_view.budget_start_date = self.budget_start_date.clone();
+
+        let content_area = render_filter_box(frame, &self.transaction_filter, area);
         self.transactions_view
-            .render(frame, area, &state, self.focus == Focus::Main);
+            .render(frame, content_area, &state, self.focus == Focus::Main);
     }
 
     pub(crate) fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         if let Some(ref mut budget) = self.budget_view {
-            budget.render(frame, area, &dummy_state(), self.focus == Focus::Main);
+            let content_area = render_filter_box(frame, &budget.filter, area);
+            budget.render(
+                frame,
+                content_area,
+                &dummy_state(),
+                self.focus == Focus::Main,
+            );
         }
     }
 
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         if let Some(ref mut schedule) = self.schedule_view {
-            schedule.render(frame, area, &dummy_state(), self.focus == Focus::Main);
+            let content_area = render_filter_box(frame, &schedule.filter, area);
+            schedule.render(
+                frame,
+                content_area,
+                &dummy_state(),
+                self.focus == Focus::Main,
+            );
         }
     }
 
@@ -419,8 +449,6 @@ impl App {
                 ActiveModal::ScheduleEditor(m) => m.help_text(),
                 ActiveModal::TransactionMatcher(m) => m.help_text(),
                 ActiveModal::TargetEditor(m) => m.help_text(),
-                ActiveModal::TransactionSearch(m) => m.help_text(),
-                ActiveModal::CategorySearch(m) => m.help_text(),
                 ActiveModal::SimilarTransactions(m) => m.help_text(),
                 ActiveModal::ScrollableText(m) => m.help_text(),
                 ActiveModal::Confirm(m) => m.help_text(),
@@ -433,12 +461,14 @@ impl App {
         } else {
             match self.view_mode {
                 ViewMode::Transactions => {
-                    " /: search | s: similar | S: schedule | Space: approve | m: next | c: category | r: rename | ^Q: quit"
+                    " /: filter | s: similar | S: schedule | Space: approve | m: next | c: category | r: rename | ^Q: quit"
                 }
                 ViewMode::Budget => {
-                    " F1: help | /: search | Enter: details | Space: approve | b: budget | B: bulk | t: target | ^Q: quit"
+                    " F1: help | /: filter | Enter: details | Space: approve | b: budget | B: bulk | t: target | ^Q: quit"
                 }
-                ViewMode::Schedule => " n: new | e: edit | x: delete | m: match | ^Q: quit",
+                ViewMode::Schedule => {
+                    " /: filter | n: new | e: edit | x: delete | m: match | ^Q: quit"
+                }
                 ViewMode::Settings => " Enter: edit | x: clear | ^Q: quit",
             }
         };
@@ -469,8 +499,6 @@ impl App {
             ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TransactionMatcher(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::TargetEditor(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::TransactionSearch(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::CategorySearch(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::SimilarTransactions(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::ScrollableText(modal) => modal.render(frame, area, &dummy_state()),
             ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),

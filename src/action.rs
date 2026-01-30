@@ -91,12 +91,8 @@ pub enum Action {
 
     ToggleHideCleared,
 
-    OpenTransactionSearch,
     OpenSimilarTransactions,
-    JumpToTransaction(usize),
     NavigateToTransaction(String),
-    OpenCategorySearch,
-    JumpToCategory(usize),
     OpenHelp,
     OpenBudgetHelp,
 

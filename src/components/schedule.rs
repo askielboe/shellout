@@ -7,6 +7,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
 
+use crate::filter::FilterState;
 use crate::models::ScheduledTransaction;
 use crate::navigation::{ListNavigable, TableNavigator};
 use crate::recurring::RecurringSuggestion;
@@ -51,6 +52,8 @@ pub struct ScheduleView {
     pub section: ScheduleSection,
     pub sort_column: ScheduleSortColumn,
     pub sort_ascending: bool,
+    pub filter: FilterState,
+    filtered_indices: Vec<usize>,
 }
 
 impl ScheduleView {
@@ -65,6 +68,8 @@ impl ScheduleView {
             section: ScheduleSection::Schedules,
             sort_column: ScheduleSortColumn::NextDate,
             sort_ascending: true,
+            filter: FilterState::new(),
+            filtered_indices: (0..len).collect(),
         };
         view.apply_sort();
         view
@@ -282,6 +287,21 @@ impl ScheduleView {
         if !self.schedules.is_empty() {
             let new_selection = selected.min(len - 1);
             self.nav.select(Some(new_selection));
+        }
+    }
+
+    /// Updates the filtered indices based on the current filter query.
+    pub fn update_filter(&mut self) {
+        if self.filter.has_filter() {
+            self.filtered_indices = self.filter.filter_indices(&self.schedules, |s| {
+                format!("{} {}", s.description, s.category)
+            });
+        } else {
+            self.filtered_indices = (0..self.schedules.len()).collect();
+        }
+        // Reset selection if filter changes
+        if let Some(&first_idx) = self.filtered_indices.first() {
+            self.nav.select(Some(first_idx));
         }
     }
 

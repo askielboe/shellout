@@ -7,7 +7,7 @@
 | 1 | Modal popup frame helper | Low | High - removes 180+ lines | ✅ Done |
 | 2 | Test helper consolidation | Low | Medium - cleaner tests | ✅ Done |
 | 3 | Transaction row mapper in db.rs | Low | Medium - DRY | ✅ Done |
-| 4 | SearchModal generic | Medium | Medium - consolidates 2 modals | ✅ Done |
+| 4 | SearchModal generic | Medium | Medium - consolidates 2 modals | ❌ Removed (replaced with inline filtering) |
 | 5 | Budget calculations split | Medium | Medium - better testability | ⏳ Pending |
 | 6 | App handlers tests | Medium | High - prevent regressions | ⏳ Pending |
 | 7 | Transaction list item helper | Low | Low - minor duplication | ⏳ Pending |
@@ -35,17 +35,15 @@ frame.render_widget(block, popup_area);
 **Files modified**:
 - `src/modals/mod.rs` - Added helper function ✓
 - `src/modals/category_picker.rs` ✓
-- `src/modals/reconciliation.rs` ✓
 - `src/modals/text_editor.rs` ✓
-- `src/modals/allowance_editor.rs` ✓
 - `src/modals/schedule_editor.rs` - Skipped (needs popup dimensions for `render_recurrence_picker`)
 - `src/modals/transaction_matcher.rs` ✓
 - `src/modals/target_editor.rs` ✓
-- `src/modals/transaction_search.rs` ✓
-- `src/modals/category_search.rs` ✓
 - `src/modals/similar_transactions.rs` ✓
 - `src/modals/help.rs` ✓
 - `src/modals/confirm.rs` ✓
+
+**Note**: `transaction_search.rs` and `category_search.rs` were later removed (replaced with inline filtering).
 
 ---
 
@@ -60,10 +58,11 @@ frame.render_widget(block, popup_area);
 - `src/utils.rs` ✓
 - `src/modals/transaction_matcher.rs` ✓
 - `src/modals/similar_transactions.rs` ✓
-- `src/modals/transaction_search.rs` ✓
 - `src/recurring.rs` ✓
 - `src/components/budget.rs` ✓
 - `src/modals/category_picker.rs` ✓
+
+**Note**: `transaction_search.rs` was later removed (replaced with inline filtering).
 
 ---
 
@@ -78,18 +77,13 @@ frame.render_widget(block, popup_area);
 
 ---
 
-## 4. SearchModal Generic
+## 4. SearchModal Generic (REMOVED)
 
-**Problem**: `transaction_search.rs` and `category_search.rs` share nearly identical structure.
+**Status**: This refactoring was completed but later **removed** and replaced with inline filtering.
 
-**Solution**: Extract `SearchModal<T>` generic handling input, filtering, navigation.
-
-**Files modified**:
-- `src/modals/mod.rs` - Added `SearchItem` trait and `SearchModal<T>` generic ✓
-- `src/modals/transaction_search.rs` - Refactored to use `SearchModal<TransactionSearchItem>` ✓
-- `src/modals/category_search.rs` - Refactored to use `SearchModal<CategorySearchItem>` ✓
-
-**Result**: Reduced ~400 lines to ~280 lines. Common logic (navigation, filtering, rendering) now in generic.
+**What happened**: Search modals (`transaction_search.rs`, `category_search.rs`) were deleted and replaced with
+inline filtering using `FilterState` in `src/filter.rs`. The filter box now appears at the top of lists when
+pressing `/`, providing a simpler UX than modal-based search.
 
 ---
 
@@ -129,7 +123,8 @@ frame.render_widget(block, popup_area);
 **Files to modify**:
 - `src/utils.rs` - Add helper
 - `src/modals/similar_transactions.rs`
-- `src/modals/transaction_search.rs`
+
+**Note**: `transaction_search.rs` was removed (replaced with inline filtering).
 
 ---
 

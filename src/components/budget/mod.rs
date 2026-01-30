@@ -17,6 +17,7 @@ use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
 
 use crate::action::BulkBudgetOption;
+use crate::filter::FilterState;
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
@@ -198,6 +199,8 @@ pub struct BudgetView {
     pub budget_start_date: Option<String>,
     viewport_height: usize,
     cleared_months: HashSet<String>,
+    pub filter: FilterState,
+    filtered_indices: Vec<usize>,
 }
 
 impl BudgetView {
@@ -303,6 +306,8 @@ impl BudgetView {
             budget_start_date,
             viewport_height: DEFAULT_VIEWPORT,
             cleared_months,
+            filter: FilterState::new(),
+            filtered_indices: (0..len).collect(),
         }
     }
 
@@ -459,6 +464,23 @@ impl BudgetView {
             self.budget_start_date.as_deref(),
         );
         self.update_items(transactions, archived);
+    }
+
+    /// Updates the filtered indices based on the current filter query.
+    pub fn update_filter(&mut self) {
+        if self.filter.has_filter() {
+            self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
+                BudgetItem::Header(name, _, _) => name.clone(),
+                BudgetItem::Category(sum) => sum.category.clone(),
+            });
+        } else {
+            self.filtered_indices = (0..self.items.len()).collect();
+        }
+        // Reset selection to first item if filter changes
+        if let Some(&first_idx) = self.filtered_indices.first() {
+            self.table_state.select(Some(first_idx));
+        }
+        self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
     }
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
