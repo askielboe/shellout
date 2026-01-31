@@ -162,6 +162,8 @@ impl App {
             }
             KeyCode::Char('J') => Action::MoveDown,
             KeyCode::Char('K') => Action::MoveUp,
+            KeyCode::Char('h') => Action::FocusLeft,
+            KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Enter => {
                 if self.account_panel.is_archived_header_selected() {
                     self.account_panel.toggle_archived_fold();
@@ -357,6 +359,7 @@ impl App {
 
         match key.code {
             KeyCode::Char('h') => Action::FocusLeft,
+            KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Char('v') => {
                 if is_visual {
                     self.category_panel_view.exit_visual_mode();
