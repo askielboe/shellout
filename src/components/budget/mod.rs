@@ -879,6 +879,56 @@ impl BudgetView {
             })
     }
 
+    /// Returns the category names under a specific header, in order.
+    /// Only includes normal (non-hidden, non-ignored) categories.
+    pub fn categories_under_header(&self, header: &str) -> Vec<String> {
+        let mut found_header = false;
+        let mut categories = Vec::new();
+
+        for entry in &self.category_order {
+            if is_header_entry(entry) {
+                if found_header {
+                    // Reached next header, stop
+                    break;
+                }
+                if header_name(entry) == header {
+                    found_header = true;
+                }
+            } else if found_header {
+                // This is a category under our header
+                if !self.hidden_categories.contains(entry)
+                    && !self.ignored_categories.contains(entry)
+                {
+                    categories.push(entry.clone());
+                }
+            }
+        }
+
+        categories
+    }
+
+    /// Returns aggregated CategorySum for the selected header's categories.
+    pub fn selected_header_sum(&self) -> Option<CategorySum> {
+        let header = self.selected_header()?;
+        let categories = self.categories_under_header(header);
+
+        if categories.is_empty() {
+            return None;
+        }
+
+        let sums: Vec<&CategorySum> = self
+            .all_category_sums
+            .iter()
+            .filter(|cs| categories.contains(&cs.category))
+            .collect();
+
+        if sums.is_empty() {
+            return None;
+        }
+
+        Some(aggregate_category_sums(&sums))
+    }
+
     pub fn toggle_fold(
         &mut self,
         header: &str,
@@ -2485,5 +2535,95 @@ mod tests {
         budget.move_down(&transactions, &[]);
 
         assert_eq!(budget.category_order, vec!["=Food", "Cat1", "Groceries"]);
+    }
+
+    #[test]
+    fn test_categories_under_header_returns_categories_in_order() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Groceries", dec!(-50)),
+            tx("Checking", "2025-01-20", "Restaurants", dec!(-30)),
+        ];
+        let category_order = vec![
+            "=Food".to_string(),
+            "Groceries".to_string(),
+            "Restaurants".to_string(),
+            "=Transport".to_string(),
+            "Gas".to_string(),
+        ];
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let cats = budget.categories_under_header("Food");
+        assert_eq!(cats, vec!["Groceries", "Restaurants"]);
+
+        let cats = budget.categories_under_header("Transport");
+        assert_eq!(cats, vec!["Gas"]);
+    }
+
+    #[test]
+    fn test_categories_under_header_excludes_hidden_and_ignored() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Groceries", dec!(-50)),
+            tx("Checking", "2025-01-20", "Restaurants", dec!(-30)),
+            tx("Checking", "2025-01-25", "Alcohol", dec!(-20)),
+        ];
+        let category_order = vec![
+            "=Food".to_string(),
+            "Groceries".to_string(),
+            "Restaurants".to_string(),
+            "Alcohol".to_string(),
+        ];
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec!["Restaurants".to_string()], // hidden
+            vec!["Alcohol".to_string()],     // ignored
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let cats = budget.categories_under_header("Food");
+        assert_eq!(cats, vec!["Groceries"]);
+    }
+
+    #[test]
+    fn test_categories_under_header_empty_for_unknown_header() {
+        let transactions = vec![tx("Checking", "2025-01-15", "Groceries", dec!(-50))];
+        let category_order = vec!["=Food".to_string(), "Groceries".to_string()];
+
+        let budget = BudgetView::new(
+            &transactions,
+            &[],
+            category_order,
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        let cats = budget.categories_under_header("Unknown");
+        assert!(cats.is_empty());
     }
 }

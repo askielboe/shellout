@@ -12,7 +12,7 @@ use crate::components::{CategorySum, Component, Footer, calculate_cleared_accoun
 use crate::filter::FilterState;
 use crate::modals::Modal;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
-use crate::utils::{calculate_category_stats, truncate};
+use crate::utils::{calculate_category_stats, calculate_header_stats, truncate};
 
 use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
 
@@ -141,34 +141,65 @@ impl App {
         let Some(ref budget) = self.budget_view else {
             return;
         };
-        let Some(category) = budget.selected_category() else {
+
+        // Check if a category or header is selected
+        let (display_name, is_header, categories) = if let Some(cat) = budget.selected_category() {
+            (cat.to_string(), false, vec![cat.to_string()])
+        } else if let Some(header) = budget.selected_header() {
+            let cats = budget.categories_under_header(header);
+            if cats.is_empty() {
+                return;
+            }
+            (header.to_string(), true, cats)
+        } else {
             return;
         };
-        let category = category.to_string();
+
         let month = budget.selected_month().to_string();
 
+        // Calculate stats - either for single category or aggregated for header
+        let stats = if is_header {
+            calculate_header_stats(
+                &self.all_transactions,
+                &categories,
+                &self.archived_account_names,
+                self.budget_start_date.as_deref(),
+            )
+        } else {
+            calculate_category_stats(
+                &self.all_transactions,
+                &categories[0],
+                &self.archived_account_names,
+                self.budget_start_date.as_deref(),
+            )
+        };
+
+        // Get schedules for all categories under the header (or single category)
         let mut category_schedules: Vec<_> = budget
             .schedules
             .iter()
-            .filter(|s| s.category == category)
+            .filter(|s| categories.contains(&s.category))
             .filter_map(|s| advance_schedule_to_month(s, &month))
             .collect();
         category_schedules.sort_by(|a, b| a.next_date.cmp(&b.next_date));
 
-        let target = budget
-            .targets
-            .iter()
-            .find(|t| t.category_name == category)
-            .cloned();
+        // Get target - only for single category, not for headers
+        let target = if is_header {
+            None
+        } else {
+            budget
+                .targets
+                .iter()
+                .find(|t| t.category_name == categories[0])
+                .cloned()
+        };
 
-        let stats = calculate_category_stats(
-            &self.all_transactions,
-            &category,
-            &self.archived_account_names,
-            self.budget_start_date.as_deref(),
-        );
-
-        let category_sum = budget.selected_category_sum().cloned();
+        // Get category sum - either single or aggregated
+        let category_sum = if is_header {
+            budget.selected_header_sum()
+        } else {
+            budget.selected_category_sum().cloned()
+        };
 
         let scheduled_height = if category_schedules.is_empty() {
             4
@@ -186,12 +217,16 @@ impl App {
         ])
         .split(area);
 
-        self.render_category_stats(frame, layout[0], &category, &stats, focused);
+        self.render_category_stats(frame, layout[0], &display_name, &stats, focused);
         self.render_category_sparkline(frame, layout[1], &stats, focused);
         self.render_category_schedules(frame, layout[2], &category_schedules, &month, focused);
         self.render_category_target(frame, layout[3], target.as_ref(), focused);
         self.render_category_obligations(frame, layout[4], category_sum.as_ref(), focused);
-        self.render_category_transactions(frame, layout[5], &month);
+        if is_header {
+            self.render_header_categories(frame, layout[5], &categories, &month, focused);
+        } else {
+            self.render_category_transactions(frame, layout[5], &month);
+        }
     }
 
     fn render_category_stats(
@@ -456,6 +491,84 @@ impl App {
         let state = create_temp_state(&transactions, &indices);
         self.category_panel_view
             .render(frame, area, &state, focused);
+    }
+
+    fn render_header_categories(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        categories: &[String],
+        month: &str,
+        focused: bool,
+    ) {
+        let border_type = if focused {
+            BorderType::Double
+        } else {
+            BorderType::Plain
+        };
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_type(border_type)
+            .border_style(Style::new().fg(Color::Cyan))
+            .title(format!(" Categories ({}) ", month))
+            .title_style(Style::new().bold());
+
+        // Get category sums for display
+        let budget = self.budget_view.as_ref();
+        let category_sums: Vec<_> = budget
+            .map(|b| {
+                categories
+                    .iter()
+                    .filter_map(|cat| {
+                        b.all_category_sums
+                            .iter()
+                            .find(|cs| &cs.category == cat)
+                            .map(|cs| (cat.as_str(), cs))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+
+        let text: Vec<Line> = if category_sums.is_empty() {
+            vec![Line::from(" No categories".fg(Color::DarkGray))]
+        } else {
+            let name_width = area.width.saturating_sub(25) as usize;
+            category_sums
+                .iter()
+                .map(|(name, cs)| {
+                    let activity = cs.net();
+                    let activity_style = if activity < Decimal::ZERO {
+                        Style::new().fg(Color::Red)
+                    } else if activity > Decimal::ZERO {
+                        Style::new().fg(Color::Green)
+                    } else {
+                        Style::new()
+                    };
+                    let available = cs.available();
+                    let available_style = if available < Decimal::ZERO {
+                        Style::new().fg(Color::Red)
+                    } else if available > Decimal::ZERO {
+                        Style::new().fg(Color::Green)
+                    } else {
+                        Style::new()
+                    };
+
+                    Line::from(vec![
+                        Span::raw(format!(
+                            " {:<width$}",
+                            truncate(name, name_width),
+                            width = name_width
+                        )),
+                        Span::styled(format!("{:>9.2}", activity), activity_style),
+                        Span::raw(" "),
+                        Span::styled(format!("{:>9.2}", available), available_style),
+                    ])
+                })
+                .collect()
+        };
+
+        frame.render_widget(Paragraph::new(text).block(block), area);
     }
 
     pub(crate) fn render_footer(&self, frame: &mut Frame, area: Rect) {

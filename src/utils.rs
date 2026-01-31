@@ -81,18 +81,45 @@ pub struct CategoryStats {
     pub monthly_data: Vec<(String, Decimal, Decimal)>,
 }
 
+/// Calculates spending statistics for a single category.
 pub fn calculate_category_stats(
     transactions: &[Transaction],
     category: &str,
     archived: &[String],
     budget_start_date: Option<&str>,
 ) -> CategoryStats {
+    calculate_stats_impl(transactions, archived, budget_start_date, |t| {
+        t.display_category() == category
+    })
+}
+
+/// Calculates aggregated statistics for multiple categories (used for header summaries).
+pub fn calculate_header_stats(
+    transactions: &[Transaction],
+    categories: &[String],
+    archived: &[String],
+    budget_start_date: Option<&str>,
+) -> CategoryStats {
+    calculate_stats_impl(transactions, archived, budget_start_date, |t| {
+        categories.contains(&t.display_category().to_string())
+    })
+}
+
+fn calculate_stats_impl<F>(
+    transactions: &[Transaction],
+    archived: &[String],
+    budget_start_date: Option<&str>,
+    category_filter: F,
+) -> CategoryStats
+where
+    F: Fn(&Transaction) -> bool,
+{
     let mut monthly_data: HashMap<String, (Decimal, Decimal)> = HashMap::new();
 
     for t in transactions {
         if archived.contains(&t.account_name)
             || !t.is_on_or_after(budget_start_date)
-            || t.display_category() != category
+            || !category_filter(t)
         {
             continue;
         }
@@ -458,6 +485,43 @@ mod tests {
         let stats = calculate_category_stats(&transactions, "Groceries", &[], None);
         assert_eq!(stats.monthly_data.len(), 3);
         assert_eq!(stats.avg_all_time, dec!(300));
+    }
+
+    #[test]
+    fn test_header_stats_aggregates_multiple_categories() {
+        let transactions = vec![
+            tx("2024-01-15", "Groceries", dec!(-100), "Bank"),
+            tx("2024-01-20", "Restaurants", dec!(-50), "Bank"),
+            tx("2024-02-15", "Groceries", dec!(-120), "Bank"),
+            tx("2024-02-20", "Restaurants", dec!(-60), "Bank"),
+        ];
+        let categories = vec!["Groceries".to_string(), "Restaurants".to_string()];
+        let stats = calculate_header_stats(&transactions, &categories, &[], None);
+        assert_eq!(stats.monthly_data.len(), 2);
+        // January: 100 + 50 = 150, February: 120 + 60 = 180
+        assert_eq!(stats.monthly_data[0].2, dec!(150)); // January spending
+        assert_eq!(stats.monthly_data[1].2, dec!(180)); // February spending
+    }
+
+    #[test]
+    fn test_header_stats_excludes_other_categories() {
+        let transactions = vec![
+            tx("2024-01-15", "Groceries", dec!(-100), "Bank"),
+            tx("2024-01-20", "Transport", dec!(-50), "Bank"), // Not in categories list
+        ];
+        let categories = vec!["Groceries".to_string()];
+        let stats = calculate_header_stats(&transactions, &categories, &[], None);
+        assert_eq!(stats.monthly_data.len(), 1);
+        assert_eq!(stats.monthly_data[0].2, dec!(100));
+    }
+
+    #[test]
+    fn test_header_stats_empty_categories() {
+        let transactions = vec![tx("2024-01-15", "Groceries", dec!(-100), "Bank")];
+        let categories: Vec<String> = vec![];
+        let stats = calculate_header_stats(&transactions, &categories, &[], None);
+        assert!(stats.monthly_data.is_empty());
+        assert_eq!(stats.avg_all_time, Decimal::ZERO);
     }
 
     #[test]

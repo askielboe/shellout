@@ -290,6 +290,12 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 - **Obligations Breakdown**: Shows the components of Obligations (scheduled due, scheduled savings, target savings)
 - **Transactions**: List of transactions in this category for the selected month (includes transactions dated in this month that were moved to next month's budget)
 
+When a **header** is selected (instead of a category), the panel shows aggregated statistics for all categories under that header:
+- Stats and sparkline are aggregated across all categories in the header
+- Scheduled transactions from all categories are combined
+- Obligations breakdown shows the sum across all categories
+- Instead of transactions, a list of categories is shown with their activity and available amounts
+
 ## Status Indicators
 
 - ` ` (blank): Unapproved transaction
