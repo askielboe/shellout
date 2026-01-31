@@ -468,6 +468,9 @@ impl BudgetView {
 
     /// Updates the filtered indices based on the current filter query.
     pub fn update_filter(&mut self) {
+        // Remember current selection before updating
+        let current_selection = self.table_state.selected();
+
         if self.filter.has_filter() {
             self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
                 BudgetItem::Header(name, _, _) => name.clone(),
@@ -476,8 +479,11 @@ impl BudgetView {
         } else {
             self.filtered_indices = (0..self.items.len()).collect();
         }
-        // Reset selection to first item if filter changes
-        if let Some(&first_idx) = self.filtered_indices.first() {
+
+        // Preserve selection if the item is still visible, otherwise select first item
+        let selection_visible =
+            current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+        if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
             self.table_state.select(Some(first_idx));
         }
         self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
@@ -2205,6 +2211,52 @@ mod tests {
                 "Selected row should be preserved when items count allows"
             );
         }
+    }
+
+    #[test]
+    fn test_update_filter_preserves_selection_when_clearing() {
+        let transactions = vec![
+            tx("Checking", "2025-01-15", "Food", dec!(-50)),
+            tx("Checking", "2025-01-20", "Transport", dec!(-30)),
+            tx("Checking", "2025-01-25", "Utilities", dec!(-100)),
+        ];
+
+        let mut budget = BudgetView::new(
+            &transactions,
+            &[],
+            vec![],
+            HashMap::new(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+        );
+
+        // Find the index of Transport in items (categories are sorted by spending)
+        let transport_idx = budget
+            .items
+            .iter()
+            .position(|item| matches!(item, BudgetItem::Category(cs) if cs.category == "Transport"))
+            .unwrap();
+
+        // Select Transport
+        budget.table_state.select(Some(transport_idx));
+        let selected_before = budget.table_state.selected();
+
+        // Apply a filter that includes Transport
+        budget.filter.activate();
+        budget.filter.input.text = "Transport".to_string();
+        budget.update_filter();
+
+        // Clear the filter
+        budget.filter.deactivate();
+        budget.update_filter();
+
+        // Selection should be preserved
+        assert_eq!(budget.table_state.selected(), selected_before);
     }
 
     #[test]

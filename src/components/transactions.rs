@@ -232,6 +232,14 @@ impl TransactionsView {
     pub fn sorted_index(&self, display_row: usize) -> Option<usize> {
         self.sorted_indices.get(display_row).copied()
     }
+
+    /// Returns the display row that shows the transaction at the given filtered position.
+    /// This is the reverse of `sorted_index`.
+    pub fn find_display_row_for_filtered_pos(&self, filtered_pos: usize) -> Option<usize> {
+        self.sorted_indices
+            .iter()
+            .position(|&idx| idx == filtered_pos)
+    }
 }
 
 impl ListNavigable for TransactionsView {
@@ -853,6 +861,21 @@ mod tests {
         assert_eq!(view.sorted_index(1), Some(0));
         assert_eq!(view.sorted_index(2), Some(1));
         assert_eq!(view.sorted_index(3), None);
+    }
+
+    #[test]
+    fn test_find_display_row_for_filtered_pos() {
+        let mut view = TransactionsView::new(3);
+        view.sorted_indices = vec![2, 0, 1]; // display row 0 shows filtered[2], row 1 shows filtered[0], etc.
+
+        // Find which display row shows filtered position 0 -> should be display row 1
+        assert_eq!(view.find_display_row_for_filtered_pos(0), Some(1));
+        // Find which display row shows filtered position 1 -> should be display row 2
+        assert_eq!(view.find_display_row_for_filtered_pos(1), Some(2));
+        // Find which display row shows filtered position 2 -> should be display row 0
+        assert_eq!(view.find_display_row_for_filtered_pos(2), Some(0));
+        // Filtered position 3 doesn't exist
+        assert_eq!(view.find_display_row_for_filtered_pos(3), None);
     }
 
     #[test]

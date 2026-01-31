@@ -28,6 +28,7 @@ use crate::modals::{
     TargetEditorModal, TextEditorModal, TransactionMatcherModal,
 };
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
+use crate::navigation::ListNavigable;
 use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
@@ -397,6 +398,30 @@ impl App {
             .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
             .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied());
         actual_idx.map(|idx| &mut self.all_transactions[idx])
+    }
+
+    /// Returns the index in `all_transactions` of the currently selected transaction.
+    pub(crate) fn selected_transaction_all_idx(&self) -> Option<usize> {
+        self.transactions_view
+            .selected_index()
+            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())
+    }
+
+    /// Selects the transaction at the given `all_transactions` index.
+    /// Centers the view on the selected transaction.
+    pub(crate) fn select_transaction_by_all_idx(&mut self, all_idx: usize) {
+        // Find position in filtered_indices
+        if let Some(filtered_pos) = self.filtered_indices.iter().position(|&i| i == all_idx) {
+            // Find display row for that filtered position
+            if let Some(display_row) = self
+                .transactions_view
+                .find_display_row_for_filtered_pos(filtered_pos)
+            {
+                self.transactions_view.select(display_row);
+                self.transactions_view.center();
+            }
+        }
     }
 
     pub(crate) fn get_selected_all_indices(&self) -> Vec<usize> {

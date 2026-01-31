@@ -292,6 +292,9 @@ impl ScheduleView {
 
     /// Updates the filtered indices based on the current filter query.
     pub fn update_filter(&mut self) {
+        // Remember current selection before updating
+        let current_selection = self.nav.selected();
+
         if self.filter.has_filter() {
             self.filtered_indices = self.filter.filter_indices(&self.schedules, |s| {
                 format!("{} {}", s.description, s.category)
@@ -299,8 +302,11 @@ impl ScheduleView {
         } else {
             self.filtered_indices = (0..self.schedules.len()).collect();
         }
-        // Reset selection if filter changes
-        if let Some(&first_idx) = self.filtered_indices.first() {
+
+        // Preserve selection if the item is still visible, otherwise select first item
+        let selection_visible =
+            current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+        if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
             self.nav.select(Some(first_idx));
         }
     }
@@ -1159,6 +1165,53 @@ mod tests {
             next_date: next_date.to_string(),
             created_at: "2025-01-01".to_string(),
         }
+    }
+
+    #[test]
+    fn test_update_filter_preserves_selection_when_clearing() {
+        let schedules = vec![
+            create_schedule_with_details(
+                "1",
+                "2025-02-01",
+                "Rent",
+                "Housing",
+                dec!(1000),
+                Recurrence::Monthly(1),
+            ),
+            create_schedule_with_details(
+                "2",
+                "2025-02-01",
+                "Netflix",
+                "Entertainment",
+                dec!(100),
+                Recurrence::Monthly(1),
+            ),
+            create_schedule_with_details(
+                "3",
+                "2025-02-01",
+                "Spotify",
+                "Entertainment",
+                dec!(50),
+                Recurrence::Monthly(1),
+            ),
+        ];
+        let mut view = ScheduleView::new(schedules);
+
+        // Select Netflix (index 1)
+        view.nav.select(Some(1));
+        let selected_before = view.nav.selected();
+
+        // Apply a filter that includes Netflix
+        view.filter.activate();
+        view.filter.input.text = "Netflix".to_string();
+        view.update_filter();
+
+        // Clear the filter
+        view.filter.deactivate();
+        view.update_filter();
+
+        // Selection should be preserved
+        assert_eq!(view.nav.selected(), selected_before);
     }
 
     #[test]

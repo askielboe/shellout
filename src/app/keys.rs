@@ -179,15 +179,33 @@ impl App {
 
     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
         // Handle filter editing mode first
-        if self.transaction_filter.is_editing() && self.transaction_filter.handle_key(key.code) {
-            self.update_filter();
-            return Action::Noop;
+        if self.transaction_filter.is_editing() {
+            // Capture selection before Esc clears the filter
+            let selected_all_idx = if key.code == KeyCode::Esc {
+                self.selected_transaction_all_idx()
+            } else {
+                None
+            };
+            if self.transaction_filter.handle_key(key.code) {
+                self.update_filter();
+                // Restore selection if Esc was pressed
+                if let Some(all_idx) = selected_all_idx {
+                    self.select_transaction_by_all_idx(all_idx);
+                }
+                return Action::Noop;
+            }
         }
 
         // Handle Esc when filter is applied but not editing
         if key.code == KeyCode::Esc && self.transaction_filter.has_filter() {
+            // Preserve selection before clearing filter
+            let selected_all_idx = self.selected_transaction_all_idx();
             self.transaction_filter.deactivate();
             self.update_filter();
+            // Restore selection and center view
+            if let Some(all_idx) = selected_all_idx {
+                self.select_transaction_by_all_idx(all_idx);
+            }
             return Action::Noop;
         }
 
@@ -259,10 +277,16 @@ impl App {
         // Handle filter editing mode first
         if let Some(ref mut budget) = self.budget_view
             && budget.filter.is_editing()
-            && budget.filter.handle_key(key.code)
         {
-            budget.update_filter();
-            return Action::Noop;
+            // Esc clears filter, so center view after to keep selection visible
+            let is_esc = key.code == KeyCode::Esc;
+            if budget.filter.handle_key(key.code) {
+                budget.update_filter();
+                if is_esc {
+                    budget.center();
+                }
+                return Action::Noop;
+            }
         }
 
         // Handle Esc when filter is applied but not editing
@@ -272,6 +296,7 @@ impl App {
         {
             budget.filter.deactivate();
             budget.update_filter();
+            budget.center();
             return Action::Noop;
         }
 
@@ -407,10 +432,16 @@ impl App {
         // Handle filter editing mode first
         if let Some(ref mut schedule) = self.schedule_view
             && schedule.filter.is_editing()
-            && schedule.filter.handle_key(key.code)
         {
-            schedule.update_filter();
-            return Action::Noop;
+            // Esc clears filter, so center view after to keep selection visible
+            let is_esc = key.code == KeyCode::Esc;
+            if schedule.filter.handle_key(key.code) {
+                schedule.update_filter();
+                if is_esc {
+                    schedule.center();
+                }
+                return Action::Noop;
+            }
         }
 
         // Handle Esc when filter is applied but not editing
@@ -420,6 +451,7 @@ impl App {
         {
             schedule.filter.deactivate();
             schedule.update_filter();
+            schedule.center();
             return Action::Noop;
         }
 
