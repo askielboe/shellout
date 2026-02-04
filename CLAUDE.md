@@ -267,8 +267,22 @@ Use number keys `1-4` for quick selection or `j/k` to navigate and `Enter` to co
 ### Category Targets
 
 Targets let you save toward a goal over time. Press `t` on a category to set:
-- **Target Amount**: The total amount you want to save (e.g., 1200)
-- **Target Date**: When you want to reach the goal (YYYY-MM format)
+- **Target Amount**: The amount to save (e.g., 1200)
+- **Target Date**: When you want to reach the goal (YYYY-MM format) - required for one-time targets, optional for recurring
+- **Recurrence**: How often the target repeats (use ↑/↓ or j/k to cycle)
+
+**Target Types:**
+
+| Type | Description | Monthly Obligation |
+|------|-------------|-------------------|
+| **One-time** | Save toward a specific date | Amount ÷ months remaining |
+| **Monthly** | Save this amount every month | Full amount |
+| **Every 2 months** | Save this amount every 2 months | Amount ÷ 2 |
+| **Quarterly** | Save this amount every quarter | Amount ÷ 3 |
+| **Every 6 months** | Save this amount every 6 months | Amount ÷ 6 |
+| **Yearly** | Save this amount every year | Amount ÷ 12 |
+
+For recurring targets, you can optionally set an end date. After that date, the target will no longer contribute to obligations.
 
 To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
 
@@ -286,7 +300,7 @@ Press `Enter` on a category to open the details panel on the right. The panel sh
 - **Stats**: Average spending over all time, 12 months, 6 months, and 3 months
 - **Spending History**: Sparkline visualization of the last 12 months
 - **Scheduled**: All scheduled transactions for this category, sorted by date. Future months' dates are shown in magenta.
-- **Target**: Progress towards any savings target with a visual progress bar showing percentage complete
+- **Target**: For one-time targets, shows progress towards the goal with a visual progress bar. For recurring targets, shows the recurrence pattern and monthly equivalent amount.
 - **Obligations Breakdown**: Shows the components of Obligations (scheduled due, scheduled savings, target savings)
 - **Transactions**: List of transactions in this category for the selected month (includes transactions dated in this month that were moved to next month's budget)
 

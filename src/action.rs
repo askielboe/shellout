@@ -104,7 +104,12 @@ pub enum Action {
     ApplyCategoryBulk(String),
     SetBudget(String, rust_decimal::Decimal),
     ClearBudget(String),
-    SetTarget(String, rust_decimal::Decimal, String),
+    SetTarget(
+        String,
+        rust_decimal::Decimal,
+        String,
+        Option<crate::models::Recurrence>,
+    ),
     DeleteTarget(String),
     SaveSchedule,
     MatchTransaction(String, String),

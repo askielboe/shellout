@@ -358,6 +358,20 @@ fn calculate_target_needed(
         return Decimal::ZERO;
     };
 
+    // Handle recurring targets
+    if let Some(recurrence) = target.recurrence {
+        // Check if we're past the end date (if set)
+        let target_month = target.target_date.get(0..7).unwrap_or("");
+        if !target_month.is_empty() && months_between(current_month, target_month) < 0 {
+            return Decimal::ZERO;
+        }
+
+        // For recurring targets, calculate monthly amount based on frequency
+        let monthly_amount = target.target_amount * recurrence.occurrences_per_month();
+        return monthly_amount.round_dp(2);
+    }
+
+    // One-time target logic (existing behavior)
     let remaining_to_save = target.target_amount - target.saved_amount;
     if remaining_to_save <= Decimal::ZERO {
         return Decimal::ZERO;

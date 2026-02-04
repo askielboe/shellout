@@ -143,6 +143,10 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         [],
     );
     let _ = conn.execute(
+        "ALTER TABLE category_targets ADD COLUMN recurrence TEXT",
+        [],
+    );
+    let _ = conn.execute(
         "ALTER TABLE transactions ADD COLUMN next_month INTEGER NOT NULL DEFAULT 0",
         [],
     );

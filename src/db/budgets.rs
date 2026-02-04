@@ -4,7 +4,7 @@ use color_eyre::Result;
 use rusqlite::{Connection, params};
 use rust_decimal::Decimal;
 
-use crate::models::CategoryTarget;
+use crate::models::{CategoryTarget, Recurrence};
 
 use super::helpers::{
     add_to_string_set, decimal_from_db, decimal_to_db, load_order, load_string_set,
@@ -90,12 +90,13 @@ pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
 
 pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
     let mut stmt = conn.prepare(
-        "SELECT id, category_name, target_amount, target_date, saved_amount, created_at
+        "SELECT id, category_name, target_amount, target_date, saved_amount, created_at, recurrence
          FROM category_targets ORDER BY target_date ASC",
     )?;
 
     let targets = stmt
         .query_map([], |row| {
+            let recurrence_str: Option<String> = row.get(6)?;
             Ok(CategoryTarget {
                 id: row.get(0)?,
                 category_name: row.get(1)?,
@@ -103,6 +104,7 @@ pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
                 target_date: row.get(3)?,
                 saved_amount: decimal_from_db(row.get(4)?),
                 created_at: row.get(5)?,
+                recurrence: recurrence_str.and_then(|s| Recurrence::from_db_string(&s)),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -113,15 +115,16 @@ pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
 pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Result<()> {
     conn.execute(
         "INSERT OR REPLACE INTO category_targets
-         (id, category_name, target_amount, target_date, saved_amount, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+         (id, category_name, target_amount, target_date, saved_amount, created_at, recurrence)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             target.id,
             target.category_name,
             decimal_to_db(target.target_amount),
             target.target_date,
             decimal_to_db(target.saved_amount),
-            target.created_at
+            target.created_at,
+            target.recurrence.map(|r| r.to_db_string())
         ],
     )?;
     Ok(())
