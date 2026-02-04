@@ -139,6 +139,7 @@ impl App {
                         count
                     )));
                 }
+                self.refresh_budget_view();
                 self.active_modal = ActiveModal::None;
             }
             Action::ToggleCleared => self.toggle_cleared_selected()?,
@@ -149,6 +150,7 @@ impl App {
                 if count > 0 {
                     self.set_status(StatusMessage::success(format!("{} approved", count)));
                 }
+                self.refresh_budget_view();
             }
             Action::ToggleNextMonth => self.toggle_next_month_selected()?,
             Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
@@ -165,6 +167,7 @@ impl App {
                         count
                     )));
                 }
+                self.refresh_budget_view();
             }
             Action::ToggleHideCleared => {
                 self.hide_cleared = !self.hide_cleared;
