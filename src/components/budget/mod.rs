@@ -65,6 +65,7 @@ pub struct CategorySum {
     pub inflow: Decimal,
     pub outflow: Decimal,
     pub budget: Option<Decimal>,
+    pub avg_12m_spending: Option<Decimal>,
     pub scheduled_due: Decimal,
     pub scheduled_savings_needed: Decimal,
     pub target_needed: Decimal,
@@ -121,6 +122,8 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
     let mut outflow = Decimal::ZERO;
     let mut budget = Decimal::ZERO;
     let mut has_budget = false;
+    let mut avg_12m_spending = Decimal::ZERO;
+    let mut has_avg_budget = false;
     let mut scheduled_due = Decimal::ZERO;
     let mut scheduled_savings_needed = Decimal::ZERO;
     let mut target_needed = Decimal::ZERO;
@@ -134,6 +137,10 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
             budget += b;
             has_budget = true;
         }
+        if let Some(avg) = sum.avg_12m_spending {
+            avg_12m_spending += avg;
+            has_avg_budget = true;
+        }
         scheduled_due += sum.scheduled_due;
         scheduled_savings_needed += sum.scheduled_savings_needed;
         target_needed += sum.target_needed;
@@ -146,6 +153,11 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
         inflow,
         outflow,
         budget: if has_budget { Some(budget) } else { None },
+        avg_12m_spending: if has_avg_budget {
+            Some(avg_12m_spending)
+        } else {
+            None
+        },
         scheduled_due,
         scheduled_savings_needed,
         target_needed,
@@ -1466,6 +1478,7 @@ impl super::Component for BudgetView {
         let header = Row::new(vec![
             Cell::from("Category"),
             Cell::from(format!("{:>10}", "Budget")),
+            Cell::from(format!("{:>7}", "vs Avg")),
             Cell::from(format!("{:>10}", "Activity")),
             Cell::from(format!("{:>10}", "Obligations")),
             Cell::from(format!("{:>10}", "Available")),
@@ -1510,6 +1523,7 @@ impl super::Component for BudgetView {
         let widths = [
             Constraint::Fill(max_category),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
+            Constraint::Length(7), // vs Avg column
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
@@ -1587,6 +1601,7 @@ mod tests {
             inflow: dec!(500),
             outflow: dec!(300),
             budget: Some(dec!(200)),
+            avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
@@ -1603,6 +1618,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(15),
             budget: Some(dec!(200)),
+            avg_12m_spending: None,
             scheduled_due: dec!(15),
             scheduled_savings_needed: dec!(30),
             target_needed: dec!(100),
@@ -1621,6 +1637,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(15),
             budget: Some(dec!(200)),
+            avg_12m_spending: None,
             scheduled_due: dec!(15),
             scheduled_savings_needed: dec!(30),
             target_needed: dec!(100),
@@ -1641,6 +1658,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(100),
             budget: Some(dec!(50)),
+            avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: dec!(100),
@@ -1659,6 +1677,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: Decimal::ZERO,
             budget: Some(dec!(50)),
+            avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: dec!(100),
             target_needed: Decimal::ZERO,
@@ -1678,6 +1697,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(100),
             budget: Some(dec!(80)),
+            avg_12m_spending: None,
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
@@ -1694,6 +1714,7 @@ mod tests {
             inflow: dec!(150),
             outflow: dec!(100),
             budget: None,
+            avg_12m_spending: None,
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
@@ -1710,6 +1731,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: Decimal::ZERO,
             budget: None,
+            avg_12m_spending: None,
             scheduled_due: dec!(100),
             scheduled_savings_needed: dec!(50),
             target_needed: dec!(30),
@@ -1726,6 +1748,7 @@ mod tests {
             inflow: dec!(80),
             outflow: dec!(30),
             budget: None,
+            avg_12m_spending: None,
             scheduled_due: dec!(100),
             scheduled_savings_needed: dec!(50),
             target_needed: dec!(30),
@@ -1807,6 +1830,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(30),
             budget: Some(dec!(100)),
+            avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
@@ -1823,6 +1847,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(30),
             budget: Some(dec!(100)),
+            avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
@@ -1839,6 +1864,7 @@ mod tests {
             inflow: Decimal::ZERO,
             outflow: dec!(100),
             budget: None,
+            avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
             target_needed: Decimal::ZERO,
@@ -1866,6 +1892,7 @@ mod tests {
             inflow: dec!(50),
             outflow: dec!(30),
             budget: Some(dec!(200)),
+            avg_12m_spending: None,
             scheduled_due: dec!(10),
             scheduled_savings_needed: dec!(20),
             target_needed: dec!(30),
@@ -1877,6 +1904,7 @@ mod tests {
             inflow: dec!(25),
             outflow: dec!(15),
             budget: Some(dec!(100)),
+            avg_12m_spending: None,
             scheduled_due: dec!(5),
             scheduled_savings_needed: dec!(10),
             target_needed: dec!(15),
