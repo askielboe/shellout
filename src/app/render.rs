@@ -488,6 +488,7 @@ impl App {
         self.category_panel_view
             .set_title(format!("Transactions ({})", month));
         self.category_panel_view.budget_start_date = self.budget_start_date.clone();
+        self.category_panel_view.current_month = Some(month.to_string());
 
         let state = create_temp_state(&transactions, &indices);
         self.category_panel_view
