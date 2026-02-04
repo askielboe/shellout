@@ -186,6 +186,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - **Always run `cargo fmt` before committing** to maintain consistent formatting
 - **Table header alignment**: Align column headers with their content (right-align numeric columns like Amount/Balance/Budget, left-align text columns like Payee/Category/Date)
 - **Never keep dead code around** - remove unused functions, methods, fields, and variants. Do not use `#[allow(dead_code)]` to suppress warnings.
+- **Reuse existing utilities** - Before writing new calculation logic, check `src/utils.rs` for existing functions like `calculate_category_stats` (12-month averages), `calculate_average`, `last_n_average`, etc. The budget editor and details panel already use these.
 
 ## Budget View
 
