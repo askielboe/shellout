@@ -11,6 +11,8 @@ pub struct RolloverResult {
     pub rollovers: HashMap<String, Decimal>,
     pub total_overspent: Decimal,
     pub total_rollover: Decimal,
+    /// Cumulative overbudget from previous months (budget > inflow)
+    pub overbudget_rollover: Decimal,
 }
 
 pub fn calculate_rollover_for_month(
@@ -62,6 +64,7 @@ pub fn calculate_rollover_for_month(
     let mut rollovers: HashMap<String, Decimal> = HashMap::new();
     let mut total_overspent = Decimal::ZERO;
     let mut total_rollover = Decimal::ZERO;
+    let mut overbudget_rollover = Decimal::ZERO;
 
     for category in &all_categories {
         rollovers.insert(category.clone(), Decimal::ZERO);
@@ -71,6 +74,29 @@ pub fn calculate_rollover_for_month(
         let month_totals =
             calculate_monthly_totals(transactions, month, archived, budget_start_date);
         let scheduled_dues = calculate_scheduled_dues_for_month(schedules, month);
+
+        // Calculate inflow for this month (positive amounts in inflow categories)
+        let month_inflow: Decimal = month_totals
+            .iter()
+            .filter(|(cat, _)| inflow_categories.contains(cat))
+            .map(|(_, totals)| totals.inflow)
+            .sum();
+
+        // Calculate total budget for this month (non-inflow categories only)
+        let month_budget: Decimal = all_budgets
+            .get(month)
+            .map(|budgets| {
+                budgets
+                    .iter()
+                    .filter(|(cat, _)| !inflow_categories.contains(cat))
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(Decimal::ZERO);
+
+        // Update cumulative overbudget: previous + (budget - inflow), but never negative
+        overbudget_rollover =
+            (overbudget_rollover + month_budget - month_inflow).max(Decimal::ZERO);
 
         process_month_rollovers(
             &all_categories,
@@ -88,6 +114,7 @@ pub fn calculate_rollover_for_month(
         rollovers,
         total_overspent,
         total_rollover,
+        overbudget_rollover,
     }
 }
 

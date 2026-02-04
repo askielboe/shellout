@@ -56,6 +56,8 @@ pub struct MonthStats {
     pub total_needed: Decimal,
     pub total_overspent: Decimal,
     pub total_rollover: Decimal,
+    /// Cumulative overbudget from previous months (budget > inflow)
+    pub overbudget_rollover: Decimal,
 }
 
 #[derive(Clone, Debug)]
@@ -235,7 +237,7 @@ impl BudgetView {
             .get(selected_month_idx)
             .map(|s| s.as_str())
             .unwrap_or("");
-        let (items, all_category_sums, total_overspent) = build_budget_items(
+        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
             transactions,
             selected_month,
             archived,
@@ -276,6 +278,7 @@ impl BudgetView {
             &items,
             total_overspent,
             total_rollover,
+            overbudget_rollover,
             budget_start_date.as_deref(),
         );
         let cleared_months = calculate_cleared_months(
@@ -353,7 +356,7 @@ impl BudgetView {
         self.targets = targets;
         self.budget_start_date = budget_start_date;
 
-        let (items, all_category_sums, total_overspent) = build_budget_items(
+        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
             transactions,
             &selected_month,
             archived,
@@ -391,6 +394,7 @@ impl BudgetView {
             &self.items,
             total_overspent,
             total_rollover,
+            overbudget_rollover,
             self.budget_start_date.as_deref(),
         );
         self.cleared_months = calculate_cleared_months(
@@ -491,7 +495,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
-        let (items, all_category_sums, total_overspent) = build_budget_items(
+        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
             transactions,
             &month,
             archived,
@@ -527,6 +531,7 @@ impl BudgetView {
             &self.items,
             total_overspent,
             total_rollover,
+            overbudget_rollover,
             self.budget_start_date.as_deref(),
         );
 
@@ -1407,14 +1412,30 @@ impl super::Component for BudgetView {
         }
 
         let total_inflow = self.stats.total_inflow;
-        let overbudgeted = total_budget - total_inflow;
-        let is_overbudgeted = has_budget && overbudgeted > Decimal::ZERO;
+        let overbudget_rollover = self.stats.overbudget_rollover;
+        let to_budget = total_inflow - overbudget_rollover;
+        let overbudgeted_this_month = total_budget - to_budget;
+        let is_overbudgeted = has_budget && overbudgeted_this_month > Decimal::ZERO;
         let mut stats_left = Vec::new();
         stats_left.push(ratatui::text::Span::raw(" "));
         stats_left.push(ratatui::text::Span::styled("Inflow: ", Style::new()));
         stats_left.push(ratatui::text::Span::styled(
             format!("{:.2}", total_inflow),
             Style::new().fg(Color::Green),
+        ));
+        // Show overbudget rollover from previous months if any
+        if overbudget_rollover > Decimal::ZERO {
+            stats_left.push(ratatui::text::Span::styled("  Overbudget: ", Style::new()));
+            stats_left.push(ratatui::text::Span::styled(
+                format!("-{:.2}", overbudget_rollover),
+                Style::new().fg(Color::Red),
+            ));
+        }
+        // Show "To Budget" (available to assign this month)
+        stats_left.push(ratatui::text::Span::styled("  To Budget: ", Style::new()));
+        stats_left.push(ratatui::text::Span::styled(
+            format!("{:.2}", to_budget),
+            activity_style(to_budget),
         ));
         stats_left.push(ratatui::text::Span::styled("  Budget: ", Style::new()));
         stats_left.push(ratatui::text::Span::styled(
@@ -1431,7 +1452,7 @@ impl super::Component for BudgetView {
                 Style::new().fg(Color::Yellow),
             ));
             stats_left.push(ratatui::text::Span::styled(
-                format!(" (+{:.2})", overbudgeted),
+                format!(" (+{:.2})", overbudgeted_this_month),
                 Style::new().fg(Color::Red),
             ));
         }
