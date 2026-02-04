@@ -89,6 +89,8 @@ pub struct TransactionsView {
     nav: TableNavigator,
     selection_mode: SelectionMode,
     pub budget_start_date: Option<String>,
+    /// When set, transactions dated in this month with next_month=true will be greyed out
+    pub current_month: Option<String>,
     pub columns: ColumnVisibility,
     pub title: Option<String>,
     pub sort_column: TransactionSortColumn,
@@ -102,6 +104,7 @@ impl TransactionsView {
             nav: TableNavigator::new(count),
             selection_mode: SelectionMode::Normal,
             budget_start_date: None,
+            current_month: None,
             columns: ColumnVisibility::all(),
             title: None,
             sort_column: TransactionSortColumn::Date,
@@ -383,7 +386,16 @@ impl super::Component for TransactionsView {
                     .map(|start| t.date.as_str() < start.as_str())
                     .unwrap_or(false);
 
-                let amount_style = if is_before_cutoff {
+                // Grey out transactions dated in current month that are moved to next month
+                let is_moved_to_next_month = self
+                    .current_month
+                    .as_ref()
+                    .map(|month| t.next_month && t.date.get(0..7) == Some(month.as_str()))
+                    .unwrap_or(false);
+
+                let should_grey_out = is_before_cutoff || is_moved_to_next_month;
+
+                let amount_style = if should_grey_out {
                     Style::new().fg(Color::DarkGray)
                 } else if t.amount < Decimal::ZERO {
                     Style::new().fg(Color::Red)
@@ -391,7 +403,7 @@ impl super::Component for TransactionsView {
                     Style::new().fg(Color::Green)
                 };
 
-                let base_style = if is_before_cutoff {
+                let base_style = if should_grey_out {
                     Style::new().fg(Color::DarkGray)
                 } else {
                     Style::new()
@@ -401,7 +413,7 @@ impl super::Component for TransactionsView {
 
                 if cols.status {
                     let status_cell = if t.cleared {
-                        Cell::from("✓").style(if is_before_cutoff {
+                        Cell::from("✓").style(if should_grey_out {
                             Style::new().fg(Color::DarkGray)
                         } else {
                             Style::new().fg(Color::Green)
@@ -413,7 +425,7 @@ impl super::Component for TransactionsView {
                 }
                 if cols.next_month {
                     let next_month_cell = if t.next_month {
-                        Cell::from("→").style(if is_before_cutoff {
+                        Cell::from("→").style(if should_grey_out {
                             Style::new().fg(Color::DarkGray)
                         } else {
                             Style::new().fg(Color::Cyan)
