@@ -9,6 +9,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 
 use crate::models::{CategoryTarget, Recurrence, ScheduledTransaction, Transaction};
+use crate::utils::calculate_category_stats;
 
 use super::{
     BudgetItem, CategorySum, MonthStats, ObligationStatus, aggregate_category_sums, header_name,
@@ -474,6 +475,9 @@ fn create_category_sums(
     category_map: HashMap<String, CategoryTotals>,
     month: &str,
     budgets: &HashMap<String, Decimal>,
+    transactions: &[Transaction],
+    archived: &[String],
+    budget_start_date: Option<&str>,
     rollovers: &HashMap<String, Decimal>,
     schedules: &[ScheduledTransaction],
     targets: &[CategoryTarget],
@@ -483,6 +487,13 @@ fn create_category_sums(
         .into_iter()
         .map(|(category, totals)| {
             let budget = budgets.get(&category).copied();
+            let stats =
+                calculate_category_stats(transactions, &category, archived, budget_start_date);
+            let avg_12m_spending = if stats.avg_12_months > Decimal::ZERO {
+                Some(stats.avg_12_months)
+            } else {
+                None
+            };
             let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
             let net = totals.inflow - totals.outflow;
@@ -498,6 +509,7 @@ fn create_category_sums(
             let all_cleared = !totals.has_transactions || totals.all_cleared;
             CategorySum {
                 budget,
+                avg_12m_spending,
                 category,
                 rollover,
                 inflow: totals.inflow,
@@ -738,6 +750,9 @@ pub fn build_budget_items(
         category_map,
         month,
         &budgets,
+        transactions,
+        archived,
+        budget_start_date,
         &rollover_result.rollovers,
         schedules,
         targets,
@@ -759,6 +774,25 @@ pub fn build_budget_items(
         rollover_result.total_overspent,
         rollover_result.overbudget_rollover,
     )
+}
+
+fn format_budget_vs_avg(budget: Option<Decimal>, avg: Option<Decimal>) -> (String, Style) {
+    match (budget, avg) {
+        (Some(b), Some(a)) if a > Decimal::ZERO => {
+            let pct = ((b / a) * Decimal::from(100)).round_dp(0);
+            let style = if pct < Decimal::from(100) {
+                Style::new().fg(Color::Red)
+            } else if pct > Decimal::from(100) {
+                Style::new().fg(Color::Green)
+            } else {
+                Style::new()
+            };
+            (format!("{:>6}%", pct), style)
+        }
+        (Some(_), Some(_)) => ("      -".to_string(), Style::new().fg(Color::DarkGray)),
+        (Some(_), None) => ("      -".to_string(), Style::new().fg(Color::DarkGray)),
+        (None, _) => ("      -".to_string(), Style::new().fg(Color::DarkGray)),
+    }
 }
 
 pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {
@@ -783,6 +817,15 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
             .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
         let budget_style = if is_ignored { grey_style } else { Style::new() };
         Cell::from(budget_text).style(budget_style)
+    };
+
+    let vs_avg_cell = if is_inflow {
+        Cell::from("      -").style(grey_style)
+    } else if is_ignored {
+        Cell::from("      -").style(grey_style)
+    } else {
+        let (text, style) = format_budget_vs_avg(cs.budget, cs.avg_12m_spending);
+        Cell::from(text).style(style)
     };
 
     let activity_cell = if is_ignored {
@@ -843,6 +886,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         ))
         .style(category_style),
         budget_cell,
+        vs_avg_cell,
         activity_cell,
         obligations_cell,
         available_cell,
@@ -861,6 +905,7 @@ pub fn render_header_row(
 
     if let Some(agg) = aggregate {
         let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
+        let (vs_avg_text, vs_avg_style) = format_budget_vs_avg(agg.budget, agg.avg_12m_spending);
         let activity = agg.net();
         let obligations = agg.obligations();
         let available = agg.available();
@@ -877,6 +922,7 @@ pub fn render_header_row(
             Row::new(vec![
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text).style(agg_style),
+                Cell::from(vs_avg_text).style(agg_style),
                 Cell::from(format_amount(activity)).style(agg_style),
                 Cell::from(Line::from(vec![
                     Span::styled(format_amount(obligations), agg_style),
@@ -889,6 +935,7 @@ pub fn render_header_row(
             Row::new(vec![
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text),
+                Cell::from(vs_avg_text).style(vs_avg_style),
                 Cell::from(format_amount(activity)).style(activity_style(activity)),
                 Cell::from(Line::from(vec![
                     Span::raw(format_amount(obligations)),
@@ -901,6 +948,7 @@ pub fn render_header_row(
     } else {
         Row::new(vec![
             Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+            Cell::from(""),
             Cell::from(""),
             Cell::from(""),
             Cell::from(""),
