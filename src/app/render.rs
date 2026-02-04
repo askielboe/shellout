@@ -342,35 +342,62 @@ impl App {
             .title_style(Style::new().bold());
 
         let text = if let Some(t) = target {
-            let progress = if t.target_amount > Decimal::ZERO {
-                (t.saved_amount / t.target_amount * Decimal::from(100)).round()
-            } else {
-                Decimal::ZERO
-            };
-            let progress_pct = progress.to_i32().unwrap_or(0).clamp(0, 100) as usize;
-            let bar_width = 20;
-            let filled = (progress_pct * bar_width) / 100;
-            let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));
+            if let Some(recurrence) = t.recurrence {
+                // Recurring target display
+                let recurrence_text = recurrence.display();
+                let end_date_text = if t.target_date.is_empty() {
+                    String::new()
+                } else {
+                    format!(" until {}", t.target_date)
+                };
 
-            let progress_style = if progress_pct >= 100 {
-                Style::new().fg(Color::Green)
-            } else if progress_pct >= 50 {
-                Style::new().fg(Color::Yellow)
-            } else {
-                Style::new().fg(Color::Red)
-            };
+                let monthly_amount = t.target_amount * recurrence.occurrences_per_month();
 
-            vec![
-                Line::from(format!(
-                    " {} of {} by {}",
-                    t.saved_amount, t.target_amount, t.target_date
-                )),
-                Line::from(vec![
-                    Span::raw(" "),
-                    Span::styled(bar, progress_style),
-                    Span::raw(format!(" {}%", progress_pct)),
-                ]),
-            ]
+                vec![
+                    Line::from(format!(
+                        " {} {}{}",
+                        t.target_amount, recurrence_text, end_date_text
+                    )),
+                    Line::from(vec![
+                        Span::raw(" "),
+                        Span::styled(
+                            format!("≈ {:.2}/month", monthly_amount),
+                            Style::new().fg(Color::Cyan),
+                        ),
+                    ]),
+                ]
+            } else {
+                // One-time target display (existing behavior)
+                let progress = if t.target_amount > Decimal::ZERO {
+                    (t.saved_amount / t.target_amount * Decimal::from(100)).round()
+                } else {
+                    Decimal::ZERO
+                };
+                let progress_pct = progress.to_i32().unwrap_or(0).clamp(0, 100) as usize;
+                let bar_width = 20;
+                let filled = (progress_pct * bar_width) / 100;
+                let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));
+
+                let progress_style = if progress_pct >= 100 {
+                    Style::new().fg(Color::Green)
+                } else if progress_pct >= 50 {
+                    Style::new().fg(Color::Yellow)
+                } else {
+                    Style::new().fg(Color::Red)
+                };
+
+                vec![
+                    Line::from(format!(
+                        " {} of {} by {}",
+                        t.saved_amount, t.target_amount, t.target_date
+                    )),
+                    Line::from(vec![
+                        Span::raw(" "),
+                        Span::styled(bar, progress_style),
+                        Span::raw(format!(" {}%", progress_pct)),
+                    ]),
+                ]
+            }
         } else {
             vec![Line::from(" No target set".fg(Color::DarkGray))]
         };

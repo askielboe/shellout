@@ -61,7 +61,7 @@ impl App {
             | Action::SetBudget(_, _)
             | Action::ClearBudget(_)
             | Action::OpenTargetEditor
-            | Action::SetTarget(_, _, _)
+            | Action::SetTarget(_, _, _, _)
             | Action::DeleteTarget(_)
             | Action::ToggleHidden
             | Action::ToggleIgnored

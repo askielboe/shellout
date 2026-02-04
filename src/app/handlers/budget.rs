@@ -220,10 +220,11 @@ impl App {
                         category.to_string(),
                         existing.map(|t| t.target_amount),
                         existing.map(|t| t.target_date.as_str()),
+                        existing.and_then(|t| t.recurrence),
                     ));
                 }
             }
-            Action::SetTarget(category, amount, date) => {
+            Action::SetTarget(category, amount, date, recurrence) => {
                 let target = crate::models::CategoryTarget {
                     id: format!("target-{}", category),
                     category_name: category,
@@ -231,10 +232,16 @@ impl App {
                     target_date: date,
                     saved_amount: rust_decimal::Decimal::ZERO,
                     created_at: chrono::Local::now().format("%Y-%m-%d").to_string(),
+                    recurrence,
                 };
                 self.repo.save_target(&target)?;
                 self.reload_targets();
-                self.set_status(StatusMessage::success("Target saved"));
+                let msg = if recurrence.is_some() {
+                    "Recurring target saved"
+                } else {
+                    "Target saved"
+                };
+                self.set_status(StatusMessage::success(msg));
             }
             Action::DeleteTarget(category) => {
                 let id = format!("target-{}", category);

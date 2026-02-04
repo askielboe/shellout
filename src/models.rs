@@ -259,15 +259,34 @@ pub struct ScheduledTransaction {
 /// A savings target for a budget category.
 ///
 /// Tracks progress toward a goal amount by a target date.
+/// Can be one-time (default) or recurring (monthly, quarterly, etc.).
 
 #[derive(Clone)]
 pub struct CategoryTarget {
     pub id: String,
     pub category_name: String,
     pub target_amount: Decimal,
+    /// Target date in YYYY-MM format. Required for one-time targets,
+    /// optional for recurring targets (acts as end date if set).
     pub target_date: String,
     pub saved_amount: Decimal,
     pub created_at: String,
+    /// Recurrence pattern for recurring targets. None means one-time target.
+    pub recurrence: Option<Recurrence>,
+}
+
+impl Recurrence {
+    /// Returns recurrence options suitable for budget targets.
+    /// Excludes Weekly/Biweekly since they don't align with monthly budget cycles.
+    pub fn target_options() -> Vec<Recurrence> {
+        vec![
+            Recurrence::Monthly(1),
+            Recurrence::Bimonthly,
+            Recurrence::Quarterly,
+            Recurrence::Semiannual,
+            Recurrence::Yearly,
+        ]
+    }
 }
 
 impl Transaction {
