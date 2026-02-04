@@ -148,23 +148,17 @@ where
         })
         .collect();
 
-    let all_spending: Vec<Decimal> = monthly_spending.iter().map(|(_, _, s)| *s).collect();
-    let all_income: Vec<Decimal> = monthly_spending.iter().map(|(_, i, _)| *i).collect();
-
-    let total_spending: Decimal = all_spending.iter().sum();
-    let total_income: Decimal = all_income.iter().sum();
-
-    let values_for_avg = if total_income > total_spending {
-        &all_income
-    } else {
-        &all_spending
-    };
+    // Use net activity (inflow - outflow) per month for averages
+    let all_net: Vec<Decimal> = monthly_spending
+        .iter()
+        .map(|(_, income, spending)| (*income - *spending).abs())
+        .collect();
 
     CategoryStats {
-        avg_all_time: calculate_average(values_for_avg),
-        avg_12_months: last_n_average(values_for_avg, 12),
-        avg_6_months: last_n_average(values_for_avg, 6),
-        avg_3_months: last_n_average(values_for_avg, 3),
+        avg_all_time: calculate_average(&all_net),
+        avg_12_months: last_n_average(&all_net, 12),
+        avg_6_months: last_n_average(&all_net, 6),
+        avg_3_months: last_n_average(&all_net, 3),
         monthly_data: monthly_spending,
     }
 }
@@ -455,12 +449,13 @@ mod tests {
 
     #[test]
     fn test_category_stats_equal_income_and_spending() {
+        // When inflow and outflow are equal, the net activity is 0
         let transactions = vec![
             tx("2024-01-15", "Transfer", dec!(1000), "Bank"),
             tx("2024-01-20", "Transfer", dec!(-1000), "Bank"),
         ];
         let stats = calculate_category_stats(&transactions, "Transfer", &[], None);
-        assert_eq!(stats.avg_all_time, dec!(1000));
+        assert_eq!(stats.avg_all_time, Decimal::ZERO);
     }
 
     #[test]
