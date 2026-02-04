@@ -280,6 +280,11 @@ fn calculate_scheduled_savings_needed(
     accumulated_savings: Decimal,
     today_month: &str,
 ) -> Decimal {
+    // Historical months don't need savings calculations - they're in the past
+    if viewing_month < today_month {
+        return Decimal::ZERO;
+    }
+
     let mut total = Decimal::ZERO;
 
     for schedule in schedules {
@@ -287,34 +292,16 @@ fn calculate_scheduled_savings_needed(
             continue;
         }
 
-        let created_month = schedule.created_at.get(0..7).unwrap_or("");
         let amount_needed = schedule.amount.abs();
         let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
 
-        // For recurring schedules, we want to show savings needed even for months
-        // before the schedule was created, as long as they're in the current payment cycle.
-        // Only skip if viewing_month is before created_month AND before the previous due.
-        if viewing_month < created_month {
-            if let Some(previous_due) = schedule
-                .recurrence
-                .calculate_previous_date(&schedule.next_date)
-            {
-                let previous_due_month = previous_due.get(0..7).unwrap_or("");
-                // If viewing_month is after previous_due_month, it's in the current cycle
-                // and we should NOT skip (even if schedule was created later)
-                if viewing_month <= previous_due_month {
-                    continue;
-                }
-            } else {
-                // No previous due date - skip months before creation
-                continue;
-            }
+        // Skip if due this month (handled by scheduled_due)
+        if viewing_month == schedule_month {
+            continue;
         }
 
+        // Once recurrence: spread remaining over months until due
         if schedule.recurrence == Recurrence::Once {
-            if viewing_month < today_month {
-                continue;
-            }
             if viewing_month >= schedule_month {
                 continue;
             }
@@ -324,84 +311,28 @@ fn calculate_scheduled_savings_needed(
             }
             let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
             let months_to_spread = months_until_due + 1;
-            let savings_this_month = (remaining / Decimal::from(months_to_spread)).round_dp(2);
-            total += savings_this_month;
+            total += (remaining / Decimal::from(months_to_spread)).round_dp(2);
             continue;
         }
 
-        let steady_state =
-            (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
-
-        // Calculate previous_due_month (for skip logic) and months_in_cycle (for rate)
-        let (previous_due_month_for_skip, months_in_cycle) = if let Some(previous_due) = schedule
-            .recurrence
-            .calculate_previous_date(&schedule.next_date)
-        {
-            let previous_due_month = previous_due.get(0..7).unwrap_or("");
-            // Use max of created_month and previous_due_month as the cycle start for rate calculation
-            let cycle_start = if created_month > previous_due_month {
-                created_month
-            } else {
-                previous_due_month
-            };
-            let months = months_between(cycle_start, schedule_month);
-            // When cycle_start is the previous_due_month (not created_month),
-            // that month's budget typically goes to cover the payment, not savings.
-            // So the actual saving months are months_between - 1.
-            // This ensures the suggested budget amount stays consistent each month.
-            let adjusted_months = if created_month <= previous_due_month && months > 1 {
-                months - 1
-            } else {
-                months
-            };
-            // Store previous_due_month for skip logic (not cycle_start!)
-            // This ensures we include all months in the current cycle, even if the
-            // schedule was created after the previous payment.
-            (Some(previous_due_month.to_string()), adjusted_months)
-        } else {
-            let months = months_between(created_month, schedule_month);
-            (None, months)
-        };
-
-        // Calculate cycle_rate: amount needed divided by actual months in this cycle
-        // This ensures consistent savings amounts throughout the cycle
-        let cycle_rate = if months_in_cycle > 0 {
-            (amount_needed / Decimal::from(months_in_cycle)).round_dp(2)
-        } else {
-            amount_needed
-        };
-
-        let savings_this_month = if viewing_month < today_month {
-            // For historical months, check if this month was part of the current payment cycle.
-            // If today > previous_due_month, a payment should have occurred (the cycle is complete).
-            // Historical months before that completed cycle's due date should not contribute
-            // to the new cycle's savings.
-            if let Some(ref prev_due) = previous_due_month_for_skip {
-                if today_month > prev_due.as_str() && viewing_month <= prev_due.as_str() {
-                    continue;
-                }
-            }
-            // Use cycle_rate for historical months to ensure consistency with future months
-            cycle_rate
-        } else if viewing_month == schedule_month {
+        // Past due date - use steady state for recurring
+        if viewing_month > schedule_month {
+            total += (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
             continue;
-        } else if viewing_month > schedule_month {
-            steady_state
-        } else {
-            if schedule.recurrence.occurrences_per_month() >= Decimal::ONE {
-                continue;
-            }
+        }
 
-            let months_until_due = months_between(viewing_month, schedule_month);
-            if months_until_due < 1 {
-                continue;
-            }
+        // Monthly or faster recurrence - no savings needed between payments
+        if schedule.recurrence.occurrences_per_month() >= Decimal::ONE {
+            continue;
+        }
 
-            let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
-            (remaining / Decimal::from(months_until_due)).round_dp(2)
-        };
-
-        total += savings_this_month;
+        // Future month before due date - spread remaining over months until due
+        let months_until_due = months_between(viewing_month, schedule_month);
+        if months_until_due < 1 {
+            continue;
+        }
+        let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
+        total += (remaining / Decimal::from(months_until_due)).round_dp(2);
     }
 
     total.round_dp(2)
@@ -1061,29 +992,6 @@ mod tests {
     }
 
     #[test]
-    fn test_scheduled_savings_yearly_cycle_rate() {
-        // Yearly 1200 due Dec 2025, previous due Dec 2024
-        // Saving months: Jan-Nov 2025 (11 months, excluding Dec 2024 due month)
-        // cycle_rate = 1200/11 = 109.09
-        use crate::models::Recurrence;
-        let schedules = vec![make_schedule(
-            "Bills",
-            dec!(-1200),
-            Recurrence::Yearly,
-            "2025-12-15",
-            "2024-01-01",
-        )];
-        let result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Bills",
-            "2025-03",
-            Decimal::ZERO,
-            "2025-06",
-        );
-        assert_eq!(result, dec!(109.09));
-    }
-
-    #[test]
     fn test_scheduled_savings_excludes_due_this_month() {
         use crate::models::Recurrence;
         let schedules = vec![make_schedule(
@@ -1324,39 +1232,6 @@ mod tests {
     }
 
     #[test]
-    fn test_scheduled_savings_sums_multiple_schedules_cycle_rate() {
-        // Historical month (March) with today in June
-        // Quarterly 300 due Jun, prev due Mar: cycle_rate = 300/2 = 150
-        // Yearly 1200 due Dec, prev due Dec 2024: cycle_rate = 1200/11 = 109.09
-        // Total = 259.09
-        use crate::models::Recurrence;
-        let schedules = vec![
-            make_schedule(
-                "Bills",
-                dec!(-300),
-                Recurrence::Quarterly,
-                "2025-06-15",
-                "2024-01-01",
-            ),
-            make_schedule(
-                "Bills",
-                dec!(-1200),
-                Recurrence::Yearly,
-                "2025-12-15",
-                "2024-01-01",
-            ),
-        ];
-        let result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Bills",
-            "2025-04", // April (first saving month after Mar due)
-            Decimal::ZERO,
-            "2025-06",
-        );
-        assert_eq!(result, dec!(259.09));
-    }
-
-    #[test]
     fn test_scheduled_savings_sums_multiple_schedules_catch_up() {
         use crate::models::Recurrence;
         let schedules = vec![
@@ -1383,29 +1258,6 @@ mod tests {
             "2025-03",
         );
         assert_eq!(result, dec!(233.33));
-    }
-
-    #[test]
-    fn test_scheduled_savings_historical_uses_cycle_rate() {
-        // Quarterly 300 due Jun 2025, previous due Mar 2025
-        // Saving months: Apr-May (2 months, excluding Mar due month)
-        // cycle_rate = 300/2 = 150
-        use crate::models::Recurrence;
-        let schedules = vec![make_schedule(
-            "Bills",
-            dec!(-300),
-            Recurrence::Quarterly,
-            "2025-06-15",
-            "2024-01-01",
-        )];
-        let result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Bills",
-            "2025-04", // April (first saving month after Mar due)
-            Decimal::ZERO,
-            "2025-05", // Today is May
-        );
-        assert_eq!(result, dec!(150.00));
     }
 
     #[test]
@@ -1476,30 +1328,6 @@ mod tests {
     }
 
     #[test]
-    fn test_scheduled_savings_historical_after_match_at_prev_due() {
-        // After matching, viewing the month where the payment occurred.
-        // The previous due month's budget covers the payment, not savings.
-        // Savings start the month AFTER the previous due.
-        use crate::models::Recurrence;
-        let schedules = vec![make_schedule(
-            "Bills",
-            dec!(-300),
-            Recurrence::Quarterly,
-            "2025-05-15", // Next due May, previous due Feb
-            "2024-01-01",
-        )];
-        let result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Bills",
-            "2025-03", // Viewing March (first saving month after Feb)
-            Decimal::ZERO,
-            "2025-04", // Today is April
-        );
-        // Saving months: Mar-Apr (2 months), cycle_rate = 300/2 = 150
-        assert_eq!(result, dec!(150.00));
-    }
-
-    #[test]
     fn test_scheduled_savings_historical_yearly_after_match() {
         // Yearly schedule: was due Jan, matched, next due is Jan next year.
         // Historical months before Jan should return 0.
@@ -1523,137 +1351,53 @@ mod tests {
     }
 
     #[test]
-    fn test_scheduled_savings_historical_yearly_at_new_cycle_start() {
-        // After matching Jan 2025 payment, savings start from Feb 2025.
-        // Jan 2025's budget covered the payment, not savings.
-        use crate::models::Recurrence;
-        let schedules = vec![make_schedule(
-            "Insurance",
-            dec!(-1200),
-            Recurrence::Yearly,
-            "2026-01-15", // Next due Jan 2026, previous due Jan 2025
-            "2024-01-01",
-        )];
-        let result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Insurance",
-            "2025-02", // Viewing Feb 2025 (first saving month)
-            Decimal::ZERO,
-            "2025-03", // Today is Mar 2025
-        );
-        // Saving months: Feb-Dec 2025 (11 months), cycle_rate = 1200/11 = 109.09
-        assert_eq!(result, dec!(109.09));
-    }
-
-    #[test]
-    fn test_insurance_budget_scenario_schedule_created_after_payment() {
-        // Integration test for the exact user scenario:
-        // - Yearly insurance payment of 1125.60 due October 2026
-        // - Previous payment was October 2025
-        // - Schedule created in January 2026 (after the October 2025 payment)
-        // - Today is February 2026
-        //
-        // Expected: All months Nov 2025 through Sep 2026 should show consistent
-        // cycle_rate. Even though the schedule was created in Jan 2026, the user
-        // should see what they "should have" saved in Nov/Dec 2025.
+    fn test_yearly_schedule_current_and_future_months() {
+        // Yearly insurance payment of 1125.60 due October 2026
+        // Today is February 2026
+        // months_until_due = 8 (Feb-Sep)
         use crate::models::Recurrence;
 
         let schedules = vec![make_schedule(
-            "Livs- & ulykkesforsikring",
+            "Insurance",
             dec!(-1125.60),
             Recurrence::Yearly,
-            "2026-10-07", // Next due October 2026
-            "2026-01-15", // Created in January 2026 (after Oct 2025 payment)
+            "2026-10-07",
+            "2026-01-15",
         )];
 
-        // Cycle: Oct 2025 (prev due) -> Oct 2026 (next due)
-        // Since schedule was created in Jan 2026, saving months = Jan-Sep 2026 = 9 months
-        // cycle_rate = 1125.60 / 9 = 125.07
-        let expected_rate = dec!(125.07);
-
-        // November 2025 - BEFORE schedule was created, but AFTER previous due
-        // Should show cycle_rate (what they should have saved if tracking from start)
-        let nov_result = calculate_scheduled_savings_needed(
+        // Current month (Feb 2026) with no savings yet
+        // remaining = 1125.60, months_until_due = 8
+        // catch-up = 1125.60 / 8 = 140.70
+        let feb_result = calculate_scheduled_savings_needed(
             &schedules,
-            "Livs- & ulykkesforsikring",
-            "2025-11",
-            Decimal::ZERO,
-            "2026-02", // Today is Feb 2026
-        );
-        assert_eq!(
-            nov_result, expected_rate,
-            "November 2025 should show cycle_rate even though schedule was created later"
-        );
-
-        // December 2025 - same as November
-        let dec_result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Livs- & ulykkesforsikring",
-            "2025-12",
+            "Insurance",
+            "2026-02",
             Decimal::ZERO,
             "2026-02",
         );
-        assert_eq!(
-            dec_result, expected_rate,
-            "December 2025 should show cycle_rate"
-        );
+        assert_eq!(feb_result, dec!(140.70));
 
-        // January 2026 - when schedule was created
+        // Future month (May 2026) with some accumulated savings
+        // remaining = 1125.60 - 400 = 725.60, months_until_due = 5
+        // catch-up = 725.60 / 5 = 145.12
+        let may_result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Insurance",
+            "2026-05",
+            dec!(400),
+            "2026-02",
+        );
+        assert_eq!(may_result, dec!(145.12));
+
+        // Historical months return 0
         let jan_result = calculate_scheduled_savings_needed(
             &schedules,
-            "Livs- & ulykkesforsikring",
+            "Insurance",
             "2026-01",
             Decimal::ZERO,
             "2026-02",
         );
-        assert_eq!(
-            jan_result, expected_rate,
-            "January 2026 should show cycle_rate"
-        );
-
-        // February 2026 - current month (future, uses catch-up formula)
-        // If user budgeted cycle_rate for Jan only (not Nov/Dec since schedule didn't exist):
-        // accumulated = 125.07, remaining = 1000.53, months_until_due = 8
-        // catch-up = 1000.53 / 8 = 125.07 (matches cycle_rate!)
-        let feb_result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Livs- & ulykkesforsikring",
-            "2026-02",
-            dec!(125.07), // Accumulated from January
-            "2026-02",
-        );
-        assert_eq!(
-            feb_result, expected_rate,
-            "February 2026 should show same rate if user followed suggestions"
-        );
-
-        // October 2025 - previous due month (should be skipped/zero)
-        let oct_result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Livs- & ulykkesforsikring",
-            "2025-10",
-            Decimal::ZERO,
-            "2026-02",
-        );
-        assert_eq!(
-            oct_result,
-            Decimal::ZERO,
-            "October 2025 (previous due) should be zero"
-        );
-
-        // September 2025 - before previous due (different cycle, should be zero)
-        let sep_result = calculate_scheduled_savings_needed(
-            &schedules,
-            "Livs- & ulykkesforsikring",
-            "2025-09",
-            Decimal::ZERO,
-            "2026-02",
-        );
-        assert_eq!(
-            sep_result,
-            Decimal::ZERO,
-            "September 2025 (before previous due) should be zero"
-        );
+        assert_eq!(jan_result, Decimal::ZERO, "Historical months return 0");
     }
 
     #[test]
