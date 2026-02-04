@@ -218,6 +218,7 @@ pub fn calculate_month_stats(
         total_needed: Decimal::ZERO,
         total_overspent: Decimal::ZERO,
         total_rollover: Decimal::ZERO,
+        overbudget_rollover: Decimal::ZERO,
     }
 }
 
@@ -231,6 +232,7 @@ pub fn calculate_complete_stats(
     items: &[BudgetItem],
     total_overspent: Decimal,
     total_rollover: Decimal,
+    overbudget_rollover: Decimal,
     budget_start_date: Option<&str>,
 ) -> MonthStats {
     let mut stats = calculate_month_stats(
@@ -243,6 +245,7 @@ pub fn calculate_complete_stats(
     );
     stats.total_overspent = total_overspent;
     stats.total_rollover = total_rollover;
+    stats.overbudget_rollover = overbudget_rollover;
 
     stats.total_needed = items
         .iter()
@@ -677,7 +680,7 @@ pub fn build_budget_items(
     inflow_categories: &[String],
     budget_start_date: Option<&str>,
     today_month: &str,
-) -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal) {
+) -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) {
     let mut category_map =
         calculate_monthly_totals(transactions, month, archived, budget_start_date);
     for entry in category_order {
@@ -714,7 +717,12 @@ pub fn build_budget_items(
         folded_headers,
         inflow_categories,
     );
-    (items, all_sums, rollover_result.total_overspent)
+    (
+        items,
+        all_sums,
+        rollover_result.total_overspent,
+        rollover_result.overbudget_rollover,
+    )
 }
 
 pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {

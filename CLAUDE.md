@@ -238,11 +238,14 @@ This is similar to YNAB's "Ready to Assign" concept. Mark your income categories
 The header shows aggregated totals for the selected month, split into left and right sections:
 
 **Left side (inputs):**
-- **Budget**: Total budgeted amount (or "-" if no budgets set)
-  - Shows ⚠ warning (yellow) when overbudgeted (Budget > Inflow)
-  - Overbudget amount shown in red: `(+123.45)`
 - **Inflow**: Total income across all categories (green)
-- **Activity**: Net spending (Inflow - Outflow), colored red/white/green
+- **Overbudget**: Cumulative overbudget rolled over from previous months (red, only shown if > 0)
+  - When you budget more than your inflow in a month, the excess carries forward
+  - This debt reduces your "To Budget" amount until paid off by future surplus
+- **To Budget**: Amount available to assign this month = Inflow - Overbudget (colored green/red)
+- **Budget**: Total budgeted amount (or "-" if no budgets set)
+  - Shows ⚠ warning (yellow) when overbudgeted this month (Budget > To Budget)
+  - Overbudget amount shown in red: `(+123.45)`
 
 **Right side (status):**
 - **Obligations**: Sum of obligations amounts (grey)
