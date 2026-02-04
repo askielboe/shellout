@@ -1499,7 +1499,7 @@ impl super::Component for BudgetView {
         let header = Row::new(vec![
             Cell::from("Category"),
             Cell::from(format!("{:>10}", "Budget")),
-            Cell::from(format!("{:>7}", "vs Avg")),
+            Cell::from(format!("{:>10}", "Avg")),
             Cell::from(format!("{:>10}", "Activity")),
             Cell::from(format!("{:>10}", "Obligations")),
             Cell::from(format!("{:>10}", "Available")),
@@ -1544,7 +1544,7 @@ impl super::Component for BudgetView {
         let widths = [
             Constraint::Fill(max_category),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
-            Constraint::Length(7), // vs Avg column
+            Constraint::Length(AMOUNT_COLUMN_WIDTH), // Avg column
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
             Constraint::Length(AMOUNT_COLUMN_WIDTH),
