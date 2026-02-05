@@ -30,7 +30,7 @@ pub use calculations::{
 };
 pub use rollover::calculate_rollover_for_month;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ObligationStatus {
     Green,
     Yellow,
@@ -97,23 +97,39 @@ impl CategorySum {
     }
 
     pub fn needed(&self) -> Decimal {
-        let required = self.scheduled_due + self.scheduled_savings_needed + self.target_needed;
-        (required - self.rollover - self.net()).max(Decimal::ZERO)
+        // scheduled_due can be covered by existing funds (rollover + net)
+        // Note: net can be negative (overspending), which increases the uncovered amount
+        let available_for_due = self.rollover + self.net();
+        let uncovered_due = (self.scheduled_due - available_for_due).max(Decimal::ZERO);
+
+        // scheduled_savings_needed and target_needed should NOT be reduced by rollover
+        // because they already account for accumulated savings in their calculation
+        // (see calculate_scheduled_savings_needed which subtracts accumulated_savings from remaining)
+        (uncovered_due + self.scheduled_savings_needed + self.target_needed).max(Decimal::ZERO)
     }
 
     pub fn obligation_status(&self) -> ObligationStatus {
         let obligations = self.obligations();
         if obligations == Decimal::ZERO {
-            ObligationStatus::Hidden
+            return ObligationStatus::Hidden;
+        }
+
+        // Red: can't cover immediate payments with total balance
+        let balance = self.balance();
+        if balance < self.scheduled_due {
+            return ObligationStatus::Red;
+        }
+
+        // For savings obligations, check if this month's contribution covers the need
+        // scheduled_savings_needed already accounts for accumulated savings,
+        // so we compare against budget + net (this month's contribution), not total balance
+        let savings_contribution = self.budget.unwrap_or(Decimal::ZERO) + self.net();
+        let savings_need = self.scheduled_savings_needed + self.target_needed;
+
+        if savings_contribution >= savings_need {
+            ObligationStatus::Green
         } else {
-            let balance = self.balance();
-            if balance >= obligations {
-                ObligationStatus::Green
-            } else if balance >= self.scheduled_due {
-                ObligationStatus::Yellow
-            } else {
-                ObligationStatus::Red
-            }
+            ObligationStatus::Yellow
         }
     }
 }
@@ -1776,6 +1792,99 @@ mod tests {
             all_cleared: false,
         };
         assert_eq!(cs.needed(), dec!(130));
+    }
+
+    #[test]
+    fn test_category_sum_needed_rollover_does_not_reduce_savings() {
+        // Bug fix: rollover should NOT reduce needed for scheduled_savings_needed
+        // because scheduled_savings_needed already accounts for accumulated savings
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(100), // Previous month's savings
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None, // User hasn't budgeted this month yet
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(110), // Catch-up rate already accounts for rollover
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // needed should be 110 (the full savings requirement), not 10 (110 - 100)
+        assert_eq!(cs.needed(), dec!(110));
+    }
+
+    #[test]
+    fn test_category_sum_needed_rollover_can_cover_scheduled_due() {
+        // Rollover CAN cover scheduled_due (immediate payments)
+        let cs = CategorySum {
+            category: "Bills".to_string(),
+            rollover: dec!(100),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None,
+            avg_12m_spending: None,
+            scheduled_due: dec!(50),            // Payment due this month
+            scheduled_savings_needed: dec!(80), // Savings for future payment
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // Rollover covers scheduled_due (50), but needed still shows savings_needed (80)
+        assert_eq!(cs.needed(), dec!(80));
+    }
+
+    #[test]
+    fn test_obligation_status_yellow_when_no_budget_for_savings() {
+        // Even with rollover, status should be yellow if user hasn't budgeted for savings
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(100),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None, // No budget set
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(110),
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // Status should be yellow because savings_contribution (0) < savings_need (110)
+        assert_eq!(cs.obligation_status(), ObligationStatus::Yellow);
+    }
+
+    #[test]
+    fn test_obligation_status_green_when_budget_covers_savings() {
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(100),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(110)), // Budget covers savings need
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(110),
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        assert_eq!(cs.obligation_status(), ObligationStatus::Green);
+    }
+
+    #[test]
+    fn test_obligation_status_red_when_cant_cover_due() {
+        let cs = CategorySum {
+            category: "Bills".to_string(),
+            rollover: dec!(30),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(20)),
+            avg_12m_spending: None,
+            scheduled_due: dec!(100), // Payment due this month
+            scheduled_savings_needed: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // balance = 30 + 0 + 20 = 50 < scheduled_due (100)
+        assert_eq!(cs.obligation_status(), ObligationStatus::Red);
     }
 
     #[test]
