@@ -26,6 +26,7 @@ mod tests {
             arb_decimal().prop_map(|d| d.abs()),
             arb_decimal().prop_map(|d| d.abs()),
             arb_decimal().prop_map(|d| d.abs()),
+            arb_decimal().prop_map(|d| d.abs()),
             any::<bool>(),
         )
             .prop_map(
@@ -38,6 +39,7 @@ mod tests {
                     avg_12m_spending,
                     scheduled_due,
                     scheduled_savings_needed,
+                    scheduled_savings_accumulated,
                     target_needed,
                     all_cleared,
                 )| {
@@ -50,6 +52,7 @@ mod tests {
                         avg_12m_spending,
                         scheduled_due,
                         scheduled_savings_needed,
+                        scheduled_savings_accumulated,
                         target_needed,
                         all_cleared,
                     }
@@ -74,6 +77,7 @@ mod tests {
                 avg_12m_spending: None,
                 scheduled_due: Decimal::ZERO,
                 scheduled_savings_needed: Decimal::ZERO,
+                scheduled_savings_accumulated: Decimal::ZERO,
                 target_needed: Decimal::ZERO,
                 all_cleared: false,
             };
@@ -96,6 +100,7 @@ mod tests {
                 avg_12m_spending: None,
                 scheduled_due: Decimal::ZERO,
                 scheduled_savings_needed: Decimal::ZERO,
+                scheduled_savings_accumulated: Decimal::ZERO,
                 target_needed: Decimal::ZERO,
                 all_cleared: false,
             };
@@ -107,6 +112,7 @@ mod tests {
         fn prop_category_sum_obligations_formula(
             scheduled_due in arb_decimal().prop_map(|d| d.abs()),
             scheduled_savings_needed in arb_decimal().prop_map(|d| d.abs()),
+            scheduled_savings_accumulated in arb_decimal().prop_map(|d| d.abs()),
             target_needed in arb_decimal().prop_map(|d| d.abs()),
         ) {
             let cs = CategorySum {
@@ -118,10 +124,11 @@ mod tests {
                 avg_12m_spending: None,
                 scheduled_due,
                 scheduled_savings_needed,
+                scheduled_savings_accumulated,
                 target_needed,
                 all_cleared: false,
             };
-            let expected = scheduled_due + scheduled_savings_needed + target_needed;
+            let expected = scheduled_due + scheduled_savings_needed + scheduled_savings_accumulated + target_needed;
             prop_assert_eq!(cs.obligations(), expected);
         }
 
@@ -178,6 +185,7 @@ mod tests {
                     avg_12m_spending: None,
                     scheduled_due: Decimal::ZERO,
                     scheduled_savings_needed: Decimal::ZERO,
+                    scheduled_savings_accumulated: Decimal::ZERO,
                     target_needed: Decimal::ZERO,
                     all_cleared: false,
                 })
@@ -202,6 +210,7 @@ mod tests {
                     avg_12m_spending: None,
                     scheduled_due: Decimal::ZERO,
                     scheduled_savings_needed: Decimal::ZERO,
+                    scheduled_savings_accumulated: Decimal::ZERO,
                     target_needed: Decimal::ZERO,
                     all_cleared: false,
                 })

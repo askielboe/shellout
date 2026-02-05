@@ -22,6 +22,15 @@ pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
 pub const EMPTY_AMOUNT: &str = "      0.00";
 const DASH_CELL: &str = "         -";
 
+/// Result of scheduled savings calculation
+#[derive(Debug, PartialEq)]
+pub struct ScheduledSavingsResult {
+    /// Amount needed to save this month
+    pub needed: Decimal,
+    /// Accumulated savings already reserved for future scheduled payments
+    pub accumulated: Decimal,
+}
+
 pub fn format_amount(value: Decimal) -> String {
     let normalized = if value.is_zero() {
         Decimal::ZERO
@@ -279,13 +288,17 @@ fn calculate_scheduled_savings_needed(
     viewing_month: &str,
     accumulated_savings: Decimal,
     today_month: &str,
-) -> Decimal {
+) -> ScheduledSavingsResult {
     // Historical months don't need savings calculations - they're in the past
     if viewing_month < today_month {
-        return Decimal::ZERO;
+        return ScheduledSavingsResult {
+            needed: Decimal::ZERO,
+            accumulated: Decimal::ZERO,
+        };
     }
 
-    let mut total = Decimal::ZERO;
+    let mut total_needed = Decimal::ZERO;
+    let mut total_obligation = Decimal::ZERO;
 
     for schedule in schedules {
         if schedule.category != category || schedule.amount >= Decimal::ZERO {
@@ -309,15 +322,19 @@ fn calculate_scheduled_savings_needed(
             if months_until_due < 1 {
                 continue;
             }
+            // Track total obligation before subtracting accumulated
+            total_obligation += amount_needed;
             let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
             let months_to_spread = months_until_due + 1;
-            total += (remaining / Decimal::from(months_to_spread)).round_dp(2);
+            total_needed += (remaining / Decimal::from(months_to_spread)).round_dp(2);
             continue;
         }
 
         // Past due date - use steady state for recurring
         if viewing_month > schedule_month {
-            total += (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
+            // Steady state: no accumulated savings to track, just monthly rate
+            total_needed +=
+                (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
             continue;
         }
 
@@ -331,11 +348,20 @@ fn calculate_scheduled_savings_needed(
         if months_until_due < 1 {
             continue;
         }
+        // Track total obligation before subtracting accumulated
+        total_obligation += amount_needed;
         let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
-        total += (remaining / Decimal::from(months_until_due)).round_dp(2);
+        total_needed += (remaining / Decimal::from(months_until_due)).round_dp(2);
     }
 
-    total.round_dp(2)
+    // The accumulated amount is the portion of accumulated_savings that's reserved
+    // for future scheduled payments (capped at the total obligation)
+    let accumulated_reserved = accumulated_savings.min(total_obligation).max(Decimal::ZERO);
+
+    ScheduledSavingsResult {
+        needed: total_needed.round_dp(2),
+        accumulated: accumulated_reserved.round_dp(2),
+    }
 }
 
 pub fn months_between(from: &str, to: &str) -> i32 {
@@ -472,7 +498,7 @@ fn create_category_sums(
             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
             let net = totals.inflow - totals.outflow;
             let accumulated_savings = (rollover + net).max(Decimal::ZERO);
-            let scheduled_savings_needed = calculate_scheduled_savings_needed(
+            let savings_result = calculate_scheduled_savings_needed(
                 schedules,
                 &category,
                 month,
@@ -489,7 +515,8 @@ fn create_category_sums(
                 inflow: totals.inflow,
                 outflow: totals.outflow,
                 scheduled_due,
-                scheduled_savings_needed,
+                scheduled_savings_needed: savings_result.needed,
+                scheduled_savings_accumulated: savings_result.accumulated,
                 target_needed,
                 all_cleared,
             }
@@ -990,7 +1017,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, dec!(100.00));
+        assert_eq!(result.needed, dec!(100.00));
     }
 
     #[test]
@@ -1010,7 +1037,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1030,7 +1057,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, dec!(300.00));
+        assert_eq!(result.needed, dec!(300.00));
     }
 
     #[test]
@@ -1050,7 +1077,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, dec!(150.00));
+        assert_eq!(result.needed, dec!(150.00));
     }
 
     #[test]
@@ -1070,7 +1097,7 @@ mod tests {
             dec!(200),
             "2025-03",
         );
-        assert_eq!(result, dec!(50.00));
+        assert_eq!(result.needed, dec!(50.00));
     }
 
     #[test]
@@ -1090,7 +1117,7 @@ mod tests {
             dec!(300),
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1110,7 +1137,7 @@ mod tests {
             dec!(500),
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1130,7 +1157,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, dec!(100));
+        assert_eq!(result.needed, dec!(100));
     }
 
     #[test]
@@ -1150,7 +1177,7 @@ mod tests {
             Decimal::ZERO,
             "2025-01",
         );
-        assert_eq!(result, dec!(100));
+        assert_eq!(result.needed, dec!(100));
     }
 
     #[test]
@@ -1170,7 +1197,7 @@ mod tests {
             Decimal::ZERO,
             "2025-01",
         );
-        assert_eq!(result, dec!(100));
+        assert_eq!(result.needed, dec!(100));
     }
 
     #[test]
@@ -1190,7 +1217,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1210,7 +1237,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1230,7 +1257,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1259,7 +1286,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, dec!(233.33));
+        assert_eq!(result.needed, dec!(233.33));
     }
 
     #[test]
@@ -1280,7 +1307,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, dec!(300));
+        assert_eq!(result.needed, dec!(300));
     }
 
     #[test]
@@ -1300,7 +1327,7 @@ mod tests {
             Decimal::ZERO,
             "2025-03",
         );
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1326,7 +1353,7 @@ mod tests {
         );
         // January was saving for the Feb payment, which is now complete.
         // January should NOT contribute to the May cycle.
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1349,7 +1376,7 @@ mod tests {
             "2025-02", // Today is Feb 2025
         );
         // Dec 2024 was part of the completed cycle (saving for Jan 2025).
-        assert_eq!(result, Decimal::ZERO);
+        assert_eq!(result.needed, Decimal::ZERO);
     }
 
     #[test]
@@ -1377,7 +1404,8 @@ mod tests {
             Decimal::ZERO,
             "2026-02",
         );
-        assert_eq!(feb_result, dec!(140.70));
+        assert_eq!(feb_result.needed, dec!(140.70));
+        assert_eq!(feb_result.accumulated, Decimal::ZERO);
 
         // Future month (May 2026) with some accumulated savings
         // remaining = 1125.60 - 400 = 725.60, months_until_due = 5
@@ -1389,7 +1417,8 @@ mod tests {
             dec!(400),
             "2026-02",
         );
-        assert_eq!(may_result, dec!(145.12));
+        assert_eq!(may_result.needed, dec!(145.12));
+        assert_eq!(may_result.accumulated, dec!(400));
 
         // Historical months return 0
         let jan_result = calculate_scheduled_savings_needed(
@@ -1399,7 +1428,12 @@ mod tests {
             Decimal::ZERO,
             "2026-02",
         );
-        assert_eq!(jan_result, Decimal::ZERO, "Historical months return 0");
+        assert_eq!(
+            jan_result.needed,
+            Decimal::ZERO,
+            "Historical months return 0"
+        );
+        assert_eq!(jan_result.accumulated, Decimal::ZERO);
     }
 
     #[test]
@@ -2005,6 +2039,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: dec!(100),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
