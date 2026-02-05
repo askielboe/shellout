@@ -107,10 +107,14 @@ impl CategorySum {
         let available_for_due = self.rollover + self.net();
         let uncovered_due = (self.scheduled_due - available_for_due).max(Decimal::ZERO);
 
-        // scheduled_savings_needed and target_needed should NOT be reduced by rollover
-        // because they already account for accumulated savings in their calculation
-        // (see calculate_scheduled_savings_needed which subtracts accumulated_savings from remaining)
-        (uncovered_due + self.scheduled_savings_needed + self.target_needed).max(Decimal::ZERO)
+        // For savings, the status check uses: budget + net >= savings_need
+        // So we need: budget >= savings_need - net
+        // When net is negative, this increases the needed amount
+        let savings_need = self.scheduled_savings_needed + self.target_needed;
+        let needed_for_savings = (savings_need - self.net()).max(Decimal::ZERO);
+
+        // Return the maximum of the two requirements
+        uncovered_due.max(needed_for_savings)
     }
 
     pub fn obligation_status(&self) -> ObligationStatus {
@@ -1775,7 +1779,9 @@ mod tests {
     }
 
     #[test]
-    fn test_category_sum_needed_sums_all_commitments() {
+    fn test_category_sum_needed_uses_max_of_due_and_savings() {
+        // When both scheduled_due and savings exist, needed is the MAX (not sum)
+        // because budgeting for the larger covers both requirements
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
@@ -1783,31 +1789,68 @@ mod tests {
             outflow: Decimal::ZERO,
             budget: None,
             avg_12m_spending: None,
-            scheduled_due: dec!(100),
-            scheduled_savings_needed: dec!(50),
+            scheduled_due: dec!(100),           // uncovered_due = 100
+            scheduled_savings_needed: dec!(50), // savings_need = 80
             scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: dec!(30),
             all_cleared: false,
         };
-        assert_eq!(cs.needed(), dec!(180));
+        // needed = max(100, 80) = 100
+        // With budget=100: balance=100>=100 (not red), contribution=100>=80 (green)
+        assert_eq!(cs.needed(), dec!(100));
     }
 
     #[test]
-    fn test_category_sum_needed_subtracts_net_activity() {
+    fn test_category_sum_needed_positive_activity_reduces_savings_need() {
+        // Positive net activity reduces the budget needed for savings
         let cs = CategorySum {
             category: "Food".to_string(),
             rollover: Decimal::ZERO,
             inflow: dec!(80),
-            outflow: dec!(30),
+            outflow: dec!(30), // net = 50
             budget: None,
             avg_12m_spending: None,
-            scheduled_due: dec!(100),
-            scheduled_savings_needed: dec!(50),
+            scheduled_due: dec!(100), // uncovered_due = (100 - 50) = 50
+            scheduled_savings_needed: dec!(50), // savings_need = 80
             scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: dec!(30),
             all_cleared: false,
         };
-        assert_eq!(cs.needed(), dec!(130));
+        // needed_for_savings = (80 - 50) = 30
+        // needed = max(50, 30) = 50
+        // With budget=50: balance=100>=100 (not red), contribution=100>=80 (green)
+        assert_eq!(cs.needed(), dec!(50));
+    }
+
+    #[test]
+    fn test_category_sum_needed_negative_activity_increases_savings_need() {
+        // Bug fix: negative net activity should INCREASE needed to compensate
+        // because status check uses budget + net, not just budget
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(100), // Previous month's savings
+            inflow: Decimal::ZERO,
+            outflow: dec!(50), // Spent $50 this month, net = -50
+            budget: None,
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(100), // Need to save $100 this month
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // Without fix: needed = 100 (not accounting for -50 net)
+        // With fix: needed_for_savings = 100 - (-50) = 150
+        // needed = max(0, 150) = 150
+        // With budget=150: contribution = 150 + (-50) = 100 >= 100 (green)
+        assert_eq!(cs.needed(), dec!(150));
+
+        // Verify the fix: budgeting the needed amount should make status green
+        let cs_with_budget = CategorySum {
+            budget: Some(dec!(150)),
+            ..cs.clone()
+        };
+        assert_eq!(cs_with_budget.obligation_status(), ObligationStatus::Green);
     }
 
     #[test]
