@@ -2076,4 +2076,426 @@ mod tests {
             );
         }
     }
+
+    // Tests for activity_style
+    #[test]
+    fn test_activity_style_positive() {
+        let style = activity_style(dec!(100));
+        assert_eq!(style.fg, Some(Color::Green));
+    }
+
+    #[test]
+    fn test_activity_style_negative() {
+        let style = activity_style(dec!(-100));
+        assert_eq!(style.fg, Some(Color::Red));
+    }
+
+    #[test]
+    fn test_activity_style_zero() {
+        let style = activity_style(dec!(0));
+        assert_eq!(style.fg, None);
+    }
+
+    #[test]
+    fn test_activity_style_small_positive() {
+        let style = activity_style(dec!(0.01));
+        assert_eq!(style.fg, Some(Color::Green));
+    }
+
+    #[test]
+    fn test_activity_style_small_negative() {
+        let style = activity_style(dec!(-0.01));
+        assert_eq!(style.fg, Some(Color::Red));
+    }
+
+    // Tests for increment_month
+    #[test]
+    fn test_increment_month_middle_of_year() {
+        assert_eq!(increment_month(2025, 6), (2025, 7));
+    }
+
+    #[test]
+    fn test_increment_month_november_to_december() {
+        // Month 11 should stay in same year
+        assert_eq!(increment_month(2025, 11), (2025, 12));
+    }
+
+    #[test]
+    fn test_increment_month_december_to_january() {
+        // Month 12 should wrap to next year
+        assert_eq!(increment_month(2025, 12), (2026, 1));
+    }
+
+    #[test]
+    fn test_increment_month_january() {
+        assert_eq!(increment_month(2025, 1), (2025, 2));
+    }
+
+    // Tests for is_future_month
+    #[test]
+    fn test_is_future_month_true() {
+        assert!(is_future_month("2025-02", "2025-01"));
+    }
+
+    #[test]
+    fn test_is_future_month_same() {
+        assert!(!is_future_month("2025-01", "2025-01"));
+    }
+
+    #[test]
+    fn test_is_future_month_past() {
+        assert!(!is_future_month("2025-01", "2025-02"));
+    }
+
+    #[test]
+    fn test_is_future_month_different_year() {
+        assert!(is_future_month("2026-01", "2025-12"));
+    }
+
+    // Tests for months_between
+    #[test]
+    fn test_months_between_same_month() {
+        assert_eq!(months_between("2025-03", "2025-03"), 0);
+    }
+
+    #[test]
+    fn test_months_between_one_month() {
+        assert_eq!(months_between("2025-03", "2025-04"), 1);
+    }
+
+    #[test]
+    fn test_months_between_cross_year() {
+        assert_eq!(months_between("2024-12", "2025-01"), 1);
+    }
+
+    #[test]
+    fn test_months_between_negative() {
+        assert_eq!(months_between("2025-06", "2025-03"), -3);
+    }
+
+    #[test]
+    fn test_months_between_full_year() {
+        assert_eq!(months_between("2024-03", "2025-03"), 12);
+    }
+
+    #[test]
+    fn test_months_between_invalid_from() {
+        assert_eq!(months_between("invalid", "2025-03"), 0);
+    }
+
+    #[test]
+    fn test_months_between_invalid_to() {
+        assert_eq!(months_between("2025-03", "invalid"), 0);
+    }
+
+    // Tests for previous_month
+    #[test]
+    fn test_previous_month_basic() {
+        assert_eq!(previous_month("2025-06"), Some("2025-05".to_string()));
+    }
+
+    #[test]
+    fn test_previous_month_year_boundary() {
+        assert_eq!(previous_month("2025-01"), Some("2024-12".to_string()));
+    }
+
+    #[test]
+    fn test_previous_month_invalid_format() {
+        assert_eq!(previous_month("invalid"), None);
+    }
+
+    // Tests for generate_future_months
+    #[test]
+    fn test_generate_future_months_basic() {
+        let months = generate_future_months("2025-06", 3);
+        assert_eq!(months, vec!["2025-07", "2025-08", "2025-09"]);
+    }
+
+    #[test]
+    fn test_generate_future_months_cross_year() {
+        let months = generate_future_months("2025-11", 3);
+        assert_eq!(months, vec!["2025-12", "2026-01", "2026-02"]);
+    }
+
+    #[test]
+    fn test_generate_future_months_invalid() {
+        let months = generate_future_months("invalid", 3);
+        assert!(months.is_empty());
+    }
+
+    #[test]
+    fn test_generate_future_months_zero() {
+        let months = generate_future_months("2025-06", 0);
+        assert!(months.is_empty());
+    }
+
+    // Tests for parse_month
+    #[test]
+    fn test_parse_month_valid() {
+        assert_eq!(parse_month("2025-06"), Some((2025, 6)));
+    }
+
+    #[test]
+    fn test_parse_month_single_digit_month() {
+        assert_eq!(parse_month("2025-6"), Some((2025, 6)));
+    }
+
+    #[test]
+    fn test_parse_month_invalid_format() {
+        assert_eq!(parse_month("invalid"), None);
+    }
+
+    #[test]
+    fn test_parse_month_empty() {
+        assert_eq!(parse_month(""), None);
+    }
+
+    // Tests for calculate_scheduled_due
+    #[test]
+    fn test_scheduled_due_positive_amount_excluded() {
+        // Positive amounts (inflows) should be excluded
+        let schedules = vec![make_schedule(
+            "Income",
+            dec!(1000), // Positive amount
+            Recurrence::Monthly(15),
+            "2025-03-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_due(&schedules, "Income", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_due_zero_amount_excluded() {
+        // Zero amount should be excluded
+        let schedules = vec![make_schedule(
+            "Test",
+            dec!(0),
+            Recurrence::Monthly(15),
+            "2025-03-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_due(&schedules, "Test", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_due_different_category() {
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-100),
+            Recurrence::Monthly(15),
+            "2025-03-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_due(&schedules, "Other", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_due_different_month() {
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-100),
+            Recurrence::Monthly(15),
+            "2025-04-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_due(&schedules, "Bills", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_due_returns_absolute_value() {
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-150),
+            Recurrence::Monthly(15),
+            "2025-03-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_due(&schedules, "Bills", "2025-03");
+        assert_eq!(result, dec!(150));
+    }
+
+    // Tests for calculate_scheduled_savings_needed edge cases
+    #[test]
+    fn test_scheduled_savings_historical_month() {
+        // Historical months should return zero
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-300),
+            Recurrence::Quarterly,
+            "2025-06-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-02", // viewing a past month
+            Decimal::ZERO,
+            "2025-03", // current month is later
+        );
+        assert_eq!(result.needed, Decimal::ZERO);
+        assert_eq!(result.accumulated, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_positive_amount_excluded() {
+        let schedules = vec![make_schedule(
+            "Income",
+            dec!(1000), // Positive amount (inflow)
+            Recurrence::Monthly(15),
+            "2025-04-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Income",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result.needed, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_scheduled_savings_monthly_recurrence_no_savings() {
+        // Monthly or faster recurrence doesn't need savings between payments
+        let schedules = vec![make_schedule(
+            "Bills",
+            dec!(-100),
+            Recurrence::Monthly(15),
+            "2025-04-15",
+            "2024-01-01",
+        )];
+        let result = calculate_scheduled_savings_needed(
+            &schedules,
+            "Bills",
+            "2025-03",
+            Decimal::ZERO,
+            "2025-03",
+        );
+        assert_eq!(result.needed, Decimal::ZERO);
+    }
+
+    // Tests for calculate_target_needed
+    #[test]
+    fn test_target_needed_no_target() {
+        let targets: Vec<CategoryTarget> = vec![];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_target_needed_different_category() {
+        let targets = vec![CategoryTarget {
+            id: "1".to_string(),
+            category_name: "Other".to_string(),
+            target_amount: dec!(1200),
+            target_date: "2026-01".to_string(),
+            saved_amount: Decimal::ZERO,
+            created_at: "2025-01-01".to_string(),
+            recurrence: None,
+        }];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_target_needed_already_met() {
+        let targets = vec![CategoryTarget {
+            id: "1".to_string(),
+            category_name: "Test".to_string(),
+            target_amount: dec!(1200),
+            target_date: "2026-01".to_string(),
+            saved_amount: dec!(1200), // Already saved the full amount
+            created_at: "2025-01-01".to_string(),
+            recurrence: None,
+        }];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_target_needed_past_due() {
+        // When the target date is in the past, should return remaining amount
+        let targets = vec![CategoryTarget {
+            id: "1".to_string(),
+            category_name: "Test".to_string(),
+            target_amount: dec!(1200),
+            target_date: "2025-01".to_string(),
+            saved_amount: dec!(800),
+            created_at: "2024-01-01".to_string(),
+            recurrence: None,
+        }];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, dec!(400)); // Remaining amount
+    }
+
+    #[test]
+    fn test_target_needed_monthly_recurring() {
+        let targets = vec![CategoryTarget {
+            id: "1".to_string(),
+            category_name: "Test".to_string(),
+            target_amount: dec!(100),
+            target_date: "".to_string(), // No end date
+            saved_amount: Decimal::ZERO,
+            created_at: "2025-01-01".to_string(),
+            recurrence: Some(Recurrence::Monthly(15)),
+        }];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, dec!(100)); // Full amount each month
+    }
+
+    #[test]
+    fn test_target_needed_quarterly_recurring() {
+        let targets = vec![CategoryTarget {
+            id: "1".to_string(),
+            category_name: "Test".to_string(),
+            target_amount: dec!(300),
+            target_date: "".to_string(),
+            saved_amount: Decimal::ZERO,
+            created_at: "2025-01-01".to_string(),
+            recurrence: Some(Recurrence::Quarterly),
+        }];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, dec!(100)); // 300 / 3 months
+    }
+
+    #[test]
+    fn test_target_needed_recurring_past_end_date() {
+        let targets = vec![CategoryTarget {
+            id: "1".to_string(),
+            category_name: "Test".to_string(),
+            target_amount: dec!(100),
+            target_date: "2025-01".to_string(), // End date in the past
+            saved_amount: Decimal::ZERO,
+            created_at: "2024-01-01".to_string(),
+            recurrence: Some(Recurrence::Monthly(15)),
+        }];
+        let result = calculate_target_needed(&targets, "Test", "2025-03");
+        assert_eq!(result, Decimal::ZERO); // Past end date
+    }
+
+    // Test extract_month
+    #[test]
+    fn test_extract_month_basic() {
+        assert_eq!(extract_month("2025-03-15"), "2025-03");
+    }
+
+    #[test]
+    fn test_extract_month_with_time() {
+        assert_eq!(extract_month("2025-03-15T10:30:00"), "2025-03");
+    }
+
+    #[test]
+    fn test_extract_month_short_string() {
+        assert_eq!(extract_month("2025"), "");
+    }
+
+    #[test]
+    fn test_extract_month_empty() {
+        assert_eq!(extract_month(""), "");
+    }
 }
