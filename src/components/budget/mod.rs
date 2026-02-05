@@ -70,6 +70,8 @@ pub struct CategorySum {
     pub avg_12m_spending: Option<Decimal>,
     pub scheduled_due: Decimal,
     pub scheduled_savings_needed: Decimal,
+    /// Accumulated savings already reserved for future scheduled payments
+    pub scheduled_savings_accumulated: Decimal,
     pub target_needed: Decimal,
     pub all_cleared: bool,
 }
@@ -84,7 +86,10 @@ impl CategorySum {
     }
 
     pub fn obligations(&self) -> Decimal {
-        self.scheduled_due + self.scheduled_savings_needed + self.target_needed
+        self.scheduled_due
+            + self.scheduled_savings_needed
+            + self.scheduled_savings_accumulated
+            + self.target_needed
     }
 
     pub fn available(&self) -> Decimal {
@@ -144,6 +149,7 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
     let mut has_avg_budget = false;
     let mut scheduled_due = Decimal::ZERO;
     let mut scheduled_savings_needed = Decimal::ZERO;
+    let mut scheduled_savings_accumulated = Decimal::ZERO;
     let mut target_needed = Decimal::ZERO;
     let mut all_cleared = true;
 
@@ -161,6 +167,7 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
         }
         scheduled_due += sum.scheduled_due;
         scheduled_savings_needed += sum.scheduled_savings_needed;
+        scheduled_savings_accumulated += sum.scheduled_savings_accumulated;
         target_needed += sum.target_needed;
         all_cleared = all_cleared && sum.all_cleared;
     }
@@ -178,6 +185,7 @@ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
         },
         scheduled_due,
         scheduled_savings_needed,
+        scheduled_savings_accumulated,
         target_needed,
         all_cleared,
     }
@@ -1641,6 +1649,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1658,12 +1667,13 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(15),
             scheduled_savings_needed: dec!(30),
+            scheduled_savings_accumulated: dec!(50),
             target_needed: dec!(100),
             all_cleared: false,
         };
-        // obligations = scheduled_due + scheduled_savings_needed + target_needed
-        // = 15 + 30 + 100 = 145
-        assert_eq!(cs.obligations(), dec!(145));
+        // obligations = scheduled_due + scheduled_savings_needed + scheduled_savings_accumulated + target_needed
+        // = 15 + 30 + 50 + 100 = 195
+        assert_eq!(cs.obligations(), dec!(195));
     }
 
     #[test]
@@ -1677,13 +1687,13 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(15),
             scheduled_savings_needed: dec!(30),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: dec!(100),
             all_cleared: false,
         };
         // balance = 0 + (0 - 15) + 200 = 185
-        // obligations = 15 + 30 + 100 = 145
-        // excess_rollover = max(0, 0 - 145) = 0
-        // available = 185 - 145 - 0 = 40
+        // obligations = 15 + 30 + 0 + 100 = 145
+        // available = 185 - 145 = 40
         assert_eq!(cs.available(), dec!(40));
     }
 
@@ -1698,6 +1708,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: dec!(100),
             all_cleared: false,
         };
@@ -1717,6 +1728,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: dec!(100),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1737,6 +1749,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1754,6 +1767,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(50),
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1771,6 +1785,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(100),
             scheduled_savings_needed: dec!(50),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: dec!(30),
             all_cleared: false,
         };
@@ -1788,6 +1803,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(100),
             scheduled_savings_needed: dec!(50),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: dec!(30),
             all_cleared: false,
         };
@@ -1807,6 +1823,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: dec!(110), // Catch-up rate already accounts for rollover
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1826,6 +1843,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(50),            // Payment due this month
             scheduled_savings_needed: dec!(80), // Savings for future payment
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1845,6 +1863,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: dec!(110),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1863,6 +1882,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: dec!(110),
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1880,6 +1900,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(100), // Payment due this month
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1963,6 +1984,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1980,6 +2002,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -1997,6 +2020,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: Decimal::ZERO,
             scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
             target_needed: Decimal::ZERO,
             all_cleared: false,
         };
@@ -2025,6 +2049,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(10),
             scheduled_savings_needed: dec!(20),
+            scheduled_savings_accumulated: dec!(40),
             target_needed: dec!(30),
             all_cleared: true,
         };
@@ -2037,6 +2062,7 @@ mod tests {
             avg_12m_spending: None,
             scheduled_due: dec!(5),
             scheduled_savings_needed: dec!(10),
+            scheduled_savings_accumulated: dec!(20),
             target_needed: dec!(15),
             all_cleared: false,
         };
@@ -2047,6 +2073,7 @@ mod tests {
         assert_eq!(result.outflow, dec!(45));
         assert_eq!(result.budget, Some(dec!(300)));
         assert_eq!(result.scheduled_due, dec!(15));
+        assert_eq!(result.scheduled_savings_accumulated, dec!(60));
         assert!(!result.all_cleared);
     }
 
@@ -2835,5 +2862,154 @@ mod tests {
 
         let cats = budget.categories_under_header("Unknown");
         assert!(cats.is_empty());
+    }
+
+    // Integration tests for obligation budget calculations
+    // These test the fix for the issue where budgeting towards obligations in future months
+    // would incorrectly show the budgeted amount as available instead of reserving it.
+
+    #[test]
+    fn test_available_zero_when_budget_equals_obligation() {
+        // When you budget exactly what's needed for an obligation, available should be 0
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: Decimal::ZERO,
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(100)),
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(100),
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // balance = 0 + 0 + 100 = 100
+        // obligations = 0 + 100 + 0 + 0 = 100
+        // available = 100 - 100 = 0
+        assert_eq!(cs.available(), Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_available_with_accumulated_savings_reserved() {
+        // When you have rollover from previous months' budgeting toward an obligation,
+        // that rollover should be reserved (not shown as available)
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(600), // Saved from previous months
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(100)), // This month's budget
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(100), // Monthly savings rate needed
+            scheduled_savings_accumulated: dec!(600), // Rollover reserved for obligation
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // balance = 600 + 0 + 100 = 700
+        // obligations = 0 + 100 + 600 + 0 = 700
+        // available = 700 - 700 = 0
+        assert_eq!(cs.available(), Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_available_with_excess_beyond_obligation() {
+        // When you have more balance than obligations, the excess should be available
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(600),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(200)), // Budget more than needed
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(100),
+            scheduled_savings_accumulated: dec!(600),
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // balance = 600 + 0 + 200 = 800
+        // obligations = 0 + 100 + 600 + 0 = 700
+        // available = 800 - 700 = 100
+        assert_eq!(cs.available(), dec!(100));
+    }
+
+    #[test]
+    fn test_obligations_includes_all_components() {
+        // Obligations should include scheduled_due + scheduled_savings_needed +
+        // scheduled_savings_accumulated + target_needed
+        let cs = CategorySum {
+            category: "Test".to_string(),
+            rollover: dec!(1000),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(100)),
+            avg_12m_spending: None,
+            scheduled_due: dec!(50),             // Payment due this month
+            scheduled_savings_needed: dec!(100), // Monthly savings rate
+            scheduled_savings_accumulated: dec!(400), // Accumulated savings reserved
+            target_needed: dec!(25),             // Target savings
+            all_cleared: false,
+        };
+        // obligations = 50 + 100 + 400 + 25 = 575
+        assert_eq!(cs.obligations(), dec!(575));
+        // balance = 1000 + 0 + 100 = 1100
+        // available = 1100 - 575 = 525
+        assert_eq!(cs.available(), dec!(525));
+    }
+
+    #[test]
+    fn test_no_accumulated_when_no_obligation() {
+        // When there's no scheduled obligation, accumulated should be 0
+        // and rollover should be fully available
+        let cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(200),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(300)),
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // balance = 200 + 0 + 300 = 500
+        // obligations = 0
+        // available = 500
+        assert_eq!(cs.available(), dec!(500));
+    }
+
+    #[test]
+    fn test_accumulated_capped_at_obligation_total() {
+        // The accumulated amount should only be as much as needed for the obligation
+        // If you have more rollover than the total obligation, only the needed amount
+        // is reserved in scheduled_savings_accumulated
+        //
+        // Example: $1200 yearly payment due in 6 months
+        // - You've saved $700 (rollover)
+        // - Obligation total = $1200
+        // - accumulated should be capped at remaining = $1200 - 0 = $1200
+        // But if calculation passes accumulated_savings = $700 to the function,
+        // it will cap at min(700, 1200) = $700
+        let cs = CategorySum {
+            category: "Insurance".to_string(),
+            rollover: dec!(700),
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: Some(dec!(100)),
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(83.33), // (1200 - 700) / 6 months
+            scheduled_savings_accumulated: dec!(700), // All rollover is for the obligation
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+        // balance = 700 + 0 + 100 = 800
+        // obligations = 0 + 83.33 + 700 + 0 = 783.33
+        // available = 800 - 783.33 = 16.67
+        assert_eq!(cs.available(), dec!(16.67));
     }
 }
