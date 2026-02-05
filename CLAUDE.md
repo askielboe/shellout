@@ -9,6 +9,8 @@ cargo build --release          # Build
 ./target/release/shellout      # Run TUI (view transactions)
 ./target/release/shellout import <file.json>  # Import transactions
 cargo test                     # Run unit tests
+just coverage                  # Generate coverage report
+just mutants                   # Run mutation testing
 ```
 
 ## Architecture
@@ -423,3 +425,73 @@ Unit tests cover core business logic (704 tests):
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
 
 Tests do not cover TUI rendering or database operations.
+
+## Code Coverage & Mutation Testing
+
+### Quick Start
+
+```bash
+# Install just (task runner)
+cargo install just
+
+# Install coverage and mutation tools
+just setup
+
+# Run coverage (opens HTML report)
+just coverage
+
+# Run mutation testing on critical modules
+just mutants
+```
+
+### Coverage (cargo-llvm-cov)
+
+Uses LLVM source-based instrumentation for accurate coverage. Runs on every push/PR via GitHub Actions.
+
+```bash
+just coverage           # HTML report, opens in browser
+just coverage-summary   # Terminal summary
+just coverage-check     # Verify 70% threshold
+just coverage-lcov      # Generate lcov.info for CI
+```
+
+Or use scripts directly:
+```bash
+./scripts/coverage.sh --html
+./scripts/coverage.sh --check
+```
+
+### Mutation Testing (cargo-mutants)
+
+Verifies test quality by injecting bugs and checking if tests catch them. More valuable than coverage for finding weak tests.
+
+```bash
+just mutants            # Critical modules (~30 min)
+just mutants-diff       # Recent changes only
+just mutants-file src/budget.rs  # Specific file
+just mutants-full       # Full codebase (hours)
+```
+
+**CI Schedule:**
+- **PRs**: Runs on changes to critical files (scoped to diff)
+- **Weekly**: Full critical module testing (Sunday midnight UTC)
+- **Manual**: Trigger via GitHub Actions for full or diff testing
+
+### CI Workflows
+
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| `coverage.yml` | Push/PR | Coverage report + 70% threshold check |
+| `mutation.yml` | Weekly/PR/Manual | Mutation testing for test quality |
+
+### Critical Modules
+
+These modules have the most important business logic and are prioritized for mutation testing:
+
+- `src/budget.rs` - Budget view logic
+- `src/suggestion.rs` - Category suggestion scoring
+- `src/recurring.rs` - Recurring transaction detection
+- `src/picker.rs` - Fuzzy matching
+- `src/models.rs` - Data models
+- `src/utils.rs` - Utility functions
+- `src/components/budget/calculations.rs` - Budget calculations
