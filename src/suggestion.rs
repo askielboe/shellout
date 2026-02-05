@@ -367,4 +367,262 @@ mod tests {
         assert_eq!(suggester.sorted_categories().len(), 1);
         assert_eq!(suggester.top_suggestion(), Some("Valid"));
     }
+
+    // Direct tests for amount_score
+    #[test]
+    fn test_amount_score_exact_match() {
+        let score = CategorySuggester::amount_score(dec!(100), dec!(100));
+        assert_eq!(score, MAX_SIMILARITY_SCORE);
+    }
+
+    #[test]
+    fn test_amount_score_both_zero() {
+        let score = CategorySuggester::amount_score(dec!(0), dec!(0));
+        assert_eq!(score, MAX_SIMILARITY_SCORE);
+    }
+
+    #[test]
+    fn test_amount_score_one_zero() {
+        // 0 vs 100: diff=100, max=100, ratio=1.0, score=0
+        let score = CategorySuggester::amount_score(dec!(0), dec!(100));
+        assert_eq!(score, 0);
+    }
+
+    #[test]
+    fn test_amount_score_half_difference() {
+        // 50 vs 100: diff=50, max=100, ratio=0.5, score=500
+        let score = CategorySuggester::amount_score(dec!(50), dec!(100));
+        assert_eq!(score, 500);
+    }
+
+    #[test]
+    fn test_amount_score_small_difference() {
+        // 90 vs 100: diff=10, max=100, ratio=0.1, score=900
+        let score = CategorySuggester::amount_score(dec!(90), dec!(100));
+        assert_eq!(score, 900);
+    }
+
+    #[test]
+    fn test_amount_score_negative_amounts() {
+        // Uses absolute values: |-100| vs |-100| = 100 vs 100
+        let score = CategorySuggester::amount_score(dec!(-100), dec!(-100));
+        assert_eq!(score, MAX_SIMILARITY_SCORE);
+    }
+
+    #[test]
+    fn test_amount_score_mixed_signs() {
+        // |-50| vs |100| = 50 vs 100: diff=50, max=100, ratio=0.5, score=500
+        let score = CategorySuggester::amount_score(dec!(-50), dec!(100));
+        assert_eq!(score, 500);
+    }
+
+    // Direct tests for recency_score
+    #[test]
+    fn test_recency_score_within_7_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        let historical_days_str = "2024-06-10"; // 5 days ago
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, MAX_SIMILARITY_SCORE);
+    }
+
+    #[test]
+    fn test_recency_score_exactly_7_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        let historical_days_str = "2024-06-08"; // exactly 7 days ago
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, MAX_SIMILARITY_SCORE);
+    }
+
+    #[test]
+    fn test_recency_score_8_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        let historical_days_str = "2024-06-07"; // 8 days ago
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 800);
+    }
+
+    #[test]
+    fn test_recency_score_exactly_30_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-30");
+        // 30 days = 1 month in this simple calculation
+        let historical_days_str = "2024-05-30";
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 800);
+    }
+
+    #[test]
+    fn test_recency_score_31_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-07-01");
+        // 31 days ago (using the simple year*365 + month*30 + day calculation)
+        let historical_days_str = "2024-05-30"; // 31 days difference
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 600);
+    }
+
+    #[test]
+    fn test_recency_score_exactly_90_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        // 90 days = 3 months in this simple calculation
+        let historical_days_str = "2024-03-15";
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 600);
+    }
+
+    #[test]
+    fn test_recency_score_91_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        // Just over 90 days
+        let historical_days_str = "2024-03-14";
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 400);
+    }
+
+    #[test]
+    fn test_recency_score_exactly_365_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        // 365 days = 1 year
+        let historical_days_str = "2023-06-15";
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 400);
+    }
+
+    #[test]
+    fn test_recency_score_over_365_days() {
+        let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
+        // More than 1 year
+        let historical_days_str = "2023-06-14";
+        let score = CategorySuggester::recency_score(historical_days_str, current_days);
+        assert_eq!(score, 200);
+    }
+
+    // Direct tests for parse_date_to_days
+    #[test]
+    fn test_parse_date_to_days_basic() {
+        // 2024 * 365 + 1 * 30 + 15 = 738775
+        let days = CategorySuggester::parse_date_to_days("2024-01-15");
+        assert_eq!(days, 2024 * 365 + 1 * 30 + 15);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_with_time() {
+        // Should extract just the date part
+        let days = CategorySuggester::parse_date_to_days("2024-01-15T10:30:00");
+        assert_eq!(days, 2024 * 365 + 1 * 30 + 15);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_with_space() {
+        // Should handle space separator
+        let days = CategorySuggester::parse_date_to_days("2024-01-15 10:30:00");
+        assert_eq!(days, 2024 * 365 + 1 * 30 + 15);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_invalid() {
+        // Invalid format returns 0
+        let days = CategorySuggester::parse_date_to_days("invalid");
+        assert_eq!(days, 0);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_empty() {
+        // Empty string returns 0
+        let days = CategorySuggester::parse_date_to_days("");
+        assert_eq!(days, 0);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_partial() {
+        // Partial date (only year-month) returns 0
+        let days = CategorySuggester::parse_date_to_days("2024-01");
+        assert_eq!(days, 0);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_different_years() {
+        let days_2024 = CategorySuggester::parse_date_to_days("2024-06-15");
+        let days_2023 = CategorySuggester::parse_date_to_days("2023-06-15");
+        // Difference should be exactly 365
+        assert_eq!(days_2024 - days_2023, 365);
+    }
+
+    #[test]
+    fn test_parse_date_to_days_different_months() {
+        let days_june = CategorySuggester::parse_date_to_days("2024-06-15");
+        let days_may = CategorySuggester::parse_date_to_days("2024-05-15");
+        // Difference should be exactly 30
+        assert_eq!(days_june - days_may, 30);
+    }
+
+    // Test score_transaction weighted formula
+    #[test]
+    fn test_score_transaction_weights() {
+        // Create transactions with known properties to verify weighting
+        let current = make_tx("1", "ExactPayee", "", "Account1", dec!(-100), "2024-01-15");
+        let historical = make_tx(
+            "2",
+            "ExactPayee",
+            "Cat",
+            "Account1",
+            dec!(-100),
+            "2024-01-10",
+        );
+
+        let current_days = CategorySuggester::parse_date_to_days(&current.date);
+        let score = CategorySuggester::score_transaction(&current, &historical, current_days);
+
+        // All scores should be 1000:
+        // - payee: exact match = 1000
+        // - account: exact match = 1000
+        // - amount: exact match = 1000
+        // - recency: 5 days = 1000
+        // weighted: 1000*0.6 + 1000*0.2 + 1000*0.1 + 1000*0.1 = 1000
+        assert_eq!(score, 1000);
+    }
+
+    #[test]
+    fn test_score_transaction_different_account() {
+        let current = make_tx("1", "ExactPayee", "", "Account1", dec!(-100), "2024-01-15");
+        let historical = make_tx(
+            "2",
+            "ExactPayee",
+            "Cat",
+            "Account2",
+            dec!(-100),
+            "2024-01-10",
+        );
+
+        let current_days = CategorySuggester::parse_date_to_days(&current.date);
+        let score = CategorySuggester::score_transaction(&current, &historical, current_days);
+
+        // Account mismatch = 0, others = 1000
+        // weighted: 1000*0.6 + 0*0.2 + 1000*0.1 + 1000*0.1 = 800
+        assert_eq!(score, 800);
+    }
+
+    // Test rerank_with_query scoring
+    #[test]
+    fn test_rerank_with_query_empty() {
+        let suggester = CategorySuggester::empty();
+        let result = suggester.rerank_with_query("test");
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_rerank_with_query_no_match() {
+        let current = make_tx("1", "Shop", "", "Checking", dec!(-100), "2024-01-15");
+        let transactions = vec![make_tx(
+            "2",
+            "Shop",
+            "Groceries",
+            "Checking",
+            dec!(-100),
+            "2024-01-10",
+        )];
+
+        let suggester = CategorySuggester::new(&current, &transactions);
+        // Query that doesn't match any category
+        let result = suggester.rerank_with_query("xyz123");
+        assert!(result.is_empty());
+    }
 }

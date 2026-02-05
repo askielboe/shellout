@@ -949,4 +949,260 @@ mod tests {
         let result = Recurrence::Bimonthly.calculate_previous_date("2025-01-15");
         assert_eq!(result, Some("2024-11-15".to_string()));
     }
+
+    // Tests for days_in_month helper function
+    #[test]
+    fn test_days_in_month_january() {
+        assert_eq!(super::days_in_month(2025, 1), 31);
+    }
+
+    #[test]
+    fn test_days_in_month_february_non_leap() {
+        assert_eq!(super::days_in_month(2025, 2), 28);
+    }
+
+    #[test]
+    fn test_days_in_month_february_leap() {
+        assert_eq!(super::days_in_month(2024, 2), 29);
+    }
+
+    #[test]
+    fn test_days_in_month_april() {
+        assert_eq!(super::days_in_month(2025, 4), 30);
+    }
+
+    #[test]
+    fn test_days_in_month_december() {
+        // December case uses year + 1
+        assert_eq!(super::days_in_month(2025, 12), 31);
+    }
+
+    #[test]
+    fn test_days_in_month_december_leap_year() {
+        // December case in a year before leap year
+        assert_eq!(super::days_in_month(2023, 12), 31);
+    }
+
+    // Tests for subtract_months helper function
+    #[test]
+    fn test_subtract_months_same_year() {
+        use chrono::NaiveDate;
+        let date = NaiveDate::from_ymd_opt(2025, 6, 15).unwrap();
+        let result = super::subtract_months(&date, 3);
+        assert_eq!(result, Some("2025-03-15".to_string()));
+    }
+
+    #[test]
+    fn test_subtract_months_cross_year() {
+        use chrono::NaiveDate;
+        let date = NaiveDate::from_ymd_opt(2025, 2, 15).unwrap();
+        let result = super::subtract_months(&date, 3);
+        assert_eq!(result, Some("2024-11-15".to_string()));
+    }
+
+    #[test]
+    fn test_subtract_months_clamps_day() {
+        use chrono::NaiveDate;
+        // March 31 - 1 month = Feb 28
+        let date = NaiveDate::from_ymd_opt(2025, 3, 31).unwrap();
+        let result = super::subtract_months(&date, 1);
+        assert_eq!(result, Some("2025-02-28".to_string()));
+    }
+
+    #[test]
+    fn test_subtract_months_negative_result() {
+        use chrono::NaiveDate;
+        // Try to subtract too many months
+        let date = NaiveDate::from_ymd_opt(2000, 1, 15).unwrap();
+        let result = super::subtract_months(&date, 24001); // More than the total months
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_subtract_months_to_year_zero() {
+        use chrono::NaiveDate;
+        let date = NaiveDate::from_ymd_opt(0001, 1, 15).unwrap();
+        // Subtracting 1 month would go to year 0, month 12
+        let result = super::subtract_months(&date, 1);
+        assert_eq!(result, Some("0000-12-15".to_string()));
+    }
+
+    // Tests for add_months helper function
+    #[test]
+    fn test_add_months_same_year() {
+        use chrono::NaiveDate;
+        let date = NaiveDate::from_ymd_opt(2025, 3, 15).unwrap();
+        let result = super::add_months(&date, 3);
+        assert_eq!(result, Some("2025-06-15".to_string()));
+    }
+
+    #[test]
+    fn test_add_months_cross_year() {
+        use chrono::NaiveDate;
+        let date = NaiveDate::from_ymd_opt(2025, 11, 15).unwrap();
+        let result = super::add_months(&date, 3);
+        assert_eq!(result, Some("2026-02-15".to_string()));
+    }
+
+    #[test]
+    fn test_add_months_clamps_day() {
+        use chrono::NaiveDate;
+        // Jan 31 + 1 month = Feb 28
+        let date = NaiveDate::from_ymd_opt(2025, 1, 31).unwrap();
+        let result = super::add_months(&date, 1);
+        assert_eq!(result, Some("2025-02-28".to_string()));
+    }
+
+    // Tests for Transaction::effective_month
+    #[test]
+    fn test_effective_month_normal() {
+        let tx = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-06-15".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            next_month: false,
+        };
+        assert_eq!(tx.effective_month(), "2025-06");
+    }
+
+    #[test]
+    fn test_effective_month_next_month() {
+        let tx = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-06-15".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            next_month: true,
+        };
+        assert_eq!(tx.effective_month(), "2025-07");
+    }
+
+    #[test]
+    fn test_effective_month_december_overflow() {
+        let tx = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-12-15".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            next_month: true,
+        };
+        // December + next_month = January next year
+        assert_eq!(tx.effective_month(), "2026-01");
+    }
+
+    #[test]
+    fn test_effective_month_november_to_december() {
+        let tx = Transaction {
+            id: "1".into(),
+            account_name: "test".into(),
+            date: "2025-11-15".into(),
+            description: "test".into(),
+            category_name: "cat".into(),
+            user_category: None,
+            amount: dec!(100),
+            balance: dec!(100),
+            currency: "DKK".into(),
+            cleared: false,
+            next_month: true,
+        };
+        // November + next_month = December same year
+        assert_eq!(tx.effective_month(), "2025-12");
+    }
+
+    // Tests for Recurrence date calculations - edge cases
+    #[test]
+    fn test_monthly_calculate_next_date_november_to_december() {
+        let result = Recurrence::Monthly(15).calculate_next_date("2025-11-15");
+        assert_eq!(result, Some("2025-12-15".to_string()));
+    }
+
+    #[test]
+    fn test_monthly_last_december_overflow() {
+        let result = Recurrence::MonthlyLast.calculate_next_date("2025-12-31");
+        assert_eq!(result, Some("2026-01-31".to_string()));
+    }
+
+    #[test]
+    fn test_monthly_last_january_to_february() {
+        let result = Recurrence::MonthlyLast.calculate_next_date("2025-01-31");
+        assert_eq!(result, Some("2025-02-28".to_string()));
+    }
+
+    #[test]
+    fn test_weekly_year_boundary() {
+        let result = Recurrence::Weekly.calculate_next_date("2025-12-29");
+        assert_eq!(result, Some("2026-01-05".to_string()));
+    }
+
+    #[test]
+    fn test_biweekly_year_boundary() {
+        let result = Recurrence::Biweekly.calculate_next_date("2025-12-22");
+        assert_eq!(result, Some("2026-01-05".to_string()));
+    }
+
+    #[test]
+    fn test_previous_date_monthly_february_to_january() {
+        let result = Recurrence::Monthly(15).calculate_previous_date("2025-02-15");
+        assert_eq!(result, Some("2025-01-15".to_string()));
+    }
+
+    #[test]
+    fn test_previous_date_monthly_last_march_to_february() {
+        let result = Recurrence::MonthlyLast.calculate_previous_date("2025-03-31");
+        assert_eq!(result, Some("2025-02-28".to_string()));
+    }
+
+    // Tests for from_db_string edge cases
+    #[test]
+    fn test_from_db_string_monthly_invalid_number() {
+        assert_eq!(Recurrence::from_db_string("monthly_abc"), None);
+    }
+
+    #[test]
+    fn test_from_db_string_monthly_empty_suffix() {
+        assert_eq!(Recurrence::from_db_string("monthly_"), None);
+    }
+
+    #[test]
+    fn test_from_db_string_empty() {
+        assert_eq!(Recurrence::from_db_string(""), None);
+    }
+
+    #[test]
+    fn test_from_db_string_case_sensitive() {
+        assert_eq!(Recurrence::from_db_string("Once"), None);
+        assert_eq!(Recurrence::from_db_string("WEEKLY"), None);
+    }
+
+    // Test invalid date parsing
+    #[test]
+    fn test_calculate_next_date_invalid_date() {
+        let result = Recurrence::Weekly.calculate_next_date("not-a-date");
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_calculate_previous_date_invalid_date() {
+        let result = Recurrence::Weekly.calculate_previous_date("not-a-date");
+        assert_eq!(result, None);
+    }
 }
