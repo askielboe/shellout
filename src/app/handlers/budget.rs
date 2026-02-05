@@ -100,14 +100,18 @@ impl App {
                             .and_then(|prev| budget.all_budgets.get(&prev))
                             .and_then(|m| m.get(&category))
                             .copied();
+                    let current_budget = budget
+                        .all_budgets
+                        .get(&selected_month)
+                        .and_then(|m| m.get(&category))
+                        .copied();
                     let needed = cs.needed();
                     self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
                         category,
                         Some(needed),
                         last_month_budget,
-                        stats.avg_3_months,
-                        stats.avg_6_months,
                         stats.avg_12_months,
+                        current_budget,
                     ));
                 }
             }
