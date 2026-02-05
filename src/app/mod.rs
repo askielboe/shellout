@@ -2468,4 +2468,361 @@ mod tests {
         assert!(!app.all_transactions[1].cleared);
         assert_eq!(app.undo_stack.len(), 1);
     }
+
+    // Handler action tests
+    #[test]
+    fn test_handle_action_quit_returns_true() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        let result = app.handle_action(Action::Quit).unwrap();
+        assert!(result);
+    }
+
+    #[test]
+    fn test_handle_action_noop_returns_false() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        let result = app.handle_action(Action::Noop).unwrap();
+        assert!(!result);
+    }
+
+    #[test]
+    fn test_toggle_hide_cleared() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        assert!(!app.hide_cleared);
+        app.handle_action(Action::ToggleHideCleared).unwrap();
+        assert!(app.hide_cleared);
+        app.handle_action(Action::ToggleHideCleared).unwrap();
+        assert!(!app.hide_cleared);
+    }
+
+    #[test]
+    fn test_undo_stack_push_and_undo() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+
+        // Push an undo action
+        app.push_undo(UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: false,
+        });
+        assert_eq!(app.undo_stack.len(), 1);
+        assert!(app.redo_stack.is_empty());
+
+        // Undo should move it to redo stack
+        app.handle_action(Action::Undo).unwrap();
+        assert!(app.undo_stack.is_empty());
+        assert_eq!(app.redo_stack.len(), 1);
+    }
+
+    #[test]
+    fn test_redo_after_undo() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+
+        app.push_undo(UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: false,
+        });
+        app.handle_action(Action::Undo).unwrap();
+        assert_eq!(app.redo_stack.len(), 1);
+
+        app.handle_action(Action::Redo).unwrap();
+        assert!(app.redo_stack.is_empty());
+        assert_eq!(app.undo_stack.len(), 1);
+    }
+
+    #[test]
+    fn test_push_undo_clears_redo_stack() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        app.redo_stack.push(UndoAction::SetCleared {
+            transaction_id: "old".to_string(),
+            old_cleared: true,
+        });
+
+        app.push_undo(UndoAction::SetCleared {
+            transaction_id: "new".to_string(),
+            old_cleared: false,
+        });
+
+        assert!(app.redo_stack.is_empty());
+    }
+
+    #[test]
+    fn test_undo_empty_stack_does_nothing() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        assert!(app.undo_stack.is_empty());
+        app.handle_action(Action::Undo).unwrap();
+        assert!(app.undo_stack.is_empty());
+        assert!(app.redo_stack.is_empty());
+    }
+
+    #[test]
+    fn test_redo_empty_stack_does_nothing() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        assert!(app.redo_stack.is_empty());
+        app.handle_action(Action::Redo).unwrap();
+        assert!(app.redo_stack.is_empty());
+        assert!(app.undo_stack.is_empty());
+    }
+
+    #[test]
+    fn test_open_help_modal() {
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        assert!(matches!(app.active_modal, ActiveModal::None));
+        app.handle_action(Action::OpenHelp).unwrap();
+        assert!(matches!(app.active_modal, ActiveModal::ScrollableText(_)));
+    }
+
+    #[test]
+    fn test_open_budget_help_modal() {
+        let mut app = build_test_app(vec![], ViewMode::Budget, Focus::Main);
+        assert!(matches!(app.active_modal, ActiveModal::None));
+        app.handle_action(Action::OpenBudgetHelp).unwrap();
+        assert!(matches!(app.active_modal, ActiveModal::ScrollableText(_)));
+    }
+
+    #[test]
+    fn test_toggle_cleared_updates_transaction() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+        app.transactions_view.select(0);
+
+        assert!(!app.all_transactions[0].cleared);
+        app.handle_action(Action::ToggleCleared).unwrap();
+        assert!(app.all_transactions[0].cleared);
+        assert_eq!(app.undo_stack.len(), 1);
+    }
+
+    #[test]
+    fn test_toggle_next_month_updates_transaction() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+        app.transactions_view.select(0);
+
+        assert!(!app.all_transactions[0].next_month);
+        app.handle_action(Action::ToggleNextMonth).unwrap();
+        assert!(app.all_transactions[0].next_month);
+        assert_eq!(app.undo_stack.len(), 1);
+    }
+
+    #[test]
+    fn test_cycle_transaction_sort() {
+        use crate::components::transactions::TransactionSortColumn;
+        let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+        let initial_column = app.transactions_view.sort_column;
+        app.handle_action(Action::CycleTransactionSort(TransactionSortColumn::Payee))
+            .unwrap();
+        // Column should change to the specified column
+        assert_eq!(
+            app.transactions_view.sort_column,
+            TransactionSortColumn::Payee
+        );
+    }
+
+    #[test]
+    fn test_open_bulk_budget_picker() {
+        let mut app = build_test_app(vec![], ViewMode::Budget, Focus::Main);
+        assert!(matches!(app.active_modal, ActiveModal::None));
+        app.handle_action(Action::OpenBulkBudgetPicker).unwrap();
+        assert!(matches!(app.active_modal, ActiveModal::BulkBudgetPicker(_)));
+    }
+
+    #[test]
+    fn test_apply_bulk_budget_last_month() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-02-01", "Food", dec!(-30)),
+        ];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+
+        // Set a budget for January
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            budget.set_budget(
+                "Food",
+                dec!(200),
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+            budget
+                .all_budgets
+                .entry("2025-01".to_string())
+                .or_default()
+                .insert("Food".to_string(), dec!(200));
+        }
+        app.repo.save_budget("Food", "2025-01", dec!(200)).unwrap();
+
+        // Move to February and apply bulk budget
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-02",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::ApplyBulkBudget(BulkBudgetOption::AssignedLastMonth))
+            .unwrap();
+
+        // Verify budget was applied
+        if let Some(ref budget) = app.budget_view {
+            let feb_budget = budget
+                .all_budgets
+                .get("2025-02")
+                .and_then(|m| m.get("Food"));
+            assert_eq!(feb_budget, Some(&dec!(200)));
+        }
+    }
+
+    #[test]
+    fn test_set_budget_creates_undo() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(100)))
+            .unwrap();
+
+        assert_eq!(app.undo_stack.len(), 1);
+        match &app.undo_stack[0] {
+            UndoAction::SetBudget {
+                category, month, ..
+            } => {
+                assert_eq!(category, "Food");
+                assert_eq!(month, "2025-01");
+            }
+            _ => panic!("Expected SetBudget undo action"),
+        }
+    }
+
+    #[test]
+    fn test_clear_budget_only_creates_undo_if_existed() {
+        let transactions = vec![create_test_transaction(
+            "1",
+            "Bank",
+            "2025-01-01",
+            "Food",
+            dec!(-50),
+        )];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2025-01",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        // Clear a budget that doesn't exist
+        app.handle_action(Action::ClearBudget("Food".to_string()))
+            .unwrap();
+        assert!(app.undo_stack.is_empty());
+
+        // Set a budget first
+        app.handle_action(Action::SetBudget("Food".to_string(), dec!(100)))
+            .unwrap();
+        app.undo_stack.clear();
+
+        // Now clear it - should create undo
+        app.handle_action(Action::ClearBudget("Food".to_string()))
+            .unwrap();
+        assert_eq!(app.undo_stack.len(), 1);
+    }
+
+    #[test]
+    fn test_go_to_current_month_in_budget_view() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2024-06-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-01", "Food", dec!(-30)),
+        ];
+        let mut app = build_test_app(transactions, ViewMode::Budget, Focus::Main);
+
+        // Navigate to old month first
+        if let Some(ref mut budget) = app.budget_view {
+            budget.go_to_month(
+                "2024-06",
+                &app.all_transactions,
+                &app.archived_account_names,
+            );
+        }
+
+        // Go to current month
+        app.handle_action(Action::GoToCurrentMonth).unwrap();
+
+        // Should be at current month now (depends on actual date, so just verify it changed)
+        if let Some(ref budget) = app.budget_view {
+            assert_ne!(budget.selected_month(), "2024-06");
+        }
+    }
+
+    #[test]
+    fn test_batch_undo_applies_all_actions() {
+        let transactions = vec![
+            create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+            create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+        ];
+        let (mut app, _, _temp) = create_test_app_with_db(transactions);
+
+        // Create a batch undo
+        app.push_undo(UndoAction::Batch(vec![
+            UndoAction::SetCleared {
+                transaction_id: "1".to_string(),
+                old_cleared: true,
+            },
+            UndoAction::SetCleared {
+                transaction_id: "2".to_string(),
+                old_cleared: true,
+            },
+        ]));
+
+        // Set both transactions to cleared
+        app.all_transactions[0].cleared = false;
+        app.all_transactions[1].cleared = false;
+
+        // Undo should restore both
+        app.handle_action(Action::Undo).unwrap();
+        assert!(app.all_transactions[0].cleared);
+        assert!(app.all_transactions[1].cleared);
+    }
 }
