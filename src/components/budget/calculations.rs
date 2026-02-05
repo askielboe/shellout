@@ -1425,4 +1425,534 @@ mod tests {
         assert_eq!(previous_month("invalid"), None);
         assert_eq!(previous_month(""), None);
     }
+
+    // =========================================================================
+    // Integration tests for the full budget calculation flow
+    // These tests verify the interaction between rollover, scheduled_savings_needed,
+    // needed(), and obligation_status() to catch regressions like double-counting
+    // =========================================================================
+
+    use crate::models::Transaction;
+    use std::collections::HashMap;
+
+    fn make_transaction(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction {
+        Transaction {
+            id: format!("{}_{}", date, amount),
+            account_name: account.to_string(),
+            date: date.to_string(),
+            description: "Test".to_string(),
+            category_name: category.to_string(),
+            user_category: None,
+            amount,
+            balance: Decimal::ZERO,
+            currency: "DKK".to_string(),
+            cleared: false,
+            next_month: false,
+        }
+    }
+
+    #[test]
+    fn test_integration_steady_state_yearly_schedule() {
+        // This test verifies the bug fix: in steady state, needed should show the
+        // monthly savings requirement, not be reduced by rollover
+        use crate::models::Recurrence;
+
+        let transactions: Vec<Transaction> = vec![];
+        let archived: Vec<String> = vec![];
+        let category_order = vec!["Insurance".to_string()];
+        let hidden_categories: Vec<String> = vec![];
+        let ignored_categories: Vec<String> = vec![];
+        let inflow_categories: Vec<String> = vec![];
+        let folded_headers: Vec<String> = vec![];
+        let targets: Vec<CategoryTarget> = vec![];
+
+        // Yearly payment of 1200 due in October
+        let schedules = vec![make_schedule(
+            "Insurance",
+            dec!(-1200),
+            Recurrence::Yearly,
+            "2026-10-01",
+            "2026-01-01",
+        )];
+
+        // Budget 100/month in Feb and Mar
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut feb_budgets: HashMap<String, Decimal> = HashMap::new();
+        feb_budgets.insert("Insurance".to_string(), dec!(100));
+        all_budgets.insert("2026-02".to_string(), feb_budgets);
+
+        let mut mar_budgets: HashMap<String, Decimal> = HashMap::new();
+        mar_budgets.insert("Insurance".to_string(), dec!(100));
+        all_budgets.insert("2026-03".to_string(), mar_budgets);
+
+        // Check March (today is March, viewing March)
+        // Rollover from Feb = 100
+        // scheduled_savings_needed should account for accumulated 100
+        // remaining = 1200 - 100 = 1100, months_until_due = 7 (Mar->Sep)
+        // scheduled_savings_needed = 1100 / 7 ≈ 157.14
+        let (items, _all_sums, _, _) = build_budget_items(
+            &transactions,
+            "2026-03",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-03",
+        );
+
+        let insurance = items
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Insurance" => Some(cs),
+                _ => None,
+            })
+            .expect("Insurance category should exist");
+
+        // Verify rollover is 100 (from Feb budget)
+        assert_eq!(insurance.rollover, dec!(100), "Rollover should be 100");
+
+        // Key assertion: needed should NOT be reduced by rollover for savings
+        // scheduled_savings_needed ≈ 157.14, and needed should equal that
+        // (not 157.14 - 100 = 57.14 which was the bug)
+        assert!(
+            insurance.needed() > dec!(100),
+            "needed ({}) should be > 100, not reduced by rollover",
+            insurance.needed()
+        );
+
+        // The scheduled_savings_needed should be approximately 1100/7 ≈ 157.14
+        assert!(
+            insurance.scheduled_savings_needed > dec!(150),
+            "scheduled_savings_needed ({}) should be ~157",
+            insurance.scheduled_savings_needed
+        );
+
+        // With budget = 100 in March but needed ≈ 157, status should be Yellow
+        // because savings_contribution (100) < savings_need (157)
+        assert_eq!(
+            insurance.obligation_status(),
+            super::ObligationStatus::Yellow,
+            "Status should be Yellow when budget (100) < savings_needed (~157)"
+        );
+    }
+
+    #[test]
+    fn test_integration_green_status_when_budget_matches_need() {
+        use crate::models::Recurrence;
+
+        let transactions: Vec<Transaction> = vec![];
+        let archived: Vec<String> = vec![];
+        let category_order = vec!["Insurance".to_string()];
+        let hidden_categories: Vec<String> = vec![];
+        let ignored_categories: Vec<String> = vec![];
+        let inflow_categories: Vec<String> = vec![];
+        let folded_headers: Vec<String> = vec![];
+        let targets: Vec<CategoryTarget> = vec![];
+
+        // Yearly payment of 1200 due in October (8 months from Feb)
+        let schedules = vec![make_schedule(
+            "Insurance",
+            dec!(-1200),
+            Recurrence::Yearly,
+            "2026-10-01",
+            "2026-01-01",
+        )];
+
+        // In Feb, budget exactly what's needed: 1200/8 = 150
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut feb_budgets: HashMap<String, Decimal> = HashMap::new();
+        feb_budgets.insert("Insurance".to_string(), dec!(150));
+        all_budgets.insert("2026-02".to_string(), feb_budgets);
+
+        let (items, _, _, _) = build_budget_items(
+            &transactions,
+            "2026-02",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-02",
+        );
+
+        let insurance = items
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Insurance" => Some(cs),
+                _ => None,
+            })
+            .expect("Insurance category should exist");
+
+        // With no rollover, scheduled_savings_needed = 1200/8 = 150
+        assert_eq!(
+            insurance.scheduled_savings_needed,
+            dec!(150),
+            "scheduled_savings_needed should be 150"
+        );
+
+        // needed should also be 150 (no rollover to reduce scheduled_due)
+        assert_eq!(insurance.needed(), dec!(150), "needed should be 150");
+
+        // Status should be Green because budget (150) >= savings_need (150)
+        assert_eq!(
+            insurance.obligation_status(),
+            super::ObligationStatus::Green,
+            "Status should be Green when budget matches need"
+        );
+    }
+
+    #[test]
+    fn test_integration_rollover_covers_scheduled_due_but_not_savings() {
+        use crate::models::Recurrence;
+
+        let transactions: Vec<Transaction> = vec![];
+        let archived: Vec<String> = vec![];
+        let category_order = vec!["Bills".to_string()];
+        let hidden_categories: Vec<String> = vec![];
+        let ignored_categories: Vec<String> = vec![];
+        let inflow_categories: Vec<String> = vec![];
+        let folded_headers: Vec<String> = vec![];
+        let targets: Vec<CategoryTarget> = vec![];
+
+        // Two schedules: one due this month, one due later
+        let schedules = vec![
+            make_schedule(
+                "Bills",
+                dec!(-100),
+                Recurrence::Monthly(15),
+                "2026-03-15", // Due this month
+                "2026-01-01",
+            ),
+            make_schedule(
+                "Bills",
+                dec!(-600),
+                Recurrence::Quarterly,
+                "2026-06-01", // Due in 3 months
+                "2026-01-01",
+            ),
+        ];
+
+        // Budget 100 in Feb (creates rollover of 100 for March)
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut feb_budgets: HashMap<String, Decimal> = HashMap::new();
+        feb_budgets.insert("Bills".to_string(), dec!(100));
+        all_budgets.insert("2026-02".to_string(), feb_budgets);
+
+        // In March, don't budget anything yet
+        let (items, _, _, _) = build_budget_items(
+            &transactions,
+            "2026-03",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-03",
+        );
+
+        let bills = items
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Bills" => Some(cs),
+                _ => None,
+            })
+            .expect("Bills category should exist");
+
+        // Rollover = 100 (from Feb)
+        // But scheduled_due in March consumed 100 from rollover calculation
+        // (see rollover.rs: balance = net + budget - scheduled_due)
+        // So actual rollover entering March = 100 - 100 = 0? No wait...
+        // Actually the rollover calculation happens BEFORE March, so:
+        // Feb: budget 100, no scheduled_due -> rollover to Mar = 100
+        // Mar: scheduled_due = 100, but that's subtracted in the NEXT rollover calc
+
+        // Let me trace through: the rollover for "viewing March" is calculated
+        // by processing months BEFORE March. So Feb budget creates rollover.
+        // scheduled_due for March is NOT yet subtracted from rollover when viewing March.
+
+        assert_eq!(bills.rollover, dec!(100), "Rollover should be 100");
+        assert_eq!(
+            bills.scheduled_due,
+            dec!(100),
+            "scheduled_due should be 100"
+        );
+
+        // scheduled_savings_needed for quarterly 600 due in June (3 months away)
+        // remaining = 600 - accumulated_savings, accumulated = rollover + net = 100
+        // remaining = 500, months = 3, savings = 500/3 ≈ 166.67
+        assert!(
+            bills.scheduled_savings_needed > dec!(160),
+            "scheduled_savings_needed should be ~167"
+        );
+
+        // needed = uncovered_due + scheduled_savings_needed
+        // uncovered_due = max(0, 100 - 100) = 0 (rollover covers scheduled_due)
+        // needed = 0 + 166.67 = 166.67
+        assert!(
+            bills.needed() > dec!(160),
+            "needed ({}) should be ~167 (rollover covers due, but savings still needed)",
+            bills.needed()
+        );
+
+        // Status: balance = 100, scheduled_due = 100
+        // balance >= scheduled_due -> not Red
+        // savings_contribution = 0 (no budget this month)
+        // savings_need = 166.67
+        // 0 < 166.67 -> Yellow
+        assert_eq!(
+            bills.obligation_status(),
+            super::ObligationStatus::Yellow,
+            "Status should be Yellow (can cover due, but haven't budgeted for savings)"
+        );
+    }
+
+    #[test]
+    fn test_integration_no_double_counting_in_multi_month_scenario() {
+        // This is the exact scenario from the bug report:
+        // - Yearly scheduled payment
+        // - User budgets correctly in month 1
+        // - In month 2, needed should show the SAME amount (steady state), not 0
+        use crate::models::Recurrence;
+
+        let transactions: Vec<Transaction> = vec![];
+        let archived: Vec<String> = vec![];
+        let category_order = vec!["Insurance".to_string()];
+        let hidden_categories: Vec<String> = vec![];
+        let ignored_categories: Vec<String> = vec![];
+        let inflow_categories: Vec<String> = vec![];
+        let folded_headers: Vec<String> = vec![];
+        let targets: Vec<CategoryTarget> = vec![];
+
+        // Yearly payment of 1200 due in December
+        let schedules = vec![make_schedule(
+            "Insurance",
+            dec!(-1200),
+            Recurrence::Yearly,
+            "2026-12-01",
+            "2026-01-01",
+        )];
+
+        // In Feb (10 months until Dec), steady-state savings = 1200/10 = 120
+        let mut all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+        let mut feb_budgets: HashMap<String, Decimal> = HashMap::new();
+        feb_budgets.insert("Insurance".to_string(), dec!(120));
+        all_budgets.insert("2026-02".to_string(), feb_budgets);
+
+        // Check Feb (month 1)
+        let (items_feb, _, _, _) = build_budget_items(
+            &transactions,
+            "2026-02",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-02",
+        );
+
+        let insurance_feb = items_feb
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Insurance" => Some(cs),
+                _ => None,
+            })
+            .expect("Insurance category should exist");
+
+        // Feb: no rollover, scheduled_savings = 1200/10 = 120, needed = 120
+        assert_eq!(insurance_feb.rollover, dec!(0));
+        assert_eq!(insurance_feb.scheduled_savings_needed, dec!(120));
+        assert_eq!(insurance_feb.needed(), dec!(120));
+        assert_eq!(
+            insurance_feb.obligation_status(),
+            super::ObligationStatus::Green
+        );
+
+        // Now check March (month 2) - user budgets 120 again
+        let mut mar_budgets: HashMap<String, Decimal> = HashMap::new();
+        mar_budgets.insert("Insurance".to_string(), dec!(120));
+        all_budgets.insert("2026-03".to_string(), mar_budgets);
+
+        let (items_mar, _, _, _) = build_budget_items(
+            &transactions,
+            "2026-03",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-03",
+        );
+
+        let insurance_mar = items_mar
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Insurance" => Some(cs),
+                _ => None,
+            })
+            .expect("Insurance category should exist");
+
+        // March: rollover = 120 (from Feb)
+        assert_eq!(insurance_mar.rollover, dec!(120));
+
+        // accumulated_savings = 120, remaining = 1080, months = 9
+        // scheduled_savings_needed = 1080/9 = 120 (same as Feb!)
+        assert_eq!(insurance_mar.scheduled_savings_needed, dec!(120));
+
+        // KEY TEST: needed should be 120, NOT 0
+        // The old buggy code would give: needed = 120 - 120 (rollover) = 0
+        assert_eq!(
+            insurance_mar.needed(),
+            dec!(120),
+            "BUG REGRESSION: needed should be 120, not reduced by rollover"
+        );
+
+        // With budget = 120 and needed = 120, status should be Green
+        assert_eq!(
+            insurance_mar.obligation_status(),
+            super::ObligationStatus::Green
+        );
+
+        // Now test what happens if user DOESN'T budget in March
+        all_budgets.remove("2026-03");
+
+        let (items_mar_no_budget, _, _, _) = build_budget_items(
+            &transactions,
+            "2026-03",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-03",
+        );
+
+        let insurance_mar_no_budget = items_mar_no_budget
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Insurance" => Some(cs),
+                _ => None,
+            })
+            .expect("Insurance category should exist");
+
+        // needed should STILL be 120 (the savings requirement doesn't go away)
+        assert_eq!(
+            insurance_mar_no_budget.needed(),
+            dec!(120),
+            "needed should still be 120 even without budget"
+        );
+
+        // Status should be Yellow (haven't budgeted this month's contribution)
+        assert_eq!(
+            insurance_mar_no_budget.obligation_status(),
+            super::ObligationStatus::Yellow,
+            "BUG REGRESSION: status should be Yellow when no budget, not Green"
+        );
+    }
+
+    #[test]
+    fn test_integration_activity_affects_savings_calculation() {
+        // Test that spending/income in a category correctly affects scheduled_savings_needed
+        use crate::models::Recurrence;
+
+        let category_order = vec!["Insurance".to_string()];
+        let archived: Vec<String> = vec![];
+        let hidden_categories: Vec<String> = vec![];
+        let ignored_categories: Vec<String> = vec![];
+        let inflow_categories: Vec<String> = vec![];
+        let folded_headers: Vec<String> = vec![];
+        let targets: Vec<CategoryTarget> = vec![];
+
+        let schedules = vec![make_schedule(
+            "Insurance",
+            dec!(-1200),
+            Recurrence::Yearly,
+            "2026-12-01",
+            "2026-01-01",
+        )];
+
+        // Transaction: received 50 refund in the Insurance category
+        let transactions = vec![make_transaction(
+            "Checking",
+            "2026-02-15",
+            "Insurance",
+            dec!(50), // Positive = inflow
+        )];
+
+        let all_budgets: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+
+        let (items, _, _, _) = build_budget_items(
+            &transactions,
+            "2026-02",
+            &archived,
+            &category_order,
+            &all_budgets,
+            &hidden_categories,
+            &ignored_categories,
+            &folded_headers,
+            &schedules,
+            &targets,
+            &inflow_categories,
+            None,
+            "2026-02",
+        );
+
+        let insurance = items
+            .iter()
+            .find_map(|item| match item {
+                super::BudgetItem::Category(cs) if cs.category == "Insurance" => Some(cs),
+                _ => None,
+            })
+            .expect("Insurance category should exist");
+
+        // accumulated_savings = rollover (0) + net (50) = 50
+        // remaining = 1200 - 50 = 1150, months = 10
+        // scheduled_savings_needed = 1150/10 = 115
+        assert_eq!(insurance.inflow, dec!(50));
+        assert_eq!(insurance.net(), dec!(50));
+        assert_eq!(insurance.scheduled_savings_needed, dec!(115));
+
+        // needed = uncovered_due (0) + scheduled_savings_needed (115) = 115
+        // The 50 income counts as progress but doesn't reduce this month's needed
+        assert_eq!(insurance.needed(), dec!(115));
+
+        // Status: savings_contribution = budget (0) + net (50) = 50
+        // savings_need = 115
+        // 50 < 115 -> Yellow
+        assert_eq!(
+            insurance.obligation_status(),
+            super::ObligationStatus::Yellow,
+            "Income helps but doesn't fully cover savings need"
+        );
+    }
 }

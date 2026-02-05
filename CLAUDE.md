@@ -217,9 +217,15 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 Rollover from previous months is included in the balance, but obligations are subtracted first. This means previous months' unspent funds roll into available, but only after covering any scheduled payments or savings targets.
 
 **Obligations** shows the total amount reserved for:
-- Scheduled transactions due this month
-- Savings needed for future scheduled transactions
-- Savings needed for targets
+- Scheduled transactions due this month (scheduled_due)
+- Savings needed for future scheduled transactions (scheduled_savings_needed)
+- Savings needed for targets (target_needed)
+
+**Needed** shows how much you should budget this month:
+- For scheduled_due: Rollover and net activity can cover immediate payments, so needed only includes the uncovered portion
+- For savings obligations: These are shown in full because the catch-up calculation already accounts for accumulated savings (rollover + net). The savings rate adjusts based on progress - if you're behind, it increases; if you're ahead, it decreases.
+
+**Key distinction**: Rollover represents money already saved toward future payments. The savings calculation uses this to compute a catch-up rate, but the "needed" amount shows what you should budget *this month* to stay on track - it's not reduced by rollover because that would double-count the accumulated savings.
 
 This design helps you know exactly what you can sustainably spend, given your fixed commitments and flexible goals.
 
@@ -263,7 +269,7 @@ Press `B` to open the bulk budget assignment picker. This allows you to quickly 
 
 - **Assigned Last Month**: Copy all budget assignments from the previous month
 - **Average Assigned**: Use the average of all historical budget assignments for each category
-- **Needed**: Set each category's budget to cover obligations amounts
+- **Needed**: Set each category's budget to its calculated "needed" amount (covers this month's savings obligations plus any uncovered scheduled payments)
 - **Activity**: Set each category's budget to offset its activity, bringing Available to zero
 
 Use number keys `1-4` for quick selection or `j/k` to navigate and `Enter` to confirm.
@@ -293,9 +299,16 @@ To delete a target, open the editor and clear the amount field (or set to 0), th
 ### Status Indicator
 
 A colored dot (●) appears at the end of each category row showing the funding status:
-- **Red**: Available is negative or can't cover this month's scheduled payments
-- **Yellow**: Can cover scheduled payments but not targets/future needs
-- **Green**: Fully funded (available covers all obligations amounts)
+- **Red**: Total balance can't cover this month's scheduled payments (scheduled_due)
+- **Yellow**: Can cover scheduled payments, but this month's budget + activity doesn't cover savings obligations
+- **Green**: This month's contribution (budget + net activity) fully covers savings obligations
+
+**Important**: The status indicator checks whether you've *budgeted enough this month* to stay on track, not whether your total balance covers obligations. This prevents the misleading situation where rollover from previous months makes the status appear green even when you haven't budgeted anything for the current month.
+
+Example: If you have a yearly $1200 payment and need to save $100/month:
+- Month 1: Budget $100 → Green (you budgeted what's needed)
+- Month 2 without budgeting: Yellow (rollover exists, but you haven't budgeted this month's $100)
+- Month 2 with $100 budget: Green (you budgeted this month's contribution)
 
 ### Category Details Panel
 
