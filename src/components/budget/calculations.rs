@@ -1978,13 +1978,14 @@ mod tests {
         assert_eq!(insurance.net(), dec!(50));
         assert_eq!(insurance.scheduled_savings_needed, dec!(115));
 
-        // needed = uncovered_due (0) + scheduled_savings_needed (115) = 115
-        // The 50 income counts as progress but doesn't reduce this month's needed
-        assert_eq!(insurance.needed(), dec!(115));
+        // Status check uses: budget + net >= savings_need
+        // So needed = savings_need - net = 115 - 50 = 65
+        // With budget=65: contribution = 65 + 50 = 115 >= 115 (green)
+        assert_eq!(insurance.needed(), dec!(65));
 
         // Status: savings_contribution = budget (0) + net (50) = 50
         // savings_need = 115
-        // 50 < 115 -> Yellow
+        // 50 < 115 -> Yellow (no budget yet, but user only needs to budget 65 to go green)
         assert_eq!(
             insurance.obligation_status(),
             super::ObligationStatus::Yellow,
