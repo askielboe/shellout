@@ -802,16 +802,12 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         let number_style = if is_ignored { grey_style } else { Style::new() };
         let status_indicator = if is_ignored {
             Span::styled(" ●", grey_style)
-        } else if obligations == Decimal::ZERO {
-            Span::raw("  ")
         } else {
-            let balance = cs.balance();
-            if balance >= obligations {
-                Span::styled(" ●", Style::new().fg(Color::Green))
-            } else if balance >= cs.scheduled_due {
-                Span::styled(" ●", Style::new().fg(Color::Yellow))
-            } else {
-                Span::styled(" ●", Style::new().fg(Color::Red))
+            match cs.obligation_status() {
+                ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
+                ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
+                ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
+                ObligationStatus::Hidden => Span::raw("  "),
             }
         };
         Cell::from(Line::from(vec![
