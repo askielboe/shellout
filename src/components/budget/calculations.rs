@@ -757,6 +757,17 @@ fn format_avg_amount(avg: Option<Decimal>) -> String {
     }
 }
 
+/// Creates a status indicator span based on the obligation status.
+/// This is extracted for testability - the color must match the ObligationStatus.
+fn status_indicator_span(status: ObligationStatus) -> Span<'static> {
+    match status {
+        ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
+        ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
+        ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
+        ObligationStatus::Hidden => Span::raw("  "),
+    }
+}
+
 pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {
     let grey_style = Style::new().fg(Color::DarkGray);
 
@@ -803,12 +814,7 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
         let status_indicator = if is_ignored {
             Span::styled(" ●", grey_style)
         } else {
-            match cs.obligation_status() {
-                ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
-                ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
-                ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
-                ObligationStatus::Hidden => Span::raw("  "),
-            }
+            status_indicator_span(cs.obligation_status())
         };
         Cell::from(Line::from(vec![
             Span::styled(format_amount(obligations), number_style),
@@ -1950,5 +1956,88 @@ mod tests {
             super::ObligationStatus::Yellow,
             "Income helps but doesn't fully cover savings need"
         );
+    }
+
+    #[test]
+    fn test_status_indicator_span_green() {
+        let span = status_indicator_span(ObligationStatus::Green);
+        assert_eq!(span.style.fg, Some(Color::Green));
+        assert!(span.content.contains('●'));
+    }
+
+    #[test]
+    fn test_status_indicator_span_yellow() {
+        let span = status_indicator_span(ObligationStatus::Yellow);
+        assert_eq!(span.style.fg, Some(Color::Yellow));
+        assert!(span.content.contains('●'));
+    }
+
+    #[test]
+    fn test_status_indicator_span_red() {
+        let span = status_indicator_span(ObligationStatus::Red);
+        assert_eq!(span.style.fg, Some(Color::Red));
+        assert!(span.content.contains('●'));
+    }
+
+    #[test]
+    fn test_status_indicator_span_hidden() {
+        let span = status_indicator_span(ObligationStatus::Hidden);
+        assert_eq!(span.style.fg, None);
+        assert!(!span.content.contains('●'));
+    }
+
+    #[test]
+    fn test_status_indicator_uses_obligation_status() {
+        // This test verifies that the rendering uses obligation_status() correctly.
+        // The bug was that render_category_row had inline logic that differed from
+        // obligation_status(). By extracting status_indicator_span() and using
+        // obligation_status() to call it, we ensure consistency.
+        //
+        // Test the critical case: rollover covers obligations, but no budget set.
+        // The OLD buggy code would show green (balance >= obligations).
+        // The CORRECT behavior is yellow (this month's contribution < savings need).
+        let cs = CategorySum {
+            category: "Test".to_string(),
+            rollover: dec!(200), // More than enough to cover obligations
+            inflow: Decimal::ZERO,
+            outflow: Decimal::ZERO,
+            budget: None, // NO budget set for this month
+            avg_12m_spending: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: dec!(100),
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+        };
+
+        // Verify obligation_status returns Yellow
+        assert_eq!(cs.obligation_status(), ObligationStatus::Yellow);
+
+        // Verify status_indicator_span produces yellow for Yellow status
+        let span = status_indicator_span(cs.obligation_status());
+        assert_eq!(
+            span.style.fg,
+            Some(Color::Yellow),
+            "Status should be yellow when balance covers obligations but no budget set"
+        );
+    }
+
+    #[test]
+    fn test_status_indicator_all_statuses() {
+        // Exhaustively test that each status maps to the expected color
+        let test_cases = [
+            (ObligationStatus::Green, Some(Color::Green)),
+            (ObligationStatus::Yellow, Some(Color::Yellow)),
+            (ObligationStatus::Red, Some(Color::Red)),
+            (ObligationStatus::Hidden, None),
+        ];
+
+        for (status, expected_color) in test_cases {
+            let span = status_indicator_span(status);
+            assert_eq!(
+                span.style.fg, expected_color,
+                "status_indicator_span({:?}) should have fg color {:?}",
+                status, expected_color
+            );
+        }
     }
 }
