@@ -1,3 +1,8 @@
 /target
 /transactions
 spiir_export.json
+
+# Coverage output
+lcov.info
+coverage.json
+/mutants.out/

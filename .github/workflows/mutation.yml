@@ -1,0 +1,285 @@
+name: Mutation Testing
+
+on:
+  # Run weekly on Sunday at midnight UTC
+  schedule:
+    - cron: "0 0 * * 0"
+
+  # Allow manual trigger with options
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Scope of mutation testing"
+        required: true
+        default: "critical"
+        type: choice
+        options:
+          - critical  # Only critical modules (fast)
+          - full      # Full codebase (slow)
+          - diff      # Only changed files in recent commits
+
+  # Run on PRs that touch critical files (scoped to changed files only)
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "src/budget.rs"
+      - "src/suggestion.rs"
+      - "src/recurring.rs"
+      - "src/picker.rs"
+      - "src/models.rs"
+      - "src/utils.rs"
+      - "src/components/budget/**"
+      - "src/db/**"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Fast mutation test for PRs - only test changed critical files
+  mutation-pr:
+    name: Mutation Test (PR Changes)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Need full history for diff
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-mutants-
+            ${{ runner.os }}-cargo-
+
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants
+
+      - name: Run mutation tests on PR diff
+        run: |
+          # Get the base branch
+          BASE_SHA=${{ github.event.pull_request.base.sha }}
+
+          # Run mutation testing only on changed files
+          cargo mutants --in-diff ${BASE_SHA}..HEAD --timeout 300 -- --all-features
+        continue-on-error: true
+
+      - name: Upload mutation results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-results-pr
+          path: mutants.out/
+          retention-days: 14
+
+  # Scheduled/manual mutation test for critical modules
+  mutation-critical:
+    name: Mutation Test (Critical Modules)
+    if: >
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.scope == 'critical')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-mutants-
+            ${{ runner.os }}-cargo-
+
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants
+
+      - name: Run mutation tests on critical modules
+        run: |
+          cargo mutants \
+            -f src/budget.rs \
+            -f src/suggestion.rs \
+            -f src/recurring.rs \
+            -f src/picker.rs \
+            -f src/models.rs \
+            -f src/utils.rs \
+            -f src/components/budget/calculations.rs \
+            --timeout 300 \
+            -- --all-features
+
+      - name: Upload mutation results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-results-critical
+          path: mutants.out/
+          retention-days: 30
+
+      - name: Check for surviving mutants
+        run: |
+          if [ -f mutants.out/caught.txt ]; then
+            CAUGHT=$(wc -l < mutants.out/caught.txt)
+          else
+            CAUGHT=0
+          fi
+
+          if [ -f mutants.out/missed.txt ]; then
+            MISSED=$(wc -l < mutants.out/missed.txt)
+          else
+            MISSED=0
+          fi
+
+          TOTAL=$((CAUGHT + MISSED))
+          if [ $TOTAL -gt 0 ]; then
+            SCORE=$((CAUGHT * 100 / TOTAL))
+            echo "Mutation score: ${SCORE}% (${CAUGHT}/${TOTAL} mutants caught)"
+
+            if [ $MISSED -gt 0 ]; then
+              echo ""
+              echo "=== Surviving mutants (tests didn't catch these bugs) ==="
+              cat mutants.out/missed.txt || true
+            fi
+          fi
+
+  # Full codebase mutation test (manual only, very slow)
+  mutation-full:
+    name: Mutation Test (Full Codebase)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360  # 6 hours max
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-mutants-
+            ${{ runner.os }}-cargo-
+
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants
+
+      - name: Run full mutation tests
+        run: |
+          cargo mutants \
+            --timeout 300 \
+            --jobs 2 \
+            -- --all-features
+
+      - name: Upload mutation results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-results-full
+          path: mutants.out/
+          retention-days: 30
+
+      - name: Generate mutation summary
+        if: always()
+        run: |
+          echo "## Mutation Testing Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [ -f mutants.out/caught.txt ]; then
+            CAUGHT=$(wc -l < mutants.out/caught.txt)
+          else
+            CAUGHT=0
+          fi
+
+          if [ -f mutants.out/missed.txt ]; then
+            MISSED=$(wc -l < mutants.out/missed.txt)
+          else
+            MISSED=0
+          fi
+
+          if [ -f mutants.out/timeout.txt ]; then
+            TIMEOUT=$(wc -l < mutants.out/timeout.txt)
+          else
+            TIMEOUT=0
+          fi
+
+          TOTAL=$((CAUGHT + MISSED))
+          if [ $TOTAL -gt 0 ]; then
+            SCORE=$((CAUGHT * 100 / TOTAL))
+            echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| Mutants caught | $CAUGHT |" >> $GITHUB_STEP_SUMMARY
+            echo "| Mutants missed | $MISSED |" >> $GITHUB_STEP_SUMMARY
+            echo "| Timeouts | $TIMEOUT |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Mutation Score** | **${SCORE}%** |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # Diff-based mutation test (manual trigger)
+  mutation-diff:
+    name: Mutation Test (Recent Changes)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.scope == 'diff'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 20  # Fetch recent history
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-mutants-
+            ${{ runner.os }}-cargo-
+
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants
+
+      - name: Run mutation tests on recent changes
+        run: |
+          # Test mutations in the last 5 commits
+          cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
+
+      - name: Upload mutation results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-results-diff
+          path: mutants.out/
+          retention-days: 14
