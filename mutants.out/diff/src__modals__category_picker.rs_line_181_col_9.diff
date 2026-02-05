@@ -1,0 +1,40 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::result_category -> String with String::new()
+@@ -173,36 +173,17 @@
+     fn selected(&self) -> Option<&str> {
+         self.list_state
+             .selected()
+             .and_then(|i| self.filtered.get(i))
+             .map(|s| s.as_str())
+     }
+ 
+     fn result_category(&self) -> String {
+-        if self.create_new_selected {
+-            return self.input.text.trim().to_string();
+-        }
+-
+-        if !self.input.text.is_empty() {
+-            if let Some(selected) = self.selected() {
+-                return selected.to_string();
+-            }
+-            return self.input.text.clone();
+-        }
+-
+-        if let Some(selected) = self.selected() {
+-            return selected.to_string();
+-        }
+-
+-        if let Some(suggestion) = self.suggester.top_suggestion() {
+-            return suggestion.to_string();
+-        }
+-
+-        self.input.text.clone()
++        String::new() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn placeholder(&self) -> Option<&str> {
+         if self.input.text.is_empty() {
+             self.suggester.top_suggestion()
+         } else {
+             None
+         }

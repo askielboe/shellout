@@ -1,0 +1,55 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::from_transaction -> Self with Default::default()
+@@ -234,51 +234,17 @@
+         }
+     }
+ 
+     pub fn from_transaction(
+         transaction: &Transaction,
+         categories: Vec<String>,
+         payees: Vec<String>,
+     ) -> Self {
+-        let category = transaction.display_category().to_string();
+-        let mut category_picker = CategoryPicker::new(categories);
+-        category_picker.input.text = category.clone();
+-        category_picker.update_filter();
+-
+-        let mut payee_picker = PayeePicker::new(payees);
+-        payee_picker.input.text = transaction.description.clone();
+-        payee_picker.update_filter();
+-
+-        let date = transaction
+-            .date
+-            .split('T')
+-            .next()
+-            .unwrap_or(&transaction.date);
+-        let day: u8 = date
+-            .split('-')
+-            .nth(2)
+-            .and_then(|d| d.parse().ok())
+-            .unwrap_or(1);
+-
+-        Self {
+-            id: None,
+-            description: transaction.description.clone(),
+-            payee_picker,
+-            category,
+-            amount: TextInput::with_text(format!("{:.2}", transaction.amount)),
+-            currency: transaction.currency.clone(),
+-            recurrence: Recurrence::Monthly(day),
+-            recurrence_picker: init_recurrence_picker(Recurrence::Monthly(day)),
+-            next_date: TextInput::with_text(date.to_string()),
+-            field_focus: ScheduleField::Description,
+-            category_picker,
+-            payee_create_selected: false,
+-            category_create_selected: false,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn current_input(&self) -> Option<&TextInput> {
+         match self.field_focus {
+             ScheduleField::Description => Some(&self.payee_picker.input),
+             ScheduleField::Category => Some(&self.category_picker.input),
+             ScheduleField::Amount => Some(&self.amount),
+             ScheduleField::Recurrence => Some(&self.recurrence_picker.input),

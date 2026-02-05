@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete ! in App::handle_category_action
+@@ -165,17 +165,17 @@
+                     self.set_status(StatusMessage::success(format!(
+                         "{} next month toggled",
+                         count
+                     )));
+                 }
+                 self.refresh_budget_view();
+             }
+             Action::ToggleHideCleared => {
+-                self.hide_cleared = !self.hide_cleared;
++                self.hide_cleared =  /* ~ changed by cargo-mutants ~ */self.hide_cleared;
+                 self.update_filter();
+             }
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {

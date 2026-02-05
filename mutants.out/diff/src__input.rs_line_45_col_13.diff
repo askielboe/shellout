@@ -1,0 +1,28 @@
+--- src/input.rs
++++ delete match arm KeyCode::Right in TextInput::handle_key
+@@ -37,24 +37,17 @@
+             KeyCode::Left => {
+                 if self.cursor_pos > 0 {
+                     self.cursor_pos -= 1;
+                     true
+                 } else {
+                     false
+                 }
+             }
+-            KeyCode::Right => {
+-                if self.cursor_pos < self.char_count() {
+-                    self.cursor_pos += 1;
+-                    true
+-                } else {
+-                    false
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Backspace => {
+                 if self.cursor_pos > 0 {
+                     let byte_idx = self.byte_index(self.cursor_pos - 1);
+                     self.text.remove(byte_idx);
+                     self.cursor_pos -= 1;
+                     true
+                 } else {
+                     false

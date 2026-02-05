@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::add_item
+@@ -799,17 +799,17 @@
+             return;
+         }
+ 
+         self.ensure_order_complete();
+         let insert_pos = self.table_state.selected().unwrap_or(0);
+ 
+         if let Some(item) = self.items.get(insert_pos) {
+             let item_key = self.order_key_for_item(item);
+-            if let Some(order_pos) = self.category_order.iter().position(|c| c == &item_key) {
++            if let Some(order_pos) = self.category_order.iter().position(|c| c != /* ~ changed by cargo-mutants ~ */ &item_key) {
+                 self.category_order.insert(order_pos, key);
+             } else {
+                 self.category_order.push(key);
+             }
+         } else {
+             self.category_order.push(key);
+         }
+ 

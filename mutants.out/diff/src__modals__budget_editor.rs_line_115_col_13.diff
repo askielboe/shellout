@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ delete match arm KeyCode::Esc in <impl Modal for BudgetEditorModal>::handle_key
+@@ -107,17 +107,17 @@
+     fn is_manual_selected(&self) -> bool {
+         matches!(self.options[self.selected], BudgetOption::Manual)
+     }
+ }
+ 
+ impl Modal for BudgetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+-            KeyCode::Esc => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Down | KeyCode::Char('j') => {
+                 self.next();
+                 ModalResult::Continue
+             }
+             KeyCode::Up | KeyCode::Char('k') => {
+                 self.previous();
+                 ModalResult::Continue
+             }

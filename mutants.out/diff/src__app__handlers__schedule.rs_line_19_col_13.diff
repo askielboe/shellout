@@ -1,0 +1,33 @@
+--- src/app/handlers/schedule.rs
++++ delete match arm Action::EditSchedule in App::handle_schedule_action
+@@ -11,29 +11,17 @@
+         match action {
+             Action::OpenScheduleEditor => {
+                 let categories = self.load_categories_or_empty();
+                 let payees = self.load_payees_or_empty();
+                 self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+                     ScheduleEditorModal::new(categories, payees),
+                 ));
+             }
+-            Action::EditSchedule => {
+-                let schedule = self
+-                    .schedule_view
+-                    .as_ref()
+-                    .and_then(|sv| sv.selected().cloned());
+-                if let Some(schedule) = schedule {
+-                    let categories = self.load_categories_or_empty();
+-                    let payees = self.load_payees_or_empty();
+-                    self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+-                        ScheduleEditorModal::from_schedule(&schedule, categories, payees),
+-                    ));
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::SaveSchedule => {
+                 self.save_schedule()?;
+             }
+             Action::ConfirmDeleteSchedule => {
+                 if let Some(ref schedule_view) = self.schedule_view
+                     && let Some(schedule) = schedule_view.selected()
+                 {
+                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(

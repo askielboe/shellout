@@ -1,0 +1,24 @@
+--- src/modals/schedule_editor.rs
++++ delete match arm KeyCode::BackTab in ScheduleEditorModal::handle_field_key
+@@ -385,20 +385,17 @@
+ 
+     fn handle_field_key(&mut self, key: KeyEvent) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Tab => {
+                 self.next_field();
+                 ModalResult::Continue
+             }
+-            KeyCode::BackTab => {
+-                self.prev_field();
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Enter => self.handle_enter(),
+             KeyCode::Down if self.field_focus == ScheduleField::Description => {
+                 if self.payee_create_selected {
+                 } else if self.payee_picker.filtered.is_empty() {
+                     if self.has_payee_create_option() {
+                         self.payee_create_selected = true;
+                     }
+                 } else {

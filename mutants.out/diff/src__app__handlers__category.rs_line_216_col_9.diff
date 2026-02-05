@@ -1,0 +1,38 @@
+--- src/app/handlers/category.rs
++++ replace App::apply_category_to_index -> Result<()> with Ok(())
+@@ -208,34 +208,17 @@
+             self.apply_category_to_selected(category)?;
+         }
+         self.active_modal = ActiveModal::None;
+         self.set_status(StatusMessage::success("Category updated"));
+         Ok(())
+     }
+ 
+     fn apply_category_to_index(&mut self, idx: usize, category: &str) -> Result<()> {
+-        let undo_data = self
+-            .all_transactions
+-            .get(idx)
+-            .map(|t| (t.id.clone(), t.user_category.clone()));
+-        if let Some((id, old_category)) = undo_data {
+-            self.push_undo(UndoAction::SetCategory {
+-                transaction_id: id.clone(),
+-                old_category,
+-            });
+-            self.repo.update_user_category(&id, category)?;
+-            self.repo.set_cleared(&id, true)?;
+-        }
+-        if let Some(transaction) = self.all_transactions.get_mut(idx) {
+-            transaction.user_category = Some(category.to_string());
+-            transaction.cleared = true;
+-        }
+-        self.refresh_budget_view();
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn refresh_budget_view(&mut self) {
+         if let Some(ref mut budget) = self.budget_view {
+             budget.refresh(&self.all_transactions, &self.archived_account_names);
+         }
+         self.reset_category_panel();
+     }

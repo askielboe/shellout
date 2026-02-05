@@ -1,0 +1,27 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::end with ()
+@@ -347,23 +347,17 @@
+     }
+ 
+     pub fn home(&mut self) {
+         self.section = ScheduleSection::Schedules;
+         self.nav.home();
+     }
+ 
+     pub fn end(&mut self) {
+-        if self.total_suggestion_rows() > 0 {
+-            self.section = ScheduleSection::Suggestions;
+-            self.suggestions_nav.end();
+-        } else {
+-            self.section = ScheduleSection::Schedules;
+-            self.nav.end();
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_schedule_index(&self) -> Option<usize> {
+         self.nav.selected()
+     }
+ 
+     pub fn schedule_offset(&self) -> usize {
+         self.nav.table_state.offset()

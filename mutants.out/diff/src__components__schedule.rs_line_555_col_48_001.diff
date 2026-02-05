@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace < with > in <impl super::Component for ScheduleView>::render
+@@ -547,17 +547,17 @@
+             .map(|s| {
+                 let is_overdue = s.next_date < today;
+                 let date_style = if is_overdue {
+                     Style::new().fg(Color::Red)
+                 } else {
+                     Style::new()
+                 };
+ 
+-                let amount_style = if s.amount < Decimal::ZERO {
++                let amount_style = if s.amount > /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                     Style::new().fg(Color::Red)
+                 } else {
+                     Style::new().fg(Color::Green)
+                 };
+ 
+                 Row::new(vec![
+                     Cell::from(s.next_date.clone()).style(date_style),
+                     Cell::from(s.description.clone()),

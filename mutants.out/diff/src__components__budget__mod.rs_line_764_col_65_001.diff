@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace - with / in BudgetView::move_up
+@@ -756,17 +756,17 @@
+             self.table_state.select(Some(selected - 1));
+             self.scroll_state = self.scroll_state.position(selected - 1);
+             return;
+         }
+ 
+         self.category_order.swap(pos, prev_pos);
+         self.update_items(transactions, archived);
+         self.table_state.select(Some(selected - 1));
+-        self.scroll_state = self.scroll_state.position(selected - 1);
++        self.scroll_state = self.scroll_state.position(selected / /* ~ changed by cargo-mutants ~ */ 1);
+     }
+ 
+     fn ensure_order_complete(&mut self) {
+         for item in &self.items {
+             let key = match item {
+                 BudgetItem::Header(name, ..) => {
+                     if is_auto_generated_header(name) {
+                         continue;

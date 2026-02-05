@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace * with + in RecurringDetector<'a>::detect_pattern
+@@ -285,17 +285,17 @@
+         let std_dev = variance.sqrt();
+ 
+         let mut best_match: Option<(IntervalPattern, u32)> = None;
+ 
+         for pattern in patterns {
+             let target = pattern.target_days();
+             let tolerance = pattern.tolerance();
+ 
+-            if (mean_interval - target).abs() <= tolerance && std_dev <= tolerance * 1.5 {
++            if (mean_interval - target).abs() <= tolerance && std_dev <= tolerance + /* ~ changed by cargo-mutants ~ */ 1.5 {
+                 let regularity = (1.0 - (std_dev / target).min(1.0)) * 1000.0;
+                 let confidence = regularity as u32;
+ 
+                 if best_match.is_none_or(|(_, best_conf)| confidence > best_conf) {
+                     best_match = Some((pattern, confidence));
+                 }
+             }
+         }

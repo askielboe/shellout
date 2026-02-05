@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in append_special_header
+@@ -595,17 +595,17 @@
+     } else {
+         (None, ObligationStatus::Hidden)
+     };
+     items.push(BudgetItem::Header(
+         name.to_string(),
+         aggregate,
+         worst_status,
+     ));
+-    if !is_folded {
++    if  /* ~ changed by cargo-mutants ~ */is_folded {
+         items.extend(special_items);
+     }
+ }
+ 
+ fn build_items_from_sums(
+     sums: Vec<CategorySum>,
+     category_order: &[String],
+     hidden_categories: &[String],

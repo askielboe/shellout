@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace != with == in is_valid_month
+@@ -5,17 +5,17 @@
+ 
+ use crate::models::Transaction;
+ 
+ pub fn is_valid_month(s: &str) -> bool {
+     if s.len() < 7 {
+         return false;
+     }
+     let bytes = s.as_bytes();
+-    if bytes[4] != b'-' {
++    if bytes[4] == /* ~ changed by cargo-mutants ~ */ b'-' {
+         return false;
+     }
+     let year: Option<i32> = s[0..4].parse().ok();
+     let month: Option<u32> = s[5..7].parse().ok();
+     match (year, month) {
+         (Some(y), Some(m)) => (1900..=9999).contains(&y) && (1..=12).contains(&m),
+         _ => false,
+     }

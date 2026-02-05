@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace && with || in App::handle_budget_key
+@@ -271,17 +271,17 @@
+             KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+         if let Some(ref mut budget) = self.budget_view
+-            && budget.filter.is_editing()
++            || /* ~ changed by cargo-mutants ~ */ budget.filter.is_editing()
+         {
+             // Esc clears filter, so center view after to keep selection visible
+             let is_esc = key.code == KeyCode::Esc;
+             if budget.filter.handle_key(key.code) {
+                 budget.update_filter();
+                 if is_esc {
+                     budget.center();
+                 }

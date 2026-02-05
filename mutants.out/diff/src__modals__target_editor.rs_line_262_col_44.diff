@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace - with + in <impl Modal for TargetEditorModal>::render
+@@ -254,17 +254,17 @@
+                     Style::new().fg(Color::Gray)
+                 };
+ 
+                 frame.render_widget(
+                     Paragraph::new(value_display.clone()).style(value_style),
+                     Rect {
+                         x: inner.x + 1,
+                         y: y + 1,
+-                        width: inner.width - 2,
++                        width: inner.width + /* ~ changed by cargo-mutants ~ */ 2,
+                         height: 1,
+                     },
+                 );
+ 
+                 // Show cursor for text input fields, hint for recurrence picker
+                 if is_selected {
+                     if *field == Field::Recurrence {
+                         // Show hint for picker navigation

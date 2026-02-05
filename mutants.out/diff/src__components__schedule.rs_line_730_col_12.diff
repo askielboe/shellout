@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ delete ! in ScheduleView::render_suggestions
+@@ -722,17 +722,17 @@
+         };
+ 
+         let mut rows: Vec<Row> = self
+             .suggestions
+             .iter()
+             .map(|s| Self::render_suggestion_row(s, false))
+             .collect();
+ 
+-        if !self.ignored_suggestions.is_empty() {
++        if  /* ~ changed by cargo-mutants ~ */self.ignored_suggestions.is_empty() {
+             rows.push(Row::new(vec![
+                 Cell::from("Ignored").style(Style::new().fg(Color::DarkGray).bold()),
+                 Cell::from(""),
+                 Cell::from(""),
+                 Cell::from(""),
+                 Cell::from(""),
+                 Cell::from(""),
+             ]));

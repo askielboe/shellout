@@ -1,0 +1,44 @@
+--- src/db/transactions.rs
++++ replace import_transactions -> Result<(usize, usize)> with Ok((1, 0))
+@@ -3,40 +3,17 @@
+ use color_eyre::Result;
+ use rusqlite::{Connection, params};
+ 
+ use crate::models::{JsonTransaction, Transaction};
+ 
+ use super::helpers::{decimal_to_db, make_placeholders, row_to_transaction};
+ 
+ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usize)> {
+-    let content = std::fs::read_to_string(path)?;
+-    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
+-    let json_transactions: Vec<JsonTransaction> = serde_json::from_str(content)?;
+-
+-    let mut imported = 0;
+-    let mut skipped = 0;
+-
+-    for jt in json_transactions {
+-        let t = jt.into_transaction();
+-        let amount_f64 = decimal_to_db(t.amount);
+-        let balance_f64 = decimal_to_db(t.balance);
+-        let result = conn.execute(
+-            "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
+-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+-            params![t.id, t.account_name, t.date, t.description, t.category_name, amount_f64, balance_f64, t.currency],
+-        )?;
+-        if result > 0 {
+-            imported += 1;
+-        } else {
+-            skipped += 1;
+-        }
+-    }
+-
+-    Ok((imported, skipped))
++    Ok((1, 0)) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
+     let mut stmt = conn.prepare(
+         "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month
+          FROM transactions ORDER BY date DESC, id DESC"
+     )?;
+ 

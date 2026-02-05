@@ -1,0 +1,53 @@
+--- src/components/budget/calculations.rs
++++ replace calculate_monthly_totals -> HashMap<String, CategoryTotals> with HashMap::from_iter([(String::new(), Default::default())])
+@@ -431,49 +431,17 @@
+ }
+ 
+ pub fn calculate_monthly_totals(
+     transactions: &[Transaction],
+     month: &str,
+     archived: &[String],
+     budget_start_date: Option<&str>,
+ ) -> HashMap<String, CategoryTotals> {
+-    let mut all_categories: HashSet<String> = HashSet::new();
+-    for t in transactions {
+-        if !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date) {
+-            all_categories.insert(t.display_category().to_string());
+-        }
+-    }
+-
+-    let mut category_map: HashMap<String, CategoryTotals> = HashMap::new();
+-    for category in &all_categories {
+-        category_map.insert(category.clone(), CategoryTotals::new());
+-    }
+-
+-    for t in transactions {
+-        if archived.contains(&t.account_name)
+-            || t.effective_month() != month
+-            || !t.is_on_or_after(budget_start_date)
+-        {
+-            continue;
+-        }
+-        let category = t.display_category().to_string();
+-        let totals = category_map.entry(category).or_default();
+-        if t.amount >= Decimal::ZERO {
+-            totals.inflow += t.amount;
+-        } else {
+-            totals.outflow += t.amount.abs();
+-        }
+-        totals.has_transactions = true;
+-        if !t.cleared {
+-            totals.all_cleared = false;
+-        }
+-    }
+-
+-    category_map
++    HashMap::from_iter([(String::new(), Default::default())]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn create_category_sums(
+     category_map: HashMap<String, CategoryTotals>,
+     month: &str,
+     budgets: &HashMap<String, Decimal>,
+     transactions: &[Transaction],
+     archived: &[String],

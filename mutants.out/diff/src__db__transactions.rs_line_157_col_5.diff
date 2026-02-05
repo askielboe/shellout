@@ -1,0 +1,32 @@
+--- src/db/transactions.rs
++++ replace set_transactions_cleared_bulk -> Result<()> with Ok(())
+@@ -149,28 +149,17 @@
+     conn.execute(
+         "UPDATE transactions SET cleared = ?1 WHERE id = ?2",
+         params![cleared as i32, transaction_id],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn set_transactions_cleared_bulk(conn: &Connection, ids: &[&str], cleared: bool) -> Result<()> {
+-    if ids.is_empty() {
+-        return Ok(());
+-    }
+-    let sql = format!(
+-        "UPDATE transactions SET cleared = ?1 WHERE id IN ({})",
+-        make_placeholders(ids.len())
+-    );
+-    let cleared_val = cleared as i32;
+-    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&cleared_val];
+-    params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+-    conn.execute(&sql, rusqlite::params_from_iter(params))?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn set_transaction_next_month(
+     conn: &Connection,
+     transaction_id: &str,
+     next_month: bool,
+ ) -> Result<()> {
+     conn.execute(

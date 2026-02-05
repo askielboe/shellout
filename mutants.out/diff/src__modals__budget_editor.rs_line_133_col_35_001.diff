@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace match guard self.is_manual_selected() with false in <impl Modal for BudgetEditorModal>::handle_key
+@@ -125,17 +125,17 @@
+                 if matches!(self.options[self.selected], BudgetOption::Clear) {
+                     ModalResult::Action(Action::ClearBudget(self.category.clone()))
+                 } else if let Some(amount) = self.selected_value() {
+                     ModalResult::Action(Action::SetBudget(self.category.clone(), amount))
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+-            KeyCode::Backspace if self.is_manual_selected() => {
++            KeyCode::Backspace if false /* ~ changed by cargo-mutants ~ */ => {
+                 self.manual_input.pop();
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
+                 self.selected = self.options.len() - 2;
+                 self.manual_input.push(c);
+                 ModalResult::Continue
+             }

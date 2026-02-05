@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete match arm Action::ToggleClearedForTransaction(idx) in App::handle_category_action
+@@ -138,17 +138,17 @@
+                         "{} categories updated",
+                         count
+                     )));
+                 }
+                 self.refresh_budget_view();
+                 self.active_modal = ActiveModal::None;
+             }
+             Action::ToggleCleared => self.toggle_cleared_selected()?,
+-            Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
++             /* ~ changed by cargo-mutants ~ */
+             Action::ToggleClearedBulk => {
+                 let count = self.get_selected_all_indices().len();
+                 self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v)?;
+                 if count > 0 {
+                     self.set_status(StatusMessage::success(format!("{} approved", count)));
+                 }
+                 self.refresh_budget_view();
+             }

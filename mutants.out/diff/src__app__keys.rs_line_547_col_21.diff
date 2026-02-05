@@ -1,0 +1,24 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Backspace in App::handle_settings_key
+@@ -539,20 +539,17 @@
+                             return Self::setting_key_to_action(setting_key, value);
+                         }
+                         return Action::Noop;
+                     }
+                     KeyCode::Esc => {
+                         settings.cancel_editing();
+                         return Action::Noop;
+                     }
+-                    KeyCode::Backspace => {
+-                        settings.pop_char();
+-                        return Action::Noop;
+-                    }
++                     /* ~ changed by cargo-mutants ~ */
+                     KeyCode::Char(c) => {
+                         settings.push_char(c);
+                         return Action::Noop;
+                     }
+                     _ => return Action::Noop,
+                 }
+             } else {
+                 match key.code {

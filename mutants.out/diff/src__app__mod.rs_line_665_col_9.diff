@@ -1,0 +1,87 @@
+--- src/app/mod.rs
++++ replace App::run -> Result<()> with Ok(())
+@@ -657,83 +657,17 @@
+     }
+ 
+     pub(crate) fn push_navigation_state(&mut self) {
+         let snapshot = self.capture_navigation_snapshot();
+         self.navigation_history.push(snapshot);
+     }
+ 
+     pub fn run(mut self, mut terminal: DefaultTerminal) -> Result<()> {
+-        loop {
+-            terminal.draw(|frame| self.draw(frame))?;
+-
+-            self.poll_sync_events()?;
+-            self.notification_queue.tick();
+-            self.clear_expired_status();
+-
+-            if event::poll(Duration::from_millis(100))? {
+-                let term_size = terminal.size()?;
+-                match event::read()? {
+-                    Event::Mouse(mouse) => {
+-                        self.handle_mouse(mouse, term_size.width);
+-                    }
+-                    Event::Key(key) => {
+-                        if key.kind != KeyEventKind::Press {
+-                            continue;
+-                        }
+-
+-                        if !matches!(self.active_modal, ActiveModal::None) {
+-                            if self.handle_modal_key(key)? {
+-                                break;
+-                            }
+-                            continue;
+-                        }
+-
+-                        if key.code == KeyCode::Char('e')
+-                            && key.modifiers.contains(KeyModifiers::CONTROL)
+-                        {
+-                            self.toggle_panel();
+-                            continue;
+-                        }
+-
+-                        if key.code == KeyCode::Char('s')
+-                            && key.modifiers.contains(KeyModifiers::CONTROL)
+-                        {
+-                            self.trigger_sync();
+-                            continue;
+-                        }
+-
+-                        let in_input_field = self.view_mode == ViewMode::Settings
+-                            && self.settings_view.as_ref().is_some_and(|s| s.editing);
+-                        if !in_input_field {
+-                            let view = match key.code {
+-                                KeyCode::Char('1') => Some(ViewSelection::Budget),
+-                                KeyCode::Char('2') => Some(ViewSelection::Transactions),
+-                                KeyCode::Char('3') => Some(ViewSelection::Schedule),
+-                                KeyCode::Char('4') => Some(ViewSelection::Settings),
+-                                _ => None,
+-                            };
+-                            if let Some(v) = view {
+-                                self.account_panel.select_view(v);
+-                                self.update_filter();
+-                                self.focus = Focus::Main;
+-                                continue;
+-                            }
+-                        }
+-
+-                        let action = self.map_key_to_action(key);
+-                        if self.handle_action(action)? {
+-                            break;
+-                        }
+-                    }
+-                    _ => {}
+-                }
+-            }
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn poll_sync_events(&mut self) -> Result<()> {
+         let events = self.sync_state.poll_events();
+         for event in events {
+             if let Some(json_path) = self.sync_state.handle_event(event) {
+                 let (imported, _) = self.repo.import_transactions(&json_path)?;
+                 self.sync_state.update_import_stats(imported);

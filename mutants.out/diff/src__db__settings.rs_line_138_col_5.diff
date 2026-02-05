@@ -1,0 +1,14 @@
+--- src/db/settings.rs
++++ replace unfold_header -> Result<()> with Ok(())
+@@ -130,10 +130,10 @@
+     load_string_set(conn, "folded_headers", "header_name")
+ }
+ 
+ pub fn fold_header(conn: &Connection, header: &str) -> Result<()> {
+     add_to_string_set(conn, "folded_headers", "header_name", header)
+ }
+ 
+ pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
+-    remove_from_string_set(conn, "folded_headers", "header_name", header)
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }

@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace - with / in ScheduleEditorModal::handle_field_key
+@@ -436,17 +436,17 @@
+             KeyCode::Down if self.field_focus == ScheduleField::Category => {
+                 if self.category_create_selected {
+                 } else if self.category_picker.filtered.is_empty() {
+                     if self.has_category_create_option() {
+                         self.category_create_selected = true;
+                     }
+                 } else {
+                     let current = self.category_picker.list_state.selected().unwrap_or(0);
+-                    if current >= self.category_picker.filtered.len() - 1 {
++                    if current >= self.category_picker.filtered.len() / /* ~ changed by cargo-mutants ~ */ 1 {
+                         if self.has_category_create_option() {
+                             self.category_picker.list_state.select(None);
+                             self.category_create_selected = true;
+                         }
+                     } else {
+                         self.category_picker.next();
+                     }
+                 }

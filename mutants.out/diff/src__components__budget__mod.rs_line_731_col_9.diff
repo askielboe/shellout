@@ -1,0 +1,54 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::move_up with ()
+@@ -723,50 +723,17 @@
+ 
+         self.category_order.swap(pos, next_pos);
+         self.update_items(transactions, archived);
+         self.table_state.select(Some(selected + 1));
+         self.scroll_state = self.scroll_state.position(selected + 1);
+     }
+ 
+     pub fn move_up(&mut self, transactions: &[Transaction], archived: &[String]) {
+-        let Some(selected) = self.table_state.selected() else {
+-            return;
+-        };
+-        if selected == 0 {
+-            return;
+-        }
+-
+-        self.ensure_order_complete();
+-        let key = self.order_key_for_item(&self.items[selected]);
+-        let prev_item = &self.items[selected - 1];
+-        let prev_key = self.order_key_for_item(prev_item);
+-
+-        let Some(pos) = self.category_order.iter().position(|c| c == &key) else {
+-            return;
+-        };
+-        let Some(prev_pos) = self.category_order.iter().position(|c| c == &prev_key) else {
+-            return;
+-        };
+-
+-        if let BudgetItem::Header(name, ..) = prev_item
+-            && self.folded_headers.contains(name)
+-        {
+-            let item = self.category_order.remove(pos);
+-            self.category_order.insert(prev_pos, item);
+-            self.update_items(transactions, archived);
+-            self.table_state.select(Some(selected - 1));
+-            self.scroll_state = self.scroll_state.position(selected - 1);
+-            return;
+-        }
+-
+-        self.category_order.swap(pos, prev_pos);
+-        self.update_items(transactions, archived);
+-        self.table_state.select(Some(selected - 1));
+-        self.scroll_state = self.scroll_state.position(selected - 1);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn ensure_order_complete(&mut self) {
+         for item in &self.items {
+             let key = match item {
+                 BudgetItem::Header(name, ..) => {
+                     if is_auto_generated_header(name) {
+                         continue;

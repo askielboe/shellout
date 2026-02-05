@@ -1,0 +1,32 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::is_selectable -> bool with true
+@@ -109,28 +109,17 @@
+         }
+     }
+ 
+     pub fn selected_row(&self) -> Option<&AccountRow> {
+         self.list_state.selected().and_then(|i| self.rows.get(i))
+     }
+ 
+     fn is_selectable(&self, idx: usize) -> bool {
+-        matches!(
+-            self.rows.get(idx),
+-            Some(
+-                AccountRow::Budget
+-                    | AccountRow::Transactions
+-                    | AccountRow::Schedule
+-                    | AccountRow::Settings
+-                    | AccountRow::Active(_)
+-                    | AccountRow::ArchivedHeader
+-                    | AccountRow::Archived(_)
+-            )
+-        )
++        true /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn next(&mut self) {
+         let current = self.list_state.selected().unwrap_or(0);
+         for i in (current + 1)..self.rows.len() {
+             if self.is_selectable(i) {
+                 self.list_state.select(Some(i));
+                 return;

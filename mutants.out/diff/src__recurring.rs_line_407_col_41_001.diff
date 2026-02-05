@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace += with *= in most_common_value
+@@ -399,17 +399,17 @@
+ fn parse_date(date_str: &str) -> Option<NaiveDate> {
+     let date_part = date_str.get(..10)?;
+     NaiveDate::parse_from_str(date_part, "%Y-%m-%d").ok()
+ }
+ 
+ fn most_common_value<'a>(iter: impl Iterator<Item = &'a str>) -> String {
+     let mut counts: HashMap<&str, usize> = HashMap::new();
+     for val in iter {
+-        *counts.entry(val).or_default() += 1;
++        *counts.entry(val).or_default() *= /* ~ changed by cargo-mutants ~ */ 1;
+     }
+     counts
+         .into_iter()
+         .max_by_key(|(_, count)| *count)
+         .map(|(val, _)| val.to_string())
+         .unwrap_or_default()
+ }
+ 

@@ -1,0 +1,21 @@
+--- src/app/handlers/rename.rs
++++ replace == with != in App::handle_rename_action
+@@ -45,17 +45,17 @@
+                 }
+                 if let Some(ref mut budget) = self.budget_view {
+                     budget.rename_category(&old_name, &new_name);
+                     budget.refresh(&self.all_transactions, &self.archived_account_names);
+                     self.category_order = budget.category_order.clone();
+                 }
+                 if let Some(ref mut schedule_view) = self.schedule_view {
+                     for schedule in &mut schedule_view.schedules {
+-                        if schedule.category == old_name {
++                        if schedule.category != /* ~ changed by cargo-mutants ~ */ old_name {
+                             schedule.category = new_name.clone();
+                         }
+                     }
+                 }
+                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
+             }
+             Action::OpenRenamePayee(old_payee) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(

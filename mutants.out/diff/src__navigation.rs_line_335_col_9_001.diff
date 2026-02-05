@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace TableNavigator::selected -> Option<usize> with Some(0)
+@@ -327,17 +327,17 @@
+             table_state,
+             scroll_state: ScrollbarState::new(len),
+             len,
+             viewport_height: DEFAULT_VIEWPORT,
+         }
+     }
+ 
+     pub fn selected(&self) -> Option<usize> {
+-        self.table_state.selected()
++        Some(0) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn offset(&self) -> usize {
+         self.table_state.offset()
+     }
+ 
+     pub fn len(&self) -> usize {
+         self.len

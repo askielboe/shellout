@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace == with != in App::render_category_transactions
+@@ -495,17 +495,17 @@
+                 })
+                 .collect()
+         };
+ 
+         frame.render_widget(Paragraph::new(text).block(block), area);
+     }
+ 
+     fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
+-        let focused = self.focus == Focus::CategoryPanel;
++        let focused = self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel;
+ 
+         let transactions: Vec<Transaction> = self
+             .category_panel_transactions()
+             .iter()
+             .map(|t| (*t).clone())
+             .collect();
+ 
+         let count = transactions.len();

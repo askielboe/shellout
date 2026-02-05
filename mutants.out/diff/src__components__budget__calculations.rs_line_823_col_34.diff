@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace || with && in render_category_row
+@@ -815,17 +815,17 @@
+             .budget
+             .map(format_amount)
+             .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
+         let budget_style = if is_ignored { grey_style } else { Style::new() };
+         Cell::from(budget_text).style(budget_style)
+     };
+ 
+     let avg_cell = {
+-        let style = if is_inflow || is_ignored {
++        let style = if is_inflow && /* ~ changed by cargo-mutants ~ */ is_ignored {
+             grey_style
+         } else {
+             Style::new()
+         };
+         Cell::from(format_avg_amount(cs.avg_12m_spending)).style(style)
+     };
+ 
+     let activity_cell = if is_ignored {

@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::ensure_selected_visible
+@@ -589,17 +589,17 @@
+         } else if let Some(&first_idx) = self.filtered_indices.first() {
+             self.table_state.select(Some(first_idx));
+         } else {
+             self.table_state.select(None);
+         }
+     }
+ 
+     pub fn ensure_selected_visible(&mut self, max_visible: usize) {
+-        if max_visible == 0 {
++        if max_visible != /* ~ changed by cargo-mutants ~ */ 0 {
+             return;
+         }
+         if self.selected_month_idx < self.month_scroll_offset {
+             self.month_scroll_offset = self.selected_month_idx;
+         } else if self.selected_month_idx >= self.month_scroll_offset + max_visible {
+             self.month_scroll_offset = self.selected_month_idx.saturating_sub(max_visible - 1);
+         }
+     }

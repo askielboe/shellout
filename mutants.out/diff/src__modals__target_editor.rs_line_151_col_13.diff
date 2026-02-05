@@ -1,0 +1,40 @@
+--- src/modals/target_editor.rs
++++ delete match arm KeyCode::Enter in <impl Modal for TargetEditorModal>::handle_key
+@@ -143,36 +143,17 @@
+             KeyCode::Down | KeyCode::Char('j') if self.field == Field::Recurrence => {
+                 self.cycle_recurrence(true);
+                 ModalResult::Continue
+             }
+             KeyCode::Up | KeyCode::Char('k') if self.field == Field::Recurrence => {
+                 self.cycle_recurrence(false);
+                 ModalResult::Continue
+             }
+-            KeyCode::Enter => {
+-                if self.amount_input.is_empty() {
+-                    ModalResult::Action(Action::DeleteTarget(self.category.clone()))
+-                } else if let Some(amount) = self.parsed_amount() {
+-                    if amount == Decimal::ZERO {
+-                        ModalResult::Action(Action::DeleteTarget(self.category.clone()))
+-                    } else if self.is_valid() {
+-                        ModalResult::Action(Action::SetTarget(
+-                            self.category.clone(),
+-                            amount,
+-                            self.date_input.clone(),
+-                            self.recurrence,
+-                        ))
+-                    } else {
+-                        ModalResult::Continue
+-                    }
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Backspace => {
+                 if let Some(input) = self.current_input() {
+                     input.pop();
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) => {
+                 let valid = match self.field {

@@ -1,0 +1,21 @@
+--- src/db/budgets.rs
++++ replace unhide_category -> Result<()> with Ok(())
+@@ -56,17 +56,17 @@
+     load_string_set(conn, "hidden_categories", "category_name")
+ }
+ 
+ pub fn hide_category(conn: &Connection, category: &str) -> Result<()> {
+     add_to_string_set(conn, "hidden_categories", "category_name", category)
+ }
+ 
+ pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
+-    remove_from_string_set(conn, "hidden_categories", "category_name", category)
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>> {
+     load_string_set(conn, "ignored_categories", "category_name")
+ }
+ 
+ pub fn ignore_category(conn: &Connection, category: &str) -> Result<()> {
+     add_to_string_set(conn, "ignored_categories", "category_name", category)

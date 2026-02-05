@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl BudgetRepository for SqliteRepository>::save_target -> Result<()> with Ok(())
+@@ -170,17 +170,17 @@
+         self.with_connection(|conn| db::delete_budget(conn, category, month))
+     }
+ 
+     fn load_targets(&self) -> Result<Vec<CategoryTarget>> {
+         self.with_connection(db::load_category_targets)
+     }
+ 
+     fn save_target(&self, target: &CategoryTarget) -> Result<()> {
+-        self.with_connection(|conn| db::save_category_target(conn, target))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn delete_target(&self, id: &str) -> Result<()> {
+         self.with_connection(|conn| db::delete_category_target(conn, id))
+     }
+ 
+     fn load_folded_headers(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_folded_headers)

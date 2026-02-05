@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ delete match arm Some(Recurrence::Semiannual) in recurrence_display
+@@ -37,17 +37,17 @@
+ }
+ 
+ fn recurrence_display(recurrence: Option<Recurrence>) -> &'static str {
+     match recurrence {
+         None => "One-time",
+         Some(Recurrence::Monthly(_)) => "Monthly",
+         Some(Recurrence::Bimonthly) => "Every 2 months",
+         Some(Recurrence::Quarterly) => "Quarterly",
+-        Some(Recurrence::Semiannual) => "Every 6 months",
++         /* ~ changed by cargo-mutants ~ */
+         Some(Recurrence::Yearly) => "Yearly",
+         _ => "One-time",
+     }
+ }
+ 
+ impl TargetEditorModal {
+     pub fn new(
+         category: String,

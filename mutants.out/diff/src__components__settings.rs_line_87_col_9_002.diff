@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingsView::get_value -> Option<&String> with Some(Box::leak(Box::new("xyzzy".into())))
+@@ -79,21 +79,17 @@
+ 
+     pub fn selected_key(&self) -> Option<SettingKey> {
+         self.list_state
+             .selected()
+             .and_then(|i| SettingKey::all().get(i).copied())
+     }
+ 
+     fn get_value(&self, key: SettingKey) -> Option<&String> {
+-        match key {
+-            SettingKey::BudgetStartDate => self.budget_start_date.as_ref(),
+-            SettingKey::SyncUsername => self.sync_username.as_ref(),
+-            SettingKey::SyncPassword => self.sync_password.as_ref(),
+-        }
++        Some(Box::leak(Box::new("xyzzy".into()))) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn set_value(&mut self, key: SettingKey, value: Option<String>) {
+         match key {
+             SettingKey::BudgetStartDate => self.budget_start_date = value,
+             SettingKey::SyncUsername => self.sync_username = value,
+             SettingKey::SyncPassword => self.sync_password = value,
+         }

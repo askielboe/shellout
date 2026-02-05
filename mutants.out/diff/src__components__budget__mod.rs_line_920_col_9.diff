@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::selected_category_sum -> Option<&CategorySum> with None
+@@ -912,23 +912,17 @@
+             .and_then(|i| self.items.get(i))
+             .and_then(|item| match item {
+                 BudgetItem::Header(name, ..) => Some(name.as_str()),
+                 BudgetItem::Category(_) => None,
+             })
+     }
+ 
+     pub fn selected_category_sum(&self) -> Option<&CategorySum> {
+-        self.table_state
+-            .selected()
+-            .and_then(|i| self.items.get(i))
+-            .and_then(|item| match item {
+-                BudgetItem::Category(cs) => Some(cs),
+-                BudgetItem::Header(..) => None,
+-            })
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns the category names under a specific header, in order.
+     /// Only includes normal (non-hidden, non-ignored) categories.
+     pub fn categories_under_header(&self, header: &str) -> Vec<String> {
+         let mut found_header = false;
+         let mut categories = Vec::new();
+ 

@@ -1,0 +1,22 @@
+--- src/components/budget/calculations.rs
++++ replace current_month -> String with "xyzzy".into()
+@@ -81,18 +81,17 @@
+     if parts.len() >= 2 {
+         Some((parts[0].parse().ok()?, parts[1].parse().ok()?))
+     } else {
+         None
+     }
+ }
+ 
+ pub fn current_month() -> String {
+-    let now = chrono::Local::now();
+-    format!("{}-{:02}", now.year(), now.month())
++    "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn generate_future_months(from_month: &str, count: usize) -> Vec<String> {
+     let Some((mut year, mut month)) = parse_month(from_month) else {
+         return vec![];
+     };
+ 
+     let mut result = Vec::with_capacity(count);

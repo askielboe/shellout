@@ -1,0 +1,34 @@
+--- src/components/budget/calculations.rs
++++ replace sort_category_sums with ()
+@@ -520,30 +520,17 @@
+                 target_needed,
+                 all_cleared,
+             }
+         })
+         .collect()
+ }
+ 
+ fn sort_category_sums(sums: &mut [CategorySum], category_order: &[String]) {
+-    sums.sort_by(|a, b| {
+-        let a_pos = category_order.iter().position(|c| c == &a.category);
+-        let b_pos = category_order.iter().position(|c| c == &b.category);
+-        match (a_pos, b_pos) {
+-            (Some(a_i), Some(b_i)) => a_i.cmp(&b_i),
+-            (Some(_), None) => std::cmp::Ordering::Less,
+-            (None, Some(_)) => std::cmp::Ordering::Greater,
+-            (None, None) => {
+-                let a_total = a.outflow - a.inflow;
+-                let b_total = b.outflow - b.inflow;
+-                b_total.cmp(&a_total)
+-            }
+-        }
+-    });
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ enum CategoryPlacement {
+     Normal,
+     Ignored,
+     Hidden,
+ }
+ 

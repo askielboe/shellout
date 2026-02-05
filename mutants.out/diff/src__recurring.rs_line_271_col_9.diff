@@ -1,0 +1,53 @@
+--- src/recurring.rs
++++ replace RecurringDetector<'a>::detect_pattern -> Option<(IntervalPattern, u32)> with None
+@@ -263,49 +263,17 @@
+             amount_variance_pct: amount_variance * 100.0,
+             recurrence: pattern.to_recurrence(Some(avg_day)),
+             next_date,
+             confidence,
+         })
+     }
+ 
+     fn detect_pattern(&self, intervals: &[i64]) -> Option<(IntervalPattern, u32)> {
+-        let patterns = [
+-            IntervalPattern::Weekly,
+-            IntervalPattern::Biweekly,
+-            IntervalPattern::Monthly,
+-            IntervalPattern::Quarterly,
+-            IntervalPattern::Yearly,
+-        ];
+-
+-        let mean_interval: f64 = intervals.iter().sum::<i64>() as f64 / intervals.len() as f64;
+-        let variance: f64 = intervals
+-            .iter()
+-            .map(|&i| (i as f64 - mean_interval).powi(2))
+-            .sum::<f64>()
+-            / intervals.len() as f64;
+-        let std_dev = variance.sqrt();
+-
+-        let mut best_match: Option<(IntervalPattern, u32)> = None;
+-
+-        for pattern in patterns {
+-            let target = pattern.target_days();
+-            let tolerance = pattern.tolerance();
+-
+-            if (mean_interval - target).abs() <= tolerance && std_dev <= tolerance * 1.5 {
+-                let regularity = (1.0 - (std_dev / target).min(1.0)) * 1000.0;
+-                let confidence = regularity as u32;
+-
+-                if best_match.is_none_or(|(_, best_conf)| confidence > best_conf) {
+-                    best_match = Some((pattern, confidence));
+-                }
+-            }
+-        }
+-
+-        best_match
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn calculate_amount_stats(&self, txns: &[&Transaction]) -> (Decimal, f64) {
+         let amounts: Vec<Decimal> = txns.iter().map(|t| t.amount).collect();
+         let sum: Decimal = amounts.iter().copied().sum();
+         let mean = sum / Decimal::from(amounts.len());
+ 
+         let min = amounts.iter().copied().min().unwrap_or(Decimal::ZERO);

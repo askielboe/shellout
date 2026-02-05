@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace > with >= in BudgetView::get_bulk_budget_assignments
+@@ -1138,17 +1138,17 @@
+                             .entry(cat.clone())
+                             .or_insert((Decimal::ZERO, 0));
+                         entry.0 += amount;
+                         entry.1 += 1;
+                     }
+                 }
+                 category_totals
+                     .into_iter()
+-                    .filter(|(_, (_, count))| *count > 0)
++                    .filter(|(_, (_, count))| *count >= /* ~ changed by cargo-mutants ~ */ 0)
+                     .map(|(cat, (total, count))| (cat, (total / Decimal::from(count)).round_dp(2)))
+                     .collect()
+             }
+             BulkBudgetOption::Needed => self
+                 .items
+                 .iter()
+                 .filter_map(|item| {
+                     if let BudgetItem::Category(cs) = item {

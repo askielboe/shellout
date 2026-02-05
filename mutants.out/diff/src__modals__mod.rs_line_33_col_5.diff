@@ -1,0 +1,42 @@
+--- src/modals/mod.rs
++++ replace render_popup_frame -> Rect with Default::default()
+@@ -25,38 +25,17 @@
+ pub fn render_popup_frame(
+     frame: &mut Frame,
+     area: Rect,
+     width: u16,
+     height: u16,
+     title: &str,
+     border_color: Color,
+ ) -> Rect {
+-    let popup_width = width.min(area.width.saturating_sub(4));
+-    let popup_height = height.min(area.height.saturating_sub(4));
+-
+-    let popup_area = Rect {
+-        x: (area.width - popup_width) / 2,
+-        y: (area.height - popup_height) / 2,
+-        width: popup_width,
+-        height: popup_height,
+-    };
+-
+-    frame.render_widget(Clear, popup_area);
+-
+-    let block = Block::default()
+-        .borders(Borders::ALL)
+-        .border_style(Style::new().fg(border_color))
+-        .title(title)
+-        .title_style(Style::new().bold().fg(border_color));
+-
+-    let inner = block.inner(popup_area);
+-    frame.render_widget(block, popup_area);
+-
+-    inner
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub struct OptionPickerModal<F>
+ where
+     F: Fn(usize) -> Action,
+ {
+     selected: usize,
+     options: &'static [&'static str],

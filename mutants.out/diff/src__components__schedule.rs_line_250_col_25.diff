@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace != with == in ScheduleView::ignore_selected_suggestion
+@@ -242,17 +242,17 @@
+             let new_selection = selected.min(len - 1);
+             self.nav.select(Some(new_selection));
+         }
+ 
+         Some(removed.id)
+     }
+ 
+     pub fn ignore_selected_suggestion(&mut self) -> Option<String> {
+-        if self.section != ScheduleSection::Suggestions {
++        if self.section == /* ~ changed by cargo-mutants ~ */ ScheduleSection::Suggestions {
+             return None;
+         }
+ 
+         let selected = self.suggestions_nav.selected()?;
+         if selected >= self.suggestions.len() {
+             return None;
+         }
+ 

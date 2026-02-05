@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ delete ! in calculate_rollover_for_month
+@@ -83,17 +83,17 @@
+             .sum();
+ 
+         // Calculate total budget for this month (non-inflow categories only)
+         let month_budget: Decimal = all_budgets
+             .get(month)
+             .map(|budgets| {
+                 budgets
+                     .iter()
+-                    .filter(|(cat, _)| !inflow_categories.contains(cat))
++                    .filter(|(cat, _)|  /* ~ changed by cargo-mutants ~ */inflow_categories.contains(cat))
+                     .map(|(_, amount)| *amount)
+                     .sum()
+             })
+             .unwrap_or(Decimal::ZERO);
+ 
+         // Update cumulative overbudget: previous + (budget - inflow), but never negative
+         overbudget_rollover =
+             (overbudget_rollover + month_budget - month_inflow).max(Decimal::ZERO);

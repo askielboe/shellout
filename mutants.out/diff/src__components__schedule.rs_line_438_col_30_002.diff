@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace < with <= in ScheduleView::handle_mouse_click
+@@ -430,17 +430,17 @@
+             let suggestions_start = schedule_area_end + header_offset;
+             if row < suggestions_start {
+                 return false;
+             }
+             let relative_row = (row - suggestions_start) as usize;
+             let scroll_offset = self.suggestions_nav.offset();
+             let clicked_index = scroll_offset + relative_row;
+ 
+-            if clicked_index < total_rows {
++            if clicked_index <= /* ~ changed by cargo-mutants ~ */ total_rows {
+                 self.section = ScheduleSection::Suggestions;
+                 self.suggestions_nav.select(Some(clicked_index));
+                 return true;
+             }
+         }
+         false
+     }
+ }

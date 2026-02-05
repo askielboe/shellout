@@ -1,0 +1,25 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::restore_state with ()
+@@ -380,21 +380,17 @@
+     pub fn restore_state(
+         &mut self,
+         section: ScheduleSection,
+         schedule_selected: Option<usize>,
+         schedule_offset: usize,
+         suggestions_selected: Option<usize>,
+         suggestions_offset: usize,
+     ) {
+-        self.section = section;
+-        self.nav.select(schedule_selected);
+-        *self.nav.table_state.offset_mut() = schedule_offset;
+-        self.suggestions_nav.select(suggestions_selected);
+-        *self.suggestions_nav.table_state.offset_mut() = suggestions_offset;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+         match self.section {
+             ScheduleSection::Schedules => self.nav.scroll_viewport(delta),
+             ScheduleSection::Suggestions => self.suggestions_nav.scroll_viewport(delta),
+         }
+     }

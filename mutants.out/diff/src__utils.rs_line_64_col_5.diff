@@ -1,0 +1,25 @@
+--- src/utils.rs
++++ replace calculate_average -> Decimal with Default::default()
+@@ -56,21 +56,17 @@
+     if current_width >= width {
+         s.to_string()
+     } else {
+         format!("{}{}", s, " ".repeat(width - current_width))
+     }
+ }
+ 
+ pub fn calculate_average(values: &[Decimal]) -> Decimal {
+-    if values.is_empty() {
+-        Decimal::ZERO
+-    } else {
+-        values.iter().sum::<Decimal>() / Decimal::from(values.len())
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn last_n_average(values: &[Decimal], n: usize) -> Decimal {
+     let last_n: Vec<Decimal> = values.iter().rev().take(n).copied().collect();
+     calculate_average(&last_n)
+ }
+ 
+ pub struct CategoryStats {

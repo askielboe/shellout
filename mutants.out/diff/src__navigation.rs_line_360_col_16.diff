@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace == with != in TableNavigator::update_len
+@@ -352,17 +352,17 @@
+ 
+     fn adjust_scroll(&mut self, new_selection: usize) {
+         adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
+     }
+ 
+     pub fn update_len(&mut self, len: usize) {
+         self.len = len;
+         self.scroll_state = ScrollbarState::new(len);
+-        if len == 0 {
++        if len != /* ~ changed by cargo-mutants ~ */ 0 {
+             self.table_state.select(None);
+         } else if self.table_state.selected().is_none_or(|i| i >= len) {
+             self.select(Some(0));
+         }
+     }
+ 
+     pub fn next(&mut self) {
+         if self.len == 0 {

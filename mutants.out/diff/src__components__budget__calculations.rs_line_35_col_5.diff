@@ -1,0 +1,26 @@
+--- src/components/budget/calculations.rs
++++ replace format_amount -> String with String::new()
+@@ -27,22 +27,17 @@
+ pub struct ScheduledSavingsResult {
+     /// Amount needed to save this month
+     pub needed: Decimal,
+     /// Accumulated savings already reserved for future scheduled payments
+     pub accumulated: Decimal,
+ }
+ 
+ pub fn format_amount(value: Decimal) -> String {
+-    let normalized = if value.is_zero() {
+-        Decimal::ZERO
+-    } else {
+-        value
+-    };
+-    format!("{:>10.2}", normalized)
++    String::new() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn activity_style(value: Decimal) -> Style {
+     if value == Decimal::ZERO {
+         Style::new()
+     } else if value < Decimal::ZERO {
+         Style::new().fg(Color::Red)
+     } else {

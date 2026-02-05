@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete match arm BudgetItem::Category(cs) in append_special_header
+@@ -574,17 +574,17 @@
+     if special_items.is_empty() {
+         return;
+     }
+     let is_folded = folded_headers.contains(&name.to_string());
+     let (aggregate, worst_status) = if is_folded {
+         let sums: Vec<&CategorySum> = special_items
+             .iter()
+             .filter_map(|item| match item {
+-                BudgetItem::Category(cs) => Some(cs),
++                 /* ~ changed by cargo-mutants ~ */
+                 _ => None,
+             })
+             .collect();
+         if !sums.is_empty() {
+             let worst = sums
+                 .iter()
+                 .map(|cs| cs.obligation_status())
+                 .fold(ObligationStatus::Hidden, |acc, s| acc.worst(s));

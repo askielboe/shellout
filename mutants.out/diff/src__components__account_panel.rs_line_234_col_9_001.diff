@@ -1,0 +1,35 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::move_down -> bool with false
+@@ -226,31 +226,17 @@
+             self.active_accounts.push(account);
+             self.active_accounts.sort_by(|a, b| a.name.cmp(&b.name));
+             self.rebuild_rows();
+             self.list_state.select(Some(0));
+         }
+     }
+ 
+     pub fn move_down(&mut self) -> bool {
+-        match self.selected_row().cloned() {
+-            Some(AccountRow::Active(i)) if i + 1 < self.active_accounts.len() => {
+-                self.active_accounts.swap(i, i + 1);
+-                self.rebuild_rows();
+-                self.next();
+-                true
+-            }
+-            Some(AccountRow::Archived(i)) if i + 1 < self.archived_accounts.len() => {
+-                self.archived_accounts.swap(i, i + 1);
+-                self.rebuild_rows();
+-                self.next();
+-                true
+-            }
+-            _ => false,
+-        }
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn move_up(&mut self) -> bool {
+         match self.selected_row().cloned() {
+             Some(AccountRow::Active(i)) if i > 0 => {
+                 self.active_accounts.swap(i, i - 1);
+                 self.rebuild_rows();
+                 self.previous();

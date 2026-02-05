@@ -1,0 +1,24 @@
+--- src/modals/schedule_editor.rs
++++ replace recurrence_display_names -> Vec<String> with vec![]
+@@ -41,20 +41,17 @@
+     pub next_date: TextInput,
+     pub field_focus: ScheduleField,
+     pub category_picker: CategoryPicker,
+     pub payee_create_selected: bool,
+     pub category_create_selected: bool,
+ }
+ 
+ fn recurrence_display_names() -> Vec<String> {
+-    Recurrence::all_options()
+-        .iter()
+-        .map(|r| r.display())
+-        .collect()
++    vec![] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn render_picker_suggestions(
+     frame: &mut Frame,
+     picker: &StringPicker,
+     inner: Rect,
+     field_rect: Rect,
+     allow_create: bool,

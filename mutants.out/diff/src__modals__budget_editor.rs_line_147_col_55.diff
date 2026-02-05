@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace + with - in <impl Modal for BudgetEditorModal>::render
+@@ -139,17 +139,17 @@
+                 self.manual_input.push(c);
+                 ModalResult::Continue
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+-        let popup_height = (self.options.len() as u16 + 3).min(area.height.saturating_sub(4));
++        let popup_height = (self.options.len() as u16 - /* ~ changed by cargo-mutants ~ */ 3).min(area.height.saturating_sub(4));
+         let display_name = if self.category.is_empty() {
+             "Uncategorized"
+         } else {
+             &self.category
+         };
+         let title = format!(" {} ", truncate(display_name, 24));
+         let inner = render_popup_frame(frame, area, 36, popup_height, &title, Color::Cyan);
+ 

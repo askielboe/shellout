@@ -1,0 +1,39 @@
+--- src/app/render.rs
++++ replace advance_schedule_to_month -> Option<ScheduledTransaction> with None
+@@ -49,35 +49,17 @@
+     }
+     layout[0]
+ }
+ 
+ fn advance_schedule_to_month(
+     schedule: &ScheduledTransaction,
+     target_month: &str,
+ ) -> Option<ScheduledTransaction> {
+-    let schedule_month = schedule.next_date.get(0..7)?;
+-    if schedule_month >= target_month {
+-        return Some(schedule.clone());
+-    }
+-
+-    if schedule.recurrence == Recurrence::Once {
+-        return None;
+-    }
+-
+-    let mut advanced = schedule.clone();
+-    loop {
+-        let current_month = advanced.next_date.get(0..7)?;
+-        if current_month >= target_month {
+-            return Some(advanced);
+-        }
+-        advanced.next_date = advanced
+-            .recurrence
+-            .calculate_next_date(&advanced.next_date)?;
+-    }
++    None /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ impl App {
+     pub(crate) fn render_account_panel(&mut self, frame: &mut Frame, area: Rect) {
+         self.component_areas.account_panel = Some(area);
+         let account_names: Vec<String> = self
+             .account_panel
+             .active_accounts

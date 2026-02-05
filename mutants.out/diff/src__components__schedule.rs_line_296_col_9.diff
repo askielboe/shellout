@@ -1,0 +1,36 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::update_filter with ()
+@@ -288,32 +288,17 @@
+             let new_selection = selected.min(len - 1);
+             self.nav.select(Some(new_selection));
+         }
+     }
+ 
+     /// Updates the filtered indices based on the current filter query.
+     pub fn update_filter(&mut self) {
+         // Remember current selection before updating
+-        let current_selection = self.nav.selected();
+-
+-        if self.filter.has_filter() {
+-            self.filtered_indices = self.filter.filter_indices(&self.schedules, |s| {
+-                format!("{} {}", s.description, s.category)
+-            });
+-        } else {
+-            self.filtered_indices = (0..self.schedules.len()).collect();
+-        }
+-
+-        // Preserve selection if the item is still visible, otherwise select first item
+-        let selection_visible =
+-            current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+-        if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
+-            self.nav.select(Some(first_idx));
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn add(&mut self, schedule: ScheduledTransaction) {
+         let new_id = schedule.id.clone();
+         self.schedules.push(schedule);
+         self.apply_sort();
+         self.nav.update_len(self.schedules.len());
+         let insert_pos = self

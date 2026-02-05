@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace && with || in BudgetView::move_down
+@@ -704,17 +704,17 @@
+         let Some(pos) = self.category_order.iter().position(|c| c == &key) else {
+             return;
+         };
+         let Some(next_pos) = self.category_order.iter().position(|c| c == &next_key) else {
+             return;
+         };
+ 
+         if let BudgetItem::Header(name, ..) = next_item
+-            && self.folded_headers.contains(name)
++            || /* ~ changed by cargo-mutants ~ */ self.folded_headers.contains(name)
+         {
+             let end_pos = self.find_header_section_end(next_pos);
+             let item = self.category_order.remove(pos);
+             let insert_pos = if pos < next_pos { end_pos - 1 } else { end_pos };
+             self.category_order.insert(insert_pos, item);
+             self.update_items(transactions, archived);
+             self.table_state.select(Some(selected + 1));
+             self.scroll_state = self.scroll_state.position(selected + 1);

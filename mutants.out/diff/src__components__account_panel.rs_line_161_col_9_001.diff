@@ -1,0 +1,34 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::select_account_by_name -> bool with false
+@@ -153,30 +153,17 @@
+             Some(AccountRow::Transactions) => None,
+             Some(AccountRow::Active(i)) => Some(&self.active_accounts[*i].name),
+             Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
+             _ => None,
+         }
+     }
+ 
+     pub fn select_account_by_name(&mut self, name: &str) -> bool {
+-        for (i, row) in self.rows.iter().enumerate() {
+-            match row {
+-                AccountRow::Active(idx) if self.active_accounts[*idx].name == name => {
+-                    self.list_state.select(Some(i));
+-                    return true;
+-                }
+-                AccountRow::Archived(idx) if self.archived_accounts[*idx].name == name => {
+-                    self.list_state.select(Some(i));
+-                    return true;
+-                }
+-                _ => {}
+-            }
+-        }
+-        false
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn is_budget_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::Budget))
+     }
+ 
+     pub fn is_schedule_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::Schedule))

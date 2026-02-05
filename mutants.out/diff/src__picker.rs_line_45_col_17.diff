@@ -1,0 +1,21 @@
+--- src/picker.rs
++++ replace == with != in payee_similarity
+@@ -37,17 +37,17 @@
+ pub fn payee_similarity(payee1: &str, payee2: &str) -> u32 {
+     if payee1.is_empty() || payee2.is_empty() {
+         return 0;
+     }
+ 
+     let p1_lower = payee1.to_lowercase();
+     let p2_lower = payee2.to_lowercase();
+ 
+-    if p1_lower == p2_lower {
++    if p1_lower != /* ~ changed by cargo-mutants ~ */ p2_lower {
+         return MAX_SIMILARITY_SCORE;
+     }
+ 
+     let score1 = fuzzy_score(&p1_lower, &p2_lower).unwrap_or(0);
+     let score2 = fuzzy_score(&p2_lower, &p1_lower).unwrap_or(0);
+ 
+     score1.max(score2).min(MAX_SIMILARITY_SCORE)
+ }

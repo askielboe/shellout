@@ -1,0 +1,29 @@
+--- src/modals/budget_editor.rs
++++ replace BudgetOption::label -> &'static str with "xyzzy"
+@@ -20,25 +20,17 @@
+     Avg3Mo(Decimal),
+     Avg6Mo(Decimal),
+     Avg12Mo(Decimal),
+     Manual,
+ }
+ 
+ impl BudgetOption {
+     fn label(&self) -> &'static str {
+-        match self {
+-            BudgetOption::Clear => "Clear",
+-            BudgetOption::Needed(_) => "Needed",
+-            BudgetOption::LastMonth(_) => "Last month",
+-            BudgetOption::Avg3Mo(_) => "Avg (3mo)",
+-            BudgetOption::Avg6Mo(_) => "Avg (6mo)",
+-            BudgetOption::Avg12Mo(_) => "Avg (12mo)",
+-            BudgetOption::Manual => "Manual",
+-        }
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn value(&self) -> Option<Decimal> {
+         match self {
+             BudgetOption::Clear => Some(Decimal::ZERO),
+             BudgetOption::Needed(v) => Some(*v),
+             BudgetOption::LastMonth(v) => Some(*v),
+             BudgetOption::Avg3Mo(v) => Some(*v),

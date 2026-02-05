@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::add_header with ()
+@@ -777,17 +777,17 @@
+             };
+             if !self.category_order.contains(&key) {
+                 self.category_order.push(key);
+             }
+         }
+     }
+ 
+     pub fn add_header(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
+-        self.add_item(make_header_entry(&name), transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn add_category(
+         &mut self,
+         name: String,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {

@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl ScheduleRepository for SqliteRepository>::load_matched_transaction_ids -> Result<HashSet<String>> with Ok(HashSet::new())
+@@ -218,17 +218,17 @@
+         self.with_connection(|conn| db::update_schedule_next_date(conn, id, next_date))
+     }
+ 
+     fn save_match(&self, schedule_id: &str, transaction_id: &str) -> Result<()> {
+         self.with_connection(|conn| db::save_schedule_match(conn, schedule_id, transaction_id))
+     }
+ 
+     fn load_matched_transaction_ids(&self) -> Result<HashSet<String>> {
+-        self.with_connection(db::load_matched_transaction_ids)
++        Ok(HashSet::new()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn load_ignored_suggestions(&self) -> Result<HashSet<String>> {
+         self.with_connection(db::load_ignored_recurring_suggestions)
+     }
+ 
+     fn ignore_suggestion(&self, suggestion_id: &str) -> Result<()> {
+         self.with_connection(|conn| db::ignore_recurring_suggestion(conn, suggestion_id))

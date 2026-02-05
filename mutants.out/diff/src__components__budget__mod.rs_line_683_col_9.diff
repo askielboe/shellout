@@ -1,0 +1,26 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::find_header_section_end -> usize with 0
+@@ -675,22 +675,17 @@
+     fn order_key_for_item(&self, item: &BudgetItem) -> String {
+         match item {
+             BudgetItem::Header(name, ..) => make_header_entry(name),
+             BudgetItem::Category(sum) => sum.category.clone(),
+         }
+     }
+ 
+     fn find_header_section_end(&self, header_pos: usize) -> usize {
+-        for (i, entry) in self.category_order.iter().enumerate().skip(header_pos + 1) {
+-            if is_header_entry(entry) {
+-                return i;
+-            }
+-        }
+-        self.category_order.len()
++        0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn move_down(&mut self, transactions: &[Transaction], archived: &[String]) {
+         let Some(selected) = self.table_state.selected() else {
+             return;
+         };
+         if selected + 1 >= self.items.len() {
+             return;

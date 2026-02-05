@@ -1,0 +1,23 @@
+--- src/app/mod.rs
++++ delete match arm Event::Mouse(mouse) in App::run
+@@ -667,19 +667,17 @@
+ 
+             self.poll_sync_events()?;
+             self.notification_queue.tick();
+             self.clear_expired_status();
+ 
+             if event::poll(Duration::from_millis(100))? {
+                 let term_size = terminal.size()?;
+                 match event::read()? {
+-                    Event::Mouse(mouse) => {
+-                        self.handle_mouse(mouse, term_size.width);
+-                    }
++                     /* ~ changed by cargo-mutants ~ */
+                     Event::Key(key) => {
+                         if key.kind != KeyEventKind::Press {
+                             continue;
+                         }
+ 
+                         if !matches!(self.active_modal, ActiveModal::None) {
+                             if self.handle_modal_key(key)? {
+                                 break;

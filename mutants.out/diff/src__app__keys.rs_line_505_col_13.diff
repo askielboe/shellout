@@ -1,0 +1,29 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('r') in App::handle_schedule_key
+@@ -497,25 +497,17 @@
+                 if let Some(ref schedule) = self.schedule_view
+                     && schedule.section == ScheduleSection::Suggestions
+                     && let Some(suggestion) = schedule.selected_suggestion()
+                 {
+                     return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
+                 }
+                 Action::Noop
+             }
+-            KeyCode::Char('r') => {
+-                if let Some(ref schedule) = self.schedule_view
+-                    && schedule.section == ScheduleSection::Schedules
+-                    && let Some(selected) = schedule.selected()
+-                {
+-                    return Action::OpenRenameSchedulePayee(selected.description.clone());
+-                }
+-                Action::Noop
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('o') => {
+                 if let Some(ref schedule) = self.schedule_view {
+                     let next_col = schedule.sort_column.next();
+                     Action::CycleScheduleSort(next_col)
+                 } else {
+                     Action::Noop
+                 }
+             }

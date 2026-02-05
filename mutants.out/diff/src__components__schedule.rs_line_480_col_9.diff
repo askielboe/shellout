@@ -1,0 +1,188 @@
+--- src/components/schedule.rs
++++ replace <impl super::Component for ScheduleView>::render with ()
+@@ -472,184 +472,17 @@
+ 
+     fn center(&mut self) {
+         self.center();
+     }
+ }
+ 
+ impl super::Component for ScheduleView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+-        let total_rows = self.total_suggestion_rows();
+-        let has_suggestions = total_rows > 0;
+-        let suggestions_height = if has_suggestions {
+-            (total_rows as u16 + 3).min(area.height / 3).max(5)
+-        } else {
+-            0
+-        };
+-
+-        let layout = if has_suggestions {
+-            Layout::vertical([Constraint::Min(5), Constraint::Length(suggestions_height)])
+-                .split(area)
+-        } else {
+-            Layout::vertical([Constraint::Min(5)]).split(area)
+-        };
+-
+-        let schedule_area = layout[0];
+-        let viewport_height = schedule_area.height.saturating_sub(3) as usize;
+-        self.nav.set_viewport_height(viewport_height);
+-
+-        let (border_style, border_type) = if focused && self.section == ScheduleSection::Schedules {
+-            (Style::new().fg(Color::Cyan), BorderType::Double)
+-        } else {
+-            (Style::new().fg(Color::DarkGray), BorderType::Plain)
+-        };
+-
+-        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+-
+-        let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };
+-        let header_with_sort = |name: &str, col: ScheduleSortColumn| -> String {
+-            if self.sort_column == col {
+-                format!("{}{}", name, sort_indicator)
+-            } else {
+-                name.to_string()
+-            }
+-        };
+-
+-        let header = Row::new(vec![
+-            Cell::from(header_with_sort("Next Date", ScheduleSortColumn::NextDate)),
+-            Cell::from(header_with_sort("Payee", ScheduleSortColumn::Payee)),
+-            Cell::from(header_with_sort("Category", ScheduleSortColumn::Category)),
+-            Cell::from(format!(
+-                "{:>10}",
+-                header_with_sort("Amount", ScheduleSortColumn::Amount)
+-            )),
+-            Cell::from(header_with_sort(
+-                "Recurrence",
+-                ScheduleSortColumn::Recurrence,
+-            )),
+-        ])
+-        .style(Style::new().bold().fg(Color::Yellow))
+-        .height(1);
+-
+-        let (max_payee, max_category, max_recurrence) = {
+-            let mut max_p = 5_u16;
+-            let mut max_c = 8_u16;
+-            let mut max_r = 10_u16;
+-            for s in &self.schedules {
+-                max_p = max_p.max(s.description.width() as u16);
+-                max_c = max_c.max(s.category.width() as u16);
+-                max_r = max_r.max(s.recurrence.display().width() as u16);
+-            }
+-            (max_p, max_c, max_r)
+-        };
+-
+-        let rows: Vec<Row> = self
+-            .schedules
+-            .iter()
+-            .map(|s| {
+-                let is_overdue = s.next_date < today;
+-                let date_style = if is_overdue {
+-                    Style::new().fg(Color::Red)
+-                } else {
+-                    Style::new()
+-                };
+-
+-                let amount_style = if s.amount < Decimal::ZERO {
+-                    Style::new().fg(Color::Red)
+-                } else {
+-                    Style::new().fg(Color::Green)
+-                };
+-
+-                Row::new(vec![
+-                    Cell::from(s.next_date.clone()).style(date_style),
+-                    Cell::from(s.description.clone()),
+-                    Cell::from(s.category.clone()),
+-                    Cell::from(format!("{:>10.2} {}", s.amount, s.currency)).style(amount_style),
+-                    Cell::from(s.recurrence.display()),
+-                ])
+-            })
+-            .collect();
+-
+-        let footer = if !self.schedules.is_empty() {
+-            let monthly_sum = self.monthly_sum();
+-            let currency = self
+-                .schedules
+-                .first()
+-                .map(|s| s.currency.as_str())
+-                .unwrap_or("");
+-            let sum_style = if monthly_sum < Decimal::ZERO {
+-                Style::new().fg(Color::Red).bold()
+-            } else {
+-                Style::new().fg(Color::Green).bold()
+-            };
+-
+-            Some(
+-                Row::new(vec![
+-                    Cell::from(""),
+-                    Cell::from(""),
+-                    Cell::from("Monthly Total").style(Style::new().bold()),
+-                    Cell::from(format!("{:>10.2} {}", monthly_sum, currency)).style(sum_style),
+-                    Cell::from(""),
+-                ])
+-                .style(Style::new().fg(Color::DarkGray)),
+-            )
+-        } else {
+-            None
+-        };
+-
+-        let widths = [
+-            Constraint::Length(12),
+-            Constraint::Fill(max_payee),
+-            Constraint::Fill(max_category),
+-            Constraint::Length(18),
+-            Constraint::Fill(max_recurrence),
+-        ];
+-
+-        let count = self.schedules.len();
+-        let title = format!(" Schedule ({}) ", count);
+-
+-        let mut table = Table::new(rows, widths)
+-            .header(header)
+-            .row_highlight_style(
+-                Style::new()
+-                    .add_modifier(Modifier::REVERSED)
+-                    .fg(Color::Cyan),
+-            )
+-            .block(
+-                Block::default()
+-                    .borders(Borders::ALL)
+-                    .border_type(border_type)
+-                    .border_style(border_style)
+-                    .title(title)
+-                    .title_style(Style::new().bold()),
+-            );
+-
+-        if let Some(footer_row) = footer {
+-            table = table.footer(footer_row);
+-        }
+-
+-        frame.render_stateful_widget(table, schedule_area, &mut self.nav.table_state);
+-
+-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+-            .begin_symbol(Some("↑"))
+-            .end_symbol(Some("↓"));
+-
+-        let scrollbar_area = Rect {
+-            x: schedule_area.right().saturating_sub(1),
+-            y: schedule_area.y + 1,
+-            width: 1,
+-            height: schedule_area.height.saturating_sub(2),
+-        };
+-
+-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state);
+-
+-        if has_suggestions {
+-            let suggestions_area = layout[1];
+-            self.render_suggestions(frame, suggestions_area, focused);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl ScheduleView {
+     fn render_suggestion_row(s: &RecurringSuggestion, is_ignored: bool) -> Row<'static> {
+         let grey_style = Style::new().fg(Color::DarkGray);
+ 
+         let amount_style = if is_ignored {

@@ -1,0 +1,65 @@
+--- src/components/budget/calculations.rs
++++ replace build_budget_items -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) with (vec![Default::default()], vec![], Default::default(), Default::default())
+@@ -725,61 +725,17 @@
+     ignored_categories: &[String],
+     folded_headers: &[String],
+     schedules: &[ScheduledTransaction],
+     targets: &[CategoryTarget],
+     inflow_categories: &[String],
+     budget_start_date: Option<&str>,
+     today_month: &str,
+ ) -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) {
+-    let mut category_map =
+-        calculate_monthly_totals(transactions, month, archived, budget_start_date);
+-    for entry in category_order {
+-        if !is_header_entry(entry) && !category_map.contains_key(entry) {
+-            category_map.insert(entry.clone(), CategoryTotals::new());
+-        }
+-    }
+-    let budgets = all_budgets.get(month).cloned().unwrap_or_default();
+-    let rollover_result = super::rollover::calculate_rollover_for_month(
+-        transactions,
+-        archived,
+-        all_budgets,
+-        budget_start_date,
+-        inflow_categories,
+-        schedules,
+-        month,
+-    );
+-    let mut sums = create_category_sums(
+-        category_map,
+-        month,
+-        &budgets,
+-        transactions,
+-        archived,
+-        budget_start_date,
+-        &rollover_result.rollovers,
+-        schedules,
+-        targets,
+-        today_month,
+-    );
+-    sort_category_sums(&mut sums, category_order);
+-    let all_sums = sums.clone();
+-    let items = build_items_from_sums(
+-        sums,
+-        category_order,
+-        hidden_categories,
+-        ignored_categories,
+-        folded_headers,
+-        inflow_categories,
+-    );
+-    (
+-        items,
+-        all_sums,
+-        rollover_result.total_overspent,
+-        rollover_result.overbudget_rollover,
+-    )
++    (vec![Default::default()], vec![], Default::default(), Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn format_avg_amount(avg: Option<Decimal>) -> String {
+     match avg {
+         Some(a) if a != Decimal::ZERO => format_amount(a.abs().ceil()),
+         _ => EMPTY_AMOUNT.to_string(),
+     }
+ }

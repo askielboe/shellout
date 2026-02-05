@@ -1,0 +1,34 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::ensure_order_complete with ()
+@@ -760,30 +760,17 @@
+ 
+         self.category_order.swap(pos, prev_pos);
+         self.update_items(transactions, archived);
+         self.table_state.select(Some(selected - 1));
+         self.scroll_state = self.scroll_state.position(selected - 1);
+     }
+ 
+     fn ensure_order_complete(&mut self) {
+-        for item in &self.items {
+-            let key = match item {
+-                BudgetItem::Header(name, ..) => {
+-                    if is_auto_generated_header(name) {
+-                        continue;
+-                    }
+-                    make_header_entry(name)
+-                }
+-                BudgetItem::Category(sum) => sum.category.clone(),
+-            };
+-            if !self.category_order.contains(&key) {
+-                self.category_order.push(key);
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn add_header(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
+         self.add_item(make_header_entry(&name), transactions, archived);
+     }
+ 
+     pub fn add_category(
+         &mut self,

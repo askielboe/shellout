@@ -1,0 +1,26 @@
+--- src/app/mod.rs
++++ replace App::refresh_transaction_sort with ()
+@@ -303,22 +303,17 @@
+ 
+             self.transactions_view
+                 .update_count(self.filtered_indices.len());
+             self.refresh_transaction_sort();
+         }
+     }
+ 
+     pub(crate) fn refresh_transaction_sort(&mut self) {
+-        let visible: Vec<&Transaction> = self
+-            .filtered_indices
+-            .iter()
+-            .filter_map(|&i| self.all_transactions.get(i))
+-            .collect();
+-        self.transactions_view.update_sorted_indices(&visible);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Unwraps a Result, warning on error and returning default.
+     fn unwrap_or_warn<T: Default, E: std::fmt::Display>(
+         &mut self,
+         result: Result<T, E>,
+         context: &str,
+     ) -> T {

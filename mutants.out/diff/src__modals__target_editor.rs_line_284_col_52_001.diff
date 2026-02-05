@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace + with * in <impl Modal for TargetEditorModal>::render
+@@ -276,17 +276,17 @@
+                                     x: inner.x + 1,
+                                     y: y + 2,
+                                     width: inner.width - 2,
+                                     height: 1,
+                                 },
+                             );
+                         }
+                     } else {
+-                        let cursor_x = inner.x + 2 + display_width(value) as u16;
++                        let cursor_x = inner.x + 2 * /* ~ changed by cargo-mutants ~ */ display_width(value) as u16;
+                         frame.set_cursor_position((cursor_x, y + 1));
+                     }
+                 }
+             }
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {

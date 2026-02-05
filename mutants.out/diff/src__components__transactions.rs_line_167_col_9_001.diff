@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::scroll_offset -> usize with 1
+@@ -159,17 +159,17 @@
+         }
+     }
+ 
+     pub fn select(&mut self, index: usize) {
+         self.nav.select(Some(index));
+     }
+ 
+     pub fn scroll_offset(&self) -> usize {
+-        self.nav.table_state.offset()
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn set_scroll_offset(&mut self, offset: usize) {
+         *self.nav.table_state.offset_mut() = offset;
+     }
+ 
+     pub fn item_count(&self) -> usize {
+         self.nav.len()

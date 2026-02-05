@@ -1,0 +1,73 @@
+--- src/app/mod.rs
++++ replace App::restore_navigation_snapshot with ()
+@@ -596,69 +596,17 @@
+             schedule_selected,
+             schedule_offset,
+             schedule_suggestions_selected,
+             schedule_suggestions_offset,
+         }
+     }
+ 
+     pub(crate) fn restore_navigation_snapshot(&mut self, snapshot: &NavigationSnapshot) {
+-        if let Some(ref account) = snapshot.selected_account {
+-            self.account_panel.select_account_by_name(account);
+-        } else {
+-            let view = match snapshot.view_mode {
+-                ViewMode::Transactions => ViewSelection::Transactions,
+-                ViewMode::Budget => ViewSelection::Budget,
+-                ViewMode::Schedule => ViewSelection::Schedule,
+-                ViewMode::Settings => ViewSelection::Settings,
+-            };
+-            self.account_panel.select_view(view);
+-        }
+-
+-        self.update_filter();
+-
+-        self.view_mode = snapshot.view_mode;
+-        self.focus = snapshot.focus;
+-        self.category_panel_open = snapshot.category_panel_open;
+-
+-        if let Some(idx) = snapshot.transaction_selected {
+-            self.transactions_view.select(idx);
+-        }
+-        self.transactions_view
+-            .set_scroll_offset(snapshot.transaction_offset);
+-
+-        if let Some(ref bv_month) = snapshot.budget_month
+-            && let Some(ref mut bv) = self.budget_view
+-        {
+-            bv.go_to_month(
+-                bv_month,
+-                &self.all_transactions,
+-                &self.archived_account_names,
+-            );
+-            if let Some(idx) = snapshot.budget_category_idx {
+-                bv.table_state.select(Some(idx));
+-                *bv.table_state.offset_mut() = snapshot.budget_category_offset;
+-            }
+-        }
+-
+-        if let Some(idx) = snapshot.budget_detail_selected {
+-            self.category_panel_view.select(idx);
+-        }
+-        self.category_panel_view
+-            .set_scroll_offset(snapshot.budget_detail_scroll);
+-
+-        if let Some(ref mut sv) = self.schedule_view {
+-            sv.restore_state(
+-                snapshot.schedule_section,
+-                snapshot.schedule_selected,
+-                snapshot.schedule_offset,
+-                snapshot.schedule_suggestions_selected,
+-                snapshot.schedule_suggestions_offset,
+-            );
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn push_navigation_state(&mut self) {
+         let snapshot = self.capture_navigation_snapshot();
+         self.navigation_history.push(snapshot);
+     }
+ 
+     pub fn run(mut self, mut terminal: DefaultTerminal) -> Result<()> {

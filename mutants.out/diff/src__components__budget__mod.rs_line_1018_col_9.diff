@@ -1,0 +1,25 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::clear_budget with ()
+@@ -1010,21 +1010,17 @@
+     }
+ 
+     pub fn clear_budget(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        let month = self.selected_month().to_string();
+-        if let Some(budgets) = self.all_budgets.get_mut(&month) {
+-            budgets.remove(category);
+-        }
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn set_budgets_bulk(
+         &mut self,
+         budgets: &[(String, Decimal)],
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {

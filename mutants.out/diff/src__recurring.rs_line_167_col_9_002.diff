@@ -1,0 +1,50 @@
+--- src/recurring.rs
++++ replace RecurringDetector<'a>::merge_similar_groups -> HashMap<String, Vec<&'a Transaction>> with HashMap::from_iter([(String::new(), vec![Box::leak(Box::new(Default::default()))])])
+@@ -159,46 +159,17 @@
+ 
+         self.merge_similar_groups(groups)
+     }
+ 
+     fn merge_similar_groups(
+         &self,
+         groups: HashMap<String, Vec<&'a Transaction>>,
+     ) -> HashMap<String, Vec<&'a Transaction>> {
+-        let mut merged: HashMap<String, Vec<&'a Transaction>> = HashMap::new();
+-        let keys: Vec<_> = groups.keys().cloned().collect();
+-
+-        for key in &keys {
+-            if merged.contains_key(key) {
+-                continue;
+-            }
+-
+-            let mut combined: Vec<&'a Transaction> = groups.get(key).cloned().unwrap_or_default();
+-            let mut merged_key = key.clone();
+-
+-            for other_key in &keys {
+-                if key == other_key || merged.contains_key(other_key) {
+-                    continue;
+-                }
+-
+-                if payee_similarity(key, other_key) >= PAYEE_SIMILARITY_THRESHOLD {
+-                    if let Some(other_txns) = groups.get(other_key) {
+-                        combined.extend(other_txns.iter().copied());
+-                    }
+-                    if other_key.len() < merged_key.len() {
+-                        merged_key = other_key.clone();
+-                    }
+-                }
+-            }
+-
+-            merged.insert(merged_key, combined);
+-        }
+-
+-        merged
++        HashMap::from_iter([(String::new(), vec![Box::leak(Box::new(Default::default()))])]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn analyze_group(&self, txns: &[&Transaction]) -> Option<RecurringSuggestion> {
+         let mut sorted: Vec<_> = txns.to_vec();
+         sorted.sort_by(|a, b| a.date.cmp(&b.date));
+ 
+         let dates: Vec<NaiveDate> = sorted.iter().filter_map(|t| parse_date(&t.date)).collect();
+ 

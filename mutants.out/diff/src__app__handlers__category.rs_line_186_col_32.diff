@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ replace == with != in App::open_category_picker
+@@ -178,17 +178,17 @@
+         Ok(())
+     }
+ 
+     fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {
+         let categories = self.repo.load_categories()?;
+ 
+         let current_tx = match target_idx {
+             Some(idx) => self.all_transactions.get(idx).cloned(),
+-            None if self.focus == Focus::CategoryPanel => {
++            None if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel => {
+                 self.category_panel_selected_transaction().cloned()
+             }
+             None => self.selected_transaction().cloned(),
+         };
+ 
+         self.category_picker_target_index = target_idx;
+         self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(
+             categories,

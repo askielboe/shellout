@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::move_up
+@@ -726,17 +726,17 @@
+         self.table_state.select(Some(selected + 1));
+         self.scroll_state = self.scroll_state.position(selected + 1);
+     }
+ 
+     pub fn move_up(&mut self, transactions: &[Transaction], archived: &[String]) {
+         let Some(selected) = self.table_state.selected() else {
+             return;
+         };
+-        if selected == 0 {
++        if selected != /* ~ changed by cargo-mutants ~ */ 0 {
+             return;
+         }
+ 
+         self.ensure_order_complete();
+         let key = self.order_key_for_item(&self.items[selected]);
+         let prev_item = &self.items[selected - 1];
+         let prev_key = self.order_key_for_item(prev_item);
+ 

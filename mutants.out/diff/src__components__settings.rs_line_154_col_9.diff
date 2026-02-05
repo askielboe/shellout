@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingsView::clear_value -> Option<(SettingKey, String)> with None
+@@ -146,21 +146,17 @@
+         self.input.push(c);
+     }
+ 
+     pub fn pop_char(&mut self) {
+         self.input.pop();
+     }
+ 
+     pub fn clear_value(&mut self) -> Option<(SettingKey, String)> {
+-        if let Some(key) = self.selected_key() {
+-            self.set_value(key, None);
+-            return Some((key, String::new()));
+-        }
+-        None
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn move_up(&mut self) {
+         if let Some(selected) = self.list_state.selected()
+             && selected > 0
+         {
+             self.list_state.select(Some(selected - 1));
+         }

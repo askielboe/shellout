@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete ! in App::map_key_to_action
+@@ -109,17 +109,17 @@
+                 .as_ref()
+                 .is_some_and(|s| s.filter.should_show()),
+             ViewMode::Settings => false,
+         };
+ 
+         match key.code {
+             KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
+             // Only close panel if no filter is showing; let view-specific handlers clear filters
+-            KeyCode::Esc if !filter_showing => Action::ClosePanel,
++            KeyCode::Esc if  /* ~ changed by cargo-mutants ~ */filter_showing => Action::ClosePanel,
+             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
+             KeyCode::Left => Action::NavigateLeft,
+             KeyCode::Right => Action::NavigateRight,
+             KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusLeft
+             }
+             KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusRight

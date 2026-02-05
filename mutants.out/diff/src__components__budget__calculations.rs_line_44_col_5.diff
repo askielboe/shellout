@@ -1,0 +1,27 @@
+--- src/components/budget/calculations.rs
++++ replace activity_style -> Style with Default::default()
+@@ -36,23 +36,17 @@
+         Decimal::ZERO
+     } else {
+         value
+     };
+     format!("{:>10.2}", normalized)
+ }
+ 
+ pub fn activity_style(value: Decimal) -> Style {
+-    if value == Decimal::ZERO {
+-        Style::new()
+-    } else if value < Decimal::ZERO {
+-        Style::new().fg(Color::Red)
+-    } else {
+-        Style::new().fg(Color::Green)
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn extract_month(date: &str) -> String {
+     date.get(0..7).unwrap_or("").to_string()
+ }
+ 
+ pub fn increment_month(year: i32, month: u32) -> (i32, u32) {
+     if month >= 12 {

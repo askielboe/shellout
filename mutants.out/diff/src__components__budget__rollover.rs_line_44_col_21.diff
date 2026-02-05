@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ delete ! in calculate_rollover_for_month
+@@ -36,17 +36,17 @@
+         }
+     }
+     for schedule in schedules {
+         all_categories.insert(schedule.category.clone());
+     }
+ 
+     let mut all_months: Vec<String> = transactions
+         .iter()
+-        .filter(|t| !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date))
++        .filter(|t|  /* ~ changed by cargo-mutants ~ */archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date))
+         .map(|t| extract_month(&t.date))
+         .collect();
+ 
+     for budget_month in all_budgets.keys() {
+         all_months.push(budget_month.clone());
+     }
+     for schedule in schedules {
+         if let Some(month) = schedule.next_date.get(0..7) {

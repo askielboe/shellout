@@ -1,0 +1,26 @@
+--- src/db/helpers.rs
++++ replace load_string_set -> Result<Vec<String>> with Ok(vec![String::new()])
+@@ -15,22 +15,17 @@
+ 
+ pub(super) fn make_placeholders(count: usize) -> String {
+     std::iter::repeat_n("?", count)
+         .collect::<Vec<_>>()
+         .join(", ")
+ }
+ 
+ pub(super) fn load_string_set(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+-    let sql = format!("SELECT {} FROM {}", column, table);
+-    let mut stmt = conn.prepare(&sql)?;
+-    let items = stmt
+-        .query_map([], |row| row.get(0))?
+-        .collect::<Result<Vec<String>, _>>()?;
+-    Ok(items)
++    Ok(vec![String::new()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn add_to_string_set(
+     conn: &Connection,
+     table: &str,
+     column: &str,
+     value: &str,
+ ) -> Result<()> {

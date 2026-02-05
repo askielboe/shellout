@@ -1,0 +1,24 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::OpenHeaderEditor in App::handle_budget_action
+@@ -9,20 +9,17 @@
+ use crate::status::StatusMessage;
+ use crate::utils::calculate_category_stats;
+ 
+ use super::super::{ActiveModal, App, ViewMode};
+ 
+ impl App {
+     pub(crate) fn handle_budget_action(&mut self, action: Action) -> Result<()> {
+         match action {
+-            Action::OpenHeaderEditor => {
+-                self.active_modal =
+-                    ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Header));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenCategoryEditor => {
+                 self.active_modal =
+                     ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
+             }
+             Action::ConfirmDeleteHeader => {
+                 if let Some(ref budget) = self.budget_view
+                     && let Some(header) = budget.selected_header()
+                 {

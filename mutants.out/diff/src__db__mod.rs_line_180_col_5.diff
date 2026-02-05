@@ -1,0 +1,66 @@
+--- src/db/mod.rs
++++ replace rename_category -> Result<Vec<String>> with Ok(vec![])
+@@ -172,62 +172,17 @@
+     )?;
+     let _ = conn.execute("ALTER TABLE settings ADD COLUMN text_value TEXT", []);
+     Ok(())
+ }
+ 
+ /// Renames a category across all tables in the database.
+ /// This is a cross-domain operation that touches 8 tables.
+ pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Result<Vec<String>> {
+-    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+-    let ids: Vec<String> = stmt
+-        .query_map(params![old_name], |row| row.get(0))?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    conn.execute(
+-        "UPDATE transactions SET user_category = ?1 WHERE user_category = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE category_order SET category_name = ?1 WHERE category_name = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE budget_allowances SET category_name = ?1 WHERE category_name = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE hidden_categories SET category_name = ?1 WHERE category_name = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE ignored_categories SET category_name = ?1 WHERE category_name = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE inflow_categories SET category_name = ?1 WHERE category_name = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE category_targets SET category_name = ?1, id = ?3 WHERE category_name = ?2",
+-        params![new_name, old_name, format!("target-{}", new_name)],
+-    )?;
+-
+-    conn.execute(
+-        "UPDATE scheduled_transactions SET category = ?1 WHERE category = ?2",
+-        params![new_name, old_name],
+-    )?;
+-
+-    Ok(ids)
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use rust_decimal::Decimal;
+ 
+     use super::helpers::make_placeholders;
+     use super::*;

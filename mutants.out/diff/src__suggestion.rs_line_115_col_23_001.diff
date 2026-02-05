@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace - with / in CategorySuggester::amount_score
+@@ -107,17 +107,17 @@
+             return MAX_SIMILARITY_SCORE;
+         }
+ 
+         let max_val = c.max(h);
+         if max_val.is_zero() {
+             return MAX_SIMILARITY_SCORE;
+         }
+ 
+-        let diff = (c - h).abs();
++        let diff = (c / /* ~ changed by cargo-mutants ~ */ h).abs();
+         let ratio = diff / max_val;
+ 
+         let ratio_f64: f64 = ratio.try_into().unwrap_or(1.0);
+         let score = (1.0 - ratio_f64.min(1.0)) * MAX_SIMILARITY_SCORE as f64;
+         score as u32
+     }
+ 
+     fn recency_score(historical_date: &str, current_days: i64) -> u32 {

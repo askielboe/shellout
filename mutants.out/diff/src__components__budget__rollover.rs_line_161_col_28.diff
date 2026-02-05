@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ replace += with -= in apply_inflow_categories
+@@ -153,17 +153,17 @@
+ 
+ fn apply_inflow_categories(
+     rollovers: &mut HashMap<String, Decimal>,
+     inflow_categories: &[String],
+ ) -> Decimal {
+     let mut total_rollover = Decimal::ZERO;
+     for category in inflow_categories {
+         if let Some(rollover) = rollovers.get(category) {
+-            total_rollover += *rollover;
++            total_rollover -= /* ~ changed by cargo-mutants ~ */ *rollover;
+             rollovers.insert(category.clone(), Decimal::ZERO);
+         }
+     }
+     total_rollover
+ }
+ 
+ fn calculate_scheduled_dues_for_month(
+     schedules: &[ScheduledTransaction],

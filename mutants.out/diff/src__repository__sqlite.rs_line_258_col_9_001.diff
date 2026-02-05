@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl AccountRepository for SqliteRepository>::load_order -> Result<Vec<String>> with Ok(vec![String::new()])
+@@ -250,17 +250,17 @@
+                 db::archive_account(conn, account)
+             } else {
+                 db::unarchive_account(conn, account)
+             }
+         })
+     }
+ 
+     fn load_order(&self) -> Result<Vec<String>> {
+-        self.with_connection(db::load_account_order)
++        Ok(vec![String::new()]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn save_order(&self, accounts: &[String]) -> Result<()> {
+         self.with_connection_mut(|conn| db::save_account_order(conn, accounts))
+     }
+ }
+ 
+ impl SettingsRepository for SqliteRepository {

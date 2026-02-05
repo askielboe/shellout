@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace < with == in RecurringSuggestion::variance_display
+@@ -420,17 +420,17 @@
+     let mut hasher = DefaultHasher::new();
+     normalize_payee(description).hash(&mut hasher);
+     pattern.display().hash(&mut hasher);
+     format!("rec_{:016x}", hasher.finish())
+ }
+ 
+ impl RecurringSuggestion {
+     pub fn variance_display(&self) -> String {
+-        if self.amount_variance_pct < 1.0 {
++        if self.amount_variance_pct == /* ~ changed by cargo-mutants ~ */ 1.0 {
+             format!("{:.0}", self.mean_amount)
+         } else {
+             format!("{:.0} ±{:.0}%", self.mean_amount, self.amount_variance_pct)
+         }
+     }
+ 
+     pub fn confidence_display(&self) -> String {
+         format!("{}%", self.confidence / 10)

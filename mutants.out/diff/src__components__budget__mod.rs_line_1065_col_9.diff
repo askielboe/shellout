@@ -1,0 +1,30 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::toggle_hidden -> bool with true
+@@ -1057,26 +1057,17 @@
+     }
+ 
+     pub fn toggle_hidden(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {
+-        let category = category.to_string();
+-        if let Some(pos) = self.hidden_categories.iter().position(|c| c == &category) {
+-            self.hidden_categories.remove(pos);
+-            self.update_items(transactions, archived);
+-            false
+-        } else {
+-            self.hidden_categories.push(category);
+-            self.update_items(transactions, archived);
+-            true
+-        }
++        true /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn toggle_ignored(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {

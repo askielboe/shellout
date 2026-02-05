@@ -1,0 +1,36 @@
+--- src/components/footer.rs
++++ replace Footer::format_status_message -> Line<'static> with Default::default()
+@@ -68,32 +68,17 @@
+                 // Message length + 3 for icon and spaces (e.g., "msg ✓ ")
+                 (message.len() + 3) as u16
+             }
+             _ => 0,
+         }
+     }
+ 
+     fn format_status_message(status: &StatusMessage) -> Line<'static> {
+-        match status {
+-            StatusMessage::Success { message, .. } => Line::from(vec![
+-                Span::styled(format!("{} ", message), Style::new().fg(Color::Green)),
+-                Span::styled("✓ ", Style::new().fg(Color::Green)),
+-            ])
+-            .alignment(Alignment::Right),
+-            StatusMessage::Error { message, .. } => {
+-                let display_msg = truncate(message, 40);
+-                Line::from(vec![
+-                    Span::styled(format!("{} ", display_msg), Style::new().fg(Color::Red)),
+-                    Span::styled("✗ ", Style::new().fg(Color::Red)),
+-                ])
+-                .alignment(Alignment::Right)
+-            }
+-            StatusMessage::None => Line::default(),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn format_sync_status(status: &SyncStatus) -> Line<'static> {
+         match status {
+             SyncStatus::Idle => Line::from(vec![
+                 Span::styled("Not synced ", Style::new().fg(Color::DarkGray)),
+                 Span::styled("○ ", Style::new().fg(Color::DarkGray)),
+             ])

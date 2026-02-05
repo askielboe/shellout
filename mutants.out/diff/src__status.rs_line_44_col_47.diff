@@ -1,0 +1,21 @@
+--- src/status.rs
++++ replace >= with < in StatusMessage::is_expired
+@@ -36,17 +36,17 @@
+         }
+     }
+ 
+     /// Check if the message has expired based on the given timeout in seconds.
+     pub fn is_expired(&self, timeout_secs: u64) -> bool {
+         match self {
+             Self::None => true,
+             Self::Success { timestamp, .. } | Self::Error { timestamp, .. } => {
+-                timestamp.elapsed().as_secs() >= timeout_secs
++                timestamp.elapsed().as_secs() < /* ~ changed by cargo-mutants ~ */ timeout_secs
+             }
+         }
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;

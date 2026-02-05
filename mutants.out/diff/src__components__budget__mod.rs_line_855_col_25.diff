@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::rename_category::rename_in_list
+@@ -847,17 +847,17 @@
+         self.hidden_categories.retain(|c| c != category);
+         self.ignored_categories.retain(|c| c != category);
+         self.update_items(transactions, archived);
+     }
+ 
+     pub fn rename_category(&mut self, old_name: &str, new_name: &str) {
+         fn rename_in_list(list: &mut [String], old: &str, new: &str) {
+             for item in list {
+-                if item == old {
++                if item != /* ~ changed by cargo-mutants ~ */ old {
+                     *item = new.to_string();
+                 }
+             }
+         }
+         rename_in_list(&mut self.category_order, old_name, new_name);
+         rename_in_list(&mut self.hidden_categories, old_name, new_name);
+         rename_in_list(&mut self.ignored_categories, old_name, new_name);
+         rename_in_list(&mut self.inflow_categories, old_name, new_name);

@@ -1,0 +1,121 @@
+--- src/app/keys.rs
++++ replace App::handle_schedule_key -> Action with Default::default()
+@@ -422,117 +422,17 @@
+                 }
+             }
+             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
+-        use crate::components::schedule::ScheduleSection;
+-
+-        // Handle filter editing mode first
+-        if let Some(ref mut schedule) = self.schedule_view
+-            && schedule.filter.is_editing()
+-        {
+-            // Esc clears filter, so center view after to keep selection visible
+-            let is_esc = key.code == KeyCode::Esc;
+-            if schedule.filter.handle_key(key.code) {
+-                schedule.update_filter();
+-                if is_esc {
+-                    schedule.center();
+-                }
+-                return Action::Noop;
+-            }
+-        }
+-
+-        // Handle Esc when filter is applied but not editing
+-        if key.code == KeyCode::Esc
+-            && let Some(ref mut schedule) = self.schedule_view
+-            && schedule.filter.has_filter()
+-        {
+-            schedule.filter.deactivate();
+-            schedule.update_filter();
+-            schedule.center();
+-            return Action::Noop;
+-        }
+-
+-        if let Some(ref mut schedule) = self.schedule_view {
+-            let result = handle_list_navigation_key(schedule, key, self.pending_nav_key);
+-            self.pending_nav_key = result.pending;
+-            if let Some(action) = result.action {
+-                return action;
+-            }
+-        }
+-
+-        match key.code {
+-            KeyCode::Char('h') => Action::FocusLeft,
+-            KeyCode::Char('l') => Action::FocusRight,
+-            KeyCode::Tab => {
+-                if let Some(ref mut schedule) = self.schedule_view {
+-                    schedule.toggle_section();
+-                }
+-                Action::Noop
+-            }
+-            KeyCode::Char('/') => {
+-                if let Some(ref mut schedule) = self.schedule_view {
+-                    schedule.filter.activate();
+-                }
+-                Action::Noop
+-            }
+-            KeyCode::Char('n') => Action::OpenScheduleEditor,
+-            KeyCode::Char('e') => Action::EditSchedule,
+-            KeyCode::Char('x') => Action::ConfirmDeleteSchedule,
+-            KeyCode::Char('m') => Action::OpenTransactionMatcher,
+-            KeyCode::Enter => {
+-                if let Some(ref schedule) = self.schedule_view {
+-                    if schedule.section == ScheduleSection::Suggestions {
+-                        Action::OpenScheduleEditorFromSuggestion
+-                    } else {
+-                        Action::Noop
+-                    }
+-                } else {
+-                    Action::Noop
+-                }
+-            }
+-            KeyCode::Char('I') => {
+-                if let Some(ref schedule) = self.schedule_view
+-                    && schedule.section == ScheduleSection::Suggestions
+-                    && let Some(suggestion) = schedule.selected_suggestion()
+-                {
+-                    return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
+-                }
+-                Action::Noop
+-            }
+-            KeyCode::Char('r') => {
+-                if let Some(ref schedule) = self.schedule_view
+-                    && schedule.section == ScheduleSection::Schedules
+-                    && let Some(selected) = schedule.selected()
+-                {
+-                    return Action::OpenRenameSchedulePayee(selected.description.clone());
+-                }
+-                Action::Noop
+-            }
+-            KeyCode::Char('o') => {
+-                if let Some(ref schedule) = self.schedule_view {
+-                    let next_col = schedule.sort_column.next();
+-                    Action::CycleScheduleSort(next_col)
+-                } else {
+-                    Action::Noop
+-                }
+-            }
+-            KeyCode::Char('O') => {
+-                if let Some(ref schedule) = self.schedule_view {
+-                    Action::CycleScheduleSort(schedule.sort_column)
+-                } else {
+-                    Action::Noop
+-                }
+-            }
+-            _ => Action::Noop,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_settings_key(&mut self, key: event::KeyEvent) -> Action {
+         if let Some(ref mut settings) = self.settings_view {
+             if settings.editing {
+                 match key.code {
+                     KeyCode::Enter => {
+                         if let Some((setting_key, value)) = settings.confirm_editing() {

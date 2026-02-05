@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ delete - in TableNavigator::scroll_viewport
+@@ -447,17 +447,17 @@
+             return;
+         }
+ 
+         let offset = self.table_state.offset();
+         let max_offset = self.len.saturating_sub(1);
+         let new_offset = if delta > 0 {
+             (offset + delta as usize).min(max_offset)
+         } else {
+-            offset.saturating_sub((-delta) as usize)
++            offset.saturating_sub(( /* ~ changed by cargo-mutants ~ */delta) as usize)
+         };
+         *self.table_state.offset_mut() = new_offset;
+         self.scroll_state = self.scroll_state.position(new_offset);
+ 
+         if let Some(selected) = self.table_state.selected() {
+             let visible_start = new_offset;
+             let visible_end = (new_offset + self.viewport_height)
+                 .saturating_sub(1)

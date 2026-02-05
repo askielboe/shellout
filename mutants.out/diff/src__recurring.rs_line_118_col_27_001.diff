@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace < with > in RecurringDetector<'a>::detect
+@@ -110,17 +110,17 @@
+     }
+ 
+     pub fn detect(&self) -> (Vec<RecurringSuggestion>, Vec<RecurringSuggestion>) {
+         let groups = self.group_by_payee();
+         let mut suggestions = Vec::new();
+         let mut ignored = Vec::new();
+ 
+         for (_, txns) in groups {
+-            if txns.len() < 3 {
++            if txns.len() > /* ~ changed by cargo-mutants ~ */ 3 {
+                 continue;
+             }
+ 
+             if let Some(suggestion) = self.analyze_group(&txns) {
+                 if self.matches_existing_schedule(&suggestion.description) {
+                     continue;
+                 }
+                 if self.ignored_suggestion_ids.contains(&suggestion.id) {

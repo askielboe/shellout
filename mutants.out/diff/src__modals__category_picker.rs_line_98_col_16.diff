@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ delete ! in CategoryPickerModal::merge_categories
+@@ -90,17 +90,17 @@
+     }
+ 
+     fn merge_categories(sorted: Vec<String>, all: &[String]) -> Vec<String> {
+         if sorted.is_empty() {
+             return all.to_vec();
+         }
+         let mut result = sorted;
+         for cat in all {
+-            if !result.contains(cat) {
++            if  /* ~ changed by cargo-mutants ~ */result.contains(cat) {
+                 result.push(cat.clone());
+             }
+         }
+         result
+     }
+ 
+     fn update_filter(&mut self) {
+         let query = &self.input.text;

@@ -1,0 +1,33 @@
+--- src/recurring.rs
++++ replace IntervalPattern::to_recurrence -> Recurrence with Default::default()
+@@ -49,29 +49,17 @@
+             IntervalPattern::Biweekly => 3.0,
+             IntervalPattern::Monthly => 5.0,
+             IntervalPattern::Quarterly => 10.0,
+             IntervalPattern::Yearly => 15.0,
+         }
+     }
+ 
+     fn to_recurrence(self, day_of_month: Option<u8>) -> Recurrence {
+-        match self {
+-            IntervalPattern::Weekly => Recurrence::Weekly,
+-            IntervalPattern::Biweekly => Recurrence::Biweekly,
+-            IntervalPattern::Monthly => {
+-                if let Some(day) = day_of_month {
+-                    Recurrence::Monthly(day.min(28))
+-                } else {
+-                    Recurrence::Monthly(15)
+-                }
+-            }
+-            IntervalPattern::Quarterly => Recurrence::Quarterly,
+-            IntervalPattern::Yearly => Recurrence::Yearly,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn display(&self) -> &'static str {
+         match self {
+             IntervalPattern::Weekly => "Weekly",
+             IntervalPattern::Biweekly => "Bi-weekly",
+             IntervalPattern::Monthly => "Monthly",
+             IntervalPattern::Quarterly => "Quarterly",

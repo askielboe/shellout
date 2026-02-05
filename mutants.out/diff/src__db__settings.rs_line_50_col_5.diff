@@ -1,0 +1,32 @@
+--- src/db/settings.rs
++++ replace save_budget_start_date -> Result<()> with Ok(())
+@@ -42,28 +42,17 @@
+     match result {
+         Ok(value) => Ok(value),
+         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+         Err(e) => Err(e.into()),
+     }
+ }
+ 
+ pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<()> {
+-    match date {
+-        Some(d) if !d.is_empty() => {
+-            conn.execute(
+-                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('budget_start_date', 0, ?1)",
+-                params![d],
+-            )?;
+-        }
+-        _ => {
+-            conn.execute("DELETE FROM settings WHERE key = 'budget_start_date'", [])?;
+-        }
+-    }
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_sync_config(conn: &Connection) -> Result<Option<(String, String)>> {
+     let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_username'")?;
+     let username: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+ 
+     let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_password'")?;
+     let password: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);

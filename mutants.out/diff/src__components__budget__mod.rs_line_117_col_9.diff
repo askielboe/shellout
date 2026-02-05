@@ -1,0 +1,42 @@
+--- src/components/budget/mod.rs
++++ replace CategorySum::obligation_status -> ObligationStatus with Default::default()
+@@ -109,38 +109,17 @@
+ 
+         // scheduled_savings_needed and target_needed should NOT be reduced by rollover
+         // because they already account for accumulated savings in their calculation
+         // (see calculate_scheduled_savings_needed which subtracts accumulated_savings from remaining)
+         (uncovered_due + self.scheduled_savings_needed + self.target_needed).max(Decimal::ZERO)
+     }
+ 
+     pub fn obligation_status(&self) -> ObligationStatus {
+-        let obligations = self.obligations();
+-        if obligations == Decimal::ZERO {
+-            return ObligationStatus::Hidden;
+-        }
+-
+-        // Red: can't cover immediate payments with total balance
+-        let balance = self.balance();
+-        if balance < self.scheduled_due {
+-            return ObligationStatus::Red;
+-        }
+-
+-        // For savings obligations, check if this month's contribution covers the need
+-        // scheduled_savings_needed already accounts for accumulated savings,
+-        // so we compare against budget + net (this month's contribution), not total balance
+-        let savings_contribution = self.budget.unwrap_or(Decimal::ZERO) + self.net();
+-        let savings_need = self.scheduled_savings_needed + self.target_needed;
+-
+-        if savings_contribution >= savings_need {
+-            ObligationStatus::Green
+-        } else {
+-            ObligationStatus::Yellow
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
+     let mut rollover = Decimal::ZERO;
+     let mut inflow = Decimal::ZERO;
+     let mut outflow = Decimal::ZERO;
+     let mut budget = Decimal::ZERO;

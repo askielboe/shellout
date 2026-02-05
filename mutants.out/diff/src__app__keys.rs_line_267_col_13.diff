@@ -1,0 +1,24 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('o') in App::handle_transactions_key
+@@ -259,20 +259,17 @@
+             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+             KeyCode::Char('r') => {
+                 if let Some(t) = self.selected_transaction() {
+                     Action::OpenRenamePayee(t.description.clone())
+                 } else {
+                     Action::Noop
+                 }
+             }
+-            KeyCode::Char('o') => {
+-                let next_col = self.transactions_view.sort_column.next();
+-                Action::CycleTransactionSort(next_col)
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+         if let Some(ref mut budget) = self.budget_view

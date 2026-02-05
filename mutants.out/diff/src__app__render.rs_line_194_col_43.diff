@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace == with != in App::render_category_detail
+@@ -186,17 +186,17 @@
+ 
+         // Get target - only for single category, not for headers
+         let target = if is_header {
+             None
+         } else {
+             budget
+                 .targets
+                 .iter()
+-                .find(|t| t.category_name == categories[0])
++                .find(|t| t.category_name != /* ~ changed by cargo-mutants ~ */ categories[0])
+                 .cloned()
+         };
+ 
+         // Get category sum - either single or aggregated
+         let category_sum = if is_header {
+             budget.selected_header_sum()
+         } else {
+             budget.selected_category_sum().cloned()

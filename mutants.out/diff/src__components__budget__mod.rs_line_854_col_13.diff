@@ -1,0 +1,25 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::rename_category::rename_in_list with ()
+@@ -846,21 +846,17 @@
+         self.category_order.retain(|c| c != category);
+         self.hidden_categories.retain(|c| c != category);
+         self.ignored_categories.retain(|c| c != category);
+         self.update_items(transactions, archived);
+     }
+ 
+     pub fn rename_category(&mut self, old_name: &str, new_name: &str) {
+         fn rename_in_list(list: &mut [String], old: &str, new: &str) {
+-            for item in list {
+-                if item == old {
+-                    *item = new.to_string();
+-                }
+-            }
++            () /* ~ changed by cargo-mutants ~ */
+         }
+         rename_in_list(&mut self.category_order, old_name, new_name);
+         rename_in_list(&mut self.hidden_categories, old_name, new_name);
+         rename_in_list(&mut self.ignored_categories, old_name, new_name);
+         rename_in_list(&mut self.inflow_categories, old_name, new_name);
+         for target in &mut self.targets {
+             if target.category_name == old_name {
+                 target.category_name = new_name.to_string();

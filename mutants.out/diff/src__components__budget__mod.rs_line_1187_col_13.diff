@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace && with || in BudgetView::center
+@@ -1179,17 +1179,17 @@
+                     }
+                 })
+                 .collect(),
+         }
+     }
+ 
+     pub fn center(&mut self) {
+         if let Some(selected) = self.table_state.selected()
+-            && let Some(pos) = self.position_in_filtered(selected)
++            || /* ~ changed by cargo-mutants ~ */ let Some(pos) = self.position_in_filtered(selected)
+         {
+             let half = DEFAULT_VIEWPORT / 2;
+             let offset = pos.saturating_sub(half);
+             *self.table_state.offset_mut() = offset;
+         }
+     }
+ 
+     pub fn home(&mut self) {

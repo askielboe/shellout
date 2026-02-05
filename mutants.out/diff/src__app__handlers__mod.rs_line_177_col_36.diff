@@ -1,0 +1,21 @@
+--- src/app/handlers/mod.rs
++++ replace == with != in App::apply_undo_action
+@@ -169,17 +169,17 @@
+         match undo_action {
+             UndoAction::SetCategory {
+                 transaction_id,
+                 old_category,
+             } => {
+                 let current = self
+                     .all_transactions
+                     .iter()
+-                    .find(|t| t.id == *transaction_id)
++                    .find(|t| t.id != /* ~ changed by cargo-mutants ~ */ *transaction_id)
+                     .map(|t| t.user_category.clone());
+                 let cat = old_category.as_deref().unwrap_or("");
+                 self.repo.update_user_category(transaction_id, cat)?;
+                 if let Some(tx) = self
+                     .all_transactions
+                     .iter_mut()
+                     .find(|t| t.id == *transaction_id)
+                 {

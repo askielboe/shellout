@@ -1,0 +1,22 @@
+--- src/app/mod.rs
++++ replace App::category_panel_selected_transaction -> Option<&Transaction> with None
+@@ -480,18 +480,17 @@
+     pub(crate) fn category_panel_transactions(&self) -> Vec<&Transaction> {
+         self.category_panel_transaction_indices()
+             .into_iter()
+             .map(|idx| &self.all_transactions[idx])
+             .collect()
+     }
+ 
+     pub(crate) fn category_panel_selected_transaction(&self) -> Option<&Transaction> {
+-        let selected = self.category_panel_view.selected_index()?;
+-        self.category_panel_transactions().get(selected).copied()
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
+         let budget = self.budget_view.as_ref()?;
+         let category = budget.selected_category()?;
+         let month = budget.selected_month();
+         let selected = self.category_panel_view.selected_index()?;
+ 

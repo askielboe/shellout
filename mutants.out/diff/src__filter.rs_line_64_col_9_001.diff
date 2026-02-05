@@ -1,0 +1,21 @@
+--- src/filter.rs
++++ replace FilterState::should_show -> bool with false
+@@ -56,17 +56,17 @@
+     /// Returns true if there's filter text applied (regardless of editing mode).
+     pub fn has_filter(&self) -> bool {
+         !self.input.text.is_empty()
+     }
+ 
+     /// Returns true if the filter box should be shown.
+     /// This is true when editing or when there's filter text.
+     pub fn should_show(&self) -> bool {
+-        self.active || self.has_filter()
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Handles a key event in editing mode.
+     /// Returns true if the key was handled.
+     pub fn handle_key(&mut self, code: KeyCode) -> bool {
+         if !self.active {
+             return false;
+         }

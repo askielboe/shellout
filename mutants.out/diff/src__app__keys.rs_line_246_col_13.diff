@@ -1,0 +1,27 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('m') in App::handle_transactions_key
+@@ -238,23 +238,17 @@
+             }
+             KeyCode::Char(' ') => {
+                 if is_visual {
+                     Action::ToggleClearedBulk
+                 } else {
+                     Action::ToggleCleared
+                 }
+             }
+-            KeyCode::Char('m') => {
+-                if is_visual {
+-                    Action::ToggleNextMonthBulk
+-                } else {
+-                    Action::ToggleNextMonth
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('/') | KeyCode::Char('-') => {
+                 self.transaction_filter.activate();
+                 Action::Noop
+             }
+             KeyCode::Char('H') => Action::ToggleHideCleared,
+             KeyCode::Char('s') => Action::OpenSimilarTransactions,
+             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+             KeyCode::Char('r') => {

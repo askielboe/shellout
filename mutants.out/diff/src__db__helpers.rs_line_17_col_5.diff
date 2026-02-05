@@ -1,0 +1,23 @@
+--- src/db/helpers.rs
++++ replace make_placeholders -> String with String::new()
+@@ -9,19 +9,17 @@
+     Decimal::from_f64(value).unwrap_or(Decimal::ZERO)
+ }
+ 
+ pub(super) fn decimal_to_db(value: Decimal) -> f64 {
+     value.to_f64().unwrap_or(0.0)
+ }
+ 
+ pub(super) fn make_placeholders(count: usize) -> String {
+-    std::iter::repeat_n("?", count)
+-        .collect::<Vec<_>>()
+-        .join(", ")
++    String::new() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn load_string_set(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+     let sql = format!("SELECT {} FROM {}", column, table);
+     let mut stmt = conn.prepare(&sql)?;
+     let items = stmt
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<Vec<String>, _>>()?;

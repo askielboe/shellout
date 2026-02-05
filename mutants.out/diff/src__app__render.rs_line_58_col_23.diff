@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace >= with < in advance_schedule_to_month
+@@ -50,17 +50,17 @@
+     layout[0]
+ }
+ 
+ fn advance_schedule_to_month(
+     schedule: &ScheduledTransaction,
+     target_month: &str,
+ ) -> Option<ScheduledTransaction> {
+     let schedule_month = schedule.next_date.get(0..7)?;
+-    if schedule_month >= target_month {
++    if schedule_month < /* ~ changed by cargo-mutants ~ */ target_month {
+         return Some(schedule.clone());
+     }
+ 
+     if schedule.recurrence == Recurrence::Once {
+         return None;
+     }
+ 
+     let mut advanced = schedule.clone();

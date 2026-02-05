@@ -1,0 +1,21 @@
+--- src/app/handlers/rename.rs
++++ replace == with != in App::handle_rename_action
+@@ -60,17 +60,17 @@
+             Action::OpenRenamePayee(old_payee) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenamePayee(old_payee),
+                 ));
+             }
+             Action::RenamePayee(old_payee, new_payee) => {
+                 let affected_ids = self.repo.rename_payee(&old_payee, &new_payee)?;
+                 for id in &affected_ids {
+-                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
++                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id != /* ~ changed by cargo-mutants ~ */ *id) {
+                         tx.description = new_payee.clone();
+                     }
+                 }
+                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));
+             }
+             Action::OpenRenameSchedulePayee(old_payee) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenameSchedulePayee(old_payee),

@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace && with || in CategorySuggester::amount_score
+@@ -98,17 +98,17 @@
+             0
+         }
+     }
+ 
+     fn amount_score(current: Decimal, historical: Decimal) -> u32 {
+         let c = current.abs();
+         let h = historical.abs();
+ 
+-        if c.is_zero() && h.is_zero() {
++        if c.is_zero() || /* ~ changed by cargo-mutants ~ */ h.is_zero() {
+             return MAX_SIMILARITY_SCORE;
+         }
+ 
+         let max_val = c.max(h);
+         if max_val.is_zero() {
+             return MAX_SIMILARITY_SCORE;
+         }
+ 

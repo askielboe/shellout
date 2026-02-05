@@ -1,0 +1,23 @@
+--- src/modals/mod.rs
++++ replace OptionPickerModal<F>::previous with ()
+@@ -95,19 +95,17 @@
+ 
+     fn next(&mut self) {
+         if self.selected + 1 < self.options.len() {
+             self.selected += 1;
+         }
+     }
+ 
+     fn previous(&mut self) {
+-        if self.selected > 0 {
+-            self.selected -= 1;
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     #[cfg(test)]
+     pub fn selected(&self) -> usize {
+         self.selected
+     }
+ 
+     #[cfg(test)]

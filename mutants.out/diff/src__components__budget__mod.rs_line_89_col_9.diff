@@ -1,0 +1,24 @@
+--- src/components/budget/mod.rs
++++ replace CategorySum::obligations -> Decimal with Default::default()
+@@ -81,20 +81,17 @@
+         self.inflow - self.outflow
+     }
+ 
+     pub fn balance(&self) -> Decimal {
+         self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
+     }
+ 
+     pub fn obligations(&self) -> Decimal {
+-        self.scheduled_due
+-            + self.scheduled_savings_needed
+-            + self.scheduled_savings_accumulated
+-            + self.target_needed
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn available(&self) -> Decimal {
+         let balance = self.balance();
+         if balance < Decimal::ZERO {
+             balance
+         } else {
+             (balance - self.obligations()).max(Decimal::ZERO)

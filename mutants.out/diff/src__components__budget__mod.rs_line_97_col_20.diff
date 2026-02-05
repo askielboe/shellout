@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace < with == in CategorySum::available
+@@ -89,17 +89,17 @@
+         self.scheduled_due
+             + self.scheduled_savings_needed
+             + self.scheduled_savings_accumulated
+             + self.target_needed
+     }
+ 
+     pub fn available(&self) -> Decimal {
+         let balance = self.balance();
+-        if balance < Decimal::ZERO {
++        if balance == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             balance
+         } else {
+             (balance - self.obligations()).max(Decimal::ZERO)
+         }
+     }
+ 
+     pub fn needed(&self) -> Decimal {
+         // scheduled_due can be covered by existing funds (rollover + net)

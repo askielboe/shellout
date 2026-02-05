@@ -1,0 +1,21 @@
+--- src/db/budgets.rs
++++ replace load_hidden_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+@@ -48,17 +48,17 @@
+     conn.execute(
+         "DELETE FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
+         params![category, month],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
+-    load_string_set(conn, "hidden_categories", "category_name")
++    Ok(vec!["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn hide_category(conn: &Connection, category: &str) -> Result<()> {
+     add_to_string_set(conn, "hidden_categories", "category_name", category)
+ }
+ 
+ pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
+     remove_from_string_set(conn, "hidden_categories", "category_name", category)

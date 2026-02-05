@@ -1,0 +1,264 @@
+--- src/components/transactions.rs
++++ replace <impl super::Component for TransactionsView>::render with ()
+@@ -272,260 +272,17 @@
+ 
+     fn center(&mut self) {
+         self.nav.center(20);
+     }
+ }
+ 
+ impl super::Component for TransactionsView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool) {
+-        let viewport_height = area.height.saturating_sub(3) as usize;
+-        self.nav.set_viewport_height(viewport_height);
+-
+-        let (border_style, border_type) = if focused {
+-            (Style::new().fg(Color::Cyan), BorderType::Double)
+-        } else {
+-            (Style::new().fg(Color::DarkGray), BorderType::Plain)
+-        };
+-
+-        let cols = &self.columns;
+-        let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };
+-
+-        let header_with_sort = |name: &str, col: TransactionSortColumn| -> String {
+-            if self.sort_column == col {
+-                format!("{}{}", name, sort_indicator)
+-            } else {
+-                name.to_string()
+-            }
+-        };
+-
+-        let (max_payee, max_category, max_account) = {
+-            let transactions = state.visible_transactions();
+-            let mut max_p = 5_u16;
+-            let mut max_c = 8_u16;
+-            let mut max_a = 7_u16;
+-            for t in transactions {
+-                max_p = max_p.max(t.description.width() as u16);
+-                max_c = max_c.max(t.display_category().width() as u16);
+-                max_a = max_a.max(t.account_name.width() as u16);
+-            }
+-            (max_p, max_c, max_a)
+-        };
+-
+-        let mut header_cells = Vec::new();
+-        let mut widths = Vec::new();
+-
+-        if cols.status {
+-            header_cells.push(Cell::from(""));
+-            widths.push(Constraint::Length(2));
+-        }
+-        if cols.next_month {
+-            header_cells.push(Cell::from(""));
+-            widths.push(Constraint::Length(2));
+-        }
+-        if cols.date {
+-            header_cells.push(Cell::from(header_with_sort(
+-                "Date",
+-                TransactionSortColumn::Date,
+-            )));
+-            widths.push(Constraint::Length(12));
+-        }
+-        if cols.payee {
+-            header_cells.push(Cell::from(header_with_sort(
+-                "Payee",
+-                TransactionSortColumn::Payee,
+-            )));
+-            widths.push(Constraint::Fill(max_payee));
+-        }
+-        if cols.category {
+-            header_cells.push(Cell::from(header_with_sort(
+-                "Category",
+-                TransactionSortColumn::Category,
+-            )));
+-            widths.push(Constraint::Fill(max_category));
+-        }
+-        if cols.amount {
+-            header_cells.push(Cell::from(format!(
+-                "{:>10}",
+-                header_with_sort("Amount", TransactionSortColumn::Amount)
+-            )));
+-            widths.push(Constraint::Length(18));
+-        }
+-        if cols.balance {
+-            header_cells.push(Cell::from(format!(
+-                "{:>12}",
+-                header_with_sort("Balance", TransactionSortColumn::Balance)
+-            )));
+-            widths.push(Constraint::Length(14));
+-        }
+-        if cols.account {
+-            header_cells.push(Cell::from(header_with_sort(
+-                "Account",
+-                TransactionSortColumn::Account,
+-            )));
+-            widths.push(Constraint::Fill(max_account));
+-        }
+-
+-        let header = Row::new(header_cells)
+-            .style(Style::new().bold().fg(Color::Yellow))
+-            .height(1);
+-
+-        let selection_range = self.selected_range();
+-        let visible: Vec<&Transaction> = state.visible_transactions().collect();
+-
+-        let rows: Vec<Row> = self
+-            .sorted_indices
+-            .iter()
+-            .enumerate()
+-            .filter_map(|(display_idx, &filtered_idx)| {
+-                visible.get(filtered_idx).map(|t| (display_idx, *t))
+-            })
+-            .map(|(idx, t)| {
+-                let date = t.date.split('T').next().unwrap_or(&t.date);
+-                let is_before_cutoff = self
+-                    .budget_start_date
+-                    .as_ref()
+-                    .map(|start| t.date.as_str() < start.as_str())
+-                    .unwrap_or(false);
+-
+-                // Grey out transactions dated in current month that are moved to next month
+-                let is_moved_to_next_month = self
+-                    .current_month
+-                    .as_ref()
+-                    .map(|month| t.next_month && t.date.get(0..7) == Some(month.as_str()))
+-                    .unwrap_or(false);
+-
+-                let should_grey_out = is_before_cutoff || is_moved_to_next_month;
+-
+-                let amount_style = if should_grey_out {
+-                    Style::new().fg(Color::DarkGray)
+-                } else if t.amount < Decimal::ZERO {
+-                    Style::new().fg(Color::Red)
+-                } else {
+-                    Style::new().fg(Color::Green)
+-                };
+-
+-                let base_style = if should_grey_out {
+-                    Style::new().fg(Color::DarkGray)
+-                } else {
+-                    Style::new()
+-                };
+-
+-                let mut cells = Vec::new();
+-
+-                if cols.status {
+-                    let status_cell = if t.cleared {
+-                        Cell::from("✓").style(if should_grey_out {
+-                            Style::new().fg(Color::DarkGray)
+-                        } else {
+-                            Style::new().fg(Color::Green)
+-                        })
+-                    } else {
+-                        Cell::from(" ")
+-                    };
+-                    cells.push(status_cell);
+-                }
+-                if cols.next_month {
+-                    let next_month_cell = if t.next_month {
+-                        Cell::from("→").style(if should_grey_out {
+-                            Style::new().fg(Color::DarkGray)
+-                        } else {
+-                            Style::new().fg(Color::Cyan)
+-                        })
+-                    } else {
+-                        Cell::from(" ")
+-                    };
+-                    cells.push(next_month_cell);
+-                }
+-                if cols.date {
+-                    cells.push(Cell::from(date.to_string()).style(base_style));
+-                }
+-                if cols.payee {
+-                    cells.push(Cell::from(t.description.clone()).style(base_style));
+-                }
+-                if cols.category {
+-                    cells.push(Cell::from(t.display_category().to_string()).style(base_style));
+-                }
+-                if cols.amount {
+-                    cells.push(
+-                        Cell::from(format!("{:>10.2} {}", t.amount, t.currency))
+-                            .style(amount_style),
+-                    );
+-                }
+-                if cols.balance {
+-                    cells.push(Cell::from(format!("{:>12.2}", t.balance)).style(base_style));
+-                }
+-                if cols.account {
+-                    cells.push(Cell::from(truncate(&t.account_name, 20)).style(base_style));
+-                }
+-
+-                let row = Row::new(cells);
+-
+-                if let Some((start, end)) = selection_range {
+-                    if self.is_visual_mode()
+-                        && idx >= start
+-                        && idx <= end
+-                        && Some(idx) != self.nav.selected()
+-                    {
+-                        row.style(Style::new().bg(Color::DarkGray))
+-                    } else {
+-                        row
+-                    }
+-                } else {
+-                    row
+-                }
+-            })
+-            .collect();
+-
+-        let title = if let Some(ref custom_title) = self.title {
+-            format!(" {} ", custom_title)
+-        } else if let Some((start, end)) = selection_range {
+-            if self.is_visual_mode() {
+-                format!(" Transactions ({} selected) ", end - start + 1)
+-            } else {
+-                format!(" Transactions ({}) ", state.filtered_indices.len())
+-            }
+-        } else {
+-            format!(" Transactions ({}) ", state.filtered_indices.len())
+-        };
+-
+-        let highlight_style = if focused {
+-            Style::new()
+-                .add_modifier(Modifier::REVERSED)
+-                .fg(Color::Cyan)
+-        } else {
+-            Style::new()
+-        };
+-
+-        let table = Table::new(rows, widths)
+-            .header(header)
+-            .row_highlight_style(highlight_style)
+-            .block(
+-                Block::default()
+-                    .borders(Borders::ALL)
+-                    .border_type(border_type)
+-                    .border_style(border_style)
+-                    .title(title)
+-                    .title_style(Style::new().bold()),
+-            );
+-
+-        frame.render_stateful_widget(table, area, &mut self.nav.table_state);
+-
+-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+-            .begin_symbol(Some("↑"))
+-            .end_symbol(Some("↓"));
+-
+-        let scrollbar_area = Rect {
+-            x: area.right().saturating_sub(1),
+-            y: area.y + 1,
+-            width: 1,
+-            height: area.height.saturating_sub(2),
+-        };
+-
+-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     #[test]

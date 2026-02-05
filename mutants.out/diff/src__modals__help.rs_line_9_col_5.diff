@@ -1,0 +1,27 @@
+--- src/modals/help.rs
++++ replace keybindings_help -> ScrollableTextModal with Default::default()
+@@ -1,23 +1,17 @@
+ use ratatui::{
+     style::{Color, Style, Stylize},
+     text::{Line, Span},
+ };
+ 
+ use super::scrollable_text::ScrollableTextModal;
+ 
+ pub fn keybindings_help() -> ScrollableTextModal {
+-    ScrollableTextModal::new(
+-        build_keybindings_lines(),
+-        " Keybindings ",
+-        50,
+-        35,
+-        " Esc/q/?: close",
+-    )
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn budget_help() -> ScrollableTextModal {
+     ScrollableTextModal::new(
+         build_budget_help_lines(),
+         " Budget View Help ",
+         60,
+         35,

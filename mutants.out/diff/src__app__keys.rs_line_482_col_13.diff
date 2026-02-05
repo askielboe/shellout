@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('e') in App::handle_schedule_key
+@@ -474,17 +474,17 @@
+             }
+             KeyCode::Char('/') => {
+                 if let Some(ref mut schedule) = self.schedule_view {
+                     schedule.filter.activate();
+                 }
+                 Action::Noop
+             }
+             KeyCode::Char('n') => Action::OpenScheduleEditor,
+-            KeyCode::Char('e') => Action::EditSchedule,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('x') => Action::ConfirmDeleteSchedule,
+             KeyCode::Char('m') => Action::OpenTransactionMatcher,
+             KeyCode::Enter => {
+                 if let Some(ref schedule) = self.schedule_view {
+                     if schedule.section == ScheduleSection::Suggestions {
+                         Action::OpenScheduleEditorFromSuggestion
+                     } else {
+                         Action::Noop

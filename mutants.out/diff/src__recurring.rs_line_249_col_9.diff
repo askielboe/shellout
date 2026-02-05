@@ -1,0 +1,39 @@
+--- src/recurring.rs
++++ replace RecurringDetector<'a>::build_suggestion -> Option<RecurringSuggestion> with None
+@@ -241,35 +241,17 @@
+     fn build_suggestion(
+         &self,
+         sorted: &[&Transaction],
+         pattern: IntervalPattern,
+         next_date: String,
+         confidence: u32,
+         avg_day: u8,
+     ) -> Option<RecurringSuggestion> {
+-        let (mean_amount, amount_variance) = self.calculate_amount_stats(sorted);
+-        let category = most_common_value(
+-            sorted
+-                .iter()
+-                .map(|t| t.user_category.as_deref().unwrap_or(&t.category_name)),
+-        );
+-        let description = most_common_value(sorted.iter().map(|t| t.description.as_str()));
+-        let id = generate_suggestion_id(&description, &pattern);
+-
+-        Some(RecurringSuggestion {
+-            id,
+-            description,
+-            category,
+-            mean_amount,
+-            amount_variance_pct: amount_variance * 100.0,
+-            recurrence: pattern.to_recurrence(Some(avg_day)),
+-            next_date,
+-            confidence,
+-        })
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn detect_pattern(&self, intervals: &[i64]) -> Option<(IntervalPattern, u32)> {
+         let patterns = [
+             IntervalPattern::Weekly,
+             IntervalPattern::Biweekly,
+             IntervalPattern::Monthly,
+             IntervalPattern::Quarterly,

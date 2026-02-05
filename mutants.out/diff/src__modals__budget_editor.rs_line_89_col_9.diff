@@ -1,0 +1,23 @@
+--- src/modals/budget_editor.rs
++++ replace BudgetEditorModal::next with ()
+@@ -81,19 +81,17 @@
+             category,
+             options,
+             selected: 0,
+             manual_input: String::new(),
+         }
+     }
+ 
+     fn next(&mut self) {
+-        if self.selected + 1 < self.options.len() {
+-            self.selected += 1;
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn previous(&mut self) {
+         if self.selected > 0 {
+             self.selected -= 1;
+         }
+     }
+ 

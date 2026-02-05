@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace && with || in App::handle_mouse_click
+@@ -189,17 +189,17 @@
+                     if let Some(ref mut schedule) = self.schedule_view
+                         && schedule.handle_mouse_click(row, area)
+                     {
+                         self.focus = Focus::Main;
+                     }
+                 }
+                 ViewMode::Settings => {
+                     if let Some(ref mut settings) = self.settings_view
+-                        && settings.handle_mouse_click(row, area)
++                        || /* ~ changed by cargo-mutants ~ */ settings.handle_mouse_click(row, area)
+                     {
+                         self.focus = Focus::Main;
+                     }
+                 }
+             }
+         }
+     }
+ }

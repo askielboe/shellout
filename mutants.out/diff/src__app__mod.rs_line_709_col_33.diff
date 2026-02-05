@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ delete match arm KeyCode::Char('2') in App::run
+@@ -701,17 +701,17 @@
+                             continue;
+                         }
+ 
+                         let in_input_field = self.view_mode == ViewMode::Settings
+                             && self.settings_view.as_ref().is_some_and(|s| s.editing);
+                         if !in_input_field {
+                             let view = match key.code {
+                                 KeyCode::Char('1') => Some(ViewSelection::Budget),
+-                                KeyCode::Char('2') => Some(ViewSelection::Transactions),
++                                 /* ~ changed by cargo-mutants ~ */
+                                 KeyCode::Char('3') => Some(ViewSelection::Schedule),
+                                 KeyCode::Char('4') => Some(ViewSelection::Settings),
+                                 _ => None,
+                             };
+                             if let Some(v) = view {
+                                 self.account_panel.select_view(v);
+                                 self.update_filter();
+                                 self.focus = Focus::Main;

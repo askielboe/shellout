@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in ScheduleEditorModal::handle_field_key
+@@ -390,17 +390,17 @@
+                 self.next_field();
+                 ModalResult::Continue
+             }
+             KeyCode::BackTab => {
+                 self.prev_field();
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => self.handle_enter(),
+-            KeyCode::Down if self.field_focus == ScheduleField::Description => {
++            KeyCode::Down if self.field_focus != /* ~ changed by cargo-mutants ~ */ ScheduleField::Description => {
+                 if self.payee_create_selected {
+                 } else if self.payee_picker.filtered.is_empty() {
+                     if self.has_payee_create_option() {
+                         self.payee_create_selected = true;
+                     }
+                 } else {
+                     let current = self.payee_picker.list_state.selected().unwrap_or(0);
+                     if current >= self.payee_picker.filtered.len() - 1 {

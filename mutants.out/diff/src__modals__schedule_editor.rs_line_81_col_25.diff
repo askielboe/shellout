@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace + with - in render_picker_suggestions
+@@ -73,17 +73,17 @@
+     }
+ 
+     let max_visible = 6;
+     let item_count = picker.filtered.len() + if has_create_option { 1 } else { 0 };
+     let suggestions_height = (item_count.min(max_visible) as u16 + 2)
+         .min(inner.height.saturating_sub(field_rect.y - inner.y + 3));
+     let suggestions_area = Rect {
+         x: field_rect.x,
+-        y: field_rect.y + 3,
++        y: field_rect.y - /* ~ changed by cargo-mutants ~ */ 3,
+         width: field_rect.width,
+         height: suggestions_height,
+     };
+ 
+     frame.render_widget(Clear, suggestions_area);
+ 
+     let suggestions_block = Block::default()
+         .borders(Borders::ALL)

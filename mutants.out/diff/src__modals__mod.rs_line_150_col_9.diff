@@ -1,0 +1,50 @@
+--- src/modals/mod.rs
++++ replace <impl Modal for OptionPickerModal<F>>::render with ()
+@@ -142,46 +142,17 @@
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => ModalResult::Action((self.make_action)(self.selected)),
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+-        let inner = render_popup_frame(
+-            frame,
+-            area,
+-            self.width,
+-            self.height,
+-            &self.title,
+-            self.color,
+-        );
+-
+-        for (i, label) in self.options.iter().enumerate() {
+-            let style = if i == self.selected {
+-                Style::new()
+-                    .fg(Color::Black)
+-                    .bg(self.color)
+-                    .add_modifier(Modifier::BOLD)
+-            } else {
+-                Style::new().fg(Color::White)
+-            };
+-
+-            let text = format!(" {}. {} ", i + 1, label);
+-            frame.render_widget(
+-                Paragraph::new(text).style(style),
+-                Rect {
+-                    x: inner.x,
+-                    y: inner.y + i as u16,
+-                    width: inner.width,
+-                    height: 1,
+-                },
+-            );
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         self.help
+     }
+ }
+ 
+ pub mod budget_editor;

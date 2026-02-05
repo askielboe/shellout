@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace + with * in add_months
+@@ -279,17 +279,17 @@
+         .and_then(|d| d.pred_opt())
+         .map(|d| d.day())
+         .unwrap_or(30)
+ }
+ 
+ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
+     use chrono::{Datelike, NaiveDate};
+ 
+-    let total_months = date.month0() + months;
++    let total_months = date.month0() * /* ~ changed by cargo-mutants ~ */ months;
+     let year = date.year() + (total_months / 12) as i32;
+     let month = (total_months % 12) + 1;
+     let days_in_target = days_in_month(year, month);
+     let day = date.day().min(days_in_target);
+     Some(
+         NaiveDate::from_ymd_opt(year, month, day)?
+             .format("%Y-%m-%d")
+             .to_string(),

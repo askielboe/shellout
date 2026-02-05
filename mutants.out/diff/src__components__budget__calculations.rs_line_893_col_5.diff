@@ -1,0 +1,77 @@
+--- src/components/budget/calculations.rs
++++ replace render_header_row -> Row<'static> with Default::default()
+@@ -885,73 +885,17 @@
+     ])
+ }
+ 
+ pub fn render_header_row(
+     name: &str,
+     aggregate: &Option<CategorySum>,
+     worst_status: ObligationStatus,
+ ) -> Row<'static> {
+-    let indicator = if aggregate.is_some() { "▶" } else { "▼" };
+-    let header_style = Style::new().bold().fg(Color::Yellow);
+-    let is_special_header = name == "Ignored" || name == "Hidden";
+-
+-    if let Some(agg) = aggregate {
+-        let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
+-        let avg_text = format_avg_amount(agg.avg_12m_spending);
+-        let activity = agg.net();
+-        let obligations = agg.obligations();
+-        let available = agg.available();
+-
+-        let status_indicator = match worst_status {
+-            ObligationStatus::Hidden => Span::raw("  "),
+-            ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
+-            ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
+-            ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
+-        };
+-
+-        if is_special_header {
+-            let agg_style = Style::new().bold().fg(Color::DarkGray);
+-            Row::new(vec![
+-                Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+-                Cell::from(budget_text).style(agg_style),
+-                Cell::from(avg_text).style(agg_style),
+-                Cell::from(format_amount(activity)).style(agg_style),
+-                Cell::from(Line::from(vec![
+-                    Span::styled(format_amount(obligations), agg_style),
+-                    Span::styled(" ●", agg_style),
+-                ])),
+-                Cell::from(format_amount(available)).style(agg_style),
+-                Cell::from(""),
+-            ])
+-        } else {
+-            Row::new(vec![
+-                Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+-                Cell::from(budget_text),
+-                Cell::from(avg_text),
+-                Cell::from(format_amount(activity)).style(activity_style(activity)),
+-                Cell::from(Line::from(vec![
+-                    Span::raw(format_amount(obligations)),
+-                    status_indicator,
+-                ])),
+-                Cell::from(format_amount(available)).style(activity_style(available)),
+-                Cell::from(""),
+-            ])
+-        }
+-    } else {
+-        Row::new(vec![
+-            Cell::from(format!("{} {} ", indicator, name)).style(header_style),
+-            Cell::from(""),
+-            Cell::from(""),
+-            Cell::from(""),
+-            Cell::from(""),
+-            Cell::from(""),
+-            Cell::from(""),
+-        ])
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use rust_decimal_macros::dec;
+ 
+     #[test]

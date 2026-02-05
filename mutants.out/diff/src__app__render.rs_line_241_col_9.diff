@@ -1,0 +1,47 @@
+--- src/app/render.rs
++++ replace App::render_category_stats with ()
+@@ -233,43 +233,17 @@
+     fn render_category_stats(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         category: &str,
+         stats: &crate::utils::CategoryStats,
+         focused: bool,
+     ) {
+-        let (display_name, title_style) = if category.is_empty() {
+-            ("Uncategorized", Style::new().bold().fg(Color::Red))
+-        } else {
+-            (category, Style::new().bold())
+-        };
+-
+-        let border_type = if focused {
+-            BorderType::Double
+-        } else {
+-            BorderType::Plain
+-        };
+-
+-        let block = Block::default()
+-            .borders(Borders::ALL)
+-            .border_type(border_type)
+-            .border_style(Style::new().fg(Color::Cyan))
+-            .title(format!(" {} ", truncate(display_name, 30)))
+-            .title_style(title_style);
+-
+-        let text = vec![
+-            Line::from(format!(" Avg (all):   {:>10.2}", stats.avg_all_time)),
+-            Line::from(format!(" Avg (12mo):  {:>10.2}", stats.avg_12_months)),
+-            Line::from(format!(" Avg (6mo):   {:>10.2}", stats.avg_6_months)),
+-            Line::from(format!(" Avg (3mo):   {:>10.2}", stats.avg_3_months)),
+-        ];
+-
+-        frame.render_widget(Paragraph::new(text).block(block), area);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_category_sparkline(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         stats: &crate::utils::CategoryStats,
+         focused: bool,

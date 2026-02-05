@@ -1,0 +1,21 @@
+--- src/db/settings.rs
++++ delete match arm "right_panel_width" in load_panel_sizes
+@@ -11,17 +11,17 @@
+     let mut right: Option<u16> = None;
+     let rows = stmt.query_map([], |row| {
+         Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+     })?;
+     for row in rows {
+         let (key, value) = row?;
+         match key.as_str() {
+             "left_panel_width" => left = Some(value as u16),
+-            "right_panel_width" => right = Some(value as u16),
++             /* ~ changed by cargo-mutants ~ */
+             _ => {}
+         }
+     }
+     Ok((left.unwrap_or(30), right.unwrap_or(40)))
+ }
+ 
+ pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> {
+     conn.execute(

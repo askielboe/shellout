@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ replace NavKeyResult::handled -> Self with Default::default()
+@@ -114,20 +114,17 @@
+ 
+ pub struct NavKeyResult {
+     pub action: Option<Action>,
+     pub pending: Option<char>,
+ }
+ 
+ impl NavKeyResult {
+     fn handled() -> Self {
+-        Self {
+-            action: Some(Action::Noop),
+-            pending: None,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn not_handled() -> Self {
+         Self {
+             action: None,
+             pending: None,
+         }
+     }

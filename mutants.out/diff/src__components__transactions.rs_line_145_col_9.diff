@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::exit_visual_mode with ()
+@@ -137,17 +137,17 @@
+ 
+     pub fn enter_visual_mode(&mut self) {
+         if let Some(idx) = self.nav.selected() {
+             self.selection_mode = SelectionMode::Visual { anchor: idx };
+         }
+     }
+ 
+     pub fn exit_visual_mode(&mut self) {
+-        self.selection_mode = SelectionMode::Normal;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn is_visual_mode(&self) -> bool {
+         matches!(self.selection_mode, SelectionMode::Visual { .. })
+     }
+ 
+     pub fn selected_range(&self) -> Option<(usize, usize)> {
+         match self.selection_mode {

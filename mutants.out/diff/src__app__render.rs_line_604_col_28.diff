@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ delete ! in App::render_footer
+@@ -596,17 +596,17 @@
+                 })
+                 .collect()
+         };
+ 
+         frame.render_widget(Paragraph::new(text).block(block), area);
+     }
+ 
+     pub(crate) fn render_footer(&self, frame: &mut Frame, area: Rect) {
+-        let help_text = if !matches!(self.active_modal, ActiveModal::None) {
++        let help_text = if  /* ~ changed by cargo-mutants ~ */matches!(self.active_modal, ActiveModal::None) {
+             match &self.active_modal {
+                 ActiveModal::CategoryPicker(m) => m.help_text(),
+                 ActiveModal::TextEditor(m) => m.help_text(),
+                 ActiveModal::BudgetEditor(m) => m.help_text(),
+                 ActiveModal::ScheduleEditor(m) => m.help_text(),
+                 ActiveModal::TransactionMatcher(m) => m.help_text(),
+                 ActiveModal::TargetEditor(m) => m.help_text(),
+                 ActiveModal::SimilarTransactions(m) => m.help_text(),

@@ -1,0 +1,25 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::home with ()
+@@ -1188,21 +1188,17 @@
+         {
+             let half = DEFAULT_VIEWPORT / 2;
+             let offset = pos.saturating_sub(half);
+             *self.table_state.offset_mut() = offset;
+         }
+     }
+ 
+     pub fn home(&mut self) {
+-        if let Some(&first_idx) = self.filtered_indices.first() {
+-            self.table_state.select(Some(first_idx));
+-            self.scroll_state = self.scroll_state.position(0);
+-            *self.table_state.offset_mut() = 0;
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn end(&mut self) {
+         if let Some(&last_idx) = self.filtered_indices.last() {
+             let last_pos = self.filtered_indices.len() - 1;
+             self.table_state.select(Some(last_idx));
+             self.scroll_state = self.scroll_state.position(last_pos);
+             *self.table_state.offset_mut() = self

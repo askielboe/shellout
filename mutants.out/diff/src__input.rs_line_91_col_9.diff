@@ -1,0 +1,22 @@
+--- src/input.rs
++++ replace TextInput::with_text -> Self with Default::default()
+@@ -83,18 +83,17 @@
+                 self.cursor_pos += 1;
+                 true
+             }
+             _ => false,
+         }
+     }
+ 
+     pub fn with_text(text: String) -> Self {
+-        let cursor_pos = text.chars().count();
+-        Self { text, cursor_pos }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     #[test]

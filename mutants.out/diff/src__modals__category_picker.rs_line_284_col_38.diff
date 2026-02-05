@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ replace + with - in <impl Modal for CategoryPickerModal>::render
+@@ -276,17 +276,17 @@
+             }
+         } else {
+             Line::from(self.input.text.as_str())
+         };
+ 
+         let input_text = Paragraph::new(display_text);
+         frame.render_widget(input_text, input_inner);
+ 
+-        let cursor_x = input_inner.x + self.input.cursor_display_offset() as u16;
++        let cursor_x = input_inner.x - /* ~ changed by cargo-mutants ~ */ self.input.cursor_display_offset() as u16;
+         let cursor_y = input_inner.y;
+         frame.set_cursor_position((cursor_x, cursor_y));
+ 
+         let has_create_option = self.has_create_new_option();
+         let max_items = inner.height.saturating_sub(4) as usize;
+         let category_limit = if has_create_option {
+             max_items.saturating_sub(1)
+         } else {

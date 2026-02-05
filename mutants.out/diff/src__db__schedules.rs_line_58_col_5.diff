@@ -1,0 +1,25 @@
+--- src/db/schedules.rs
++++ replace delete_scheduled_transaction -> Result<()> with Ok(())
+@@ -50,21 +50,17 @@
+             schedule.next_date,
+             schedule.created_at
+         ],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn delete_scheduled_transaction(conn: &Connection, id: &str) -> Result<()> {
+-    conn.execute(
+-        "DELETE FROM scheduled_transactions WHERE id = ?1",
+-        params![id],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn rename_schedule_payee(
+     conn: &Connection,
+     old_payee: &str,
+     new_payee: &str,
+ ) -> Result<Vec<String>> {
+     let mut stmt = conn.prepare("SELECT id FROM scheduled_transactions WHERE description = ?1")?;

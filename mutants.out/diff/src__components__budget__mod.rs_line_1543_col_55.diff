@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in <impl super::Component for BudgetView>::render
+@@ -1535,17 +1535,17 @@
+         let max_category = {
+             let mut max = 8_u16;
+             for &idx in &self.filtered_indices {
+                 if let Some(item) = self.items.get(idx) {
+                     let name = match item {
+                         BudgetItem::Header(name, ..) => name,
+                         BudgetItem::Category(cs) => &cs.category,
+                     };
+-                    max = max.max(name.width() as u16 + 4);
++                    max = max.max(name.width() as u16 - /* ~ changed by cargo-mutants ~ */ 4);
+                 }
+             }
+             max
+         };
+ 
+         let ignored_categories = &self.ignored_categories;
+         let hidden_categories = &self.hidden_categories;
+         let rows: Vec<Row> = self

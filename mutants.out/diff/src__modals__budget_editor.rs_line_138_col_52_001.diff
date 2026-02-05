@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace - with / in <impl Modal for BudgetEditorModal>::handle_key
+@@ -130,17 +130,17 @@
+                     ModalResult::Continue
+                 }
+             }
+             KeyCode::Backspace if self.is_manual_selected() => {
+                 self.manual_input.pop();
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
+-                self.selected = self.options.len() - 2;
++                self.selected = self.options.len() / /* ~ changed by cargo-mutants ~ */ 2;
+                 self.manual_input.push(c);
+                 ModalResult::Continue
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {

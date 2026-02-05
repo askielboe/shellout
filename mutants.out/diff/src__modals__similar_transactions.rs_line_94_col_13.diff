@@ -1,0 +1,27 @@
+--- src/modals/similar_transactions.rs
++++ delete match arm KeyCode::Enter in <impl Modal for SimilarTransactionsModal>::handle_key
+@@ -86,23 +86,17 @@
+             KeyCode::Char('j') | KeyCode::Down => {
+                 self.nav.next();
+                 ModalResult::Continue
+             }
+             KeyCode::Char('k') | KeyCode::Up => {
+                 self.nav.previous();
+                 ModalResult::Continue
+             }
+-            KeyCode::Enter => {
+-                if let Some(t) = self.selected_transaction() {
+-                    ModalResult::Action(Action::NavigateToTransaction(t.id.clone()))
+-                } else {
+-                    ModalResult::Close
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('c') => {
+                 if let Some(idx) = self.selected_index() {
+                     ModalResult::Action(Action::OpenCategoryPickerForTransaction(idx))
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+             KeyCode::Char(' ') => {

@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace == with != in TableNavigator::previous
+@@ -372,17 +372,17 @@
+             Some(i) => (i + 1).min(self.len - 1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     pub fn previous(&mut self) {
+-        if self.len == 0 {
++        if self.len != /* ~ changed by cargo-mutants ~ */ 0 {
+             return;
+         }
+         let i = match self.table_state.selected() {
+             Some(i) => i.saturating_sub(1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);

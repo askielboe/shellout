@@ -1,0 +1,320 @@
+--- src/components/budget/mod.rs
++++ replace <impl super::Component for BudgetView>::render with ()
+@@ -1306,316 +1306,17 @@
+ 
+     fn center(&mut self) {
+         self.center();
+     }
+ }
+ 
+ impl super::Component for BudgetView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+-        let (border_style, border_type) = if focused {
+-            (Style::new().fg(Color::Cyan), BorderType::Double)
+-        } else {
+-            (Style::new().fg(Color::DarkGray), BorderType::Plain)
+-        };
+-
+-        let layout = Layout::vertical([
+-            Constraint::Length(3),
+-            Constraint::Length(1),
+-            Constraint::Min(0),
+-        ])
+-        .split(area);
+-
+-        let viewport_height = layout[2].height.saturating_sub(3) as usize;
+-        self.set_viewport_height(viewport_height);
+-
+-        let inner_width = layout[0].width.saturating_sub(2) as usize; // subtract borders
+-        let month_width = MONTH_TAB_WIDTH;
+-        let total_months = self.months.len();
+-        let start_idx = self.month_scroll_offset;
+-        let show_left_arrow = start_idx > 0;
+-
+-        // Calculate available width for months, accounting for arrows
+-        let left_arrow_width = 3; // " ← " or "   "
+-        let right_arrow_width = 3; // " → " if needed
+-
+-        // First pass: calculate how many months fit assuming no right arrow
+-        let available_without_right = inner_width.saturating_sub(left_arrow_width);
+-        let max_months_without_right = available_without_right / month_width;
+-        let tentative_end = (start_idx + max_months_without_right).min(total_months);
+-
+-        // If there are more months beyond what fits, we need the right arrow
+-        let show_right_arrow = tentative_end < total_months;
+-        let available_width = if show_right_arrow {
+-            available_without_right.saturating_sub(right_arrow_width)
+-        } else {
+-            available_without_right
+-        };
+-        let max_visible_months = available_width / month_width;
+-        let end_idx = (start_idx + max_visible_months).min(total_months);
+-
+-        let selected_month = self.selected_month();
+-        let mut spans = Vec::new();
+-        if show_left_arrow {
+-            spans.push(ratatui::text::Span::styled(
+-                " ← ",
+-                Style::new().fg(Color::Yellow),
+-            ));
+-        } else {
+-            spans.push(ratatui::text::Span::raw("   "));
+-        }
+-
+-        for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
+-            let is_future = is_future_month(month, &self.current_month);
+-            let is_current = month == &self.current_month;
+-            let is_cleared = self.cleared_months.contains(month);
+-            let style = if month == selected_month {
+-                if is_future {
+-                    Style::new()
+-                        .fg(Color::Magenta)
+-                        .add_modifier(Modifier::REVERSED)
+-                } else {
+-                    Style::new()
+-                        .fg(Color::Cyan)
+-                        .add_modifier(Modifier::REVERSED)
+-                }
+-            } else if is_current {
+-                Style::new()
+-                    .fg(Color::White)
+-                    .add_modifier(Modifier::UNDERLINED)
+-            } else if is_future {
+-                Style::new().fg(Color::Rgb(140, 110, 170))
+-            } else {
+-                Style::new().fg(Color::Gray)
+-            };
+-            let cleared_indicator = if is_cleared { "✓" } else { " " };
+-            spans.push(ratatui::text::Span::styled(
+-                format!("{}{} ", cleared_indicator, month),
+-                style,
+-            ));
+-        }
+-
+-        if show_right_arrow {
+-            spans.push(ratatui::text::Span::styled(
+-                " → ",
+-                Style::new().fg(Color::Yellow),
+-            ));
+-        }
+-
+-        // Fill remaining space to the right edge (handles integer division remainder)
+-        let used_width: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+-        if used_width < inner_width {
+-            spans.push(ratatui::text::Span::raw(
+-                " ".repeat(inner_width - used_width),
+-            ));
+-        }
+-
+-        let tabs_text = Text::from(Line::from(spans));
+-        let tabs = Paragraph::new(tabs_text).block(
+-            Block::default()
+-                .borders(Borders::ALL)
+-                .border_type(border_type)
+-                .border_style(border_style)
+-                .title(" Budget ")
+-                .title_style(Style::new().bold()),
+-        );
+-        frame.render_widget(tabs, layout[0]);
+-
+-        let category_sums: Vec<&CategorySum> = self
+-            .all_category_sums
+-            .iter()
+-            .filter(|cs| !self.ignored_categories.contains(&cs.category))
+-            .collect();
+-
+-        let mut total_budget = Decimal::ZERO;
+-        let mut has_budget = false;
+-        let mut total_obligations = Decimal::ZERO;
+-        let mut total_available = Decimal::ZERO;
+-        let mut total_overspent = Decimal::ZERO;
+-
+-        for cs in &category_sums {
+-            let is_inflow = self.inflow_categories.contains(&cs.category);
+-            if !is_inflow {
+-                if let Some(b) = cs.budget {
+-                    total_budget += b;
+-                    has_budget = true;
+-                }
+-                total_obligations += cs.obligations();
+-                let available = cs.available();
+-                total_available += available;
+-                if available < Decimal::ZERO {
+-                    total_overspent += available;
+-                }
+-            }
+-        }
+-
+-        let total_inflow = self.stats.total_inflow;
+-        let overbudget_rollover = self.stats.overbudget_rollover;
+-        let to_budget = total_inflow - overbudget_rollover;
+-        let overbudgeted_this_month = total_budget - to_budget;
+-        let is_overbudgeted = has_budget && overbudgeted_this_month > Decimal::ZERO;
+-        let mut stats_left = Vec::new();
+-        stats_left.push(ratatui::text::Span::raw(" "));
+-        stats_left.push(ratatui::text::Span::styled("Inflow: ", Style::new()));
+-        stats_left.push(ratatui::text::Span::styled(
+-            format!("{:.2}", total_inflow),
+-            Style::new().fg(Color::Green),
+-        ));
+-        // Show overbudget rollover from previous months if any
+-        if overbudget_rollover > Decimal::ZERO {
+-            stats_left.push(ratatui::text::Span::styled("  Overbudget: ", Style::new()));
+-            stats_left.push(ratatui::text::Span::styled(
+-                format!("-{:.2}", overbudget_rollover),
+-                Style::new().fg(Color::Red),
+-            ));
+-        }
+-        // Show "To Budget" (available to assign this month)
+-        stats_left.push(ratatui::text::Span::styled("  To Budget: ", Style::new()));
+-        stats_left.push(ratatui::text::Span::styled(
+-            format!("{:.2}", to_budget),
+-            activity_style(to_budget),
+-        ));
+-        stats_left.push(ratatui::text::Span::styled("  Budget: ", Style::new()));
+-        stats_left.push(ratatui::text::Span::styled(
+-            if has_budget {
+-                format!("{:.2}", total_budget)
+-            } else {
+-                "-".to_string()
+-            },
+-            Style::new(),
+-        ));
+-        if is_overbudgeted {
+-            stats_left.push(ratatui::text::Span::styled(
+-                " ⚠",
+-                Style::new().fg(Color::Yellow),
+-            ));
+-            stats_left.push(ratatui::text::Span::styled(
+-                format!(" (+{:.2})", overbudgeted_this_month),
+-                Style::new().fg(Color::Red),
+-            ));
+-        }
+-        let mut stats_right = vec![
+-            ratatui::text::Span::styled("Obligations: ", Style::new()),
+-            ratatui::text::Span::styled(
+-                format!("{:.2}", total_obligations),
+-                Style::new().fg(Color::DarkGray),
+-            ),
+-            ratatui::text::Span::styled("  Available: ", Style::new()),
+-            ratatui::text::Span::styled(
+-                format!("{:.2}", total_available),
+-                activity_style(total_available),
+-            ),
+-        ];
+-        if total_overspent < Decimal::ZERO {
+-            stats_right.push(ratatui::text::Span::styled("  Overspent: ", Style::new()));
+-            stats_right.push(ratatui::text::Span::styled(
+-                format!("{:.2}", total_overspent),
+-                Style::new().fg(Color::Red),
+-            ));
+-        }
+-        stats_right.push(ratatui::text::Span::raw(" "));
+-        let stats_layout =
+-            Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).split(layout[1]);
+-        frame.render_widget(Paragraph::new(Line::from(stats_left)), stats_layout[0]);
+-        frame.render_widget(
+-            Paragraph::new(Line::from(stats_right)).right_aligned(),
+-            stats_layout[1],
+-        );
+-
+-        let header = Row::new(vec![
+-            Cell::from("Category"),
+-            Cell::from(format!("{:>10}", "Budget")),
+-            Cell::from(format!("{:>10}", "Avg")),
+-            Cell::from(format!("{:>10}", "Activity")),
+-            Cell::from(format!("{:>10}", "Obligations")),
+-            Cell::from(format!("{:>10}", "Available")),
+-            Cell::from(""),
+-        ])
+-        .style(Style::new().bold().fg(Color::Yellow))
+-        .height(1);
+-
+-        let max_category = {
+-            let mut max = 8_u16;
+-            for &idx in &self.filtered_indices {
+-                if let Some(item) = self.items.get(idx) {
+-                    let name = match item {
+-                        BudgetItem::Header(name, ..) => name,
+-                        BudgetItem::Category(cs) => &cs.category,
+-                    };
+-                    max = max.max(name.width() as u16 + 4);
+-                }
+-            }
+-            max
+-        };
+-
+-        let ignored_categories = &self.ignored_categories;
+-        let hidden_categories = &self.hidden_categories;
+-        let rows: Vec<Row> = self
+-            .filtered_indices
+-            .iter()
+-            .filter_map(|&idx| self.items.get(idx))
+-            .map(|item| match item {
+-                BudgetItem::Header(name, aggregate, worst_status) => {
+-                    render_header_row(name, aggregate, *worst_status)
+-                }
+-                BudgetItem::Category(cs) => {
+-                    let is_greyed = ignored_categories.contains(&cs.category)
+-                        || hidden_categories.contains(&cs.category);
+-                    let is_inflow = self.inflow_categories.contains(&cs.category);
+-                    render_category_row(cs, is_greyed, is_inflow)
+-                }
+-            })
+-            .collect();
+-
+-        let widths = [
+-            Constraint::Fill(max_category),
+-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+-            Constraint::Length(AMOUNT_COLUMN_WIDTH), // Avg column
+-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+-            Constraint::Length(AMOUNT_COLUMN_WIDTH),
+-            Constraint::Length(2),
+-        ];
+-
+-        // Create a render state that maps item index to position in filtered list
+-        let selected_pos = self
+-            .table_state
+-            .selected()
+-            .and_then(|idx| self.position_in_filtered(idx));
+-        let mut render_state = TableState::default()
+-            .with_selected(selected_pos)
+-            .with_offset(self.table_state.offset());
+-
+-        let table = Table::new(rows, widths)
+-            .header(header)
+-            .row_highlight_style(Style::new().bg(Color::DarkGray))
+-            .highlight_symbol("│ ")
+-            .highlight_spacing(HighlightSpacing::Always)
+-            .block(
+-                Block::default()
+-                    .borders(Borders::ALL)
+-                    .border_type(border_type)
+-                    .border_style(border_style)
+-                    .padding(Padding::new(1, 2, 0, 0)),
+-            );
+-
+-        frame.render_stateful_widget(table, layout[2], &mut render_state);
+-
+-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+-            .begin_symbol(Some("↑"))
+-            .end_symbol(Some("↓"));
+-
+-        let scrollbar_area = Rect {
+-            x: layout[2].right().saturating_sub(1),
+-            y: layout[2].y + 1,
+-            width: 1,
+-            height: layout[2].height.saturating_sub(2),
+-        };
+-
+-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::components::budget::calculations::extract_month;
+     use crate::test_utils::TestTransaction;

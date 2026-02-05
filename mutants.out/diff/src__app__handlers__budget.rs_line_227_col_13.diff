@@ -1,0 +1,39 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::SetTarget(category, amount, date, recurrence) in App::handle_budget_action
+@@ -219,35 +219,17 @@
+                     self.active_modal = ActiveModal::TargetEditor(TargetEditorModal::new(
+                         category.to_string(),
+                         existing.map(|t| t.target_amount),
+                         existing.map(|t| t.target_date.as_str()),
+                         existing.and_then(|t| t.recurrence),
+                     ));
+                 }
+             }
+-            Action::SetTarget(category, amount, date, recurrence) => {
+-                let target = crate::models::CategoryTarget {
+-                    id: format!("target-{}", category),
+-                    category_name: category,
+-                    target_amount: amount,
+-                    target_date: date,
+-                    saved_amount: rust_decimal::Decimal::ZERO,
+-                    created_at: chrono::Local::now().format("%Y-%m-%d").to_string(),
+-                    recurrence,
+-                };
+-                self.repo.save_target(&target)?;
+-                self.reload_targets();
+-                let msg = if recurrence.is_some() {
+-                    "Recurring target saved"
+-                } else {
+-                    "Target saved"
+-                };
+-                self.set_status(StatusMessage::success(msg));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::DeleteTarget(category) => {
+                 let id = format!("target-{}", category);
+                 self.repo.delete_target(&id)?;
+                 self.reload_targets();
+                 self.set_status(StatusMessage::success("Target deleted"));
+             }
+             Action::ToggleHidden => {
+                 if let Some(ref mut budget) = self.budget_view

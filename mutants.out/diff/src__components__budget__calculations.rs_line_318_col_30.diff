@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace >= with < in calculate_scheduled_savings_needed
+@@ -310,17 +310,17 @@
+ 
+         // Skip if due this month (handled by scheduled_due)
+         if viewing_month == schedule_month {
+             continue;
+         }
+ 
+         // Once recurrence: spread remaining over months until due
+         if schedule.recurrence == Recurrence::Once {
+-            if viewing_month >= schedule_month {
++            if viewing_month < /* ~ changed by cargo-mutants ~ */ schedule_month {
+                 continue;
+             }
+             let months_until_due = months_between(viewing_month, schedule_month);
+             if months_until_due < 1 {
+                 continue;
+             }
+             // Track total obligation before subtracting accumulated
+             total_obligation += amount_needed;

@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in recurrence_from_display
+@@ -133,17 +133,17 @@
+ 
+         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut picker.scroll_state.clone());
+     }
+ }
+ 
+ fn recurrence_from_display(display: &str) -> Recurrence {
+     Recurrence::all_options()
+         .into_iter()
+-        .find(|r| r.display() == display)
++        .find(|r| r.display() != /* ~ changed by cargo-mutants ~ */ display)
+         .unwrap_or(Recurrence::Once)
+ }
+ 
+ fn init_recurrence_picker(recurrence: Recurrence) -> StringPicker {
+     let mut picker = StringPicker::new(recurrence_display_names());
+     picker.update_filter();
+     picker.input.text = recurrence.display();
+     let display = recurrence.display();

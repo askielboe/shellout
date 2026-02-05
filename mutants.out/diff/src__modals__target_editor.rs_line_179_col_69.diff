@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace || with && in <impl Modal for TargetEditorModal>::handle_key
+@@ -171,17 +171,17 @@
+             KeyCode::Backspace => {
+                 if let Some(input) = self.current_input() {
+                     input.pop();
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) => {
+                 let valid = match self.field {
+-                    Field::Amount => c.is_ascii_digit() || c == '.' || c == '-',
++                    Field::Amount => c.is_ascii_digit() || c == '.' && /* ~ changed by cargo-mutants ~ */ c == '-',
+                     Field::Date => c.is_ascii_digit() || c == '-',
+                     Field::Recurrence => false,
+                 };
+                 if valid {
+                     if let Some(input) = self.current_input() {
+                         input.push(c);
+                     }
+                 }

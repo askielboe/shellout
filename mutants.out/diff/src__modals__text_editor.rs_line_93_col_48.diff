@@ -1,0 +1,21 @@
+--- src/modals/text_editor.rs
++++ replace == with != in <impl Modal for TextEditorModal>::handle_key
+@@ -85,17 +85,17 @@
+                         }
+                         TextEditorKind::RenameCategory(old) => {
+                             if self.input.text == *old {
+                                 return ModalResult::Close;
+                             }
+                             Action::RenameCategory(old.clone(), self.input.text.clone())
+                         }
+                         TextEditorKind::RenamePayee(old) => {
+-                            if self.input.text == *old {
++                            if self.input.text != /* ~ changed by cargo-mutants ~ */ *old {
+                                 return ModalResult::Close;
+                             }
+                             Action::RenamePayee(old.clone(), self.input.text.clone())
+                         }
+                         TextEditorKind::RenameSchedulePayee(old) => {
+                             if self.input.text == *old {
+                                 return ModalResult::Close;
+                             }

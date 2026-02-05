@@ -1,0 +1,31 @@
+--- src/db/transactions.rs
++++ replace rename_payee -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+@@ -123,27 +123,17 @@
+         "UPDATE transactions SET user_category = ?1 WHERE user_category = ?2",
+         params![new_category, old_category],
+     )?;
+ 
+     Ok(ids)
+ }
+ 
+ pub fn rename_payee(conn: &Connection, old_payee: &str, new_payee: &str) -> Result<Vec<String>> {
+-    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE description = ?1")?;
+-    let ids: Vec<String> = stmt
+-        .query_map(params![old_payee], |row| row.get(0))?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    conn.execute(
+-        "UPDATE transactions SET description = ?1 WHERE description = ?2",
+-        params![new_payee, old_payee],
+-    )?;
+-
+-    Ok(ids)
++    Ok(vec!["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn set_transaction_cleared(
+     conn: &Connection,
+     transaction_id: &str,
+     cleared: bool,
+ ) -> Result<()> {
+     conn.execute(

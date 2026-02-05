@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace - with + in BudgetView::ensure_selected_visible
+@@ -595,17 +595,17 @@
+ 
+     pub fn ensure_selected_visible(&mut self, max_visible: usize) {
+         if max_visible == 0 {
+             return;
+         }
+         if self.selected_month_idx < self.month_scroll_offset {
+             self.month_scroll_offset = self.selected_month_idx;
+         } else if self.selected_month_idx >= self.month_scroll_offset + max_visible {
+-            self.month_scroll_offset = self.selected_month_idx.saturating_sub(max_visible - 1);
++            self.month_scroll_offset = self.selected_month_idx.saturating_sub(max_visible + /* ~ changed by cargo-mutants ~ */ 1);
+         }
+     }
+ 
+     /// Returns the position of the given item index in filtered_indices, if present.
+     fn position_in_filtered(&self, item_idx: usize) -> Option<usize> {
+         self.filtered_indices.iter().position(|&i| i == item_idx)
+     }
+ 

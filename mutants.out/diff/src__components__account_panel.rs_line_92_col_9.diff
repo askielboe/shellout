@@ -1,0 +1,38 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::rebuild_rows with ()
+@@ -84,34 +84,17 @@
+             cleared_accounts: HashSet::new(),
+         };
+         panel.rebuild_rows();
+         panel.list_state.select(Some(0));
+         panel
+     }
+ 
+     fn rebuild_rows(&mut self) {
+-        self.rows.clear();
+-        self.rows.push(AccountRow::Budget);
+-        self.rows.push(AccountRow::Transactions);
+-        self.rows.push(AccountRow::Schedule);
+-        self.rows.push(AccountRow::Settings);
+-        self.rows.push(AccountRow::Separator);
+-        for i in 0..self.active_accounts.len() {
+-            self.rows.push(AccountRow::Active(i));
+-        }
+-        if !self.archived_accounts.is_empty() {
+-            self.rows.push(AccountRow::Separator);
+-            self.rows.push(AccountRow::ArchivedHeader);
+-            if !self.archived_folded {
+-                for i in 0..self.archived_accounts.len() {
+-                    self.rows.push(AccountRow::Archived(i));
+-                }
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_row(&self) -> Option<&AccountRow> {
+         self.list_state.selected().and_then(|i| self.rows.get(i))
+     }
+ 
+     fn is_selectable(&self, idx: usize) -> bool {
+         matches!(

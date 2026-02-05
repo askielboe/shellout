@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace += with -= in calculate_scheduled_savings_needed
+@@ -321,17 +321,17 @@
+             let months_until_due = months_between(viewing_month, schedule_month);
+             if months_until_due < 1 {
+                 continue;
+             }
+             // Track total obligation before subtracting accumulated
+             total_obligation += amount_needed;
+             let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
+             let months_to_spread = months_until_due + 1;
+-            total_needed += (remaining / Decimal::from(months_to_spread)).round_dp(2);
++            total_needed -= /* ~ changed by cargo-mutants ~ */ (remaining / Decimal::from(months_to_spread)).round_dp(2);
+             continue;
+         }
+ 
+         // Past due date - use steady state for recurring
+         if viewing_month > schedule_month {
+             // Steady state: no accumulated savings to track, just monthly rate
+             total_needed +=
+                 (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);

@@ -1,0 +1,27 @@
+--- src/models.rs
++++ replace Recurrence::target_options -> Vec<Recurrence> with vec![Default::default()]
+@@ -348,23 +348,17 @@
+     /// Recurrence pattern for recurring targets. None means one-time target.
+     pub recurrence: Option<Recurrence>,
+ }
+ 
+ impl Recurrence {
+     /// Returns recurrence options suitable for budget targets.
+     /// Excludes Weekly/Biweekly since they don't align with monthly budget cycles.
+     pub fn target_options() -> Vec<Recurrence> {
+-        vec![
+-            Recurrence::Monthly(1),
+-            Recurrence::Bimonthly,
+-            Recurrence::Quarterly,
+-            Recurrence::Semiannual,
+-            Recurrence::Yearly,
+-        ]
++        vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl Transaction {
+     /// Returns the effective category, preferring user override if set.
+     pub fn display_category(&self) -> &str {
+         self.user_category.as_deref().unwrap_or(&self.category_name)
+     }

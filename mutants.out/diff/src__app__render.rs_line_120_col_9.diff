@@ -1,0 +1,30 @@
+--- src/app/render.rs
++++ replace App::render_schedule with ()
+@@ -112,26 +112,17 @@
+                 content_area,
+                 &dummy_state(),
+                 self.focus == Focus::Main,
+             );
+         }
+     }
+ 
+     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
+-        self.component_areas.main_view = Some(area);
+-        if let Some(ref mut schedule) = self.schedule_view {
+-            let content_area = render_filter_box(frame, &schedule.filter, area);
+-            schedule.render(
+-                frame,
+-                content_area,
+-                &dummy_state(),
+-                self.focus == Focus::Main,
+-            );
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {
+         self.component_areas.main_view = Some(area);
+         if let Some(ref mut settings) = self.settings_view {
+             settings.render(frame, area, &dummy_state(), self.focus == Focus::Main);
+         }
+     }

@@ -1,0 +1,31 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::add with ()
+@@ -307,27 +307,17 @@
+         let selection_visible =
+             current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+         if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
+             self.nav.select(Some(first_idx));
+         }
+     }
+ 
+     pub fn add(&mut self, schedule: ScheduledTransaction) {
+-        let new_id = schedule.id.clone();
+-        self.schedules.push(schedule);
+-        self.apply_sort();
+-        self.nav.update_len(self.schedules.len());
+-        let insert_pos = self
+-            .schedules
+-            .iter()
+-            .position(|s| s.id == new_id)
+-            .unwrap_or(0);
+-        self.nav.select(Some(insert_pos));
+-        self.section = ScheduleSection::Schedules;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn center(&mut self) {
+         match self.section {
+             ScheduleSection::Schedules => self.nav.center(20),
+             ScheduleSection::Suggestions => self.suggestions_nav.center(20),
+         }
+     }

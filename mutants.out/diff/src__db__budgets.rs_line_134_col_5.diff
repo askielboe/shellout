@@ -1,0 +1,15 @@
+--- src/db/budgets.rs
++++ replace delete_category_target -> Result<()> with Ok(())
+@@ -126,11 +126,10 @@
+             target.created_at,
+             target.recurrence.map(|r| r.to_db_string())
+         ],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
+-    conn.execute("DELETE FROM category_targets WHERE id = ?1", params![id])?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }

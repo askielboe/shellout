@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace - with / in ScheduleView::delete_selected
+@@ -234,17 +234,17 @@
+             return None;
+         }
+ 
+         let removed = self.schedules.remove(selected);
+         let len = self.schedules.len();
+         self.nav.update_len(len);
+ 
+         if !self.schedules.is_empty() {
+-            let new_selection = selected.min(len - 1);
++            let new_selection = selected.min(len / /* ~ changed by cargo-mutants ~ */ 1);
+             self.nav.select(Some(new_selection));
+         }
+ 
+         Some(removed.id)
+     }
+ 
+     pub fn ignore_selected_suggestion(&mut self) -> Option<String> {
+         if self.section != ScheduleSection::Suggestions {

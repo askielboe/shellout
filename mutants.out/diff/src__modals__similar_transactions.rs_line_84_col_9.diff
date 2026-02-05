@@ -1,0 +1,60 @@
+--- src/modals/similar_transactions.rs
++++ replace <impl Modal for SimilarTransactionsModal>::handle_key -> ModalResult with Default::default()
+@@ -76,56 +76,17 @@
+         if let Some(entry) = self.transactions.iter_mut().find(|(i, _, _)| *i == idx) {
+             entry.1 = transaction;
+         }
+     }
+ }
+ 
+ impl Modal for SimilarTransactionsModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Char('j') | KeyCode::Down => {
+-                self.nav.next();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Char('k') | KeyCode::Up => {
+-                self.nav.previous();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Enter => {
+-                if let Some(t) = self.selected_transaction() {
+-                    ModalResult::Action(Action::NavigateToTransaction(t.id.clone()))
+-                } else {
+-                    ModalResult::Close
+-                }
+-            }
+-            KeyCode::Char('c') => {
+-                if let Some(idx) = self.selected_index() {
+-                    ModalResult::Action(Action::OpenCategoryPickerForTransaction(idx))
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
+-            KeyCode::Char(' ') => {
+-                if let Some(idx) = self.selected_index() {
+-                    ModalResult::Action(Action::ToggleClearedForTransaction(idx))
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
+-            KeyCode::Char('m') => {
+-                if let Some(idx) = self.selected_index() {
+-                    ModalResult::Action(Action::ToggleNextMonthForTransaction(idx))
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
+-            _ => ModalResult::Continue,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let title = format!(" Similar to: {} ", truncate(&self.reference_payee, 40));
+         let inner = render_popup_frame(frame, area, 80, 25, &title, Color::Cyan);
+ 
+         let layout = Layout::vertical([Constraint::Length(2), Constraint::Min(1)]).split(inner);
+ 

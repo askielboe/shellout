@@ -1,0 +1,21 @@
+--- src/bin/spiir_probe.rs
++++ replace == with != in main
+@@ -20,17 +20,17 @@
+ 
+     println!("Step 1: Fetching login page...");
+     let login_resp = client.get(format!("{}/log-ind", BASE_URL)).send()?;
+     println!("  Status: {}", login_resp.status());
+     println!("  URL: {}", login_resp.url());
+ 
+     println!("\n  Cookies set:");
+     for (name, value) in login_resp.headers() {
+-        if name.as_str().to_lowercase() == "set-cookie" {
++        if name.as_str().to_lowercase() != /* ~ changed by cargo-mutants ~ */ "set-cookie" {
+             println!("    {}", value.to_str().unwrap_or("(invalid)"));
+         }
+     }
+ 
+     let html = login_resp.text()?;
+ 
+     let document = Html::parse_document(&html);
+     let input_selector = Selector::parse("input").unwrap();

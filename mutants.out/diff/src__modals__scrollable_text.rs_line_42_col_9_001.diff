@@ -1,0 +1,21 @@
+--- src/modals/scrollable_text.rs
++++ replace ScrollableTextModal::content_height -> usize with 1
+@@ -34,17 +34,17 @@
+             title,
+             width,
+             height,
+             help,
+         }
+     }
+ 
+     fn content_height(&self) -> usize {
+-        self.lines.len()
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     #[cfg(test)]
+     pub fn scroll(&self) -> usize {
+         self.scroll
+     }
+ 
+     #[cfg(test)]

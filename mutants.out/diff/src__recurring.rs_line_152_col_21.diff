@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace < with == in RecurringDetector<'a>::group_by_payee
+@@ -144,17 +144,17 @@
+                 continue;
+             }
+ 
+             let date = match parse_date(&txn.date) {
+                 Some(d) => d,
+                 None => continue,
+             };
+ 
+-            if date < self.cutoff_date {
++            if date == /* ~ changed by cargo-mutants ~ */ self.cutoff_date {
+                 continue;
+             }
+ 
+             let normalized = normalize_payee(&txn.description);
+             groups.entry(normalized).or_default().push(txn);
+         }
+ 
+         self.merge_similar_groups(groups)

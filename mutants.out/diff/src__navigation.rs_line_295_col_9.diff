@@ -1,0 +1,29 @@
+--- src/navigation.rs
++++ replace ListNavigator::previous with ()
+@@ -287,25 +287,17 @@
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     /// Moves selection to the previous item, maintaining scrolloff.
+     /// Clamps at the beginning of the list.
+     pub fn previous(&mut self) {
+-        if self.len == 0 {
+-            return;
+-        }
+-        let i = match self.list_state.selected() {
+-            Some(i) => i.saturating_sub(1),
+-            None => 0,
+-        };
+-        self.select(Some(i));
+-        self.adjust_scroll(i);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Scrolls the viewport by the given delta (positive = down, negative = up).
+     /// Adjusts selection to stay visible.
+     pub fn scroll_viewport(&mut self, delta: i16) {
+         scroll_list_viewport(&mut self.list_state, delta, self.len, self.viewport_height);
+     }
+ }

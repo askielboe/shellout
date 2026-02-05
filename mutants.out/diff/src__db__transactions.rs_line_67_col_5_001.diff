@@ -1,0 +1,27 @@
+--- src/db/transactions.rs
++++ replace load_payees -> Result<Vec<String>> with Ok(vec![String::new()])
+@@ -59,23 +59,17 @@
+     )?;
+     let categories = stmt
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<Vec<String>, _>>()?;
+     Ok(categories)
+ }
+ 
+ pub fn load_payees(conn: &Connection) -> Result<Vec<String>> {
+-    let mut stmt = conn.prepare(
+-        "SELECT DISTINCT description FROM transactions WHERE description != '' ORDER BY description",
+-    )?;
+-    let payees = stmt
+-        .query_map([], |row| row.get(0))?
+-        .collect::<Result<Vec<String>, _>>()?;
+-    Ok(payees)
++    Ok(vec![String::new()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
+     conn.execute(
+         "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
+         params![category, transaction_id],
+     )?;
+     Ok(())

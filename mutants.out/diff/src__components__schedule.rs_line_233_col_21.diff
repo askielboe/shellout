@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace >= with < in ScheduleView::delete_selected
+@@ -225,17 +225,17 @@
+     }
+ 
+     pub fn delete_selected(&mut self) -> Option<String> {
+         if self.section != ScheduleSection::Schedules {
+             return None;
+         }
+ 
+         let selected = self.nav.selected()?;
+-        if selected >= self.schedules.len() {
++        if selected < /* ~ changed by cargo-mutants ~ */ self.schedules.len() {
+             return None;
+         }
+ 
+         let removed = self.schedules.remove(selected);
+         let len = self.schedules.len();
+         self.nav.update_len(len);
+ 
+         if !self.schedules.is_empty() {

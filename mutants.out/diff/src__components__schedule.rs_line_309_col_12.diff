@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ delete ! in ScheduleView::update_filter
+@@ -301,17 +301,17 @@
+             });
+         } else {
+             self.filtered_indices = (0..self.schedules.len()).collect();
+         }
+ 
+         // Preserve selection if the item is still visible, otherwise select first item
+         let selection_visible =
+             current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+-        if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
++        if  /* ~ changed by cargo-mutants ~ */selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
+             self.nav.select(Some(first_idx));
+         }
+     }
+ 
+     pub fn add(&mut self, schedule: ScheduledTransaction) {
+         let new_id = schedule.id.clone();
+         self.schedules.push(schedule);
+         self.apply_sort();

@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace += with *= in aggregate_category_sums
+@@ -162,17 +162,17 @@
+             has_budget = true;
+         }
+         if let Some(avg) = sum.avg_12m_spending {
+             avg_12m_spending += avg;
+             has_avg_budget = true;
+         }
+         scheduled_due += sum.scheduled_due;
+         scheduled_savings_needed += sum.scheduled_savings_needed;
+-        scheduled_savings_accumulated += sum.scheduled_savings_accumulated;
++        scheduled_savings_accumulated *= /* ~ changed by cargo-mutants ~ */ sum.scheduled_savings_accumulated;
+         target_needed += sum.target_needed;
+         all_cleared = all_cleared && sum.all_cleared;
+     }
+ 
+     CategorySum {
+         category: String::new(),
+         rollover,
+         inflow,

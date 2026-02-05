@@ -1,0 +1,81 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::update_items with ()
+@@ -525,77 +525,17 @@
+             current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+         if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
+             self.table_state.select(Some(first_idx));
+         }
+         self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
+     }
+ 
+     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
+-        let month = self.selected_month().to_string();
+-        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
+-            transactions,
+-            &month,
+-            archived,
+-            &self.category_order,
+-            &self.all_budgets,
+-            &self.hidden_categories,
+-            &self.ignored_categories,
+-            &self.folded_headers,
+-            &self.schedules,
+-            &self.targets,
+-            &self.inflow_categories,
+-            self.budget_start_date.as_deref(),
+-            &self.current_month,
+-        );
+-        self.items = items;
+-        self.all_category_sums = all_category_sums;
+-        let rollover_result = calculate_rollover_for_month(
+-            transactions,
+-            archived,
+-            &self.all_budgets,
+-            self.budget_start_date.as_deref(),
+-            &self.inflow_categories,
+-            &self.schedules,
+-            &month,
+-        );
+-        let total_rollover = rollover_result.total_rollover;
+-        self.stats = calculate_complete_stats(
+-            transactions,
+-            &month,
+-            archived,
+-            &self.ignored_categories,
+-            &self.inflow_categories,
+-            &self.items,
+-            total_overspent,
+-            total_rollover,
+-            overbudget_rollover,
+-            self.budget_start_date.as_deref(),
+-        );
+-
+-        // Re-apply filter after items change
+-        if self.filter.has_filter() {
+-            self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
+-                BudgetItem::Header(name, _, _) => name.clone(),
+-                BudgetItem::Category(sum) => sum.category.clone(),
+-            });
+-        } else {
+-            self.filtered_indices = (0..self.items.len()).collect();
+-        }
+-
+-        self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
+-        let selected = self.table_state.selected().unwrap_or(0);
+-        // Try to keep current selection if it's still in filtered list
+-        if self.position_in_filtered(selected).is_some() {
+-            // Selection is still valid
+-        } else if let Some(&first_idx) = self.filtered_indices.first() {
+-            self.table_state.select(Some(first_idx));
+-        } else {
+-            self.table_state.select(None);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn ensure_selected_visible(&mut self, max_visible: usize) {
+         if max_visible == 0 {
+             return;
+         }
+         if self.selected_month_idx < self.month_scroll_offset {
+             self.month_scroll_offset = self.selected_month_idx;

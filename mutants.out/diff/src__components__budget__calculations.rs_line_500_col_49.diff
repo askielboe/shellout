@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace + with - in create_category_sums
+@@ -492,17 +492,17 @@
+             let avg_12m_spending = if stats.avg_12_months > Decimal::ZERO {
+                 Some(stats.avg_12_months)
+             } else {
+                 None
+             };
+             let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
+             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
+             let net = totals.inflow - totals.outflow;
+-            let accumulated_savings = (rollover + net).max(Decimal::ZERO);
++            let accumulated_savings = (rollover - /* ~ changed by cargo-mutants ~ */ net).max(Decimal::ZERO);
+             let savings_result = calculate_scheduled_savings_needed(
+                 schedules,
+                 &category,
+                 month,
+                 accumulated_savings,
+                 today_month,
+             );
+             let target_needed = calculate_target_needed(targets, &category, month);

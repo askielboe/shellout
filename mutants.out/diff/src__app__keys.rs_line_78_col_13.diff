@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace && with || in App::map_key_to_action
+@@ -70,17 +70,17 @@
+             }
+             ModalResult::Continue => Ok(false),
+         }
+     }
+ 
+     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
+         if self.view_mode == ViewMode::Settings
+             && let Some(ref settings) = self.settings_view
+-            && settings.editing
++            || /* ~ changed by cargo-mutants ~ */ settings.editing
+         {
+             return self.handle_settings_key(key);
+         }
+ 
+         if key.code == KeyCode::Esc
+             && self.view_mode == ViewMode::Transactions
+             && self.focus == Focus::Main
+             && self.transactions_view.is_visual_mode()

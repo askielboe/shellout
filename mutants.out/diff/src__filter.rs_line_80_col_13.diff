@@ -1,0 +1,25 @@
+--- src/filter.rs
++++ delete match arm KeyCode::Esc in FilterState::handle_key
+@@ -72,21 +72,17 @@
+         }
+ 
+         match code {
+             KeyCode::Enter => {
+                 // Exit editing mode but keep filter applied
+                 self.exit_editing();
+                 true
+             }
+-            KeyCode::Esc => {
+-                // Clear filter completely
+-                self.deactivate();
+-                true
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {
+                 self.input.handle_key(code);
+                 true
+             }
+         }
+     }
+ 
+     /// Filters a list of items, returning indices of matching items sorted by score.

@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace * with / in RecurringDetector<'a>::build_suggestion
+@@ -255,17 +255,17 @@
+         let description = most_common_value(sorted.iter().map(|t| t.description.as_str()));
+         let id = generate_suggestion_id(&description, &pattern);
+ 
+         Some(RecurringSuggestion {
+             id,
+             description,
+             category,
+             mean_amount,
+-            amount_variance_pct: amount_variance * 100.0,
++            amount_variance_pct: amount_variance / /* ~ changed by cargo-mutants ~ */ 100.0,
+             recurrence: pattern.to_recurrence(Some(avg_day)),
+             next_date,
+             confidence,
+         })
+     }
+ 
+     fn detect_pattern(&self, intervals: &[i64]) -> Option<(IntervalPattern, u32)> {
+         let patterns = [

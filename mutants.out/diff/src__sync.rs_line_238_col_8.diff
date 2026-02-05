@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ delete ! in sync_spiir
+@@ -230,17 +230,17 @@
+     if !export_resp.status().is_success() {
+         return Err(format!("Export returned status: {}", export_resp.status()));
+     }
+ 
+     let json_data = export_resp
+         .text()
+         .map_err(|e| format!("Failed to read export data: {}", e))?;
+ 
+-    if !json_data.starts_with('[') {
++    if  /* ~ changed by cargo-mutants ~ */json_data.starts_with('[') {
+         return Err("Export did not return valid JSON".to_string());
+     }
+ 
+     let _ = sender.send(SyncEvent::Progress(format!(
+         "Saving {} bytes...",
+         json_data.len()
+     )));
+ 

@@ -1,0 +1,27 @@
+--- src/utils.rs
++++ replace transaction_status_icon -> &'static str with ""
+@@ -183,23 +183,17 @@
+             payee_width: 30,
+             category_width: 15,
+             amount_width: 10,
+         }
+     }
+ }
+ 
+ pub fn transaction_status_icon(t: &Transaction) -> &'static str {
+-    if t.cleared {
+-        "✓ "
+-    } else if t.next_month {
+-        "→ "
+-    } else {
+-        "  "
+-    }
++    "" /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn amount_style(amount: Decimal) -> ratatui::style::Style {
+     use ratatui::style::{Color, Style};
+     if amount.is_sign_negative() {
+         Style::new().fg(Color::Red)
+     } else {
+         Style::new().fg(Color::Green)

@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace + with - in ScheduleView::total_suggestion_rows
+@@ -137,17 +137,17 @@
+         self.suggestions_nav.update_len(total);
+         if !self.suggestions.is_empty() && self.suggestions_nav.selected().is_none() {
+             self.suggestions_nav.select(Some(0));
+         }
+     }
+ 
+     fn total_suggestion_rows(&self) -> usize {
+         self.suggestions.len()
+-            + if self.ignored_suggestions.is_empty() {
++            - /* ~ changed by cargo-mutants ~ */ if self.ignored_suggestions.is_empty() {
+                 0
+             } else {
+                 1 + self.ignored_suggestions.len()
+             }
+     }
+ 
+     fn suggestion_at_index(&self, index: usize) -> Option<(&RecurringSuggestion, bool)> {
+         if index < self.suggestions.len() {

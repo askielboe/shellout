@@ -1,0 +1,75 @@
+--- src/app/mouse.rs
++++ replace App::handle_mouse with ()
+@@ -3,71 +3,17 @@
+ use crate::components::budget::BudgetClickAction;
+ use crate::modals::Modal;
+ use crate::navigation::{MOUSE_SCROLL_LINES, mouse_to_list_index, point_in_rect};
+ 
+ use super::{ActiveModal, App, DragState, Focus, MAX_PANEL_WIDTH, MIN_PANEL_WIDTH, ViewMode};
+ 
+ impl App {
+     pub(super) fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent, term_width: u16) {
+-        let left_border = if self.panel_open {
+-            self.left_panel_width
+-        } else {
+-            0
+-        };
+-        let right_border = if self.category_panel_open {
+-            term_width.saturating_sub(self.right_panel_width)
+-        } else {
+-            term_width
+-        };
+-
+-        match mouse.kind {
+-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+-                let delta = if matches!(mouse.kind, MouseEventKind::ScrollDown) {
+-                    MOUSE_SCROLL_LINES as i16
+-                } else {
+-                    -(MOUSE_SCROLL_LINES as i16)
+-                };
+-                self.handle_mouse_scroll(mouse.column, mouse.row, delta);
+-            }
+-            MouseEventKind::Down(MouseButton::Left) => {
+-                if self.panel_open
+-                    && (mouse.column == left_border
+-                        || mouse.column == left_border.saturating_sub(1))
+-                {
+-                    self.drag_state = DragState::LeftPanel;
+-                } else if self.category_panel_open
+-                    && (mouse.column == right_border || mouse.column == right_border + 1)
+-                {
+-                    self.drag_state = DragState::RightPanel;
+-                } else if self.drag_state == DragState::None {
+-                    self.handle_mouse_click(mouse.column, mouse.row);
+-                }
+-            }
+-            MouseEventKind::Drag(MouseButton::Left) => match self.drag_state {
+-                DragState::LeftPanel => {
+-                    self.left_panel_width = mouse.column.clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
+-                }
+-                DragState::RightPanel => {
+-                    self.right_panel_width = term_width
+-                        .saturating_sub(mouse.column)
+-                        .clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
+-                }
+-                DragState::None => {}
+-            },
+-            MouseEventKind::Up(MouseButton::Left) => {
+-                if self.drag_state != DragState::None {
+-                    let _ = self
+-                        .repo
+-                        .save_panel_sizes(self.left_panel_width, self.right_panel_width);
+-                }
+-                self.drag_state = DragState::None;
+-            }
+-            _ => {}
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_mouse_scroll(&mut self, col: u16, row: u16, delta: i16) {
+         if !matches!(self.active_modal, ActiveModal::None) {
+             match &mut self.active_modal {
+                 ActiveModal::CategoryPicker(m) => m.handle_mouse_scroll(delta),
+                 ActiveModal::SimilarTransactions(m) => m.handle_mouse_scroll(delta),
+                 ActiveModal::ScrollableText(m) => m.handle_mouse_scroll(delta),

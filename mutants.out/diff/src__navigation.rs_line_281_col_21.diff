@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace == with != in ListNavigator::next
+@@ -273,17 +273,17 @@
+ 
+     fn adjust_scroll(&mut self, new_selection: usize) {
+         adjust_list_offset(&mut self.list_state, new_selection, self.viewport_height);
+     }
+ 
+     /// Moves selection to the next item, maintaining scrolloff.
+     /// Clamps at the end of the list.
+     pub fn next(&mut self) {
+-        if self.len == 0 {
++        if self.len != /* ~ changed by cargo-mutants ~ */ 0 {
+             return;
+         }
+         let i = match self.list_state.selected() {
+             Some(i) => (i + 1).min(self.len - 1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);

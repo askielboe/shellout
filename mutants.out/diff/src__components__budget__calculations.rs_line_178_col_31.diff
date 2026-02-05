@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace != with == in calculate_cleared_accounts
+@@ -170,17 +170,17 @@
+     account_names: &[String],
+     budget_start_date: Option<&str>,
+ ) -> HashSet<String> {
+     let mut cleared = HashSet::new();
+     for account_name in account_names {
+         let mut has_transactions = false;
+         let mut all_cleared = true;
+         for t in transactions {
+-            if t.account_name != *account_name {
++            if t.account_name == /* ~ changed by cargo-mutants ~ */ *account_name {
+                 continue;
+             }
+             if !t.is_on_or_after(budget_start_date) {
+                 continue;
+             }
+             has_transactions = true;
+             if !t.cleared {
+                 all_cleared = false;

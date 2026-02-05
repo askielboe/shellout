@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace == with != in App::handle_budget_action
+@@ -71,17 +71,17 @@
+                     }
+                 }
+                 self.finalize_category_deletion(&old_category)?;
+                 self.set_status(StatusMessage::success("Category deleted"));
+             }
+             Action::DeleteCategoryUnassign(category) => {
+                 let affected_ids = self.repo.unassign_category(&category)?;
+                 for id in &affected_ids {
+-                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
++                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id != /* ~ changed by cargo-mutants ~ */ *id) {
+                         tx.user_category = None;
+                     }
+                 }
+                 self.finalize_category_deletion(&category)?;
+                 self.set_status(StatusMessage::success("Category deleted"));
+             }
+             Action::OpenBudgetEditor => {
+                 if let Some(ref budget) = self.budget_view

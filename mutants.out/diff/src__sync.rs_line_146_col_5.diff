@@ -1,0 +1,32 @@
+--- src/sync.rs
++++ replace run_sync_process with ()
+@@ -138,28 +138,17 @@
+                 timestamp,
+                 imported,
+             };
+         }
+     }
+ }
+ 
+ fn run_sync_process(config: SyncConfig, output_path: PathBuf, sender: Sender<SyncEvent>) {
+-    let _ = sender.send(SyncEvent::Started);
+-
+-    match sync_spiir(&config, &output_path, &sender) {
+-        Ok(()) => {
+-            let _ = sender.send(SyncEvent::Completed {
+-                json_path: output_path,
+-            });
+-        }
+-        Err(e) => {
+-            let _ = sender.send(SyncEvent::Error(e));
+-        }
+-    }
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn sync_spiir(
+     config: &SyncConfig,
+     output_path: &PathBuf,
+     sender: &Sender<SyncEvent>,
+ ) -> Result<(), String> {
+     let _ = sender.send(SyncEvent::Progress("Connecting to Spiir...".to_string()));

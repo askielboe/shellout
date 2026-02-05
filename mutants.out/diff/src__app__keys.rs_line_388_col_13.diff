@@ -1,0 +1,28 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('v') in App::handle_category_panel_key
+@@ -380,24 +380,17 @@
+         self.pending_nav_key = result.pending;
+         if let Some(action) = result.action {
+             return action;
+         }
+ 
+         match key.code {
+             KeyCode::Char('h') => Action::FocusLeft,
+             KeyCode::Char('l') => Action::FocusRight,
+-            KeyCode::Char('v') => {
+-                if is_visual {
+-                    self.category_panel_view.exit_visual_mode();
+-                } else {
+-                    self.category_panel_view.enter_visual_mode();
+-                }
+-                Action::Noop
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char(' ') => {
+                 if is_visual {
+                     Action::ToggleClearedBulk
+                 } else {
+                     Action::ToggleCleared
+                 }
+             }
+             KeyCode::Char('m') => {

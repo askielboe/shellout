@@ -1,0 +1,64 @@
+--- src/app/render.rs
++++ replace App::render_category_schedules with ()
+@@ -448,60 +448,17 @@
+     fn render_category_schedules(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         schedules: &[ScheduledTransaction],
+         selected_month: &str,
+         focused: bool,
+     ) {
+-        let border_type = if focused {
+-            BorderType::Double
+-        } else {
+-            BorderType::Plain
+-        };
+-
+-        let block = Block::default()
+-            .borders(Borders::ALL)
+-            .border_type(border_type)
+-            .border_style(Style::new().fg(Color::Cyan))
+-            .title(" Scheduled ")
+-            .title_style(Style::new().bold());
+-
+-        let desc_width = (area.width as usize).saturating_sub(25);
+-
+-        let text: Vec<Line> = if schedules.is_empty() {
+-            vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
+-        } else {
+-            schedules
+-                .iter()
+-                .map(|s| {
+-                    let schedule_month = s.next_date.get(0..7).unwrap_or("");
+-                    let is_future = schedule_month > selected_month;
+-
+-                    let date_style = if is_future {
+-                        Style::new().fg(Color::Rgb(140, 110, 170))
+-                    } else {
+-                        Style::new()
+-                    };
+-                    let amount_style = if s.amount < Decimal::ZERO {
+-                        Style::new().fg(Color::Red)
+-                    } else {
+-                        Style::new().fg(Color::Green)
+-                    };
+-                    Line::from(vec![
+-                        Span::styled(format!(" {}  ", s.next_date), date_style),
+-                        Span::styled(format!("{:>8.2}", s.amount), amount_style),
+-                        Span::raw(format!("  {}", truncate(&s.description, desc_width))),
+-                    ])
+-                })
+-                .collect()
+-        };
+-
+-        frame.render_widget(Paragraph::new(text).block(block), area);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
+         let focused = self.focus == Focus::CategoryPanel;
+ 
+         let transactions: Vec<Transaction> = self
+             .category_panel_transactions()
+             .iter()

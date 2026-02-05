@@ -1,0 +1,36 @@
+--- src/sync.rs
++++ replace SyncState::start_sync -> bool with true
+@@ -72,32 +72,17 @@
+         }
+     }
+ 
+     pub fn is_syncing(&self) -> bool {
+         matches!(self.status, SyncStatus::Syncing { .. })
+     }
+ 
+     pub fn start_sync(&mut self, config: &SyncConfig, output_path: PathBuf) -> bool {
+-        if self.is_syncing() {
+-            return false;
+-        }
+-
+-        let (sender, receiver) = mpsc::channel();
+-        self.receiver = Some(receiver);
+-        self.status = SyncStatus::Syncing {
+-            started: Instant::now(),
+-        };
+-
+-        let config = config.clone();
+-        thread::spawn(move || {
+-            run_sync_process(config, output_path, sender);
+-        });
+-
+-        true
++        true /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn poll_events(&mut self) -> Vec<SyncEvent> {
+         let mut events = Vec::new();
+         if let Some(ref receiver) = self.receiver {
+             while let Ok(event) = receiver.try_recv() {
+                 events.push(event);
+             }

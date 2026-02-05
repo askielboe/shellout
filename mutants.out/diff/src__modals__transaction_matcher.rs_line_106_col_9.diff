@@ -1,0 +1,26 @@
+--- src/modals/transaction_matcher.rs
++++ replace <impl Modal for TransactionMatcherModal>::handle_mouse_scroll with ()
+@@ -98,22 +98,17 @@
+                     .fg(Color::Cyan),
+             )
+             .highlight_symbol("> ");
+ 
+         frame.render_stateful_widget(list, inner, &mut self.list_state.clone());
+     }
+ 
+     fn handle_mouse_scroll(&mut self, delta: i16) {
+-        crate::navigation::scroll_list_viewport(
+-            &mut self.list_state,
+-            delta,
+-            self.candidates.len(),
+-            12,
+-        );
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         " Enter: match | Esc: cancel"
+     }
+ }
+ 
+ #[cfg(test)]

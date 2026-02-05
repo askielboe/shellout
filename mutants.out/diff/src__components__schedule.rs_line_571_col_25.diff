@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ delete ! in <impl super::Component for ScheduleView>::render
+@@ -563,17 +563,17 @@
+                     Cell::from(s.description.clone()),
+                     Cell::from(s.category.clone()),
+                     Cell::from(format!("{:>10.2} {}", s.amount, s.currency)).style(amount_style),
+                     Cell::from(s.recurrence.display()),
+                 ])
+             })
+             .collect();
+ 
+-        let footer = if !self.schedules.is_empty() {
++        let footer = if  /* ~ changed by cargo-mutants ~ */self.schedules.is_empty() {
+             let monthly_sum = self.monthly_sum();
+             let currency = self
+                 .schedules
+                 .first()
+                 .map(|s| s.currency.as_str())
+                 .unwrap_or("");
+             let sum_style = if monthly_sum < Decimal::ZERO {
+                 Style::new().fg(Color::Red).bold()

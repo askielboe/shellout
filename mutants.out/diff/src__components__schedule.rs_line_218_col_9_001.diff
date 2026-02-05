@@ -1,0 +1,27 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::selected_suggestion -> Option<&RecurringSuggestion> with Some(Box::leak(Box::new(Default::default())))
+@@ -210,23 +210,17 @@
+         if self.section == ScheduleSection::Schedules {
+             self.nav.selected().and_then(|i| self.schedules.get(i))
+         } else {
+             None
+         }
+     }
+ 
+     pub fn selected_suggestion(&self) -> Option<&RecurringSuggestion> {
+-        if self.section == ScheduleSection::Suggestions {
+-            self.suggestions_nav
+-                .selected()
+-                .and_then(|i| self.suggestion_at_index(i).map(|(s, _)| s))
+-        } else {
+-            None
+-        }
++        Some(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn delete_selected(&mut self) -> Option<String> {
+         if self.section != ScheduleSection::Schedules {
+             return None;
+         }
+ 
+         let selected = self.nav.selected()?;

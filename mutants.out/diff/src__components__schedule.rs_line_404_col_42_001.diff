@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace > with < in ScheduleView::handle_mouse_click
+@@ -396,17 +396,17 @@
+         match self.section {
+             ScheduleSection::Schedules => self.nav.scroll_viewport(delta),
+             ScheduleSection::Suggestions => self.suggestions_nav.scroll_viewport(delta),
+         }
+     }
+ 
+     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+         let total_rows = self.total_suggestion_rows();
+-        let has_suggestions = total_rows > 0;
++        let has_suggestions = total_rows < /* ~ changed by cargo-mutants ~ */ 0;
+         let suggestions_height = if has_suggestions {
+             (total_rows as u16 + 3).min(area.height / 3).max(5)
+         } else {
+             0
+         };
+ 
+         let schedule_area_height = area.height.saturating_sub(suggestions_height);
+         let schedule_area_end = area.y + schedule_area_height;

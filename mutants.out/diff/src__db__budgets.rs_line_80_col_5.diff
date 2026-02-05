@@ -1,0 +1,21 @@
+--- src/db/budgets.rs
++++ replace load_inflow_categories -> Result<Vec<String>> with Ok(vec![])
+@@ -72,17 +72,17 @@
+     add_to_string_set(conn, "ignored_categories", "category_name", category)
+ }
+ 
+ pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
+     remove_from_string_set(conn, "ignored_categories", "category_name", category)
+ }
+ 
+ pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>> {
+-    load_string_set(conn, "inflow_categories", "category_name")
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn add_inflow_category(conn: &Connection, category: &str) -> Result<()> {
+     add_to_string_set(conn, "inflow_categories", "category_name", category)
+ }
+ 
+ pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
+     remove_from_string_set(conn, "inflow_categories", "category_name", category)

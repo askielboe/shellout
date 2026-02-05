@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace RecurringSuggestion::confidence_display -> String with String::new()
+@@ -428,17 +428,17 @@
+         if self.amount_variance_pct < 1.0 {
+             format!("{:.0}", self.mean_amount)
+         } else {
+             format!("{:.0} ±{:.0}%", self.mean_amount, self.amount_variance_pct)
+         }
+     }
+ 
+     pub fn confidence_display(&self) -> String {
+-        format!("{}%", self.confidence / 10)
++        String::new() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn recurrence_display(&self) -> String {
+         self.recurrence.display()
+     }
+ }
+ 
+ #[cfg(test)]

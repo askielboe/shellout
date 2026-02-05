@@ -1,0 +1,23 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::new_bulk -> Self with Default::default()
+@@ -79,19 +79,17 @@
+         }
+     }
+ 
+     pub fn new_bulk(
+         categories: Vec<String>,
+         first_transaction: Option<&Transaction>,
+         all_transactions: &[Transaction],
+     ) -> Self {
+-        let mut modal = Self::new(categories, first_transaction, all_transactions);
+-        modal.bulk = true;
+-        modal
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn merge_categories(sorted: Vec<String>, all: &[String]) -> Vec<String> {
+         if sorted.is_empty() {
+             return all.to_vec();
+         }
+         let mut result = sorted;
+         for cat in all {

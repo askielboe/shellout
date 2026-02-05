@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ replace < with > in format_relative_time
+@@ -266,17 +266,17 @@
+     let now = Local::now();
+     let duration = now.signed_duration_since(timestamp);
+ 
+     if duration.num_seconds() < 60 {
+         "just now".to_string()
+     } else if duration.num_minutes() < 60 {
+         let mins = duration.num_minutes();
+         format!("{}m ago", mins)
+-    } else if duration.num_hours() < 24 {
++    } else if duration.num_hours() > /* ~ changed by cargo-mutants ~ */ 24 {
+         let hours = duration.num_hours();
+         format!("{}h ago", hours)
+     } else {
+         let days = duration.num_days();
+         format!("{}d ago", days)
+     }
+ }
+ 

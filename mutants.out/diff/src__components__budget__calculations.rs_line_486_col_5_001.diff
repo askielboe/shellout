@@ -1,0 +1,59 @@
+--- src/components/budget/calculations.rs
++++ replace create_category_sums -> Vec<CategorySum> with vec![Default::default()]
+@@ -478,55 +478,17 @@
+     transactions: &[Transaction],
+     archived: &[String],
+     budget_start_date: Option<&str>,
+     rollovers: &HashMap<String, Decimal>,
+     schedules: &[ScheduledTransaction],
+     targets: &[CategoryTarget],
+     today_month: &str,
+ ) -> Vec<CategorySum> {
+-    category_map
+-        .into_iter()
+-        .map(|(category, totals)| {
+-            let budget = budgets.get(&category).copied();
+-            let stats =
+-                calculate_category_stats(transactions, &category, archived, budget_start_date);
+-            let avg_12m_spending = if stats.avg_12_months > Decimal::ZERO {
+-                Some(stats.avg_12_months)
+-            } else {
+-                None
+-            };
+-            let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
+-            let scheduled_due = calculate_scheduled_due(schedules, &category, month);
+-            let net = totals.inflow - totals.outflow;
+-            let accumulated_savings = (rollover + net).max(Decimal::ZERO);
+-            let savings_result = calculate_scheduled_savings_needed(
+-                schedules,
+-                &category,
+-                month,
+-                accumulated_savings,
+-                today_month,
+-            );
+-            let target_needed = calculate_target_needed(targets, &category, month);
+-            let all_cleared = !totals.has_transactions || totals.all_cleared;
+-            CategorySum {
+-                budget,
+-                avg_12m_spending,
+-                category,
+-                rollover,
+-                inflow: totals.inflow,
+-                outflow: totals.outflow,
+-                scheduled_due,
+-                scheduled_savings_needed: savings_result.needed,
+-                scheduled_savings_accumulated: savings_result.accumulated,
+-                target_needed,
+-                all_cleared,
+-            }
+-        })
+-        .collect()
++    vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn sort_category_sums(sums: &mut [CategorySum], category_order: &[String]) {
+     sums.sort_by(|a, b| {
+         let a_pos = category_order.iter().position(|c| c == &a.category);
+         let b_pos = category_order.iter().position(|c| c == &b.category);
+         match (a_pos, b_pos) {
+             (Some(a_i), Some(b_i)) => a_i.cmp(&b_i),

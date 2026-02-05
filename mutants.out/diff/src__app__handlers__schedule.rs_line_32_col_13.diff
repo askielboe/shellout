@@ -1,0 +1,23 @@
+--- src/app/handlers/schedule.rs
++++ delete match arm Action::SaveSchedule in App::handle_schedule_action
+@@ -24,19 +24,17 @@
+                 if let Some(schedule) = schedule {
+                     let categories = self.load_categories_or_empty();
+                     let payees = self.load_payees_or_empty();
+                     self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+                         ScheduleEditorModal::from_schedule(&schedule, categories, payees),
+                     ));
+                 }
+             }
+-            Action::SaveSchedule => {
+-                self.save_schedule()?;
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ConfirmDeleteSchedule => {
+                 if let Some(ref schedule_view) = self.schedule_view
+                     && let Some(schedule) = schedule_view.selected()
+                 {
+                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                         "Delete Schedule".into(),
+                         format!("Delete \"{}\"?", schedule.description),
+                         Action::DeleteSchedule,

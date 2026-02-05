@@ -1,0 +1,31 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::cycle_sort with ()
+@@ -179,27 +179,17 @@
+         self.nav.scroll_viewport(delta);
+     }
+ 
+     pub fn handle_mouse_click(&mut self, index: usize) {
+         self.nav.select(Some(index));
+     }
+ 
+     pub fn cycle_sort(&mut self, column: TransactionSortColumn) {
+-        if self.sort_column == column {
+-            self.sort_ascending = !self.sort_ascending;
+-        } else {
+-            self.sort_column = column;
+-            self.sort_ascending = matches!(
+-                column,
+-                TransactionSortColumn::Payee
+-                    | TransactionSortColumn::Category
+-                    | TransactionSortColumn::Account
+-            );
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn update_sorted_indices(&mut self, transactions: &[&Transaction]) {
+         let mut indices: Vec<usize> = (0..transactions.len()).collect();
+ 
+         indices.sort_by(|&a, &b| {
+             let ta = &transactions[a];
+             let tb = &transactions[b];

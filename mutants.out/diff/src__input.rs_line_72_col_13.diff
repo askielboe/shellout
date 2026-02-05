@@ -1,0 +1,24 @@
+--- src/input.rs
++++ delete match arm KeyCode::Home in TextInput::handle_key
+@@ -64,20 +64,17 @@
+                 if self.cursor_pos < self.char_count() {
+                     let byte_idx = self.byte_index(self.cursor_pos);
+                     self.text.remove(byte_idx);
+                     true
+                 } else {
+                     false
+                 }
+             }
+-            KeyCode::Home => {
+-                self.cursor_pos = 0;
+-                true
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::End => {
+                 self.cursor_pos = self.char_count();
+                 true
+             }
+             KeyCode::Char(c) => {
+                 let byte_idx = self.byte_index(self.cursor_pos);
+                 self.text.insert(byte_idx, c);
+                 self.cursor_pos += 1;

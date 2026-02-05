@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace > with >= in App::render_category_target
+@@ -363,17 +363,17 @@
+                         Span::styled(
+                             format!("≈ {:.2}/month", monthly_amount),
+                             Style::new().fg(Color::Cyan),
+                         ),
+                     ]),
+                 ]
+             } else {
+                 // One-time target display (existing behavior)
+-                let progress = if t.target_amount > Decimal::ZERO {
++                let progress = if t.target_amount >= /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                     (t.saved_amount / t.target_amount * Decimal::from(100)).round()
+                 } else {
+                     Decimal::ZERO
+                 };
+                 let progress_pct = progress.to_i32().unwrap_or(0).clamp(0, 100) as usize;
+                 let bar_width = 20;
+                 let filled = (progress_pct * bar_width) / 100;
+                 let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));

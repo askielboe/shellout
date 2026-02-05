@@ -1,0 +1,21 @@
+--- src/app/handlers/navigation.rs
++++ replace == with != in App::handle_navigation_action
+@@ -4,17 +4,17 @@
+ use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
+ 
+ use super::super::{App, Focus, ViewMode};
+ 
+ impl App {
+     pub(crate) fn handle_navigation_action(&mut self, action: Action) -> Result<()> {
+         match action {
+             Action::ClosePanel => {
+-                if self.focus == Focus::CategoryPanel {
++                if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel {
+                     self.focus = Focus::Main;
+                 } else if self.category_panel_open {
+                     self.category_panel_open = false;
+                 } else if self.panel_open {
+                     self.panel_open = false;
+                     self.focus = Focus::Main;
+                 }
+             }

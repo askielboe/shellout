@@ -1,0 +1,48 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::OpenBudgetEditor in App::handle_budget_action
+@@ -78,44 +78,17 @@
+                 for id in &affected_ids {
+                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+                         tx.user_category = None;
+                     }
+                 }
+                 self.finalize_category_deletion(&category)?;
+                 self.set_status(StatusMessage::success("Category deleted"));
+             }
+-            Action::OpenBudgetEditor => {
+-                if let Some(ref budget) = self.budget_view
+-                    && let Some(cs) = budget.selected_category_sum()
+-                {
+-                    let category = cs.category.clone();
+-                    let stats = calculate_category_stats(
+-                        &self.all_transactions,
+-                        &category,
+-                        &self.archived_account_names,
+-                        self.budget_start_date.as_deref(),
+-                    );
+-                    let selected_month = budget.selected_month().to_string();
+-                    let last_month_budget =
+-                        crate::components::budget::previous_month(&selected_month)
+-                            .and_then(|prev| budget.all_budgets.get(&prev))
+-                            .and_then(|m| m.get(&category))
+-                            .copied();
+-                    let needed = cs.needed();
+-                    self.active_modal = ActiveModal::BudgetEditor(BudgetEditorModal::new(
+-                        category,
+-                        Some(needed),
+-                        last_month_budget,
+-                        stats.avg_3_months,
+-                        stats.avg_6_months,
+-                        stats.avg_12_months,
+-                    ));
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::SetBudget(category, amount) => {
+                 if let Some(ref mut budget) = self.budget_view {
+                     let month = budget.selected_month().to_string();
+                     let old_amount = budget
+                         .all_budgets
+                         .get(&month)
+                         .and_then(|m| m.get(&category))
+                         .copied();

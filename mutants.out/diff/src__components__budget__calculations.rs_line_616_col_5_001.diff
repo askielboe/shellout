@@ -1,0 +1,119 @@
+--- src/components/budget/calculations.rs
++++ replace build_items_from_sums -> Vec<BudgetItem> with vec![Default::default()]
+@@ -608,115 +608,17 @@
+ fn build_items_from_sums(
+     sums: Vec<CategorySum>,
+     category_order: &[String],
+     hidden_categories: &[String],
+     ignored_categories: &[String],
+     folded_headers: &[String],
+     inflow_categories: &[String],
+ ) -> Vec<BudgetItem> {
+-    let mut items: Vec<BudgetItem> = Vec::new();
+-    let mut hidden_items: Vec<BudgetItem> = Vec::new();
+-    let mut ignored_items: Vec<BudgetItem> = Vec::new();
+-    let mut used_categories: HashSet<String> = HashSet::new();
+-    let mut current_header_folded = false;
+-
+-    let place_item = |item: BudgetItem,
+-                      category: &str,
+-                      items: &mut Vec<BudgetItem>,
+-                      ignored_items: &mut Vec<BudgetItem>,
+-                      hidden_items: &mut Vec<BudgetItem>| {
+-        match get_category_placement(category, hidden_categories, ignored_categories) {
+-            CategoryPlacement::Hidden => hidden_items.push(item),
+-            CategoryPlacement::Ignored => ignored_items.push(item),
+-            CategoryPlacement::Normal => items.push(item),
+-        }
+-    };
+-
+-    for (i, entry) in category_order.iter().enumerate() {
+-        if is_header_entry(entry) {
+-            let name = header_name(entry).to_string();
+-            if is_auto_generated_header(&name) {
+-                continue;
+-            }
+-            let is_folded = folded_headers.contains(&name);
+-
+-            let (aggregate, worst_status) = if is_folded {
+-                let mut folded_sums: Vec<&CategorySum> = Vec::new();
+-                for future_entry in category_order.iter().skip(i + 1) {
+-                    if is_header_entry(future_entry) {
+-                        break;
+-                    }
+-                    if inflow_categories.contains(future_entry) {
+-                        continue;
+-                    }
+-                    if let Some(sum) = sums.iter().find(|s| &s.category == future_entry)
+-                        && matches!(
+-                            get_category_placement(
+-                                future_entry,
+-                                hidden_categories,
+-                                ignored_categories
+-                            ),
+-                            CategoryPlacement::Normal
+-                        )
+-                    {
+-                        folded_sums.push(sum);
+-                    }
+-                }
+-                if !folded_sums.is_empty() {
+-                    let worst = folded_sums
+-                        .iter()
+-                        .map(|cs| cs.obligation_status())
+-                        .fold(ObligationStatus::Hidden, |acc, s| acc.worst(s));
+-                    (Some(aggregate_category_sums(&folded_sums)), worst)
+-                } else {
+-                    (None, ObligationStatus::Hidden)
+-                }
+-            } else {
+-                (None, ObligationStatus::Hidden)
+-            };
+-
+-            current_header_folded = is_folded;
+-            items.push(BudgetItem::Header(name, aggregate, worst_status));
+-        } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
+-            used_categories.insert(sum.category.clone());
+-            if current_header_folded {
+-                continue;
+-            }
+-            let item = BudgetItem::Category(sum.clone());
+-            place_item(
+-                item,
+-                &sum.category,
+-                &mut items,
+-                &mut ignored_items,
+-                &mut hidden_items,
+-            );
+-        }
+-    }
+-
+-    for sum in sums {
+-        if !used_categories.contains(&sum.category) {
+-            if current_header_folded {
+-                continue;
+-            }
+-            let category = sum.category.clone();
+-            place_item(
+-                BudgetItem::Category(sum),
+-                &category,
+-                &mut items,
+-                &mut ignored_items,
+-                &mut hidden_items,
+-            );
+-        }
+-    }
+-
+-    append_special_header("Ignored", ignored_items, folded_headers, &mut items);
+-    append_special_header("Hidden", hidden_items, folded_headers, &mut items);
+-
+-    items
++    vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[allow(clippy::too_many_arguments)]
+ pub fn build_budget_items(
+     transactions: &[Transaction],
+     month: &str,
+     archived: &[String],
+     category_order: &[String],

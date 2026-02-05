@@ -1,0 +1,62 @@
+--- src/modals/similar_transactions.rs
++++ replace <impl Modal for SimilarTransactionsModal>::render with ()
+@@ -119,58 +119,17 @@
+                     ModalResult::Continue
+                 }
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+-        let title = format!(" Similar to: {} ", truncate(&self.reference_payee, 40));
+-        let inner = render_popup_frame(frame, area, 80, 25, &title, Color::Cyan);
+-
+-        let layout = Layout::vertical([Constraint::Length(2), Constraint::Min(1)]).split(inner);
+-
+-        let count_text = format!(
+-            " {} similar transaction{}",
+-            self.transactions.len(),
+-            if self.transactions.len() == 1 {
+-                ""
+-            } else {
+-                "s"
+-            }
+-        );
+-        let count_para = Paragraph::new(count_text).style(Style::new().fg(Color::DarkGray));
+-        frame.render_widget(count_para, layout[0]);
+-
+-        let config = TransactionDisplayConfig::default();
+-
+-        let items: Vec<ListItem> = self
+-            .transactions
+-            .iter()
+-            .map(|(_, t, score)| {
+-                let mut spans = transaction_to_spans(t, &config);
+-                let score_display = format!("{:>3}%", score / 10);
+-                spans.push(Span::styled(
+-                    score_display,
+-                    Style::new().fg(Color::DarkGray),
+-                ));
+-                ListItem::new(Line::from(spans))
+-            })
+-            .collect();
+-
+-        let list = List::new(items)
+-            .highlight_style(
+-                Style::new()
+-                    .add_modifier(Modifier::REVERSED)
+-                    .fg(Color::Cyan),
+-            )
+-            .highlight_symbol("> ");
+-
+-        frame.render_stateful_widget(list, layout[1], &mut self.nav.list_state.clone());
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_mouse_scroll(&mut self, delta: i16) {
+         self.nav.scroll_viewport(delta);
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         " j/k: navigate | c: category | Space: clear | m: next month | Enter: go to | Esc: close"

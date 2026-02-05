@@ -1,0 +1,25 @@
+--- src/db/transactions.rs
++++ replace set_transaction_next_month -> Result<()> with Ok(())
+@@ -168,21 +168,17 @@
+     Ok(())
+ }
+ 
+ pub fn set_transaction_next_month(
+     conn: &Connection,
+     transaction_id: &str,
+     next_month: bool,
+ ) -> Result<()> {
+-    conn.execute(
+-        "UPDATE transactions SET next_month = ?1 WHERE id = ?2",
+-        params![next_month as i32, transaction_id],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn set_transactions_next_month_bulk(
+     conn: &Connection,
+     ids: &[&str],
+     next_month: bool,
+ ) -> Result<()> {
+     if ids.is_empty() {

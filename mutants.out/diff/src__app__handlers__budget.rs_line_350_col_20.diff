@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ delete ! in App::handle_budget_action
+@@ -342,17 +342,17 @@
+                 let undo_actions: Vec<UndoAction> = indices
+                     .iter()
+                     .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+                     .map(|&idx| UndoAction::SetCleared {
+                         transaction_id: self.all_transactions[idx].id.clone(),
+                         old_cleared: self.all_transactions[idx].cleared,
+                     })
+                     .collect();
+-                if !undo_actions.is_empty() {
++                if  /* ~ changed by cargo-mutants ~ */undo_actions.is_empty() {
+                     self.push_undo(UndoAction::Batch(undo_actions));
+                 }
+ 
+                 let ids: Vec<String> = indices
+                     .iter()
+                     .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+                     .map(|&idx| self.all_transactions[idx].id.clone())
+                     .collect();

@@ -1,0 +1,30 @@
+--- src/components/transactions.rs
++++ replace ColumnVisibility::compact -> Self with Default::default()
+@@ -67,26 +67,17 @@
+             category: true,
+             amount: true,
+             balance: true,
+             account: true,
+         }
+     }
+ 
+     pub fn compact() -> Self {
+-        Self {
+-            status: true,
+-            next_month: true,
+-            date: true,
+-            payee: true,
+-            category: false,
+-            amount: true,
+-            balance: false,
+-            account: false,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub struct TransactionsView {
+     nav: TableNavigator,
+     selection_mode: SelectionMode,
+     pub budget_start_date: Option<String>,
+     /// When set, transactions dated in this month with next_month=true will be greyed out

@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace - with + in calculate_target_needed
+@@ -393,17 +393,17 @@
+         }
+ 
+         // For recurring targets, calculate monthly amount based on frequency
+         let monthly_amount = target.target_amount * recurrence.occurrences_per_month();
+         return monthly_amount.round_dp(2);
+     }
+ 
+     // One-time target logic (existing behavior)
+-    let remaining_to_save = target.target_amount - target.saved_amount;
++    let remaining_to_save = target.target_amount + /* ~ changed by cargo-mutants ~ */ target.saved_amount;
+     if remaining_to_save <= Decimal::ZERO {
+         return Decimal::ZERO;
+     }
+ 
+     let target_month = target.target_date.get(0..7).unwrap_or("");
+     let months_remaining = months_between(current_month, target_month);
+ 
+     if months_remaining <= 0 {

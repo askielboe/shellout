@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace || with && in calculate_scheduled_savings_needed
+@@ -296,17 +296,17 @@
+             accumulated: Decimal::ZERO,
+         };
+     }
+ 
+     let mut total_needed = Decimal::ZERO;
+     let mut total_obligation = Decimal::ZERO;
+ 
+     for schedule in schedules {
+-        if schedule.category != category || schedule.amount >= Decimal::ZERO {
++        if schedule.category != category && /* ~ changed by cargo-mutants ~ */ schedule.amount >= Decimal::ZERO {
+             continue;
+         }
+ 
+         let amount_needed = schedule.amount.abs();
+         let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
+ 
+         // Skip if due this month (handled by scheduled_due)
+         if viewing_month == schedule_month {

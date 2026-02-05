@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace == with != in App::close_category_panel
+@@ -519,17 +519,17 @@
+ 
+     pub(crate) fn reset_category_panel(&mut self) {
+         let count = self.category_panel_transactions().len();
+         self.category_panel_view.update_count(count);
+     }
+ 
+     pub(crate) fn close_category_panel(&mut self) {
+         self.category_panel_open = false;
+-        if self.focus == Focus::CategoryPanel {
++        if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel {
+             self.focus = Focus::Main;
+         }
+     }
+ 
+     pub(crate) fn toggle_panel(&mut self) {
+         self.panel_open = !self.panel_open;
+         self.focus = if self.panel_open {
+             Focus::Accounts

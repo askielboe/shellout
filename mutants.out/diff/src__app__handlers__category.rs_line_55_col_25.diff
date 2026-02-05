@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete ! in App::toggle_field_bulk
+@@ -47,17 +47,17 @@
+     ) -> Result<()> {
+         let selected_indices = self.get_selected_all_indices();
+         if selected_indices.is_empty() {
+             return Ok(());
+         }
+ 
+         let any_false = selected_indices
+             .iter()
+-            .any(|&idx| !get_field(&self.all_transactions[idx]));
++            .any(|&idx|  /* ~ changed by cargo-mutants ~ */get_field(&self.all_transactions[idx]));
+         let new_value = any_false;
+ 
+         let undo_actions: Vec<UndoAction> = selected_indices
+             .iter()
+             .map(|&idx| {
+                 let t = &self.all_transactions[idx];
+                 match field {
+                     ToggleField::Cleared => UndoAction::SetCleared {

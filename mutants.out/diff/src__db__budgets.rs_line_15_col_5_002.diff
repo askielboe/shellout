@@ -1,0 +1,21 @@
+--- src/db/budgets.rs
++++ replace load_category_order -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+@@ -7,17 +7,17 @@
+ use crate::models::{CategoryTarget, Recurrence};
+ 
+ use super::helpers::{
+     add_to_string_set, decimal_from_db, decimal_to_db, load_order, load_string_set,
+     remove_from_string_set, save_order,
+ };
+ 
+ pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
+-    load_order(conn, "category_order", "category_name")
++    Ok(vec!["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
+     save_order(conn, "category_order", "category_name", categories)
+ }
+ 
+ pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<String, Decimal>>> {
+     let mut stmt = conn.prepare("SELECT month, category_name, amount FROM budget_allowances")?;

@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace < with > in AccountPanel::handle_mouse_scroll
+@@ -290,17 +290,17 @@
+ 
+         if let Some(selected) = self.list_state.selected() {
+             let viewport_height = 20;
+             let visible_start = new_offset;
+             let visible_end = (new_offset + viewport_height)
+                 .saturating_sub(1)
+                 .min(self.rows.len() - 1);
+ 
+-            if selected < visible_start {
++            if selected > /* ~ changed by cargo-mutants ~ */ visible_start {
+                 for i in visible_start..=visible_end {
+                     if self.is_selectable(i) {
+                         self.list_state.select(Some(i));
+                         break;
+                     }
+                 }
+             } else if selected > visible_end {
+                 for i in (visible_start..=visible_end).rev() {

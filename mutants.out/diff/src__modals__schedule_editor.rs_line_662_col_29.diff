@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in <impl Modal for ScheduleEditorModal>::render
+@@ -654,17 +654,17 @@
+             Constraint::Length(3),
+             Constraint::Length(3),
+             Constraint::Min(1),
+         ])
+         .split(inner);
+ 
+         self.render_fields(frame, &field_layout);
+ 
+-        if self.field_focus == ScheduleField::Description {
++        if self.field_focus != /* ~ changed by cargo-mutants ~ */ ScheduleField::Description {
+             render_picker_suggestions(
+                 frame,
+                 &self.payee_picker,
+                 inner,
+                 field_layout[0],
+                 true,
+                 self.payee_create_selected,
+             );

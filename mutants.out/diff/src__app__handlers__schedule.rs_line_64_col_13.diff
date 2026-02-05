@@ -1,0 +1,23 @@
+--- src/app/handlers/schedule.rs
++++ delete match arm Action::MatchTransaction(schedule_id, transaction_id) in App::handle_schedule_action
+@@ -56,19 +56,17 @@
+                     && let Some(schedule) = schedule_view.selected()
+                 {
+                     let candidates = self.repo.get_candidate_transactions(schedule)?;
+                     self.active_modal = ActiveModal::TransactionMatcher(
+                         TransactionMatcherModal::new(schedule.id.clone(), candidates),
+                     );
+                 }
+             }
+-            Action::MatchTransaction(schedule_id, transaction_id) => {
+-                self.match_transaction(&schedule_id, &transaction_id)?;
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenScheduleEditorFromSuggestion => {
+                 let suggestion = self
+                     .schedule_view
+                     .as_ref()
+                     .and_then(|sv| sv.selected_suggestion().cloned());
+                 if let Some(suggestion) = suggestion {
+                     let categories = self.load_categories_or_empty();
+                     let payees = self.load_payees_or_empty();

@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace < with <= in <impl super::Component for TransactionsView>::render
+@@ -392,17 +392,17 @@
+                     .as_ref()
+                     .map(|month| t.next_month && t.date.get(0..7) == Some(month.as_str()))
+                     .unwrap_or(false);
+ 
+                 let should_grey_out = is_before_cutoff || is_moved_to_next_month;
+ 
+                 let amount_style = if should_grey_out {
+                     Style::new().fg(Color::DarkGray)
+-                } else if t.amount < Decimal::ZERO {
++                } else if t.amount <= /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                     Style::new().fg(Color::Red)
+                 } else {
+                     Style::new().fg(Color::Green)
+                 };
+ 
+                 let base_style = if should_grey_out {
+                     Style::new().fg(Color::DarkGray)
+                 } else {

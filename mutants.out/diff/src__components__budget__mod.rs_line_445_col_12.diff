@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ delete ! in BudgetView::refresh_data
+@@ -437,17 +437,17 @@
+             transactions,
+             &self.months,
+             archived,
+             self.budget_start_date.as_deref(),
+         );
+ 
+         self.scroll_state = ScrollbarState::new(self.items.len());
+         let selected = self.table_state.selected().unwrap_or(0);
+-        if !self.items.is_empty() {
++        if  /* ~ changed by cargo-mutants ~ */self.items.is_empty() {
+             self.table_state
+                 .select(Some(selected.min(self.items.len() - 1)));
+         } else {
+             self.table_state.select(None);
+         }
+     }
+ 
+     pub fn next_month(&mut self, transactions: &[Transaction], archived: &[String]) {

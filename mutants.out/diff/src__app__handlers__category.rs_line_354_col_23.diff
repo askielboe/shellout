@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ replace == with != in App::toggle_next_month_selected
+@@ -346,17 +346,17 @@
+         } else {
+             "Approved"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 
+     fn toggle_next_month_selected(&mut self) -> Result<()> {
+-        if self.focus == Focus::CategoryPanel {
++        if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel {
+             return self.toggle_next_month_category_panel();
+         }
+         let was_next_month = self.selected_transaction().map(|t| t.next_month);
+         if let Some((id, old_next_month)) = self
+             .selected_transaction()
+             .map(|t| (t.id.clone(), t.next_month))
+         {
+             self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;

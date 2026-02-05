@@ -1,0 +1,43 @@
+--- src/modals/mod.rs
++++ replace <impl Modal for OptionPickerModal<F>>::handle_key -> ModalResult with Default::default()
+@@ -116,39 +116,17 @@
+     }
+ }
+ 
+ impl<F> Modal for OptionPickerModal<F>
+ where
+     F: Fn(usize) -> Action,
+ {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Up | KeyCode::Char('k') => {
+-                self.previous();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Down | KeyCode::Char('j') => {
+-                self.next();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Char(c) if c.is_ascii_digit() => {
+-                let idx = c
+-                    .to_digit(10)
+-                    .expect("is_ascii_digit guard ensures valid digit")
+-                    as usize;
+-                if idx >= 1 && idx <= self.options.len() {
+-                    return ModalResult::Action((self.make_action)(idx - 1));
+-                }
+-                ModalResult::Continue
+-            }
+-            KeyCode::Enter => ModalResult::Action((self.make_action)(self.selected)),
+-            _ => ModalResult::Continue,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let inner = render_popup_frame(
+             frame,
+             area,
+             self.width,
+             self.height,

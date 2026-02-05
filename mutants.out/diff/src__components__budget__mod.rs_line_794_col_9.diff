@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::add_category with ()
+@@ -786,17 +786,17 @@
+     }
+ 
+     pub fn add_category(
+         &mut self,
+         name: String,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        self.add_item(name, transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn add_item(&mut self, key: String, transactions: &[Transaction], archived: &[String]) {
+         if self.category_order.contains(&key) {
+             return;
+         }
+ 
+         self.ensure_order_complete();

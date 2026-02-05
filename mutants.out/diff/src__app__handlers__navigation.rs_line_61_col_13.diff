@@ -1,0 +1,31 @@
+--- src/app/handlers/navigation.rs
++++ delete match arm Action::FocusRight in App::handle_navigation_action
+@@ -53,27 +53,17 @@
+                     self.focus = Focus::Main;
+                 } else if self.focus == Focus::Main {
+                     if !self.panel_open {
+                         self.panel_open = true;
+                     }
+                     self.focus = Focus::Accounts;
+                 }
+             }
+-            Action::FocusRight => {
+-                if self.focus == Focus::Accounts {
+-                    self.focus = Focus::Main;
+-                } else if self.focus == Focus::Main
+-                    && self.view_mode == ViewMode::Budget
+-                    && self.category_panel_open
+-                {
+-                    self.focus = Focus::CategoryPanel;
+-                    self.reset_category_panel();
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::MoveDown => {
+                 if matches!(self.view_mode, ViewMode::Budget) {
+                     if let Some(ref mut budget) = self.budget_view {
+                         budget.move_down(&self.all_transactions, &self.archived_account_names);
+                         self.category_order = budget.category_order.clone();
+                         self.save_category_order()?;
+                     }
+                 } else if self.focus == Focus::Accounts {

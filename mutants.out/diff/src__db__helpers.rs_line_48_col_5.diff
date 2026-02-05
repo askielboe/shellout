@@ -1,0 +1,23 @@
+--- src/db/helpers.rs
++++ replace remove_from_string_set -> Result<()> with Ok(())
+@@ -40,19 +40,17 @@
+ }
+ 
+ pub(super) fn remove_from_string_set(
+     conn: &Connection,
+     table: &str,
+     column: &str,
+     value: &str,
+ ) -> Result<()> {
+-    let sql = format!("DELETE FROM {} WHERE {} = ?1", table, column);
+-    conn.execute(&sql, params![value])?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
+     Ok(Transaction {
+         id: row.get(0)?,
+         account_name: row.get(1)?,
+         date: row.get(2)?,
+         description: row.get(3)?,

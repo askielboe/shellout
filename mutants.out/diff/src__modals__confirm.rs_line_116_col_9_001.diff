@@ -1,0 +1,21 @@
+--- src/modals/confirm.rs
++++ replace <impl Modal for ConfirmModal>::help_text -> &'static str with "xyzzy"
+@@ -108,17 +108,17 @@
+                 y: button_y,
+                 width: 4,
+                 height: 1,
+             },
+         );
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " y: yes | n: no | Tab: switch | Enter: confirm | Esc: cancel"
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{key, test_state};
+ 

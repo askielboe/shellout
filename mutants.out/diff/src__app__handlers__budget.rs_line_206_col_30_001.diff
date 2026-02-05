@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace > with < in App::handle_budget_action
+@@ -198,17 +198,17 @@
+                             category,
+                             month: month.clone(),
+                             old_amount,
+                         })
+                         .collect();
+                     if !undo_actions.is_empty() {
+                         self.push_undo(UndoAction::Batch(undo_actions));
+                     }
+-                    if count > 0 {
++                    if count < /* ~ changed by cargo-mutants ~ */ 0 {
+                         self.set_status(StatusMessage::success(format!(
+                             "{} budgets updated",
+                             count
+                         )));
+                     }
+                 }
+             }
+             Action::OpenTargetEditor => {

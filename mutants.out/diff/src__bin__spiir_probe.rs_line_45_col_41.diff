@@ -1,0 +1,21 @@
+--- src/bin/spiir_probe.rs
++++ replace == with != in main
+@@ -37,17 +37,17 @@
+ 
+     let mut csrf_token = String::new();
+     println!("\n  Form fields:");
+     for input in document.select(&input_selector) {
+         let name = input.value().attr("name").unwrap_or("");
+         let value = input.value().attr("value").unwrap_or("");
+ 
+         if !name.is_empty() {
+-            let display_value = if name == "__RequestVerificationToken" {
++            let display_value = if name != /* ~ changed by cargo-mutants ~ */ "__RequestVerificationToken" {
+                 csrf_token = value.to_string();
+                 format!(
+                     "{}... ({} chars)",
+                     &value[..30.min(value.len())],
+                     value.len()
+                 )
+             } else {
+                 value.to_string()

@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace / with % in <impl super::Component for ScheduleView>::render
+@@ -475,17 +475,17 @@
+     }
+ }
+ 
+ impl super::Component for ScheduleView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+         let total_rows = self.total_suggestion_rows();
+         let has_suggestions = total_rows > 0;
+         let suggestions_height = if has_suggestions {
+-            (total_rows as u16 + 3).min(area.height / 3).max(5)
++            (total_rows as u16 + 3).min(area.height % /* ~ changed by cargo-mutants ~ */ 3).max(5)
+         } else {
+             0
+         };
+ 
+         let layout = if has_suggestions {
+             Layout::vertical([Constraint::Min(5), Constraint::Length(suggestions_height)])
+                 .split(area)
+         } else {

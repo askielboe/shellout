@@ -1,0 +1,27 @@
+--- src/picker.rs
++++ replace StringPicker::input_or_selected -> &str with ""
+@@ -161,23 +161,17 @@
+ pub type StringPicker = FuzzyPicker<String>;
+ 
+ impl StringPicker {
+     pub fn new(items: Vec<String>) -> Self {
+         FuzzyPicker::with_display_fn(items, |s| s.as_str())
+     }
+ 
+     pub fn input_or_selected(&self) -> &str {
+-        if !self.input.text.is_empty()
+-            && (self.filtered.is_empty() || self.list_state.selected().is_none())
+-        {
+-            &self.input.text
+-        } else {
+-            self.selected_display().unwrap_or(&self.input.text)
+-        }
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub type CategoryPicker = StringPicker;
+ pub type PayeePicker = StringPicker;
+ 
+ #[cfg(test)]
+ mod tests {

@@ -1,0 +1,23 @@
+--- src/picker.rs
++++ replace FuzzyPicker<T>::selected_item -> Option<&T> with Some(Box::leak(Box::new(Default::default())))
+@@ -143,19 +143,17 @@
+             Some(i) => i.saturating_sub(1),
+             None => 0,
+         };
+         self.list_state.select(Some(i));
+         self.scroll_state = self.scroll_state.position(i);
+     }
+ 
+     pub fn selected_item(&self) -> Option<&T> {
+-        self.list_state
+-            .selected()
+-            .and_then(|i| self.filtered.get(i))
++        Some(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_display(&self) -> Option<&str> {
+         self.selected_item().map(|item| (self.display_fn)(item))
+     }
+ }
+ 
+ pub type StringPicker = FuzzyPicker<String>;

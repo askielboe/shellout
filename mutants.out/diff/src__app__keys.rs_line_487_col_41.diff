@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_schedule_key
+@@ -479,17 +479,17 @@
+                 Action::Noop
+             }
+             KeyCode::Char('n') => Action::OpenScheduleEditor,
+             KeyCode::Char('e') => Action::EditSchedule,
+             KeyCode::Char('x') => Action::ConfirmDeleteSchedule,
+             KeyCode::Char('m') => Action::OpenTransactionMatcher,
+             KeyCode::Enter => {
+                 if let Some(ref schedule) = self.schedule_view {
+-                    if schedule.section == ScheduleSection::Suggestions {
++                    if schedule.section != /* ~ changed by cargo-mutants ~ */ ScheduleSection::Suggestions {
+                         Action::OpenScheduleEditorFromSuggestion
+                     } else {
+                         Action::Noop
+                     }
+                 } else {
+                     Action::Noop
+                 }
+             }

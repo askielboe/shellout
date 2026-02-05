@@ -1,0 +1,132 @@
+--- src/components/settings.rs
++++ replace <impl super::Component for SettingsView>::render with ()
+@@ -219,128 +219,17 @@
+ }
+ 
+ fn mask_password(s: &str) -> String {
+     "•".repeat(s.len().min(20))
+ }
+ 
+ impl super::Component for SettingsView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+-        let (border_style, border_type) = if focused {
+-            (Style::new().fg(Color::Cyan), BorderType::Double)
+-        } else {
+-            (Style::new().fg(Color::DarkGray), BorderType::Plain)
+-        };
+-
+-        let block = Block::default()
+-            .borders(Borders::ALL)
+-            .border_type(border_type)
+-            .border_style(border_style)
+-            .title(" Settings ")
+-            .title_style(Style::new().bold());
+-
+-        let inner = block.inner(area);
+-        frame.render_widget(block, area);
+-
+-        let settings_count = SettingKey::all().len() as u16;
+-        let layout = Layout::vertical([
+-            Constraint::Length(settings_count + 2),
+-            Constraint::Length(1),
+-            Constraint::Min(0),
+-        ])
+-        .split(inner);
+-
+-        if self.editing {
+-            let key = self.editing_key.unwrap_or(SettingKey::BudgetStartDate);
+-            let border_color = if self.error_message.is_some() {
+-                Color::Red
+-            } else {
+-                Color::Yellow
+-            };
+-            let title = format!(" {} ({}) ", key.label(), key.input_hint());
+-            let input_block = Block::default()
+-                .borders(Borders::ALL)
+-                .border_style(Style::new().fg(border_color))
+-                .title(title);
+-
+-            let input_area = input_block.inner(layout[0]);
+-            frame.render_widget(input_block, layout[0]);
+-
+-            let display_input = if key.is_password() {
+-                mask_password(&self.input)
+-            } else {
+-                self.input.clone()
+-            };
+-
+-            let cursor_line = Line::from(vec![
+-                Span::raw(display_input),
+-                Span::styled(
+-                    "│",
+-                    Style::new()
+-                        .fg(Color::Yellow)
+-                        .add_modifier(Modifier::SLOW_BLINK),
+-                ),
+-            ]);
+-            frame.render_widget(Paragraph::new(cursor_line), input_area);
+-        } else {
+-            let items: Vec<ListItem> = SettingKey::all()
+-                .iter()
+-                .map(|key| {
+-                    let value = self.get_value(*key);
+-                    let display_value = match value {
+-                        Some(v) if key.is_password() => mask_password(v),
+-                        Some(v) => v.clone(),
+-                        None => "Not set".to_string(),
+-                    };
+-                    let value_style = if value.is_some() {
+-                        Style::new().fg(Color::Green)
+-                    } else {
+-                        Style::new().fg(Color::DarkGray)
+-                    };
+-
+-                    ListItem::new(Line::from(vec![
+-                        Span::styled(format!("{}: ", key.label()), Style::new().bold()),
+-                        Span::styled(display_value, value_style),
+-                    ]))
+-                })
+-                .collect();
+-
+-            let list = List::new(items)
+-                .highlight_style(
+-                    Style::new()
+-                        .add_modifier(Modifier::REVERSED)
+-                        .fg(Color::Cyan),
+-                )
+-                .highlight_symbol("> ");
+-
+-            frame.render_stateful_widget(list, layout[0], &mut self.list_state);
+-        }
+-
+-        if let Some(ref error) = self.error_message {
+-            let error_text = Paragraph::new(error.as_str()).style(Style::new().fg(Color::Red));
+-            frame.render_widget(error_text, layout[1]);
+-        }
+-
+-        let help_text = if self.editing {
+-            "Enter: confirm | Esc: cancel | Backspace: delete"
+-        } else {
+-            match self.selected_key() {
+-                Some(SettingKey::BudgetStartDate) => {
+-                    "Enter: edit | x: clear | Transactions before this date excluded from budget"
+-                }
+-                Some(SettingKey::SyncUsername) => "Enter: edit | x: clear | Spiir login email",
+-                Some(SettingKey::SyncPassword) => {
+-                    "Enter: edit | x: clear | Spiir login password | Ctrl+S: sync now"
+-                }
+-                None => "j/k: navigate | Enter: edit | x: clear",
+-            }
+-        };
+-
+-        let help = Paragraph::new(help_text).style(Style::new().fg(Color::DarkGray));
+-        frame.render_widget(help, layout[2]);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     #[test]

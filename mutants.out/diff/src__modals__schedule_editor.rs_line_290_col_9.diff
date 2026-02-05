@@ -1,0 +1,27 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::current_input_mut -> Option<&mut TextInput> with None
+@@ -282,23 +282,17 @@
+             ScheduleField::Category => Some(&self.category_picker.input),
+             ScheduleField::Amount => Some(&self.amount),
+             ScheduleField::Recurrence => Some(&self.recurrence_picker.input),
+             ScheduleField::NextDate => Some(&self.next_date),
+         }
+     }
+ 
+     fn current_input_mut(&mut self) -> Option<&mut TextInput> {
+-        match self.field_focus {
+-            ScheduleField::Description => Some(&mut self.payee_picker.input),
+-            ScheduleField::Category => Some(&mut self.category_picker.input),
+-            ScheduleField::Amount => Some(&mut self.amount),
+-            ScheduleField::Recurrence => Some(&mut self.recurrence_picker.input),
+-            ScheduleField::NextDate => Some(&mut self.next_date),
+-        }
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn next_field(&mut self) {
+         self.payee_create_selected = false;
+         self.category_create_selected = false;
+         self.field_focus = match self.field_focus {
+             ScheduleField::Description => ScheduleField::Category,
+             ScheduleField::Category => ScheduleField::Amount,

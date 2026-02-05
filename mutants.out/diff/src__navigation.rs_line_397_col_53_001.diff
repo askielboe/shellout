@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace - with / in TableNavigator::page_down
+@@ -389,17 +389,17 @@
+     }
+ 
+     pub fn page_down(&mut self, page_size: usize) {
+         if self.len == 0 {
+             return;
+         }
+         let current_offset = self.table_state.offset();
+         let i = match self.table_state.selected() {
+-            Some(i) => (i + page_size).min(self.len - 1),
++            Some(i) => (i + page_size).min(self.len / /* ~ changed by cargo-mutants ~ */ 1),
+             None => 0,
+         };
+         self.select(Some(i));
+         let new_offset = (current_offset + page_size).min(self.len.saturating_sub(1));
+         *self.table_state.offset_mut() = new_offset;
+     }
+ 
+     pub fn page_up(&mut self, page_size: usize) {

@@ -1,0 +1,40 @@
+--- src/filter.rs
++++ replace FilterState::handle_key -> bool with false
+@@ -62,36 +62,17 @@
+     /// This is true when editing or when there's filter text.
+     pub fn should_show(&self) -> bool {
+         self.active || self.has_filter()
+     }
+ 
+     /// Handles a key event in editing mode.
+     /// Returns true if the key was handled.
+     pub fn handle_key(&mut self, code: KeyCode) -> bool {
+-        if !self.active {
+-            return false;
+-        }
+-
+-        match code {
+-            KeyCode::Enter => {
+-                // Exit editing mode but keep filter applied
+-                self.exit_editing();
+-                true
+-            }
+-            KeyCode::Esc => {
+-                // Clear filter completely
+-                self.deactivate();
+-                true
+-            }
+-            _ => {
+-                self.input.handle_key(code);
+-                true
+-            }
+-        }
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Filters a list of items, returning indices of matching items sorted by score.
+     pub fn filter_indices<T, F>(&self, items: &[T], get_text: F) -> Vec<usize>
+     where
+         F: Fn(&T) -> String,
+     {
+         if !self.has_filter() {

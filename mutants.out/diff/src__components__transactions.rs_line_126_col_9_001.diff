@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::selected_index -> Option<usize> with Some(0)
+@@ -118,17 +118,17 @@
+         self
+     }
+ 
+     pub fn set_title(&mut self, title: String) {
+         self.title = Some(title);
+     }
+ 
+     pub fn selected_index(&self) -> Option<usize> {
+-        self.nav.selected()
++        Some(0) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn update_count(&mut self, count: usize) {
+         let old_count = self.nav.len();
+         self.nav.update_len(count);
+         if count != old_count {
+             self.selection_mode = SelectionMode::Normal;
+             self.sorted_indices = (0..count).collect();

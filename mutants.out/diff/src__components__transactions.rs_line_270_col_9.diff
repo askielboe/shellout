@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace <impl ListNavigable for TransactionsView>::end with ()
+@@ -262,17 +262,17 @@
+         self.nav.page_up(page_size);
+     }
+ 
+     fn home(&mut self) {
+         self.nav.home();
+     }
+ 
+     fn end(&mut self) {
+-        self.nav.end();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn center(&mut self) {
+         self.nav.center(20);
+     }
+ }
+ 
+ impl super::Component for TransactionsView {

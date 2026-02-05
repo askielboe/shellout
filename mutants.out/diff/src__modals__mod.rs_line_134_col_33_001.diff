@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ replace match guard c.is_ascii_digit() with false in <impl Modal for OptionPickerModal<F>>::handle_key
+@@ -126,17 +126,17 @@
+             KeyCode::Up | KeyCode::Char('k') => {
+                 self.previous();
+                 ModalResult::Continue
+             }
+             KeyCode::Down | KeyCode::Char('j') => {
+                 self.next();
+                 ModalResult::Continue
+             }
+-            KeyCode::Char(c) if c.is_ascii_digit() => {
++            KeyCode::Char(c) if false /* ~ changed by cargo-mutants ~ */ => {
+                 let idx = c
+                     .to_digit(10)
+                     .expect("is_ascii_digit guard ensures valid digit")
+                     as usize;
+                 if idx >= 1 && idx <= self.options.len() {
+                     return ModalResult::Action((self.make_action)(idx - 1));
+                 }
+                 ModalResult::Continue

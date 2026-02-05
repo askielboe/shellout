@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace > with == in BudgetView::previous_month
+@@ -453,17 +453,17 @@
+     pub fn next_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+         if self.selected_month_idx + 1 < self.months.len() {
+             self.selected_month_idx += 1;
+             self.update_items(transactions, archived);
+         }
+     }
+ 
+     pub fn previous_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+-        if self.selected_month_idx > 0 {
++        if self.selected_month_idx == /* ~ changed by cargo-mutants ~ */ 0 {
+             self.selected_month_idx -= 1;
+             self.update_items(transactions, archived);
+         }
+     }
+ 
+     pub fn selected_month(&self) -> &str {
+         self.months
+             .get(self.selected_month_idx)

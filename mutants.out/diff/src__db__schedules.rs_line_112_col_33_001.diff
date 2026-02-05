@@ -1,0 +1,21 @@
+--- src/db/schedules.rs
++++ replace + with * in get_candidate_transactions
+@@ -104,17 +104,17 @@
+ 
+ pub fn get_candidate_transactions(
+     conn: &Connection,
+     schedule: &ScheduledTransaction,
+ ) -> Result<Vec<Transaction>> {
+     let amount_f64 = decimal_to_db(schedule.amount);
+     let amount_tolerance = (amount_f64.abs() * 0.1).max(1.0);
+     let min_amount = amount_f64 - amount_tolerance;
+-    let max_amount = amount_f64 + amount_tolerance;
++    let max_amount = amount_f64 * /* ~ changed by cargo-mutants ~ */ amount_tolerance;
+ 
+     let mut stmt = conn.prepare(
+         "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.next_month
+          FROM transactions t
+          LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
+          LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
+          WHERE sm.transaction_id IS NULL
+            AND aa.account_name IS NULL

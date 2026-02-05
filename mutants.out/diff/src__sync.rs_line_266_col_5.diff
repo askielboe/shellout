@@ -1,0 +1,35 @@
+--- src/sync.rs
++++ replace format_relative_time -> String with String::new()
+@@ -258,31 +258,17 @@
+         .select(&selector)
+         .next()
+         .and_then(|el| el.value().attr("value"))
+         .map(|s| s.to_string())
+         .ok_or_else(|| "CSRF token not found".to_string())
+ }
+ 
+ pub fn format_relative_time(timestamp: DateTime<Local>) -> String {
+-    let now = Local::now();
+-    let duration = now.signed_duration_since(timestamp);
+-
+-    if duration.num_seconds() < 60 {
+-        "just now".to_string()
+-    } else if duration.num_minutes() < 60 {
+-        let mins = duration.num_minutes();
+-        format!("{}m ago", mins)
+-    } else if duration.num_hours() < 24 {
+-        let hours = duration.num_hours();
+-        format!("{}h ago", hours)
+-    } else {
+-        let days = duration.num_days();
+-        format!("{}d ago", days)
+-    }
++    String::new() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn get_sync_data_dir() -> Option<PathBuf> {
+     directories::ProjectDirs::from("", "", "shellout").map(|dirs| dirs.data_dir().to_path_buf())
+ }
+ 
+ #[cfg(test)]
+ mod tests {

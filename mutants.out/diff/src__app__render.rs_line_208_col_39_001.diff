@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace + with * in App::render_category_detail
+@@ -200,17 +200,17 @@
+             budget.selected_header_sum()
+         } else {
+             budget.selected_category_sum().cloned()
+         };
+ 
+         let scheduled_height = if category_schedules.is_empty() {
+             4
+         } else {
+-            (category_schedules.len() + 2).min(10) as u16
++            (category_schedules.len() * /* ~ changed by cargo-mutants ~ */ 2).min(10) as u16
+         };
+ 
+         let layout = Layout::vertical([
+             Constraint::Length(7),
+             Constraint::Length(5),
+             Constraint::Length(scheduled_height),
+             Constraint::Length(4),
+             Constraint::Length(6),

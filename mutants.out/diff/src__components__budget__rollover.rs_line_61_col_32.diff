@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ replace < with == in calculate_rollover_for_month
+@@ -53,17 +53,17 @@
+             all_months.push(month.to_string());
+         }
+     }
+     all_months.sort();
+     all_months.dedup();
+ 
+     let months_to_process: Vec<String> = all_months
+         .into_iter()
+-        .filter(|m| m.as_str() < target_month)
++        .filter(|m| m.as_str() == /* ~ changed by cargo-mutants ~ */ target_month)
+         .collect();
+ 
+     let mut rollovers: HashMap<String, Decimal> = HashMap::new();
+     let mut total_overspent = Decimal::ZERO;
+     let mut total_rollover = Decimal::ZERO;
+     let mut overbudget_rollover = Decimal::ZERO;
+ 
+     for category in &all_categories {

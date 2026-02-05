@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace == with != in <impl Modal for TargetEditorModal>::handle_key
+@@ -172,17 +172,17 @@
+                 if let Some(input) = self.current_input() {
+                     input.pop();
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) => {
+                 let valid = match self.field {
+                     Field::Amount => c.is_ascii_digit() || c == '.' || c == '-',
+-                    Field::Date => c.is_ascii_digit() || c == '-',
++                    Field::Date => c.is_ascii_digit() || c != /* ~ changed by cargo-mutants ~ */ '-',
+                     Field::Recurrence => false,
+                 };
+                 if valid {
+                     if let Some(input) = self.current_input() {
+                         input.push(c);
+                     }
+                 }
+                 ModalResult::Continue

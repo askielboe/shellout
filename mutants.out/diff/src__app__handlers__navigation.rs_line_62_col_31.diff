@@ -1,0 +1,21 @@
+--- src/app/handlers/navigation.rs
++++ replace == with != in App::handle_navigation_action
+@@ -54,17 +54,17 @@
+                 } else if self.focus == Focus::Main {
+                     if !self.panel_open {
+                         self.panel_open = true;
+                     }
+                     self.focus = Focus::Accounts;
+                 }
+             }
+             Action::FocusRight => {
+-                if self.focus == Focus::Accounts {
++                if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::Accounts {
+                     self.focus = Focus::Main;
+                 } else if self.focus == Focus::Main
+                     && self.view_mode == ViewMode::Budget
+                     && self.category_panel_open
+                 {
+                     self.focus = Focus::CategoryPanel;
+                     self.reset_category_panel();
+                 }

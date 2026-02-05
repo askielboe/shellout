@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl AccountRepository for SqliteRepository>::load_accounts -> Result<Vec<Account>> with Ok(vec![Default::default()])
+@@ -232,17 +232,17 @@
+ 
+     fn ignore_suggestion(&self, suggestion_id: &str) -> Result<()> {
+         self.with_connection(|conn| db::ignore_recurring_suggestion(conn, suggestion_id))
+     }
+ }
+ 
+ impl AccountRepository for SqliteRepository {
+     fn load_accounts(&self) -> Result<Vec<Account>> {
+-        self.with_connection(db::load_accounts)
++        Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn load_archived(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_archived_accounts)
+     }
+ 
+     fn set_archived(&self, account: &str, archived: bool) -> Result<()> {
+         self.with_connection(|conn| {

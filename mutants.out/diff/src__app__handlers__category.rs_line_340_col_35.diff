@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete ! in App::toggle_cleared_for_index
+@@ -332,17 +332,17 @@
+         if let Some((id, old_cleared)) = self
+             .all_transactions
+             .get(idx)
+             .map(|t| (t.id.clone(), t.cleared))
+         {
+             self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
+         }
+         if let Some(transaction) = self.all_transactions.get_mut(idx) {
+-            transaction.cleared = !transaction.cleared;
++            transaction.cleared =  /* ~ changed by cargo-mutants ~ */transaction.cleared;
+         }
+         self.sync_similar_transactions_modal(idx);
+         self.refresh_budget_view();
+         let msg = if was_cleared == Some(true) {
+             "Unapproved"
+         } else {
+             "Approved"
+         };

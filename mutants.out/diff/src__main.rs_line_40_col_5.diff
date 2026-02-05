@@ -1,0 +1,25 @@
+--- src/main.rs
++++ replace print_usage with ()
+@@ -32,21 +32,17 @@
+ use db::{get_db_path, import_transactions, init_db};
+ use repository::{
+     AccountRepository, BudgetRepository, CategoryRepository, ScheduleRepository,
+     SettingsRepository, SqliteRepository, TransactionRepository,
+ };
+ use sync::SyncConfig;
+ 
+ fn print_usage() {
+-    eprintln!("Usage: shellout <command>");
+-    eprintln!();
+-    eprintln!("Commands:");
+-    eprintln!("  import <file>  Import transactions from JSON file");
+-    eprintln!("  view           View transactions in TUI (default)");
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn main() -> Result<()> {
+     color_eyre::install()?;
+ 
+     let args: Vec<String> = std::env::args().collect();
+     let command = args.get(1).map(|s| s.as_str());
+ 

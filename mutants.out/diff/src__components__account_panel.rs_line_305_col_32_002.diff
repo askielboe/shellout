@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace > with >= in AccountPanel::handle_mouse_scroll
+@@ -297,17 +297,17 @@
+ 
+             if selected < visible_start {
+                 for i in visible_start..=visible_end {
+                     if self.is_selectable(i) {
+                         self.list_state.select(Some(i));
+                         break;
+                     }
+                 }
+-            } else if selected > visible_end {
++            } else if selected >= /* ~ changed by cargo-mutants ~ */ visible_end {
+                 for i in (visible_start..=visible_end).rev() {
+                     if self.is_selectable(i) {
+                         self.list_state.select(Some(i));
+                         break;
+                     }
+                 }
+             }
+         }

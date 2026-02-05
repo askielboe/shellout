@@ -1,0 +1,43 @@
+--- src/components/budget/rollover.rs
++++ replace process_month_rollovers with ()
+@@ -121,39 +121,17 @@
+ fn process_month_rollovers<S: std::hash::BuildHasher>(
+     categories: &HashSet<String, S>,
+     rollovers: &mut HashMap<String, Decimal>,
+     total_overspent: &mut Decimal,
+     month_totals: &HashMap<String, CategoryTotals>,
+     month_budgets: Option<&HashMap<String, Decimal>>,
+     scheduled_dues: &HashMap<String, Decimal>,
+ ) {
+-    for category in categories {
+-        let current_rollover = *rollovers.get(category).unwrap_or(&Decimal::ZERO);
+-        let budget = month_budgets
+-            .and_then(|a| a.get(category))
+-            .copied()
+-            .unwrap_or(Decimal::ZERO);
+-        let totals = month_totals.get(category);
+-        let inflow = totals.map(|t| t.inflow).unwrap_or(Decimal::ZERO);
+-        let outflow = totals.map(|t| t.outflow).unwrap_or(Decimal::ZERO);
+-        let net = inflow - outflow;
+-        let scheduled_due = scheduled_dues
+-            .get(category)
+-            .copied()
+-            .unwrap_or(Decimal::ZERO);
+-        let balance = net + budget - scheduled_due;
+-        let new_rollover = current_rollover + balance;
+-        if new_rollover < Decimal::ZERO {
+-            *total_overspent += new_rollover.abs();
+-            rollovers.insert(category.clone(), Decimal::ZERO);
+-        } else {
+-            rollovers.insert(category.clone(), new_rollover);
+-        }
+-    }
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn apply_inflow_categories(
+     rollovers: &mut HashMap<String, Decimal>,
+     inflow_categories: &[String],
+ ) -> Decimal {
+     let mut total_rollover = Decimal::ZERO;
+     for category in inflow_categories {

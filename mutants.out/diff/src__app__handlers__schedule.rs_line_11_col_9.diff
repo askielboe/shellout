@@ -1,0 +1,113 @@
+--- src/app/handlers/schedule.rs
++++ replace App::handle_schedule_action -> Result<()> with Ok(())
+@@ -3,109 +3,17 @@
+ use crate::action::Action;
+ use crate::modals::{ConfirmModal, ScheduleEditorModal, TransactionMatcherModal};
+ use crate::status::StatusMessage;
+ 
+ use super::super::{ActiveModal, App, Focus};
+ 
+ impl App {
+     pub(crate) fn handle_schedule_action(&mut self, action: Action) -> Result<()> {
+-        match action {
+-            Action::OpenScheduleEditor => {
+-                let categories = self.load_categories_or_empty();
+-                let payees = self.load_payees_or_empty();
+-                self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+-                    ScheduleEditorModal::new(categories, payees),
+-                ));
+-            }
+-            Action::EditSchedule => {
+-                let schedule = self
+-                    .schedule_view
+-                    .as_ref()
+-                    .and_then(|sv| sv.selected().cloned());
+-                if let Some(schedule) = schedule {
+-                    let categories = self.load_categories_or_empty();
+-                    let payees = self.load_payees_or_empty();
+-                    self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+-                        ScheduleEditorModal::from_schedule(&schedule, categories, payees),
+-                    ));
+-                }
+-            }
+-            Action::SaveSchedule => {
+-                self.save_schedule()?;
+-            }
+-            Action::ConfirmDeleteSchedule => {
+-                if let Some(ref schedule_view) = self.schedule_view
+-                    && let Some(schedule) = schedule_view.selected()
+-                {
+-                    self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+-                        "Delete Schedule".into(),
+-                        format!("Delete \"{}\"?", schedule.description),
+-                        Action::DeleteSchedule,
+-                    ));
+-                }
+-            }
+-            Action::DeleteSchedule => {
+-                if let Some(ref mut schedule_view) = self.schedule_view
+-                    && let Some(id) = schedule_view.delete_selected()
+-                {
+-                    self.repo.delete_schedule(&id)?;
+-                    self.set_status(StatusMessage::success("Schedule deleted"));
+-                }
+-            }
+-            Action::OpenTransactionMatcher => {
+-                if let Some(ref schedule_view) = self.schedule_view
+-                    && let Some(schedule) = schedule_view.selected()
+-                {
+-                    let candidates = self.repo.get_candidate_transactions(schedule)?;
+-                    self.active_modal = ActiveModal::TransactionMatcher(
+-                        TransactionMatcherModal::new(schedule.id.clone(), candidates),
+-                    );
+-                }
+-            }
+-            Action::MatchTransaction(schedule_id, transaction_id) => {
+-                self.match_transaction(&schedule_id, &transaction_id)?;
+-            }
+-            Action::OpenScheduleEditorFromSuggestion => {
+-                let suggestion = self
+-                    .schedule_view
+-                    .as_ref()
+-                    .and_then(|sv| sv.selected_suggestion().cloned());
+-                if let Some(suggestion) = suggestion {
+-                    let categories = self.load_categories_or_empty();
+-                    let payees = self.load_payees_or_empty();
+-                    self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+-                        ScheduleEditorModal::from_suggestion(&suggestion, categories, payees),
+-                    ));
+-                }
+-            }
+-            Action::OpenScheduleEditorFromTransaction => {
+-                let transaction = if self.focus == Focus::CategoryPanel {
+-                    self.category_panel_selected_transaction().cloned()
+-                } else {
+-                    self.selected_transaction().cloned()
+-                };
+-                if let Some(transaction) = transaction {
+-                    let categories = self.load_categories_or_empty();
+-                    let payees = self.load_payees_or_empty();
+-                    self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+-                        ScheduleEditorModal::from_transaction(&transaction, categories, payees),
+-                    ));
+-                }
+-            }
+-            Action::IgnoreRecurringSuggestion(suggestion_id) => {
+-                self.repo.ignore_suggestion(&suggestion_id)?;
+-                if let Some(ref mut schedule_view) = self.schedule_view {
+-                    schedule_view.ignore_selected_suggestion();
+-                }
+-                self.set_status(StatusMessage::success("Suggestion ignored"));
+-            }
+-            _ => {}
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn save_schedule(&mut self) -> Result<()> {
+         let ActiveModal::ScheduleEditor(ref editor) = self.active_modal else {
+             return Ok(());
+         };
+         let Some(schedule) = editor.to_scheduled_transaction() else {
+             return Ok(());

@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace + with - in <impl super::Component for SettingsView>::render
+@@ -237,17 +237,17 @@
+             .title(" Settings ")
+             .title_style(Style::new().bold());
+ 
+         let inner = block.inner(area);
+         frame.render_widget(block, area);
+ 
+         let settings_count = SettingKey::all().len() as u16;
+         let layout = Layout::vertical([
+-            Constraint::Length(settings_count + 2),
++            Constraint::Length(settings_count - /* ~ changed by cargo-mutants ~ */ 2),
+             Constraint::Length(1),
+             Constraint::Min(0),
+         ])
+         .split(inner);
+ 
+         if self.editing {
+             let key = self.editing_key.unwrap_or(SettingKey::BudgetStartDate);
+             let border_color = if self.error_message.is_some() {

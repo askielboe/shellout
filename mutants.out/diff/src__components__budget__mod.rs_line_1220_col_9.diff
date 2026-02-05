@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::handle_mouse_scroll with ()
+@@ -1212,23 +1212,17 @@
+         }
+     }
+ 
+     pub fn set_viewport_height(&mut self, height: usize) {
+         self.viewport_height = height;
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+-        crate::navigation::scroll_table_viewport(
+-            &mut self.table_state,
+-            delta,
+-            self.filtered_indices.len(),
+-            self.viewport_height,
+-        );
+-        self.scroll_state = self.scroll_state.position(self.table_state.offset());
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_mouse_click(
+         &mut self,
+         col: u16,
+         row: u16,
+         area: Rect,
+     ) -> Option<BudgetClickAction> {

@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace <= with > in CategorySuggester::recency_score
+@@ -125,17 +125,17 @@
+         let days_diff = (current_days - historical_days).abs();
+ 
+         if days_diff <= 7 {
+             MAX_SIMILARITY_SCORE
+         } else if days_diff <= 30 {
+             800
+         } else if days_diff <= 90 {
+             600
+-        } else if days_diff <= 365 {
++        } else if days_diff > /* ~ changed by cargo-mutants ~ */ 365 {
+             400
+         } else {
+             200
+         }
+     }
+ 
+     fn parse_date_to_days(date: &str) -> i64 {
+         let parts: Vec<&str> = date.split(&['-', 'T', ' '][..]).collect();

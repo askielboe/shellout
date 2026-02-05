@@ -1,0 +1,22 @@
+--- src/repository/sqlite.rs
++++ replace SqliteRepository::with_connection -> Result<T> with Ok(Default::default())
+@@ -22,18 +22,17 @@
+     pub fn new(db_path: PathBuf) -> Self {
+         Self { db_path }
+     }
+ 
+     fn with_connection<F, T>(&self, f: F) -> Result<T>
+     where
+         F: FnOnce(&Connection) -> Result<T>,
+     {
+-        let conn = Connection::open(&self.db_path)?;
+-        f(&conn)
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn with_connection_mut<F, T>(&self, f: F) -> Result<T>
+     where
+         F: FnOnce(&mut Connection) -> Result<T>,
+     {
+         let mut conn = Connection::open(&self.db_path)?;
+         f(&mut conn)

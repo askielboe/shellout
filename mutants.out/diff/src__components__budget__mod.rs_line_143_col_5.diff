@@ -1,0 +1,69 @@
+--- src/components/budget/mod.rs
++++ replace aggregate_category_sums -> CategorySum with Default::default()
+@@ -135,65 +135,17 @@
+             ObligationStatus::Green
+         } else {
+             ObligationStatus::Yellow
+         }
+     }
+ }
+ 
+ pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
+-    let mut rollover = Decimal::ZERO;
+-    let mut inflow = Decimal::ZERO;
+-    let mut outflow = Decimal::ZERO;
+-    let mut budget = Decimal::ZERO;
+-    let mut has_budget = false;
+-    let mut avg_12m_spending = Decimal::ZERO;
+-    let mut has_avg_budget = false;
+-    let mut scheduled_due = Decimal::ZERO;
+-    let mut scheduled_savings_needed = Decimal::ZERO;
+-    let mut scheduled_savings_accumulated = Decimal::ZERO;
+-    let mut target_needed = Decimal::ZERO;
+-    let mut all_cleared = true;
+-
+-    for sum in sums {
+-        rollover += sum.rollover;
+-        inflow += sum.inflow;
+-        outflow += sum.outflow;
+-        if let Some(b) = sum.budget {
+-            budget += b;
+-            has_budget = true;
+-        }
+-        if let Some(avg) = sum.avg_12m_spending {
+-            avg_12m_spending += avg;
+-            has_avg_budget = true;
+-        }
+-        scheduled_due += sum.scheduled_due;
+-        scheduled_savings_needed += sum.scheduled_savings_needed;
+-        scheduled_savings_accumulated += sum.scheduled_savings_accumulated;
+-        target_needed += sum.target_needed;
+-        all_cleared = all_cleared && sum.all_cleared;
+-    }
+-
+-    CategorySum {
+-        category: String::new(),
+-        rollover,
+-        inflow,
+-        outflow,
+-        budget: if has_budget { Some(budget) } else { None },
+-        avg_12m_spending: if has_avg_budget {
+-            Some(avg_12m_spending)
+-        } else {
+-            None
+-        },
+-        scheduled_due,
+-        scheduled_savings_needed,
+-        scheduled_savings_accumulated,
+-        target_needed,
+-        all_cleared,
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub enum BudgetItem {
+     Header(String, Option<CategorySum>, ObligationStatus),
+     Category(CategorySum),
+ }
+ 
+ pub enum BudgetClickAction {

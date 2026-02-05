@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace < with == in SettingsView::handle_mouse_scroll
+@@ -171,17 +171,17 @@
+             let max = SettingKey::all().len().saturating_sub(1);
+             if selected < max {
+                 self.list_state.select(Some(selected + 1));
+             }
+         }
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+-        if delta < 0 {
++        if delta == /* ~ changed by cargo-mutants ~ */ 0 {
+             self.move_down();
+         } else {
+             self.move_up();
+         }
+     }
+ 
+     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+         let header_offset = 1;

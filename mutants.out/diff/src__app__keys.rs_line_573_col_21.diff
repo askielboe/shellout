@@ -1,0 +1,24 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('k') | KeyCode::Up in App::handle_settings_key
+@@ -565,20 +565,17 @@
+                             return Self::setting_key_to_action(setting_key, value);
+                         }
+                         return Action::Noop;
+                     }
+                     KeyCode::Char('j') | KeyCode::Down => {
+                         settings.move_down();
+                         return Action::Noop;
+                     }
+-                    KeyCode::Char('k') | KeyCode::Up => {
+-                        settings.move_up();
+-                        return Action::Noop;
+-                    }
++                     /* ~ changed by cargo-mutants ~ */
+                     _ => return Action::Noop,
+                 }
+             }
+         }
+         Action::Noop
+     }
+ 
+     fn setting_key_to_action(

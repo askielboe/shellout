@@ -1,0 +1,39 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::add_item with ()
+@@ -790,35 +790,17 @@
+         name: String,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+         self.add_item(name, transactions, archived);
+     }
+ 
+     fn add_item(&mut self, key: String, transactions: &[Transaction], archived: &[String]) {
+-        if self.category_order.contains(&key) {
+-            return;
+-        }
+-
+-        self.ensure_order_complete();
+-        let insert_pos = self.table_state.selected().unwrap_or(0);
+-
+-        if let Some(item) = self.items.get(insert_pos) {
+-            let item_key = self.order_key_for_item(item);
+-            if let Some(order_pos) = self.category_order.iter().position(|c| c == &item_key) {
+-                self.category_order.insert(order_pos, key);
+-            } else {
+-                self.category_order.push(key);
+-            }
+-        } else {
+-            self.category_order.push(key);
+-        }
+-
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn delete_header(
+         &mut self,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> Option<String> {
+         let selected = self.table_state.selected()?;

@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace += with *= in BudgetView::get_bulk_budget_assignments
+@@ -1133,17 +1133,17 @@
+             BulkBudgetOption::AverageAssigned => {
+                 let mut category_totals: HashMap<String, (Decimal, usize)> = HashMap::new();
+                 for budgets in self.all_budgets.values() {
+                     for (cat, amount) in budgets {
+                         let entry = category_totals
+                             .entry(cat.clone())
+                             .or_insert((Decimal::ZERO, 0));
+                         entry.0 += amount;
+-                        entry.1 += 1;
++                        entry.1 *= /* ~ changed by cargo-mutants ~ */ 1;
+                     }
+                 }
+                 category_totals
+                     .into_iter()
+                     .filter(|(_, (_, count))| *count > 0)
+                     .map(|(cat, (total, count))| (cat, (total / Decimal::from(count)).round_dp(2)))
+                     .collect()
+             }

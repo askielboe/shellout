@@ -1,0 +1,49 @@
+--- src/app/render.rs
++++ replace render_filter_box -> Rect with Default::default()
+@@ -14,45 +14,17 @@
+ use crate::models::{Recurrence, ScheduledTransaction, Transaction};
+ use crate::utils::{calculate_category_stats, calculate_header_stats, truncate};
+ 
+ use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
+ 
+ /// Renders a filter input box at the bottom and returns the remaining area for content.
+ /// Returns the original area if filter should not be shown.
+ fn render_filter_box(frame: &mut Frame, filter: &FilterState, area: Rect) -> Rect {
+-    if !filter.should_show() {
+-        return area;
+-    }
+-    // Content first, filter box at bottom
+-    let layout = Layout::vertical([Constraint::Min(0), Constraint::Length(3)]).split(area);
+-    let filter_text = filter.query();
+-    let border_style = if filter.is_editing() {
+-        Style::new().fg(Color::Yellow)
+-    } else {
+-        Style::new().fg(Color::DarkGray)
+-    };
+-    let filter_widget = Paragraph::new(filter_text)
+-        .style(Style::new().fg(Color::Yellow))
+-        .block(
+-            Block::default()
+-                .borders(Borders::ALL)
+-                .border_type(BorderType::Rounded)
+-                .border_style(border_style)
+-                .title(" Filter ")
+-                .title_style(Style::new().bold().fg(Color::Yellow)),
+-        );
+-    frame.render_widget(filter_widget, layout[1]);
+-    // Only show cursor when editing
+-    if filter.is_editing() {
+-        let cursor_x = layout[1].x + 1 + filter.input.cursor_display_offset() as u16;
+-        let cursor_y = layout[1].y + 1;
+-        frame.set_cursor_position((cursor_x, cursor_y));
+-    }
+-    layout[0]
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn advance_schedule_to_month(
+     schedule: &ScheduledTransaction,
+     target_month: &str,
+ ) -> Option<ScheduledTransaction> {
+     let schedule_month = schedule.next_date.get(0..7)?;
+     if schedule_month >= target_month {

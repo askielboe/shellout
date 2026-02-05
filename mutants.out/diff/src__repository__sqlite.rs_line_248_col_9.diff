@@ -1,0 +1,27 @@
+--- src/repository/sqlite.rs
++++ replace <impl AccountRepository for SqliteRepository>::set_archived -> Result<()> with Ok(())
+@@ -240,23 +240,17 @@
+         self.with_connection(db::load_accounts)
+     }
+ 
+     fn load_archived(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_archived_accounts)
+     }
+ 
+     fn set_archived(&self, account: &str, archived: bool) -> Result<()> {
+-        self.with_connection(|conn| {
+-            if archived {
+-                db::archive_account(conn, account)
+-            } else {
+-                db::unarchive_account(conn, account)
+-            }
+-        })
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn load_order(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_account_order)
+     }
+ 
+     fn save_order(&self, accounts: &[String]) -> Result<()> {
+         self.with_connection_mut(|conn| db::save_account_order(conn, accounts))

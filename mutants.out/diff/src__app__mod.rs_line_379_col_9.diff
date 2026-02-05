@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace App::save_folded_header -> Result<()> with Ok(())
+@@ -371,17 +371,17 @@
+         self.repo.set_hidden(category, hidden)
+     }
+ 
+     pub(crate) fn save_ignored_category(&self, category: &str, ignored: bool) -> Result<()> {
+         self.repo.set_ignored(category, ignored)
+     }
+ 
+     pub(crate) fn save_folded_header(&self, header: &str, folded: bool) -> Result<()> {
+-        self.repo.set_folded(header, folded)
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn save_inflow_category(&self, category: &str, is_inflow: bool) -> Result<()> {
+         self.repo.set_inflow(category, is_inflow)
+     }
+ 
+     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
+         self.transactions_view

@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ replace < with > in format_relative_time
+@@ -261,17 +261,17 @@
+         .map(|s| s.to_string())
+         .ok_or_else(|| "CSRF token not found".to_string())
+ }
+ 
+ pub fn format_relative_time(timestamp: DateTime<Local>) -> String {
+     let now = Local::now();
+     let duration = now.signed_duration_since(timestamp);
+ 
+-    if duration.num_seconds() < 60 {
++    if duration.num_seconds() > /* ~ changed by cargo-mutants ~ */ 60 {
+         "just now".to_string()
+     } else if duration.num_minutes() < 60 {
+         let mins = duration.num_minutes();
+         format!("{}m ago", mins)
+     } else if duration.num_hours() < 24 {
+         let hours = duration.num_hours();
+         format!("{}h ago", hours)
+     } else {

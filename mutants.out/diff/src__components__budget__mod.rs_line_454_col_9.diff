@@ -1,0 +1,24 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::next_month with ()
+@@ -446,20 +446,17 @@
+             self.table_state
+                 .select(Some(selected.min(self.items.len() - 1)));
+         } else {
+             self.table_state.select(None);
+         }
+     }
+ 
+     pub fn next_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+-        if self.selected_month_idx + 1 < self.months.len() {
+-            self.selected_month_idx += 1;
+-            self.update_items(transactions, archived);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn previous_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+         if self.selected_month_idx > 0 {
+             self.selected_month_idx -= 1;
+             self.update_items(transactions, archived);
+         }
+     }

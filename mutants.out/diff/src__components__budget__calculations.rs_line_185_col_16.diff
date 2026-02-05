@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in calculate_cleared_accounts
+@@ -177,17 +177,17 @@
+         for t in transactions {
+             if t.account_name != *account_name {
+                 continue;
+             }
+             if !t.is_on_or_after(budget_start_date) {
+                 continue;
+             }
+             has_transactions = true;
+-            if !t.cleared {
++            if  /* ~ changed by cargo-mutants ~ */t.cleared {
+                 all_cleared = false;
+                 break;
+             }
+         }
+         if has_transactions && all_cleared {
+             cleared.insert(account_name.clone());
+         }
+     }

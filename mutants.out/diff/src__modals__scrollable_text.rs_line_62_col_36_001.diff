@@ -1,0 +1,21 @@
+--- src/modals/scrollable_text.rs
++++ replace < with > in <impl Modal for ScrollableTextModal>::handle_key
+@@ -54,17 +54,17 @@
+ }
+ 
+ impl Modal for ScrollableTextModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         let content_height = self.content_height();
+         match key.code {
+             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') => ModalResult::Close,
+             KeyCode::Char('j') | KeyCode::Down => {
+-                if self.scroll + 1 < content_height {
++                if self.scroll + 1 > /* ~ changed by cargo-mutants ~ */ content_height {
+                     self.scroll += 1;
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Char('k') | KeyCode::Up => {
+                 self.scroll = self.scroll.saturating_sub(1);
+                 ModalResult::Continue
+             }

@@ -1,0 +1,21 @@
+--- src/history.rs
++++ replace == with != in NavigationHistory::push
+@@ -37,17 +37,17 @@
+         Self {
+             back_stack: Vec::new(),
+             forward_stack: Vec::new(),
+             capacity,
+         }
+     }
+ 
+     pub fn push(&mut self, current: NavigationSnapshot) {
+-        if self.back_stack.last() == Some(&current) {
++        if self.back_stack.last() != /* ~ changed by cargo-mutants ~ */ Some(&current) {
+             return;
+         }
+ 
+         self.forward_stack.clear();
+         self.back_stack.push(current);
+ 
+         if self.back_stack.len() > self.capacity {
+             self.back_stack.remove(0);

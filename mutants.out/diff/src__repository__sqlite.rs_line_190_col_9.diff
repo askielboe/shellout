@@ -1,0 +1,27 @@
+--- src/repository/sqlite.rs
++++ replace <impl BudgetRepository for SqliteRepository>::set_folded -> Result<()> with Ok(())
+@@ -182,23 +182,17 @@
+         self.with_connection(|conn| db::delete_category_target(conn, id))
+     }
+ 
+     fn load_folded_headers(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_folded_headers)
+     }
+ 
+     fn set_folded(&self, header: &str, folded: bool) -> Result<()> {
+-        self.with_connection(|conn| {
+-            if folded {
+-                db::fold_header(conn, header)
+-            } else {
+-                db::unfold_header(conn, header)
+-            }
+-        })
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl ScheduleRepository for SqliteRepository {
+     fn load_schedules(&self) -> Result<Vec<ScheduledTransaction>> {
+         self.with_connection(db::load_scheduled_transactions)
+     }
+ 

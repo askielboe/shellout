@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl TransactionRepository for SqliteRepository>::import_transactions -> Result<(usize, usize)> with Ok((0, 1))
+@@ -41,17 +41,17 @@
+ }
+ 
+ impl TransactionRepository for SqliteRepository {
+     fn load_transactions(&self) -> Result<Vec<Transaction>> {
+         self.with_connection(db::load_transactions)
+     }
+ 
+     fn import_transactions(&self, path: &Path) -> Result<(usize, usize)> {
+-        self.with_connection_mut(|conn| db::import_transactions(conn, &path.to_path_buf()))
++        Ok((0, 1)) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn update_user_category(&self, id: &str, category: &str) -> Result<()> {
+         self.with_connection(|conn| db::update_user_category(conn, id, category))
+     }
+ 
+     fn update_user_category_bulk(&self, ids: &[&str], category: &str) -> Result<()> {
+         self.with_connection(|conn| db::update_user_category_bulk(conn, ids, category))

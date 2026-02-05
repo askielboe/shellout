@@ -1,0 +1,26 @@
+--- src/utils.rs
++++ replace amount_style -> ratatui::style::Style with Default::default()
+@@ -193,22 +193,17 @@
+     } else if t.next_month {
+         "→ "
+     } else {
+         "  "
+     }
+ }
+ 
+ pub fn amount_style(amount: Decimal) -> ratatui::style::Style {
+-    use ratatui::style::{Color, Style};
+-    if amount.is_sign_negative() {
+-        Style::new().fg(Color::Red)
+-    } else {
+-        Style::new().fg(Color::Green)
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn transaction_to_spans(
+     t: &Transaction,
+     config: &TransactionDisplayConfig,
+ ) -> Vec<ratatui::text::Span<'static>> {
+     use ratatui::style::{Color, Style};
+     use ratatui::text::Span;

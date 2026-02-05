@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace + with * in <impl Modal for TargetEditorModal>::render
+@@ -216,17 +216,17 @@
+                 Field::Recurrence,
+             ),
+         ];
+ 
+         for (i, (label, value, field)) in fields.iter().enumerate() {
+             let is_selected = self.field == *field;
+             let y = inner.y + i as u16 * 3;
+ 
+-            if y >= inner.y + inner.height {
++            if y >= inner.y * /* ~ changed by cargo-mutants ~ */ inner.height {
+                 continue;
+             }
+ 
+             let label_style = if is_selected {
+                 Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+             } else {
+                 Style::new()
+             };

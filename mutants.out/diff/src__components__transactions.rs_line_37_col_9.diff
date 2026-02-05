@@ -1,0 +1,28 @@
+--- src/components/transactions.rs
++++ replace TransactionSortColumn::next -> Self with Default::default()
+@@ -29,24 +29,17 @@
+     Category,
+     Amount,
+     Balance,
+     Account,
+ }
+ 
+ impl TransactionSortColumn {
+     pub fn next(&self) -> Self {
+-        match self {
+-            Self::Date => Self::Payee,
+-            Self::Payee => Self::Category,
+-            Self::Category => Self::Amount,
+-            Self::Amount => Self::Balance,
+-            Self::Balance => Self::Account,
+-            Self::Account => Self::Date,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[derive(Clone, Copy, Default)]
+ pub struct ColumnVisibility {
+     pub status: bool,
+     pub next_month: bool,
+     pub date: bool,

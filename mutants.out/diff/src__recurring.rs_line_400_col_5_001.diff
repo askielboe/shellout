@@ -1,0 +1,22 @@
+--- src/recurring.rs
++++ replace parse_date -> Option<NaiveDate> with Some(Default::default())
+@@ -392,18 +392,17 @@
+     }
+ }
+ 
+ fn normalize_payee(payee: &str) -> String {
+     payee.to_lowercase().trim().to_string()
+ }
+ 
+ fn parse_date(date_str: &str) -> Option<NaiveDate> {
+-    let date_part = date_str.get(..10)?;
+-    NaiveDate::parse_from_str(date_part, "%Y-%m-%d").ok()
++    Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn most_common_value<'a>(iter: impl Iterator<Item = &'a str>) -> String {
+     let mut counts: HashMap<&str, usize> = HashMap::new();
+     for val in iter {
+         *counts.entry(val).or_default() += 1;
+     }
+     counts

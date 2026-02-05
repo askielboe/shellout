@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace && with || in App::restore_navigation_snapshot
+@@ -621,17 +621,17 @@
+ 
+         if let Some(idx) = snapshot.transaction_selected {
+             self.transactions_view.select(idx);
+         }
+         self.transactions_view
+             .set_scroll_offset(snapshot.transaction_offset);
+ 
+         if let Some(ref bv_month) = snapshot.budget_month
+-            && let Some(ref mut bv) = self.budget_view
++            || /* ~ changed by cargo-mutants ~ */ let Some(ref mut bv) = self.budget_view
+         {
+             bv.go_to_month(
+                 bv_month,
+                 &self.all_transactions,
+                 &self.archived_account_names,
+             );
+             if let Some(idx) = snapshot.budget_category_idx {
+                 bv.table_state.select(Some(idx));

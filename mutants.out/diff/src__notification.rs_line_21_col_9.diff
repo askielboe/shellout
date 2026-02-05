@@ -1,0 +1,24 @@
+--- src/notification.rs
++++ replace NotificationLevel::default_ttl -> Duration with Default::default()
+@@ -13,20 +13,17 @@
+ pub enum NotificationLevel {
+     Warning,
+     Error,
+ }
+ 
+ impl NotificationLevel {
+     /// Returns the default time-to-live for this notification level.
+     pub fn default_ttl(&self) -> Duration {
+-        match self {
+-            NotificationLevel::Warning => Duration::from_secs(WARNING_TTL_SECS),
+-            NotificationLevel::Error => Duration::from_secs(ERROR_TTL_SECS),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// A notification to display to the user.
+ #[derive(Debug, Clone)]
+ pub struct Notification {
+     pub level: NotificationLevel,
+     pub message: String,

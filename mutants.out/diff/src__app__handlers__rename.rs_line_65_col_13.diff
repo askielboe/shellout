@@ -1,0 +1,29 @@
+--- src/app/handlers/rename.rs
++++ delete match arm Action::RenamePayee(old_payee, new_payee) in App::handle_rename_action
+@@ -57,25 +57,17 @@
+                 }
+                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
+             }
+             Action::OpenRenamePayee(old_payee) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenamePayee(old_payee),
+                 ));
+             }
+-            Action::RenamePayee(old_payee, new_payee) => {
+-                let affected_ids = self.repo.rename_payee(&old_payee, &new_payee)?;
+-                for id in &affected_ids {
+-                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+-                        tx.description = new_payee.clone();
+-                    }
+-                }
+-                self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenRenameSchedulePayee(old_payee) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenameSchedulePayee(old_payee),
+                 ));
+             }
+             Action::RenameSchedulePayee(old_payee, new_payee) => {
+                 self.repo.rename_schedule_payee(&old_payee, &new_payee)?;
+                 if let Some(ref mut schedule_view) = self.schedule_view {

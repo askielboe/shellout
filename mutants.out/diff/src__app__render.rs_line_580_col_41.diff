@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace > with == in App::render_header_categories
+@@ -572,17 +572,17 @@
+                     } else if activity > Decimal::ZERO {
+                         Style::new().fg(Color::Green)
+                     } else {
+                         Style::new()
+                     };
+                     let available = cs.available();
+                     let available_style = if available < Decimal::ZERO {
+                         Style::new().fg(Color::Red)
+-                    } else if available > Decimal::ZERO {
++                    } else if available == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                         Style::new().fg(Color::Green)
+                     } else {
+                         Style::new()
+                     };
+ 
+                     Line::from(vec![
+                         Span::raw(format!(
+                             " {:<width$}",

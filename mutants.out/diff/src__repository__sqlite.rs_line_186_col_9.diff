@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl BudgetRepository for SqliteRepository>::load_folded_headers -> Result<Vec<String>> with Ok(vec![])
+@@ -178,17 +178,17 @@
+         self.with_connection(|conn| db::save_category_target(conn, target))
+     }
+ 
+     fn delete_target(&self, id: &str) -> Result<()> {
+         self.with_connection(|conn| db::delete_category_target(conn, id))
+     }
+ 
+     fn load_folded_headers(&self) -> Result<Vec<String>> {
+-        self.with_connection(db::load_folded_headers)
++        Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn set_folded(&self, header: &str, folded: bool) -> Result<()> {
+         self.with_connection(|conn| {
+             if folded {
+                 db::fold_header(conn, header)
+             } else {
+                 db::unfold_header(conn, header)

@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace is_header_entry -> bool with false
+@@ -200,17 +200,17 @@
+     SelectRow,
+     SelectMonth(usize),
+     ToggleFold(String),
+ }
+ 
+ pub const HEADER_PREFIX: &str = "=";
+ 
+ pub fn is_header_entry(s: &str) -> bool {
+-    s.starts_with(HEADER_PREFIX)
++    false /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn header_name(s: &str) -> &str {
+     s.strip_prefix(HEADER_PREFIX).unwrap_or(s)
+ }
+ 
+ pub fn make_header_entry(name: &str) -> String {
+     format!("{}{}", HEADER_PREFIX, name)

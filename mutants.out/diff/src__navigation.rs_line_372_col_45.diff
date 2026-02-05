@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace - with + in TableNavigator::next
+@@ -364,17 +364,17 @@
+         }
+     }
+ 
+     pub fn next(&mut self) {
+         if self.len == 0 {
+             return;
+         }
+         let i = match self.table_state.selected() {
+-            Some(i) => (i + 1).min(self.len - 1),
++            Some(i) => (i + 1).min(self.len + /* ~ changed by cargo-mutants ~ */ 1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     pub fn previous(&mut self) {
+         if self.len == 0 {

@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ replace - with / in process_month_rollovers
+@@ -130,17 +130,17 @@
+         let current_rollover = *rollovers.get(category).unwrap_or(&Decimal::ZERO);
+         let budget = month_budgets
+             .and_then(|a| a.get(category))
+             .copied()
+             .unwrap_or(Decimal::ZERO);
+         let totals = month_totals.get(category);
+         let inflow = totals.map(|t| t.inflow).unwrap_or(Decimal::ZERO);
+         let outflow = totals.map(|t| t.outflow).unwrap_or(Decimal::ZERO);
+-        let net = inflow - outflow;
++        let net = inflow / /* ~ changed by cargo-mutants ~ */ outflow;
+         let scheduled_due = scheduled_dues
+             .get(category)
+             .copied()
+             .unwrap_or(Decimal::ZERO);
+         let balance = net + budget - scheduled_due;
+         let new_rollover = current_rollover + balance;
+         if new_rollover < Decimal::ZERO {
+             *total_overspent += new_rollover.abs();

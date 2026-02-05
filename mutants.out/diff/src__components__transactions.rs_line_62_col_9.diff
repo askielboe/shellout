@@ -1,0 +1,30 @@
+--- src/components/transactions.rs
++++ replace ColumnVisibility::all -> Self with Default::default()
+@@ -54,26 +54,17 @@
+     pub category: bool,
+     pub amount: bool,
+     pub balance: bool,
+     pub account: bool,
+ }
+ 
+ impl ColumnVisibility {
+     pub fn all() -> Self {
+-        Self {
+-            status: true,
+-            next_month: true,
+-            date: true,
+-            payee: true,
+-            category: true,
+-            amount: true,
+-            balance: true,
+-            account: true,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn compact() -> Self {
+         Self {
+             status: true,
+             next_month: true,
+             date: true,
+             payee: true,

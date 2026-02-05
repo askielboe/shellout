@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ delete match arm Some(AccountRow::Active(i)) in AccountPanel::selected_account
+@@ -146,17 +146,17 @@
+                 return;
+             }
+         }
+     }
+ 
+     pub fn selected_account(&self) -> Option<&str> {
+         match self.selected_row() {
+             Some(AccountRow::Transactions) => None,
+-            Some(AccountRow::Active(i)) => Some(&self.active_accounts[*i].name),
++             /* ~ changed by cargo-mutants ~ */
+             Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
+             _ => None,
+         }
+     }
+ 
+     pub fn select_account_by_name(&mut self, name: &str) -> bool {
+         for (i, row) in self.rows.iter().enumerate() {
+             match row {

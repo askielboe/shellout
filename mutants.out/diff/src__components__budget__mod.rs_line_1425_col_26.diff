@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ delete ! in <impl super::Component for BudgetView>::render
+@@ -1417,17 +1417,17 @@
+                 .title(" Budget ")
+                 .title_style(Style::new().bold()),
+         );
+         frame.render_widget(tabs, layout[0]);
+ 
+         let category_sums: Vec<&CategorySum> = self
+             .all_category_sums
+             .iter()
+-            .filter(|cs| !self.ignored_categories.contains(&cs.category))
++            .filter(|cs|  /* ~ changed by cargo-mutants ~ */self.ignored_categories.contains(&cs.category))
+             .collect();
+ 
+         let mut total_budget = Decimal::ZERO;
+         let mut has_budget = false;
+         let mut total_obligations = Decimal::ZERO;
+         let mut total_available = Decimal::ZERO;
+         let mut total_overspent = Decimal::ZERO;
+ 

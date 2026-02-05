@@ -1,0 +1,45 @@
+--- src/models.rs
++++ replace JsonTransaction::into_transaction -> Transaction with Default::default()
+@@ -406,41 +406,17 @@
+             }
+         })
+     }
+ }
+ 
+ impl JsonTransaction {
+     /// Converts to a [`Transaction`], generating an ID if missing.
+     pub fn into_transaction(self) -> Transaction {
+-        use std::collections::hash_map::DefaultHasher;
+-        use std::hash::{Hash, Hasher};
+-
+-        let id = self.id.unwrap_or_else(|| {
+-            let mut hasher = DefaultHasher::new();
+-            self.date.hash(&mut hasher);
+-            self.amount.to_string().hash(&mut hasher);
+-            self.description.as_deref().unwrap_or("").hash(&mut hasher);
+-            self.account_name.as_deref().unwrap_or("").hash(&mut hasher);
+-            format!("gen_{:016x}", hasher.finish())
+-        });
+-
+-        Transaction {
+-            id,
+-            account_name: self.account_name.unwrap_or_default(),
+-            date: self.date,
+-            description: self.description.unwrap_or_default(),
+-            category_name: self.category_name.unwrap_or_default(),
+-            user_category: None,
+-            amount: self.amount,
+-            balance: self.balance,
+-            currency: self.currency.unwrap_or_else(|| "DKK".into()),
+-            cleared: false,
+-            next_month: false,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use rust_decimal_macros::dec;
+ 

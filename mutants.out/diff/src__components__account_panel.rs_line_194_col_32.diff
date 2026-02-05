@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ delete ! in AccountPanel::toggle_archived_fold
+@@ -186,17 +186,17 @@
+         matches!(self.selected_row(), Some(AccountRow::Settings))
+     }
+ 
+     pub fn is_archived_header_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::ArchivedHeader))
+     }
+ 
+     pub fn toggle_archived_fold(&mut self) {
+-        self.archived_folded = !self.archived_folded;
++        self.archived_folded =  /* ~ changed by cargo-mutants ~ */self.archived_folded;
+         self.rebuild_rows();
+     }
+ 
+     pub fn select_view(&mut self, view: ViewSelection) {
+         let target_row = match view {
+             ViewSelection::Transactions => AccountRow::Transactions,
+             ViewSelection::Budget => AccountRow::Budget,
+             ViewSelection::Schedule => AccountRow::Schedule,

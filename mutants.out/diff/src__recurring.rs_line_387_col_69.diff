@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace >= with < in RecurringDetector<'a>::matches_existing_schedule
+@@ -379,17 +379,17 @@
+             }
+         };
+ 
+         Some(next.format("%Y-%m-%d").to_string())
+     }
+ 
+     fn matches_existing_schedule(&self, description: &str) -> bool {
+         for schedule in self.existing_schedules {
+-            if payee_similarity(description, &schedule.description) >= PAYEE_SIMILARITY_THRESHOLD {
++            if payee_similarity(description, &schedule.description) < /* ~ changed by cargo-mutants ~ */ PAYEE_SIMILARITY_THRESHOLD {
+                 return true;
+             }
+         }
+         false
+     }
+ }
+ 
+ fn normalize_payee(payee: &str) -> String {

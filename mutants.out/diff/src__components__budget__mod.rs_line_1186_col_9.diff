@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::center with ()
+@@ -1178,23 +1178,17 @@
+                         None
+                     }
+                 })
+                 .collect(),
+         }
+     }
+ 
+     pub fn center(&mut self) {
+-        if let Some(selected) = self.table_state.selected()
+-            && let Some(pos) = self.position_in_filtered(selected)
+-        {
+-            let half = DEFAULT_VIEWPORT / 2;
+-            let offset = pos.saturating_sub(half);
+-            *self.table_state.offset_mut() = offset;
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn home(&mut self) {
+         if let Some(&first_idx) = self.filtered_indices.first() {
+             self.table_state.select(Some(first_idx));
+             self.scroll_state = self.scroll_state.position(0);
+             *self.table_state.offset_mut() = 0;
+         }

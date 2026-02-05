@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace <= with > in RecurringDetector<'a>::calculate_recency_confidence
+@@ -321,17 +321,17 @@
+ 
+         (mean, variance_pct.min(1.0))
+     }
+ 
+     fn calculate_recency_confidence(&self, last_date: &NaiveDate) -> u32 {
+         let today = chrono::Local::now().date_naive();
+         let days_ago = (today - *last_date).num_days();
+ 
+-        if days_ago <= 7 {
++        if days_ago > /* ~ changed by cargo-mutants ~ */ 7 {
+             1000
+         } else if days_ago <= 30 {
+             800
+         } else if days_ago <= 90 {
+             600
+         } else if days_ago <= 180 {
+             400
+         } else {

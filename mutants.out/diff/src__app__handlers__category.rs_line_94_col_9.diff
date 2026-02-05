@@ -1,0 +1,105 @@
+--- src/app/handlers/category.rs
++++ replace App::handle_category_action -> Result<()> with Ok(())
+@@ -86,101 +86,17 @@
+ 
+         for &idx in &selected_indices {
+             set_field(&mut self.all_transactions[idx], new_value);
+         }
+         Ok(())
+     }
+ 
+     pub(crate) fn handle_category_action(&mut self, action: Action) -> Result<()> {
+-        match action {
+-            Action::OpenCategoryPicker => self.open_category_picker(None)?,
+-            Action::OpenCategoryPickerForTransaction(idx) => {
+-                self.open_category_picker(Some(idx))?
+-            }
+-            Action::OpenCategoryPickerBulk => {
+-                let categories = self.repo.load_categories()?;
+-                let first_tx = if self.focus == Focus::CategoryPanel {
+-                    self.category_panel_selected_transaction()
+-                } else {
+-                    self.selected_transaction()
+-                };
+-                self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new_bulk(
+-                    categories,
+-                    first_tx,
+-                    &self.all_transactions,
+-                ));
+-            }
+-            Action::ApplyCategory(category) => self.apply_category(&category)?,
+-            Action::ApplyCategoryBulk(category) => {
+-                let selected_indices = self.get_selected_all_indices();
+-                let count = selected_indices.len();
+-                if !selected_indices.is_empty() {
+-                    let undo_actions: Vec<UndoAction> = selected_indices
+-                        .iter()
+-                        .map(|&idx| UndoAction::SetCategory {
+-                            transaction_id: self.all_transactions[idx].id.clone(),
+-                            old_category: self.all_transactions[idx].user_category.clone(),
+-                        })
+-                        .collect();
+-                    self.push_undo(UndoAction::Batch(undo_actions));
+-
+-                    let ids: Vec<String> = selected_indices
+-                        .iter()
+-                        .map(|&idx| self.all_transactions[idx].id.clone())
+-                        .collect();
+-                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+-                    self.repo.update_user_category_bulk(&id_refs, &category)?;
+-                    self.repo.set_cleared_bulk(&id_refs, true)?;
+-                    for &idx in &selected_indices {
+-                        self.all_transactions[idx].user_category = Some(category.clone());
+-                        self.all_transactions[idx].cleared = true;
+-                    }
+-                    self.set_status(StatusMessage::success(format!(
+-                        "{} categories updated",
+-                        count
+-                    )));
+-                }
+-                self.refresh_budget_view();
+-                self.active_modal = ActiveModal::None;
+-            }
+-            Action::ToggleCleared => self.toggle_cleared_selected()?,
+-            Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
+-            Action::ToggleClearedBulk => {
+-                let count = self.get_selected_all_indices().len();
+-                self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v)?;
+-                if count > 0 {
+-                    self.set_status(StatusMessage::success(format!("{} approved", count)));
+-                }
+-                self.refresh_budget_view();
+-            }
+-            Action::ToggleNextMonth => self.toggle_next_month_selected()?,
+-            Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
+-            Action::ToggleNextMonthBulk => {
+-                let count = self.get_selected_all_indices().len();
+-                self.toggle_field_bulk(
+-                    ToggleField::NextMonth,
+-                    |t| t.next_month,
+-                    |t, v| t.next_month = v,
+-                )?;
+-                if count > 0 {
+-                    self.set_status(StatusMessage::success(format!(
+-                        "{} next month toggled",
+-                        count
+-                    )));
+-                }
+-                self.refresh_budget_view();
+-            }
+-            Action::ToggleHideCleared => {
+-                self.hide_cleared = !self.hide_cleared;
+-                self.update_filter();
+-            }
+-            _ => {}
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {
+         let categories = self.repo.load_categories()?;
+ 
+         let current_tx = match target_idx {
+             Some(idx) => self.all_transactions.get(idx).cloned(),
+             None if self.focus == Focus::CategoryPanel => {

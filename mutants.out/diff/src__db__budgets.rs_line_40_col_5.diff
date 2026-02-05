@@ -1,0 +1,25 @@
+--- src/db/budgets.rs
++++ replace save_budget -> Result<()> with Ok(())
+@@ -32,21 +32,17 @@
+     for row in rows {
+         let (month, category, amount) = row?;
+         result.entry(month).or_default().insert(category, amount);
+     }
+     Ok(result)
+ }
+ 
+ pub fn save_budget(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
+-    conn.execute(
+-        "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
+-        params![category, month, decimal_to_db(amount)],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn delete_budget(conn: &Connection, category: &str, month: &str) -> Result<()> {
+     conn.execute(
+         "DELETE FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
+         params![category, month],
+     )?;
+     Ok(())

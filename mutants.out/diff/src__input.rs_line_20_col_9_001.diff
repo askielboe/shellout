@@ -1,0 +1,21 @@
+--- src/input.rs
++++ replace TextInput::char_count -> usize with 1
+@@ -12,17 +12,17 @@
+     pub fn new() -> Self {
+         Self {
+             text: String::new(),
+             cursor_pos: 0,
+         }
+     }
+ 
+     pub(crate) fn char_count(&self) -> usize {
+-        self.text.chars().count()
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn byte_index(&self, char_pos: usize) -> usize {
+         self.text
+             .char_indices()
+             .nth(char_pos)
+             .map(|(i, _)| i)
+             .unwrap_or(self.text.len())

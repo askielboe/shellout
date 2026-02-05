@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace ListNavigator::selected -> Option<usize> with Some(1)
+@@ -255,17 +255,17 @@
+             scroll_state: ScrollbarState::new(len),
+             len,
+             viewport_height: DEFAULT_VIEWPORT,
+         }
+     }
+ 
+     /// Returns the currently selected index, if any.
+     pub fn selected(&self) -> Option<usize> {
+-        self.list_state.selected()
++        Some(1) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Selects the item at the given index.
+     pub fn select(&mut self, index: Option<usize>) {
+         self.list_state.select(index);
+         if let Some(i) = index {
+             self.scroll_state = self.scroll_state.position(i);
+         }

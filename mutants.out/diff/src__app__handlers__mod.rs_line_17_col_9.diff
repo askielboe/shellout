@@ -1,0 +1,151 @@
+--- src/app/handlers/mod.rs
++++ replace App::handle_action -> Result<bool> with Ok(true)
+@@ -9,147 +9,17 @@
+ 
+ use crate::action::{Action, UndoAction};
+ use crate::modals::{budget_help, keybindings_help};
+ 
+ use super::{ActiveModal, App};
+ 
+ impl App {
+     pub(crate) fn handle_action(&mut self, action: Action) -> Result<bool> {
+-        match action {
+-            Action::Quit => return Ok(true),
+-            Action::Noop => {}
+-
+-            Action::ClosePanel
+-            | Action::SwitchFocus
+-            | Action::SelectItem
+-            | Action::NavigateLeft
+-            | Action::NavigateRight
+-            | Action::FocusLeft
+-            | Action::FocusRight
+-            | Action::MoveDown
+-            | Action::MoveUp => {
+-                self.handle_navigation_action(action)?;
+-            }
+-
+-            Action::ToggleArchive => self.handle_archive_action()?,
+-
+-            Action::OpenCategoryPicker
+-            | Action::OpenCategoryPickerBulk
+-            | Action::ApplyCategory(_)
+-            | Action::ApplyCategoryBulk(_)
+-            | Action::ToggleCleared
+-            | Action::ToggleClearedBulk
+-            | Action::ToggleNextMonth
+-            | Action::ToggleNextMonthBulk
+-            | Action::ToggleHideCleared
+-            | Action::OpenCategoryPickerForTransaction(_)
+-            | Action::ToggleClearedForTransaction(_)
+-            | Action::ToggleNextMonthForTransaction(_) => {
+-                self.handle_category_action(action)?;
+-            }
+-
+-            Action::OpenHeaderEditor
+-            | Action::OpenCategoryEditor
+-            | Action::ConfirmDeleteHeader
+-            | Action::DeleteHeader
+-            | Action::ConfirmDeleteCategory
+-            | Action::OpenCategoryPickerForReassign(_)
+-            | Action::DeleteCategoryReassign(_, _)
+-            | Action::DeleteCategoryUnassign(_)
+-            | Action::OpenBudgetEditor
+-            | Action::OpenBulkBudgetPicker
+-            | Action::ApplyBulkBudget(_)
+-            | Action::SetBudget(_, _)
+-            | Action::ClearBudget(_)
+-            | Action::OpenTargetEditor
+-            | Action::SetTarget(_, _, _, _)
+-            | Action::DeleteTarget(_)
+-            | Action::ToggleHidden
+-            | Action::ToggleIgnored
+-            | Action::ToggleInflowCategory
+-            | Action::ToggleCategoryPanel
+-            | Action::ToggleFold
+-            | Action::GoToCurrentMonth
+-            | Action::ApproveCategoryTransactions => {
+-                self.handle_budget_action(action)?;
+-            }
+-
+-            Action::OpenScheduleEditor
+-            | Action::OpenScheduleEditorFromSuggestion
+-            | Action::OpenScheduleEditorFromTransaction
+-            | Action::EditSchedule
+-            | Action::SaveSchedule
+-            | Action::ConfirmDeleteSchedule
+-            | Action::DeleteSchedule
+-            | Action::OpenTransactionMatcher
+-            | Action::MatchTransaction(_, _)
+-            | Action::IgnoreRecurringSuggestion(_) => {
+-                self.handle_schedule_action(action)?;
+-            }
+-
+-            Action::OpenSimilarTransactions | Action::NavigateToTransaction(_) => {
+-                self.handle_search_action(action)?;
+-            }
+-
+-            Action::OpenHelp => {
+-                self.active_modal = ActiveModal::ScrollableText(keybindings_help());
+-            }
+-
+-            Action::OpenBudgetHelp => {
+-                self.active_modal = ActiveModal::ScrollableText(budget_help());
+-            }
+-
+-            Action::SaveBudgetStartDate(date) => {
+-                self.handle_save_budget_start_date(date)?;
+-            }
+-
+-            Action::SaveSyncSetting(key, value) => {
+-                self.handle_save_sync_setting(key, value)?;
+-            }
+-
+-            Action::OpenRenameHeader(_)
+-            | Action::RenameHeader(_, _)
+-            | Action::OpenRenameCategory(_)
+-            | Action::RenameCategory(_, _)
+-            | Action::OpenRenamePayee(_)
+-            | Action::RenamePayee(_, _)
+-            | Action::OpenRenameSchedulePayee(_)
+-            | Action::RenameSchedulePayee(_, _) => {
+-                self.handle_rename_action(action)?;
+-            }
+-
+-            Action::Undo => {
+-                self.execute_undo()?;
+-            }
+-
+-            Action::Redo => {
+-                self.execute_redo()?;
+-            }
+-
+-            Action::JumpBack => {
+-                self.handle_jump_back();
+-            }
+-
+-            Action::JumpForward => {
+-                self.handle_jump_forward();
+-            }
+-
+-            Action::CycleTransactionSort(column) => {
+-                self.transactions_view.cycle_sort(column);
+-                self.refresh_transaction_sort();
+-            }
+-
+-            Action::CycleScheduleSort(column) => {
+-                if let Some(ref mut schedule) = self.schedule_view {
+-                    schedule.cycle_sort(column);
+-                }
+-            }
+-        }
+-        Ok(false)
++        Ok(true) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn execute_undo(&mut self) -> Result<()> {
+         let Some(undo_action) = self.undo_stack.pop() else {
+             return Ok(());
+         };
+         let redo_action = self.apply_undo_action(&undo_action)?;
+         self.redo_stack.push(redo_action);

@@ -1,0 +1,22 @@
+--- src/filter.rs
++++ replace FilterState::deactivate with ()
+@@ -28,18 +28,17 @@
+     /// Activates editing mode.
+     pub fn activate(&mut self) {
+         self.active = true;
+     }
+ 
+     /// Deactivates editing mode and clears the input.
+     /// This completely removes the filter.
+     pub fn deactivate(&mut self) {
+-        self.active = false;
+-        self.input = TextInput::default();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Exits editing mode but keeps the filter text.
+     /// The filter remains applied, but focus moves to the list.
+     pub fn exit_editing(&mut self) {
+         self.active = false;
+     }
+ 

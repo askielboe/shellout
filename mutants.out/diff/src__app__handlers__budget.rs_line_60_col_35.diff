@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace != with == in App::handle_budget_action
+@@ -52,17 +52,17 @@
+                         category_delete_picker::new(category.to_string()),
+                     );
+                 }
+             }
+             Action::OpenCategoryPickerForReassign(old_category) => {
+                 let categories = self.load_categories_or_empty();
+                 let categories_filtered: Vec<String> = categories
+                     .into_iter()
+-                    .filter(|c| c != &old_category)
++                    .filter(|c| c == /* ~ changed by cargo-mutants ~ */ &old_category)
+                     .collect();
+                 self.active_modal = ActiveModal::CategoryPicker(
+                     CategoryPickerModal::new_for_reassign(categories_filtered, old_category),
+                 );
+             }
+             Action::DeleteCategoryReassign(old_category, new_category) => {
+                 let affected_ids = self.repo.reassign_category(&old_category, &new_category)?;
+                 for id in &affected_ids {

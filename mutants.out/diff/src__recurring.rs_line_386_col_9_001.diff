@@ -1,0 +1,26 @@
+--- src/recurring.rs
++++ replace RecurringDetector<'a>::matches_existing_schedule -> bool with false
+@@ -378,22 +378,17 @@
+                 NaiveDate::from_ymd_opt(year, last_date.month(), last_date.day().min(28))?
+             }
+         };
+ 
+         Some(next.format("%Y-%m-%d").to_string())
+     }
+ 
+     fn matches_existing_schedule(&self, description: &str) -> bool {
+-        for schedule in self.existing_schedules {
+-            if payee_similarity(description, &schedule.description) >= PAYEE_SIMILARITY_THRESHOLD {
+-                return true;
+-            }
+-        }
+-        false
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ fn normalize_payee(payee: &str) -> String {
+     payee.to_lowercase().trim().to_string()
+ }
+ 
+ fn parse_date(date_str: &str) -> Option<NaiveDate> {

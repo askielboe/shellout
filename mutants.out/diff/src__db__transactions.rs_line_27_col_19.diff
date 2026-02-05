@@ -1,0 +1,21 @@
+--- src/db/transactions.rs
++++ replace > with == in import_transactions
+@@ -19,17 +19,17 @@
+         let t = jt.into_transaction();
+         let amount_f64 = decimal_to_db(t.amount);
+         let balance_f64 = decimal_to_db(t.balance);
+         let result = conn.execute(
+             "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
+              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+             params![t.id, t.account_name, t.date, t.description, t.category_name, amount_f64, balance_f64, t.currency],
+         )?;
+-        if result > 0 {
++        if result == /* ~ changed by cargo-mutants ~ */ 0 {
+             imported += 1;
+         } else {
+             skipped += 1;
+         }
+     }
+ 
+     Ok((imported, skipped))
+ }

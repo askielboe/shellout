@@ -1,0 +1,37 @@
+--- src/components/settings.rs
++++ replace is_valid_date -> bool with false
+@@ -194,33 +194,17 @@
+             self.list_state.select(Some(relative_row));
+             return true;
+         }
+         false
+     }
+ }
+ 
+ fn is_valid_date(s: &str) -> bool {
+-    if s.len() != 10 {
+-        return false;
+-    }
+-    let parts: Vec<&str> = s.split('-').collect();
+-    if parts.len() != 3 {
+-        return false;
+-    }
+-    let year = parts[0].parse::<u32>();
+-    let month = parts[1].parse::<u32>();
+-    let day = parts[2].parse::<u32>();
+-
+-    match (year, month, day) {
+-        (Ok(y), Ok(m), Ok(d)) => {
+-            (1900..=2100).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d)
+-        }
+-        _ => false,
+-    }
++    false /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn mask_password(s: &str) -> String {
+     "•".repeat(s.len().min(20))
+ }
+ 
+ impl super::Component for SettingsView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {

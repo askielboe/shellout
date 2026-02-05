@@ -1,0 +1,21 @@
+--- src/modals/scrollable_text.rs
++++ replace > with >= in <impl Modal for ScrollableTextModal>::render
+@@ -91,17 +91,17 @@
+         );
+ 
+         let content_height = self.lines.len();
+ 
+         let para = Paragraph::new(self.lines.clone()).scroll((self.scroll as u16, 0));
+ 
+         frame.render_widget(para, inner);
+ 
+-        if content_height > inner.height as usize {
++        if content_height >= /* ~ changed by cargo-mutants ~ */ inner.height as usize {
+             let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+                 .begin_symbol(None)
+                 .end_symbol(None);
+             let mut scrollbar_state = ScrollbarState::new(content_height).position(self.scroll);
+             frame.render_stateful_widget(
+                 scrollbar,
+                 inner.inner(ratatui::layout::Margin {
+                     vertical: 1,

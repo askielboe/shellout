@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace + with - in <impl Modal for BudgetEditorModal>::render
+@@ -193,17 +193,17 @@
+                         x: inner.x,
+                         y,
+                         width: inner.width,
+                         height: 1,
+                     },
+                 );
+ 
+                 if is_selected && matches!(opt, BudgetOption::Manual) {
+-                    let cursor_x = inner.x + 2 + 12 + 1 + display_width(&self.manual_input) as u16;
++                    let cursor_x = inner.x + 2 - /* ~ changed by cargo-mutants ~ */ 12 + 1 + display_width(&self.manual_input) as u16;
+                     frame.set_cursor_position((cursor_x, y));
+                 }
+             }
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         " Enter: apply | Type: manual | Esc: cancel"

@@ -1,0 +1,44 @@
+--- src/db/schedules.rs
++++ replace load_scheduled_transactions -> Result<Vec<ScheduledTransaction>> with Ok(vec![])
+@@ -1,40 +1,17 @@
+ use color_eyre::Result;
+ use rusqlite::{Connection, params};
+ 
+ use crate::models::{Recurrence, ScheduledTransaction, Transaction};
+ 
+ use super::helpers::{decimal_from_db, decimal_to_db, row_to_transaction};
+ 
+ pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
+-    let mut stmt = conn.prepare(
+-        "SELECT id, description, category, amount, currency, recurrence, next_date, created_at
+-         FROM scheduled_transactions ORDER BY next_date ASC",
+-    )?;
+-
+-    let schedules = stmt
+-        .query_map([], |row| {
+-            let recurrence_str: String = row.get(5)?;
+-            let recurrence =
+-                Recurrence::from_db_string(&recurrence_str).unwrap_or(Recurrence::Once);
+-            Ok(ScheduledTransaction {
+-                id: row.get(0)?,
+-                description: row.get(1)?,
+-                category: row.get(2)?,
+-                amount: decimal_from_db(row.get(3)?),
+-                currency: row.get(4)?,
+-                recurrence,
+-                next_date: row.get(6)?,
+-                created_at: row.get(7)?,
+-            })
+-        })?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    Ok(schedules)
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_scheduled_transaction(
+     conn: &Connection,
+     schedule: &ScheduledTransaction,
+ ) -> Result<()> {
+     conn.execute(
+         "INSERT OR REPLACE INTO scheduled_transactions

@@ -1,0 +1,92 @@
+--- src/components/budget/calculations.rs
++++ replace calculate_scheduled_savings_needed -> ScheduledSavingsResult with Default::default()
+@@ -285,88 +285,17 @@
+ fn calculate_scheduled_savings_needed(
+     schedules: &[ScheduledTransaction],
+     category: &str,
+     viewing_month: &str,
+     accumulated_savings: Decimal,
+     today_month: &str,
+ ) -> ScheduledSavingsResult {
+     // Historical months don't need savings calculations - they're in the past
+-    if viewing_month < today_month {
+-        return ScheduledSavingsResult {
+-            needed: Decimal::ZERO,
+-            accumulated: Decimal::ZERO,
+-        };
+-    }
+-
+-    let mut total_needed = Decimal::ZERO;
+-    let mut total_obligation = Decimal::ZERO;
+-
+-    for schedule in schedules {
+-        if schedule.category != category || schedule.amount >= Decimal::ZERO {
+-            continue;
+-        }
+-
+-        let amount_needed = schedule.amount.abs();
+-        let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
+-
+-        // Skip if due this month (handled by scheduled_due)
+-        if viewing_month == schedule_month {
+-            continue;
+-        }
+-
+-        // Once recurrence: spread remaining over months until due
+-        if schedule.recurrence == Recurrence::Once {
+-            if viewing_month >= schedule_month {
+-                continue;
+-            }
+-            let months_until_due = months_between(viewing_month, schedule_month);
+-            if months_until_due < 1 {
+-                continue;
+-            }
+-            // Track total obligation before subtracting accumulated
+-            total_obligation += amount_needed;
+-            let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
+-            let months_to_spread = months_until_due + 1;
+-            total_needed += (remaining / Decimal::from(months_to_spread)).round_dp(2);
+-            continue;
+-        }
+-
+-        // Past due date - use steady state for recurring
+-        if viewing_month > schedule_month {
+-            // Steady state: no accumulated savings to track, just monthly rate
+-            total_needed +=
+-                (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
+-            continue;
+-        }
+-
+-        // Monthly or faster recurrence - no savings needed between payments
+-        if schedule.recurrence.occurrences_per_month() >= Decimal::ONE {
+-            continue;
+-        }
+-
+-        // Future month before due date - spread remaining over months until due
+-        let months_until_due = months_between(viewing_month, schedule_month);
+-        if months_until_due < 1 {
+-            continue;
+-        }
+-        // Track total obligation before subtracting accumulated
+-        total_obligation += amount_needed;
+-        let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
+-        total_needed += (remaining / Decimal::from(months_until_due)).round_dp(2);
+-    }
+-
+-    // The accumulated amount is the portion of accumulated_savings that's reserved
+-    // for future scheduled payments (capped at the total obligation)
+-    let accumulated_reserved = accumulated_savings.min(total_obligation).max(Decimal::ZERO);
+-
+-    ScheduledSavingsResult {
+-        needed: total_needed.round_dp(2),
+-        accumulated: accumulated_reserved.round_dp(2),
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn months_between(from: &str, to: &str) -> i32 {
+     let Some((from_year, from_month)) = parse_month(from) else {
+         return 0;
+     };
+     let Some((to_year, to_month)) = parse_month(to) else {
+         return 0;

@@ -1,0 +1,33 @@
+--- src/db/budgets.rs
++++ replace save_category_target -> Result<()> with Ok(())
+@@ -108,29 +108,15 @@
+             })
+         })?
+         .collect::<Result<Vec<_>, _>>()?;
+ 
+     Ok(targets)
+ }
+ 
+ pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Result<()> {
+-    conn.execute(
+-        "INSERT OR REPLACE INTO category_targets
+-         (id, category_name, target_amount, target_date, saved_amount, created_at, recurrence)
+-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+-        params![
+-            target.id,
+-            target.category_name,
+-            decimal_to_db(target.target_amount),
+-            target.target_date,
+-            decimal_to_db(target.saved_amount),
+-            target.created_at,
+-            target.recurrence.map(|r| r.to_db_string())
+-        ],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
+     conn.execute("DELETE FROM category_targets WHERE id = ?1", params![id])?;
+     Ok(())
+ }

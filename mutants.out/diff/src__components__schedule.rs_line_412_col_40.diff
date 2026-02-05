@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace + with - in ScheduleView::handle_mouse_click
+@@ -404,17 +404,17 @@
+         let has_suggestions = total_rows > 0;
+         let suggestions_height = if has_suggestions {
+             (total_rows as u16 + 3).min(area.height / 3).max(5)
+         } else {
+             0
+         };
+ 
+         let schedule_area_height = area.height.saturating_sub(suggestions_height);
+-        let schedule_area_end = area.y + schedule_area_height;
++        let schedule_area_end = area.y - /* ~ changed by cargo-mutants ~ */ schedule_area_height;
+ 
+         let header_offset = 2;
+         if row < schedule_area_end {
+             let content_start = area.y + header_offset;
+             if row < content_start {
+                 return false;
+             }
+             let relative_row = (row - content_start) as usize;

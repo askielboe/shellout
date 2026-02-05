@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ delete ! in sync_spiir
+@@ -207,17 +207,17 @@
+     let body = login_resp
+         .text()
+         .map_err(|e| format!("Failed to read login response: {}", e))?;
+ 
+     if body.contains("Forkert") || body.contains("ugyldig") {
+         return Err("Login failed: invalid credentials".to_string());
+     }
+ 
+-    if !final_url.contains("overblik") && !body.contains("Log ud") && !body.contains("Overblik") {
++    if !final_url.contains("overblik") && !body.contains("Log ud") &&  /* ~ changed by cargo-mutants ~ */body.contains("Overblik") {
+         return Err("Login failed: unexpected response".to_string());
+     }
+ 
+     let _ = sender.send(SyncEvent::Progress(
+         "Downloading transactions...".to_string(),
+     ));
+     let export_resp = client
+         .get(format!(

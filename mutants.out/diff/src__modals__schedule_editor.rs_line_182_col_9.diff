@@ -1,0 +1,43 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::from_schedule -> Self with Default::default()
+@@ -174,39 +174,17 @@
+         }
+     }
+ 
+     pub fn from_schedule(
+         schedule: &ScheduledTransaction,
+         categories: Vec<String>,
+         payees: Vec<String>,
+     ) -> Self {
+-        let mut category_picker = CategoryPicker::new(categories);
+-        category_picker.input.text = schedule.category.clone();
+-        category_picker.update_filter();
+-
+-        let mut payee_picker = PayeePicker::new(payees);
+-        payee_picker.input.text = schedule.description.clone();
+-        payee_picker.update_filter();
+-
+-        Self {
+-            id: Some(schedule.id.clone()),
+-            description: schedule.description.clone(),
+-            payee_picker,
+-            category: schedule.category.clone(),
+-            amount: TextInput::with_text(format!("{:.2}", schedule.amount)),
+-            currency: schedule.currency.clone(),
+-            recurrence: schedule.recurrence,
+-            recurrence_picker: init_recurrence_picker(schedule.recurrence),
+-            next_date: TextInput::with_text(schedule.next_date.clone()),
+-            field_focus: ScheduleField::Description,
+-            category_picker,
+-            payee_create_selected: false,
+-            category_create_selected: false,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn from_suggestion(
+         suggestion: &RecurringSuggestion,
+         categories: Vec<String>,
+         payees: Vec<String>,
+     ) -> Self {
+         let mut category_picker = CategoryPicker::new(categories);

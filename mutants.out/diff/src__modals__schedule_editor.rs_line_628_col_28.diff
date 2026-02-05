@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace - with + in <impl Modal for ScheduleEditorModal>::render
+@@ -620,17 +620,17 @@
+         self.handle_field_key(key)
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let popup_width = 60.min(area.width.saturating_sub(4));
+         let popup_height = 24.min(area.height.saturating_sub(4));
+ 
+         let popup_area = Rect {
+-            x: (area.width - popup_width) / 2,
++            x: (area.width + /* ~ changed by cargo-mutants ~ */ popup_width) / 2,
+             y: (area.height - popup_height) / 2,
+             width: popup_width,
+             height: popup_height,
+         };
+ 
+         frame.render_widget(Clear, popup_area);
+ 
+         let title = if self.id.is_some() {

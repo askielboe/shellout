@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace >= with < in calculate_monthly_totals
+@@ -452,17 +452,17 @@
+         if archived.contains(&t.account_name)
+             || t.effective_month() != month
+             || !t.is_on_or_after(budget_start_date)
+         {
+             continue;
+         }
+         let category = t.display_category().to_string();
+         let totals = category_map.entry(category).or_default();
+-        if t.amount >= Decimal::ZERO {
++        if t.amount < /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             totals.inflow += t.amount;
+         } else {
+             totals.outflow += t.amount.abs();
+         }
+         totals.has_transactions = true;
+         if !t.cleared {
+             totals.all_cleared = false;
+         }

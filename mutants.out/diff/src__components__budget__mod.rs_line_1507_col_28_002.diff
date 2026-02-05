@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace < with <= in <impl super::Component for BudgetView>::render
+@@ -1499,17 +1499,17 @@
+                 Style::new().fg(Color::DarkGray),
+             ),
+             ratatui::text::Span::styled("  Available: ", Style::new()),
+             ratatui::text::Span::styled(
+                 format!("{:.2}", total_available),
+                 activity_style(total_available),
+             ),
+         ];
+-        if total_overspent < Decimal::ZERO {
++        if total_overspent <= /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             stats_right.push(ratatui::text::Span::styled("  Overspent: ", Style::new()));
+             stats_right.push(ratatui::text::Span::styled(
+                 format!("{:.2}", total_overspent),
+                 Style::new().fg(Color::Red),
+             ));
+         }
+         stats_right.push(ratatui::text::Span::raw(" "));
+         let stats_layout =

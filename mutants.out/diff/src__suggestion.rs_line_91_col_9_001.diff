@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace CategorySuggester::payee_score -> u32 with 1
+@@ -83,17 +83,17 @@
+             + (account_score as f64 * WEIGHT_ACCOUNT)
+             + (amount_score as f64 * WEIGHT_AMOUNT)
+             + (recency_score as f64 * WEIGHT_RECENCY);
+ 
+         weighted as u32
+     }
+ 
+     fn payee_score(current: &str, historical: &str) -> u32 {
+-        payee_similarity(current, historical)
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn account_score(current: &str, historical: &str) -> u32 {
+         if current == historical {
+             MAX_SIMILARITY_SCORE
+         } else {
+             0
+         }

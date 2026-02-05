@@ -1,0 +1,25 @@
+--- src/app/handlers/rename.rs
++++ delete match arm Action::OpenRenameHeader(old_name) in App::handle_rename_action
+@@ -4,21 +4,17 @@
+ use crate::modals::{TextEditorKind, TextEditorModal};
+ use crate::status::StatusMessage;
+ 
+ use super::super::{ActiveModal, App};
+ 
+ impl App {
+     pub(crate) fn handle_rename_action(&mut self, action: Action) -> Result<()> {
+         match action {
+-            Action::OpenRenameHeader(old_name) => {
+-                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+-                    TextEditorKind::RenameHeader(old_name),
+-                ));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::RenameHeader(old_name, new_name) => {
+                 let was_folded = self
+                     .budget_view
+                     .as_ref()
+                     .map(|b| b.folded_headers.contains(&old_name))
+                     .unwrap_or(false);
+                 if let Some(ref mut budget) = self.budget_view {
+                     budget.rename_header(&old_name, &new_name);

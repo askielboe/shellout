@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ delete match arm KeyCode::Home in handle_list_navigation_key
+@@ -185,20 +185,17 @@
+         }
+         KeyCode::PageUp => {
+             nav.page_up(10);
+             NavKeyResult::handled()
+         }
+         KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+             NavKeyResult::pending('g')
+         }
+-        KeyCode::Home => {
+-            nav.home();
+-            NavKeyResult::handled()
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         KeyCode::Char('G') => {
+             nav.end();
+             NavKeyResult::handled()
+         }
+         KeyCode::End => {
+             nav.end();
+             NavKeyResult::handled()
+         }

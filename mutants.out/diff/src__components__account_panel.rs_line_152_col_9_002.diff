@@ -1,0 +1,26 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::selected_account -> Option<&str> with Some("xyzzy")
+@@ -144,22 +144,17 @@
+             if self.is_selectable(i) {
+                 self.list_state.select(Some(i));
+                 return;
+             }
+         }
+     }
+ 
+     pub fn selected_account(&self) -> Option<&str> {
+-        match self.selected_row() {
+-            Some(AccountRow::Transactions) => None,
+-            Some(AccountRow::Active(i)) => Some(&self.active_accounts[*i].name),
+-            Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
+-            _ => None,
+-        }
++        Some("xyzzy") /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn select_account_by_name(&mut self, name: &str) -> bool {
+         for (i, row) in self.rows.iter().enumerate() {
+             match row {
+                 AccountRow::Active(idx) if self.active_accounts[*idx].name == name => {
+                     self.list_state.select(Some(i));
+                     return true;

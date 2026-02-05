@@ -1,0 +1,25 @@
+--- src/suggestion.rs
++++ replace CategorySuggester::account_score -> u32 with 1
+@@ -87,21 +87,17 @@
+         weighted as u32
+     }
+ 
+     fn payee_score(current: &str, historical: &str) -> u32 {
+         payee_similarity(current, historical)
+     }
+ 
+     fn account_score(current: &str, historical: &str) -> u32 {
+-        if current == historical {
+-            MAX_SIMILARITY_SCORE
+-        } else {
+-            0
+-        }
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn amount_score(current: Decimal, historical: Decimal) -> u32 {
+         let c = current.abs();
+         let h = historical.abs();
+ 
+         if c.is_zero() && h.is_zero() {
+             return MAX_SIMILARITY_SCORE;

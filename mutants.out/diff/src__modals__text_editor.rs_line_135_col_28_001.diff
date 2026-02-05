@@ -1,0 +1,21 @@
+--- src/modals/text_editor.rs
++++ replace + with * in <impl Modal for TextEditorModal>::render
+@@ -127,17 +127,17 @@
+                 (self.input.text.clone(), Style::new().fg(Color::White))
+             }
+         };
+ 
+         let input_text = Paragraph::new(text).style(style);
+         frame.render_widget(
+             input_text,
+             Rect {
+-                y: inner.y + 1,
++                y: inner.y * /* ~ changed by cargo-mutants ~ */ 1,
+                 height: 1,
+                 ..inner
+             },
+         );
+ 
+         let cursor_x = inner.x + self.cursor_offset() + self.input.cursor_display_offset() as u16;
+         let cursor_y = inner.y + 1;
+         frame.set_cursor_position((cursor_x, cursor_y));

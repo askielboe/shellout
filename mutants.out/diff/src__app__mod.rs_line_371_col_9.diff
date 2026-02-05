@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace App::save_hidden_category -> Result<()> with Ok(())
+@@ -363,17 +363,17 @@
+         }
+     }
+ 
+     pub(crate) fn save_category_order(&self) -> Result<()> {
+         self.repo.save_category_order(&self.category_order)
+     }
+ 
+     pub(crate) fn save_hidden_category(&self, category: &str, hidden: bool) -> Result<()> {
+-        self.repo.set_hidden(category, hidden)
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn save_ignored_category(&self, category: &str, ignored: bool) -> Result<()> {
+         self.repo.set_ignored(category, ignored)
+     }
+ 
+     pub(crate) fn save_folded_header(&self, header: &str, folded: bool) -> Result<()> {
+         self.repo.set_folded(header, folded)

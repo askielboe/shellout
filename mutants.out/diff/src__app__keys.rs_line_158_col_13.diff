@@ -1,0 +1,25 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('k') | KeyCode::Up in App::handle_account_panel_key
+@@ -150,21 +150,17 @@
+ 
+     fn handle_account_panel_key(&mut self, key: event::KeyEvent) -> Action {
+         match key.code {
+             KeyCode::Char('j') | KeyCode::Down => {
+                 self.account_panel.next();
+                 self.update_filter();
+                 Action::Noop
+             }
+-            KeyCode::Char('k') | KeyCode::Up => {
+-                self.account_panel.previous();
+-                self.update_filter();
+-                Action::Noop
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('J') => Action::MoveDown,
+             KeyCode::Char('K') => Action::MoveUp,
+             KeyCode::Char('h') => Action::FocusLeft,
+             KeyCode::Char('l') => Action::FocusRight,
+             KeyCode::Enter => {
+                 if self.account_panel.is_archived_header_selected() {
+                     self.account_panel.toggle_archived_fold();
+                     Action::Noop

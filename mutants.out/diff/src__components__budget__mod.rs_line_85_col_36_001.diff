@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with * in CategorySum::balance
+@@ -77,17 +77,17 @@
+ }
+ 
+ impl CategorySum {
+     pub fn net(&self) -> Decimal {
+         self.inflow - self.outflow
+     }
+ 
+     pub fn balance(&self) -> Decimal {
+-        self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
++        self.rollover + self.net() * /* ~ changed by cargo-mutants ~ */ self.budget.unwrap_or(Decimal::ZERO)
+     }
+ 
+     pub fn obligations(&self) -> Decimal {
+         self.scheduled_due
+             + self.scheduled_savings_needed
+             + self.scheduled_savings_accumulated
+             + self.target_needed
+     }

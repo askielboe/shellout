@@ -1,0 +1,35 @@
+--- src/utils.rs
++++ replace truncate -> String with String::new()
+@@ -17,31 +17,17 @@
+     let month: Option<u32> = s[5..7].parse().ok();
+     match (year, month) {
+         (Some(y), Some(m)) => (1900..=9999).contains(&y) && (1..=12).contains(&m),
+         _ => false,
+     }
+ }
+ 
+ pub fn truncate(s: &str, max: usize) -> String {
+-    if s.width() <= max {
+-        s.to_string()
+-    } else {
+-        let mut result = String::new();
+-        let mut width = 0;
+-        for c in s.chars() {
+-            let char_width = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+-            if width + char_width >= max {
+-                break;
+-            }
+-            result.push(c);
+-            width += char_width;
+-        }
+-        format!("{}…", result)
+-    }
++    String::new() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn display_width(s: &str) -> usize {
+     s.width()
+ }
+ 
+ pub fn display_width_up_to(s: &str, char_count: usize) -> usize {
+     use unicode_width::UnicodeWidthChar;

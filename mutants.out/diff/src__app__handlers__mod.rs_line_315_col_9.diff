@@ -1,0 +1,16 @@
+--- src/app/handlers/mod.rs
++++ replace App::load_payees_or_empty -> Vec<String> with vec![]
+@@ -307,12 +307,11 @@
+     }
+ 
+     pub(crate) fn load_categories_or_empty(&mut self) -> Vec<String> {
+         let result = self.repo.load_categories();
+         self.unwrap_or_warn(result, "Failed to load categories")
+     }
+ 
+     pub(crate) fn load_payees_or_empty(&mut self) -> Vec<String> {
+-        let result = self.repo.load_payees();
+-        self.unwrap_or_warn(result, "Failed to load payees")
++        vec![] /* ~ changed by cargo-mutants ~ */
+     }
+ }

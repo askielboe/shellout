@@ -1,0 +1,27 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::next with ()
+@@ -124,23 +124,17 @@
+                     | AccountRow::Active(_)
+                     | AccountRow::ArchivedHeader
+                     | AccountRow::Archived(_)
+             )
+         )
+     }
+ 
+     pub fn next(&mut self) {
+-        let current = self.list_state.selected().unwrap_or(0);
+-        for i in (current + 1)..self.rows.len() {
+-            if self.is_selectable(i) {
+-                self.list_state.select(Some(i));
+-                return;
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn previous(&mut self) {
+         let current = self.list_state.selected().unwrap_or(0);
+         for i in (0..current).rev() {
+             if self.is_selectable(i) {
+                 self.list_state.select(Some(i));
+                 return;

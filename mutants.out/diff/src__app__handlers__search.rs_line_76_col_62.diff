@@ -1,0 +1,21 @@
+--- src/app/handlers/search.rs
++++ replace && with || in App::rebuild_sync_config
+@@ -68,17 +68,17 @@
+         Ok(())
+     }
+ 
+     fn rebuild_sync_config(&mut self) {
+         use crate::sync::SyncConfig;
+ 
+         if let Some(ref settings) = self.settings_view {
+             match (&settings.sync_username, &settings.sync_password) {
+-                (Some(user), Some(pass)) if !user.is_empty() && !pass.is_empty() => {
++                (Some(user), Some(pass)) if !user.is_empty() || /* ~ changed by cargo-mutants ~ */ !pass.is_empty() => {
+                     self.sync_config = Some(SyncConfig {
+                         username: user.clone(),
+                         password: pass.clone(),
+                     });
+                 }
+                 _ => {
+                     self.sync_config = None;
+                 }

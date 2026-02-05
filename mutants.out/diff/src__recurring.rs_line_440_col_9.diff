@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace RecurringSuggestion::recurrence_display -> String with String::new()
+@@ -432,17 +432,17 @@
+         }
+     }
+ 
+     pub fn confidence_display(&self) -> String {
+         format!("{}%", self.confidence / 10)
+     }
+ 
+     pub fn recurrence_display(&self) -> String {
+-        self.recurrence.display()
++        String::new() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::TestTransaction;
+     use rust_decimal_macros::dec;

@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace match guard self.panel_open with false in App::map_key_to_action
+@@ -110,17 +110,17 @@
+                 .is_some_and(|s| s.filter.should_show()),
+             ViewMode::Settings => false,
+         };
+ 
+         match key.code {
+             KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
+             // Only close panel if no filter is showing; let view-specific handlers clear filters
+             KeyCode::Esc if !filter_showing => Action::ClosePanel,
+-            KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
++            KeyCode::Tab | KeyCode::BackTab if false /* ~ changed by cargo-mutants ~ */ => Action::SwitchFocus,
+             KeyCode::Left => Action::NavigateLeft,
+             KeyCode::Right => Action::NavigateRight,
+             KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusLeft
+             }
+             KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusRight
+             }

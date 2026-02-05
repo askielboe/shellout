@@ -1,0 +1,30 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::suggestion_at_index -> Option<(&RecurringSuggestion, bool)> with Some((Box::leak(Box::new(Default::default())), false))
+@@ -145,26 +145,17 @@
+             + if self.ignored_suggestions.is_empty() {
+                 0
+             } else {
+                 1 + self.ignored_suggestions.len()
+             }
+     }
+ 
+     fn suggestion_at_index(&self, index: usize) -> Option<(&RecurringSuggestion, bool)> {
+-        if index < self.suggestions.len() {
+-            self.suggestions.get(index).map(|s| (s, false))
+-        } else if !self.ignored_suggestions.is_empty() && index > self.suggestions.len() {
+-            let ignored_index = index - self.suggestions.len() - 1;
+-            self.ignored_suggestions
+-                .get(ignored_index)
+-                .map(|s| (s, true))
+-        } else {
+-            None
+-        }
++        Some((Box::leak(Box::new(Default::default())), false)) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn next(&mut self) {
+         match self.section {
+             ScheduleSection::Schedules => {
+                 self.nav.next();
+             }
+             ScheduleSection::Suggestions => {

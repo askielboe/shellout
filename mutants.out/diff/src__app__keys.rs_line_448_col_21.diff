@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_schedule_key
+@@ -440,17 +440,17 @@
+                 if is_esc {
+                     schedule.center();
+                 }
+                 return Action::Noop;
+             }
+         }
+ 
+         // Handle Esc when filter is applied but not editing
+-        if key.code == KeyCode::Esc
++        if key.code != /* ~ changed by cargo-mutants ~ */ KeyCode::Esc
+             && let Some(ref mut schedule) = self.schedule_view
+             && schedule.filter.has_filter()
+         {
+             schedule.filter.deactivate();
+             schedule.update_filter();
+             schedule.center();
+             return Action::Noop;
+         }

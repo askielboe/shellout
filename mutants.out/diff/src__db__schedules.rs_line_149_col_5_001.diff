@@ -1,0 +1,25 @@
+--- src/db/schedules.rs
++++ replace load_ignored_recurring_suggestions -> Result<std::collections::HashSet<String>> with Ok(HashSet::from_iter([String::new()]))
+@@ -141,21 +141,17 @@
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<std::collections::HashSet<String>, _>>()?;
+     Ok(ids)
+ }
+ 
+ pub fn load_ignored_recurring_suggestions(
+     conn: &Connection,
+ ) -> Result<std::collections::HashSet<String>> {
+-    let mut stmt = conn.prepare("SELECT suggestion_id FROM ignored_recurring_suggestions")?;
+-    let ids = stmt
+-        .query_map([], |row| row.get(0))?
+-        .collect::<Result<std::collections::HashSet<String>, _>>()?;
+-    Ok(ids)
++    Ok(HashSet::from_iter([String::new()])) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
+     let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+     conn.execute(
+         "INSERT OR IGNORE INTO ignored_recurring_suggestions (suggestion_id, ignored_at) VALUES (?1, ?2)",
+         params![suggestion_id, now],
+     )?;

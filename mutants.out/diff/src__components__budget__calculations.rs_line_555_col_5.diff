@@ -1,0 +1,27 @@
+--- src/components/budget/calculations.rs
++++ replace get_category_placement -> CategoryPlacement with Default::default()
+@@ -547,23 +547,17 @@
+     Hidden,
+ }
+ 
+ fn get_category_placement(
+     category: &str,
+     hidden_categories: &[String],
+     ignored_categories: &[String],
+ ) -> CategoryPlacement {
+-    if hidden_categories.contains(&category.to_string()) {
+-        CategoryPlacement::Hidden
+-    } else if ignored_categories.contains(&category.to_string()) {
+-        CategoryPlacement::Ignored
+-    } else {
+-        CategoryPlacement::Normal
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn is_auto_generated_header(name: &str) -> bool {
+     name == "Hidden" || name == "Ignored"
+ }
+ 
+ fn append_special_header(
+     name: &str,

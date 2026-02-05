@@ -1,0 +1,26 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Tab in App::handle_schedule_key
+@@ -461,22 +461,17 @@
+             if let Some(action) = result.action {
+                 return action;
+             }
+         }
+ 
+         match key.code {
+             KeyCode::Char('h') => Action::FocusLeft,
+             KeyCode::Char('l') => Action::FocusRight,
+-            KeyCode::Tab => {
+-                if let Some(ref mut schedule) = self.schedule_view {
+-                    schedule.toggle_section();
+-                }
+-                Action::Noop
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('/') => {
+                 if let Some(ref mut schedule) = self.schedule_view {
+                     schedule.filter.activate();
+                 }
+                 Action::Noop
+             }
+             KeyCode::Char('n') => Action::OpenScheduleEditor,
+             KeyCode::Char('e') => Action::EditSchedule,

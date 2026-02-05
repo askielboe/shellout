@@ -1,0 +1,21 @@
+--- src/components/footer.rs
++++ replace > with < in Footer::format_sync_status
+@@ -112,17 +112,17 @@
+                 .alignment(Alignment::Right)
+             }
+             SyncStatus::Success {
+                 timestamp,
+                 imported,
+                 ..
+             } => {
+                 let time_str = format_relative_time(*timestamp);
+-                let detail = if *imported > 0 {
++                let detail = if *imported < /* ~ changed by cargo-mutants ~ */ 0 {
+                     format!("+{} ", imported)
+                 } else {
+                     String::new()
+                 };
+                 Line::from(vec![
+                     Span::styled(
+                         format!("{}{}", detail, time_str),
+                         Style::new().fg(Color::Gray),

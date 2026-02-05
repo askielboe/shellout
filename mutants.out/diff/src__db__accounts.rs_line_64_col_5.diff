@@ -1,0 +1,14 @@
+--- src/db/accounts.rs
++++ replace save_account_order -> Result<()> with Ok(())
+@@ -56,10 +56,10 @@
+     Ok(())
+ }
+ 
+ pub fn load_account_order(conn: &Connection) -> Result<Vec<String>> {
+     load_order(conn, "account_order", "account_name")
+ }
+ 
+ pub fn save_account_order(conn: &Connection, accounts: &[String]) -> Result<()> {
+-    save_order(conn, "account_order", "account_name", accounts)
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }

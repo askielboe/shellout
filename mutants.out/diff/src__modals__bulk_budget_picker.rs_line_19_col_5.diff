@@ -1,0 +1,29 @@
+--- src/modals/bulk_budget_picker.rs
++++ replace new -> BulkBudgetPickerModal with Default::default()
+@@ -11,25 +11,17 @@
+     BulkBudgetOption::AverageAssigned,
+     BulkBudgetOption::Needed,
+     BulkBudgetOption::Net,
+ ];
+ 
+ pub type BulkBudgetPickerModal = OptionPickerModal<fn(usize) -> Action>;
+ 
+ pub fn new() -> BulkBudgetPickerModal {
+-    OptionPickerModal::new(
+-        OPTIONS,
+-        " Bulk Budget ".to_string(),
+-        Color::Green,
+-        32,
+-        8,
+-        " j/k: select | 1-4: quick select | Enter: confirm | Esc: cancel",
+-        |i| Action::ApplyBulkBudget(VALUES[i]),
+-    )
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::modals::{Modal, ModalResult};
+     use crate::test_utils::{key, test_state};
+     use crossterm::event::KeyCode;

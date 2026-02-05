@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::select with ()
+@@ -155,17 +155,17 @@
+             SelectionMode::Visual { anchor } => self
+                 .nav
+                 .selected()
+                 .map(|cursor| (anchor.min(cursor), anchor.max(cursor))),
+         }
+     }
+ 
+     pub fn select(&mut self, index: usize) {
+-        self.nav.select(Some(index));
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn scroll_offset(&self) -> usize {
+         self.nav.table_state.offset()
+     }
+ 
+     pub fn set_scroll_offset(&mut self, offset: usize) {
+         *self.nav.table_state.offset_mut() = offset;

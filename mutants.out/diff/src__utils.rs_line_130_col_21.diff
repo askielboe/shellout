@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace >= with < in calculate_stats_impl
+@@ -122,17 +122,17 @@
+             || !category_filter(t)
+         {
+             continue;
+         }
+         let month = t.date.get(0..7).unwrap_or("").to_string();
+         let (income, spending) = monthly_data
+             .entry(month)
+             .or_insert((Decimal::ZERO, Decimal::ZERO));
+-        if t.amount >= Decimal::ZERO {
++        if t.amount < /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             *income += t.amount;
+         } else {
+             *spending += t.amount.abs();
+         }
+     }
+ 
+     let mut months: Vec<_> = monthly_data.keys().cloned().collect();
+     months.sort();

@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace TableNavigator::offset -> usize with 0
+@@ -331,17 +331,17 @@
+         }
+     }
+ 
+     pub fn selected(&self) -> Option<usize> {
+         self.table_state.selected()
+     }
+ 
+     pub fn offset(&self) -> usize {
+-        self.table_state.offset()
++        0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn len(&self) -> usize {
+         self.len
+     }
+ 
+     pub fn select(&mut self, index: Option<usize>) {
+         self.table_state.select(index);

@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ delete match arm ActiveModal::SimilarTransactions(m) in App::handle_mouse_scroll
+@@ -64,17 +64,17 @@
+             _ => {}
+         }
+     }
+ 
+     fn handle_mouse_scroll(&mut self, col: u16, row: u16, delta: i16) {
+         if !matches!(self.active_modal, ActiveModal::None) {
+             match &mut self.active_modal {
+                 ActiveModal::CategoryPicker(m) => m.handle_mouse_scroll(delta),
+-                ActiveModal::SimilarTransactions(m) => m.handle_mouse_scroll(delta),
++                 /* ~ changed by cargo-mutants ~ */
+                 ActiveModal::ScrollableText(m) => m.handle_mouse_scroll(delta),
+                 ActiveModal::TransactionMatcher(m) => m.handle_mouse_scroll(delta),
+                 _ => {}
+             }
+             return;
+         }
+ 
+         if let Some(area) = self.component_areas.account_panel

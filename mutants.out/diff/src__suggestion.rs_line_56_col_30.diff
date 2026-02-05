@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace > with == in CategorySuggester::compute_suggestions
+@@ -48,17 +48,17 @@
+                 continue;
+             }
+ 
+             let score = Self::score_transaction(current, tx, now_days);
+ 
+             category_scores
+                 .entry(category.to_string())
+                 .and_modify(|best| {
+-                    if score > *best {
++                    if score == /* ~ changed by cargo-mutants ~ */ *best {
+                         *best = score;
+                     }
+                 })
+                 .or_insert(score);
+         }
+ 
+         let mut suggestions: Vec<_> = category_scores
+             .into_iter()

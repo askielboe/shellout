@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in build_items_from_sums
+@@ -656,17 +656,17 @@
+                                 ignored_categories
+                             ),
+                             CategoryPlacement::Normal
+                         )
+                     {
+                         folded_sums.push(sum);
+                     }
+                 }
+-                if !folded_sums.is_empty() {
++                if  /* ~ changed by cargo-mutants ~ */folded_sums.is_empty() {
+                     let worst = folded_sums
+                         .iter()
+                         .map(|cs| cs.obligation_status())
+                         .fold(ObligationStatus::Hidden, |acc, s| acc.worst(s));
+                     (Some(aggregate_category_sums(&folded_sums)), worst)
+                 } else {
+                     (None, ObligationStatus::Hidden)
+                 }

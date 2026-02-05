@@ -1,0 +1,27 @@
+--- src/repository/sqlite.rs
++++ replace <impl CategoryRepository for SqliteRepository>::set_inflow -> Result<()> with Ok(())
+@@ -142,23 +142,17 @@
+         })
+     }
+ 
+     fn load_inflow_categories(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_inflow_categories)
+     }
+ 
+     fn set_inflow(&self, category: &str, is_inflow: bool) -> Result<()> {
+-        self.with_connection(|conn| {
+-            if is_inflow {
+-                db::add_inflow_category(conn, category)
+-            } else {
+-                db::remove_inflow_category(conn, category)
+-            }
+-        })
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl BudgetRepository for SqliteRepository {
+     fn load_all_budgets(&self) -> Result<HashMap<String, HashMap<String, Decimal>>> {
+         self.with_connection(db::load_all_budgets)
+     }
+ 

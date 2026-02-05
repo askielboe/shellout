@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace > with == in AccountPanel::handle_mouse_scroll
+@@ -276,17 +276,17 @@
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+         if self.rows.is_empty() {
+             return;
+         }
+ 
+         let offset = self.list_state.offset();
+         let max_offset = self.rows.len().saturating_sub(1);
+-        let new_offset = if delta > 0 {
++        let new_offset = if delta == /* ~ changed by cargo-mutants ~ */ 0 {
+             (offset + delta as usize).min(max_offset)
+         } else {
+             offset.saturating_sub((-delta) as usize)
+         };
+         *self.list_state.offset_mut() = new_offset;
+ 
+         if let Some(selected) = self.list_state.selected() {
+             let viewport_height = 20;

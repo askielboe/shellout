@@ -1,0 +1,48 @@
+--- src/modals/schedule_editor.rs
++++ delete match arm KeyCode::Char(c) in ScheduleEditorModal::handle_field_key
+@@ -499,44 +499,17 @@
+                 }
+                 if self.field_focus == ScheduleField::Recurrence {
+                     self.recurrence_picker.update_filter();
+                     let selected = self.recurrence_picker.input_or_selected();
+                     self.recurrence = recurrence_from_display(selected);
+                 }
+                 ModalResult::Continue
+             }
+-            KeyCode::Char(c) => {
+-                let allowed = match self.field_focus {
+-                    ScheduleField::Amount => c.is_ascii_digit() || c == '.' || c == '-',
+-                    ScheduleField::NextDate => c.is_ascii_digit() || c == '-',
+-                    _ => true,
+-                };
+-                if allowed {
+-                    if let Some(input) = self.current_input_mut() {
+-                        input.handle_key(key.code);
+-                    }
+-                    if self.field_focus == ScheduleField::Description {
+-                        self.payee_create_selected = false;
+-                        self.payee_picker.update_filter();
+-                        self.description = self.payee_picker.input_or_selected().to_string();
+-                    }
+-                    if self.field_focus == ScheduleField::Category {
+-                        self.category_create_selected = false;
+-                        self.category_picker.update_filter();
+-                        self.category = self.category_picker.input_or_selected().to_string();
+-                    }
+-                    if self.field_focus == ScheduleField::Recurrence {
+-                        self.recurrence_picker.update_filter();
+-                        let selected = self.recurrence_picker.input_or_selected();
+-                        self.recurrence = recurrence_from_display(selected);
+-                    }
+-                }
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn handle_enter(&mut self) -> ModalResult {
+         match self.field_focus {
+             ScheduleField::Description => {
+                 let selected = self.payee_picker.input_or_selected().to_string();

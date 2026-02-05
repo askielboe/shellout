@@ -1,0 +1,31 @@
+--- src/models.rs
++++ replace Recurrence::display -> String with String::new()
+@@ -107,27 +107,17 @@
+                 .ok()
+                 .map(Recurrence::Monthly),
+             _ => None,
+         }
+     }
+ 
+     /// Returns a human-readable description.
+     pub fn display(&self) -> String {
+-        match self {
+-            Recurrence::Once => "Once".into(),
+-            Recurrence::Weekly => "Weekly".into(),
+-            Recurrence::Biweekly => "Every 2 weeks".into(),
+-            Recurrence::Monthly(_) => "Monthly".into(),
+-            Recurrence::MonthlyLast => "Monthly (last)".into(),
+-            Recurrence::Bimonthly => "Every 2 months".into(),
+-            Recurrence::Quarterly => "Every 3 months".into(),
+-            Recurrence::Semiannual => "Every 6 months".into(),
+-            Recurrence::Yearly => "Yearly".into(),
+-        }
++        String::new() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Calculates the next occurrence date after the given date.
+     ///
+     /// Returns `None` for `Once` recurrence.
+     pub fn calculate_next_date(&self, current_date: &str) -> Option<String> {
+         use chrono::{Datelike, NaiveDate};
+ 

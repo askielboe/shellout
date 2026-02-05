@@ -1,0 +1,31 @@
+--- src/models.rs
++++ replace Recurrence::all_options -> Vec<Recurrence> with vec![Default::default()]
+@@ -232,27 +232,17 @@
+             Recurrence::Quarterly => subtract_months(&date, 3),
+             Recurrence::Semiannual => subtract_months(&date, 6),
+             Recurrence::Yearly => subtract_months(&date, 12),
+         }
+     }
+ 
+     /// Returns all available recurrence options for UI selection.
+     pub fn all_options() -> Vec<Recurrence> {
+-        vec![
+-            Recurrence::Once,
+-            Recurrence::Weekly,
+-            Recurrence::Biweekly,
+-            Recurrence::Monthly(1),
+-            Recurrence::MonthlyLast,
+-            Recurrence::Bimonthly,
+-            Recurrence::Quarterly,
+-            Recurrence::Semiannual,
+-            Recurrence::Yearly,
+-        ]
++        vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns average monthly frequency for budget calculations.
+     pub fn occurrences_per_month(&self) -> rust_decimal::Decimal {
+         use rust_decimal::Decimal;
+         use rust_decimal_macros::dec;
+ 
+         match self {

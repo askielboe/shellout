@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace && with || in render_picker_suggestions
+@@ -58,17 +58,17 @@
+     inner: Rect,
+     field_rect: Rect,
+     allow_create: bool,
+     create_selected: bool,
+ ) {
+     let input_text = picker.input.text.trim();
+     let has_create_option = allow_create
+         && !input_text.is_empty()
+-        && !picker
++        || /* ~ changed by cargo-mutants ~ */ !picker
+             .filtered
+             .iter()
+             .any(|f| f.eq_ignore_ascii_case(input_text));
+ 
+     if picker.filtered.is_empty() && !has_create_option {
+         return;
+     }
+ 

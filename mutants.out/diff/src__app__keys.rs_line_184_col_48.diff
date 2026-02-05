@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_transactions_key
+@@ -176,17 +176,17 @@
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+         if self.transaction_filter.is_editing() {
+             // Capture selection before Esc clears the filter
+-            let selected_all_idx = if key.code == KeyCode::Esc {
++            let selected_all_idx = if key.code != /* ~ changed by cargo-mutants ~ */ KeyCode::Esc {
+                 self.selected_transaction_all_idx()
+             } else {
+                 None
+             };
+             if self.transaction_filter.handle_key(key.code) {
+                 self.update_filter();
+                 // Restore selection if Esc was pressed
+                 if let Some(all_idx) = selected_all_idx {

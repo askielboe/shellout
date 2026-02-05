@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::toggle_inflow_category
+@@ -1098,17 +1098,17 @@
+     pub fn toggle_inflow_category(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {
+         let category = category.to_string();
+         let is_now_inflow =
+-            if let Some(pos) = self.inflow_categories.iter().position(|c| c == &category) {
++            if let Some(pos) = self.inflow_categories.iter().position(|c| c != /* ~ changed by cargo-mutants ~ */ &category) {
+                 self.inflow_categories.remove(pos);
+                 false
+             } else {
+                 self.inflow_categories.push(category);
+                 true
+             };
+         self.update_items(transactions, archived);
+         is_now_inflow

@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace <impl Modal for TargetEditorModal>::help_text -> &'static str with ""
+@@ -285,17 +285,17 @@
+                         frame.set_cursor_position((cursor_x, y + 1));
+                     }
+                 }
+             }
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " Tab: switch field | ↑/↓: change recurrence | Enter: save | Clear amount to delete | Esc: cancel"
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{key, test_state};
+     use rust_decimal_macros::dec;

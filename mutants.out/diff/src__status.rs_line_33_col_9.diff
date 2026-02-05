@@ -1,0 +1,24 @@
+--- src/status.rs
++++ replace StatusMessage::error -> Self with Default::default()
+@@ -25,20 +25,17 @@
+             message: message.into(),
+             timestamp: Instant::now(),
+         }
+     }
+ 
+     /// Create an error status message.
+     #[allow(dead_code)] // Infrastructure for future error handling
+     pub fn error(message: impl Into<String>) -> Self {
+-        Self::Error {
+-            message: message.into(),
+-            timestamp: Instant::now(),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Check if the message has expired based on the given timeout in seconds.
+     pub fn is_expired(&self, timeout_secs: u64) -> bool {
+         match self {
+             Self::None => true,
+             Self::Success { timestamp, .. } | Self::Error { timestamp, .. } => {
+                 timestamp.elapsed().as_secs() >= timeout_secs

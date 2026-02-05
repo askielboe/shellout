@@ -1,0 +1,24 @@
+--- src/suggestion.rs
++++ replace CategorySuggester::sorted_categories -> Vec<String> with vec![]
+@@ -149,20 +149,17 @@
+         }
+     }
+ 
+     pub fn top_suggestion(&self) -> Option<&str> {
+         self.suggestions.first().map(|s| s.category.as_str())
+     }
+ 
+     pub fn sorted_categories(&self) -> Vec<String> {
+-        self.suggestions
+-            .iter()
+-            .map(|s| s.category.clone())
+-            .collect()
++        vec![] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn rerank_with_query(&self, query: &str) -> Vec<String> {
+         if query.is_empty() {
+             return self.sorted_categories();
+         }
+ 
+         let mut scored: Vec<_> = self

@@ -1,0 +1,1751 @@
+src/bin/spiir_probe.rs:10:5: replace main -> Result<(), Box<dyn std::error::Error>> with Ok(())
+src/bin/spiir_probe.rs:44:12: delete ! in main
+src/bin/spiir_probe.rs:45:41: replace == with != in main
+src/bin/spiir_probe.rs:94:53: replace == with != in main
+src/bin/spiir_probe.rs:103:45: replace || with && in main
+src/bin/spiir_probe.rs:114:21: replace || with && in main
+src/bin/spiir_probe.rs:113:21: replace || with && in main
+src/bin/spiir_probe.rs:143:58: replace || with && in main
+src/bin/spiir_probe.rs:28:41: replace == with != in main
+src/main.rs:40:5: replace print_usage with ()
+src/main.rs:48:5: replace main -> Result<()> with Ok(())
+src/app/mod.rs:206:9: replace App::detect_recurring_suggestions with ()
+src/app/mod.rs:225:9: replace App::update_filter with ()
+src/app/mod.rs:280:79: replace == with != in App::update_filter
+src/app/mod.rs:281:48: replace || with && in App::update_filter
+src/app/mod.rs:281:34: delete ! in App::update_filter
+src/app/mod.rs:281:51: delete ! in App::update_filter
+src/app/mod.rs:311:9: replace App::refresh_transaction_sort with ()
+src/app/mod.rs:325:9: replace App::unwrap_or_warn -> T with Default::default()
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::new()
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([(String::new(), HashMap::new())])
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([(String::new(), HashMap::from_iter([(String::new(), Default::default())]))])
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))])
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([("xyzzy".into(), HashMap::new())])
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([(String::new(), Default::default())]))])
+src/app/mod.rs:335:9: replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([("xyzzy".into(), Default::default())]))])
+src/app/mod.rs:340:9: replace App::load_targets -> Vec<CategoryTarget> with vec![]
+src/app/mod.rs:345:9: replace App::reload_budgets with ()
+src/app/mod.rs:356:9: replace App::reload_targets with ()
+src/app/mod.rs:367:9: replace App::save_category_order -> Result<()> with Ok(())
+src/app/mod.rs:371:9: replace App::save_hidden_category -> Result<()> with Ok(())
+src/app/mod.rs:375:9: replace App::save_ignored_category -> Result<()> with Ok(())
+src/app/mod.rs:379:9: replace App::save_folded_header -> Result<()> with Ok(())
+src/app/mod.rs:383:9: replace App::save_inflow_category -> Result<()> with Ok(())
+src/app/mod.rs:405:9: replace App::selected_transaction_all_idx -> Option<usize> with None
+src/app/mod.rs:405:9: replace App::selected_transaction_all_idx -> Option<usize> with Some(0)
+src/app/mod.rs:405:9: replace App::selected_transaction_all_idx -> Option<usize> with Some(1)
+src/app/mod.rs:415:9: replace App::select_transaction_by_all_idx with ()
+src/app/mod.rs:415:82: replace == with != in App::select_transaction_by_all_idx
+src/app/mod.rs:428:9: replace App::get_selected_all_indices -> Vec<usize> with vec![]
+src/app/mod.rs:428:9: replace App::get_selected_all_indices -> Vec<usize> with vec![0]
+src/app/mod.rs:428:9: replace App::get_selected_all_indices -> Vec<usize> with vec![1]
+src/app/mod.rs:428:23: replace == with != in App::get_selected_all_indices
+src/app/mod.rs:471:33: replace && with || in App::category_panel_transaction_indices
+src/app/mod.rs:512:33: replace && with || in App::category_panel_selected_transaction_mut
+src/app/mod.rs:512:53: replace == with != in App::category_panel_selected_transaction_mut
+src/app/mod.rs:526:9: replace App::close_category_panel with ()
+src/app/mod.rs:527:23: replace == with != in App::close_category_panel
+src/app/mod.rs:533:9: replace App::toggle_panel with ()
+src/app/mod.rs:533:27: delete ! in App::toggle_panel
+src/app/mod.rs:543:9: replace App::set_status with ()
+src/app/mod.rs:548:9: replace App::clear_expired_status with ()
+src/app/mod.rs:554:9: replace App::capture_navigation_snapshot -> NavigationSnapshot with Default::default()
+src/app/mod.rs:604:9: replace App::restore_navigation_snapshot with ()
+src/app/mod.rs:660:9: replace App::push_navigation_state with ()
+src/app/mod.rs:665:9: replace App::run -> Result<()> with Ok(())
+src/app/mod.rs:675:21: delete match arm Event::Mouse(mouse) in App::run
+src/app/mod.rs:678:21: delete match arm Event::Key(key) in App::run
+src/app/mod.rs:679:37: replace != with == in App::run
+src/app/mod.rs:683:28: delete ! in App::run
+src/app/mod.rs:691:29: replace && with || in App::run
+src/app/mod.rs:690:37: replace == with != in App::run
+src/app/mod.rs:698:29: replace && with || in App::run
+src/app/mod.rs:697:37: replace == with != in App::run
+src/app/mod.rs:705:29: replace && with || in App::run
+src/app/mod.rs:704:61: replace == with != in App::run
+src/app/mod.rs:706:28: delete ! in App::run
+src/app/mod.rs:708:33: delete match arm KeyCode::Char('1') in App::run
+src/app/mod.rs:709:33: delete match arm KeyCode::Char('2') in App::run
+src/app/mod.rs:710:33: delete match arm KeyCode::Char('3') in App::run
+src/app/mod.rs:711:33: delete match arm KeyCode::Char('4') in App::run
+src/app/mod.rs:735:9: replace App::poll_sync_events -> Result<()> with Ok(())
+src/app/mod.rs:745:29: replace > with == in App::poll_sync_events
+src/app/mod.rs:745:29: replace > with < in App::poll_sync_events
+src/app/mod.rs:745:29: replace > with >= in App::poll_sync_events
+src/app/mod.rs:763:9: replace App::notify_error with ()
+src/app/mod.rs:769:9: replace App::notify_warning with ()
+src/app/mod.rs:773:9: replace App::trigger_sync with ()
+src/app/mod.rs:793:9: replace App::draw with ()
+src/db/mod.rs:22:5: replace get_db_path -> Result<PathBuf> with Ok(Default::default())
+src/input.rs:32:9: replace TextInput::cursor_display_offset -> usize with 0
+src/input.rs:32:9: replace TextInput::cursor_display_offset -> usize with 1
+src/input.rs:54:36: replace > with >= in TextInput::handle_key
+src/input.rs:64:36: replace < with <= in TextInput::handle_key
+src/logging.rs:10:5: replace log_dir -> Option<PathBuf> with None
+src/logging.rs:10:5: replace log_dir -> Option<PathBuf> with Some(Default::default())
+src/logging.rs:18:5: replace init -> Option<WorkerGuard> with None
+src/modals/mod.rs:33:5: replace render_popup_frame -> Rect with Default::default()
+src/modals/mod.rs:37:39: replace / with % in render_popup_frame
+src/modals/mod.rs:37:39: replace / with * in render_popup_frame
+src/modals/mod.rs:37:24: replace - with + in render_popup_frame
+src/modals/mod.rs:37:24: replace - with / in render_popup_frame
+src/modals/mod.rs:38:41: replace / with % in render_popup_frame
+src/modals/mod.rs:38:41: replace / with * in render_popup_frame
+src/modals/mod.rs:38:25: replace - with + in render_popup_frame
+src/modals/mod.rs:38:25: replace - with / in render_popup_frame
+src/modals/mod.rs:134:33: replace match guard c.is_ascii_digit() with true in <impl Modal for OptionPickerModal<F>>::handle_key
+src/modals/mod.rs:150:9: replace <impl Modal for OptionPickerModal<F>>::render with ()
+src/modals/mod.rs:160:30: replace == with != in <impl Modal for OptionPickerModal<F>>::render
+src/modals/mod.rs:174:32: replace + with - in <impl Modal for OptionPickerModal<F>>::render
+src/modals/mod.rs:174:32: replace + with * in <impl Modal for OptionPickerModal<F>>::render
+src/modals/mod.rs:183:9: replace <impl Modal for OptionPickerModal<F>>::help_text -> &'static str with ""
+src/modals/mod.rs:183:9: replace <impl Modal for OptionPickerModal<F>>::help_text -> &'static str with "xyzzy"
+src/models.rs:8:5: replace deserialize_nullable_decimal -> Result<Decimal, D::Error> with Ok(Default::default())
+src/models.rs:104:18: replace match guard s.starts_with("monthly_") with true in Recurrence::from_db_string
+src/models.rs:149:26: replace > with >= in Recurrence::calculate_next_date
+src/models.rs:164:26: replace > with == in Recurrence::calculate_next_date
+src/models.rs:164:26: replace > with >= in Recurrence::calculate_next_date
+src/models.rs:166:26: replace += with -= in Recurrence::calculate_next_date
+src/models.rs:166:26: replace += with *= in Recurrence::calculate_next_date
+src/models.rs:220:26: replace -= with += in Recurrence::calculate_previous_date
+src/models.rs:220:26: replace -= with /= in Recurrence::calculate_previous_date
+src/models.rs:274:15: replace + with - in days_in_month
+src/models.rs:274:15: replace + with * in days_in_month
+src/models.rs:303:21: replace < with == in subtract_months
+src/models.rs:303:21: replace < with <= in subtract_months
+src/models.rs:386:34: replace + with - in Transaction::effective_month
+src/models.rs:386:34: replace + with * in Transaction::effective_month
+src/navigation.rs:19:18: replace < with <= in mouse_to_list_index
+src/navigation.rs:24:23: replace < with <= in mouse_to_list_index
+src/navigation.rs:51:31: replace > with >= in scroll_list_viewport
+src/navigation.rs:62:22: replace - with + in scroll_list_viewport
+src/navigation.rs:62:22: replace - with / in scroll_list_viewport
+src/navigation.rs:64:21: replace < with <= in scroll_list_viewport
+src/navigation.rs:66:28: replace > with >= in scroll_list_viewport
+src/navigation.rs:78:5: replace scroll_table_viewport with ()
+src/navigation.rs:78:12: replace == with != in scroll_table_viewport
+src/navigation.rs:84:31: replace > with == in scroll_table_viewport
+src/navigation.rs:84:31: replace > with < in scroll_table_viewport
+src/navigation.rs:84:31: replace > with >= in scroll_table_viewport
+src/navigation.rs:85:17: replace + with - in scroll_table_viewport
+src/navigation.rs:85:17: replace + with * in scroll_table_viewport
+src/navigation.rs:87:32: delete - in scroll_table_viewport
+src/navigation.rs:93:39: replace + with - in scroll_table_viewport
+src/navigation.rs:93:39: replace + with * in scroll_table_viewport
+src/navigation.rs:95:22: replace - with + in scroll_table_viewport
+src/navigation.rs:95:22: replace - with / in scroll_table_viewport
+src/navigation.rs:97:21: replace < with == in scroll_table_viewport
+src/navigation.rs:97:21: replace < with > in scroll_table_viewport
+src/navigation.rs:97:21: replace < with <= in scroll_table_viewport
+src/navigation.rs:99:28: replace > with == in scroll_table_viewport
+src/navigation.rs:99:28: replace > with < in scroll_table_viewport
+src/navigation.rs:99:28: replace > with >= in scroll_table_viewport
+src/navigation.rs:174:31: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in handle_list_navigation_key
+src/navigation.rs:178:31: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in handle_list_navigation_key
+src/navigation.rs:190:31: replace match guard !key.modifiers.contains(KeyModifiers::SHIFT) with true in handle_list_navigation_key
+src/navigation.rs:216:22: replace < with <= in adjust_table_offset
+src/navigation.rs:218:57: replace - with / in adjust_table_offset
+src/navigation.rs:230:22: replace < with == in adjust_list_offset
+src/navigation.rs:230:22: replace < with > in adjust_list_offset
+src/navigation.rs:230:22: replace < with <= in adjust_list_offset
+src/navigation.rs:230:31: replace + with * in adjust_list_offset
+src/navigation.rs:232:39: replace + with * in adjust_list_offset
+src/navigation.rs:233:63: replace + with - in adjust_list_offset
+src/navigation.rs:233:63: replace + with * in adjust_list_offset
+src/navigation.rs:233:51: replace + with * in adjust_list_offset
+src/navigation.rs:309:9: replace ListNavigator::scroll_viewport with ()
+src/navigation.rs:401:42: replace + with * in TableNavigator::page_down
+src/navigation.rs:420:21: replace > with >= in TableNavigator::home
+src/navigation.rs:427:21: replace > with >= in TableNavigator::end
+src/navigation.rs:452:35: replace > with >= in TableNavigator::scroll_viewport
+src/navigation.rs:464:31: replace - with + in TableNavigator::scroll_viewport
+src/navigation.rs:464:31: replace - with / in TableNavigator::scroll_viewport
+src/navigation.rs:466:25: replace < with <= in TableNavigator::scroll_viewport
+src/navigation.rs:468:32: replace > with >= in TableNavigator::scroll_viewport
+src/picker.rs:38:26: replace || with && in payee_similarity
+src/picker.rs:169:12: delete ! in StringPicker::input_or_selected
+src/picker.rs:170:42: replace || with && in StringPicker::input_or_selected
+src/recurring.rs:47:9: replace IntervalPattern::tolerance -> f64 with 1.0
+src/recurring.rs:73:9: replace IntervalPattern::display -> &'static str with ""
+src/recurring.rs:73:9: replace IntervalPattern::display -> &'static str with "xyzzy"
+src/recurring.rs:152:21: replace < with <= in RecurringDetector<'a>::group_by_payee
+src/recurring.rs:183:53: replace >= with < in RecurringDetector<'a>::merge_similar_groups
+src/recurring.rs:187:40: replace < with == in RecurringDetector<'a>::merge_similar_groups
+src/recurring.rs:187:40: replace < with > in RecurringDetector<'a>::merge_similar_groups
+src/recurring.rs:187:40: replace < with <= in RecurringDetector<'a>::merge_similar_groups
+src/recurring.rs:227:9: replace RecurringDetector<'a>::calculate_confidence -> u32 with 1
+src/recurring.rs:227:9: replace RecurringDetector<'a>::calculate_confidence -> u32 with 0
+src/recurring.rs:228:58: replace * with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:228:58: replace * with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:228:39: replace - with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:228:39: replace - with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:229:75: replace * with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:229:75: replace * with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:229:59: replace / with % in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:229:59: replace / with * in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:238:13: replace + with - in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:238:13: replace + with * in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:237:13: replace + with - in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:237:13: replace + with * in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:236:13: replace + with - in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:236:13: replace + with * in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:235:37: replace * with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:235:37: replace * with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:236:40: replace * with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:236:40: replace * with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:237:44: replace * with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:237:44: replace * with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:238:41: replace * with + in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:238:41: replace * with / in RecurringDetector<'a>::calculate_confidence
+src/recurring.rs:263:50: replace * with / in RecurringDetector<'a>::build_suggestion
+src/recurring.rs:284:13: replace / with % in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:284:13: replace / with * in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:282:33: replace - with / in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:293:84: replace * with + in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:293:84: replace * with / in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:294:70: replace * with + in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:294:70: replace * with / in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:294:39: replace - with + in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:294:39: replace - with / in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:294:50: replace / with % in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:294:50: replace / with * in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:297:70: replace > with == in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:297:70: replace > with < in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:297:70: replace > with >= in RecurringDetector<'a>::detect_pattern
+src/recurring.rs:315:46: replace > with >= in RecurringDetector<'a>::calculate_amount_stats
+src/recurring.rs:316:38: replace - with / in RecurringDetector<'a>::calculate_amount_stats
+src/recurring.rs:316:62: replace - with / in RecurringDetector<'a>::calculate_amount_stats
+src/recurring.rs:326:9: replace RecurringDetector<'a>::calculate_recency_confidence -> u32 with 0
+src/recurring.rs:326:9: replace RecurringDetector<'a>::calculate_recency_confidence -> u32 with 1
+src/recurring.rs:329:21: replace <= with > in RecurringDetector<'a>::calculate_recency_confidence
+src/recurring.rs:331:28: replace <= with > in RecurringDetector<'a>::calculate_recency_confidence
+src/recurring.rs:333:28: replace <= with > in RecurringDetector<'a>::calculate_recency_confidence
+src/recurring.rs:335:28: replace <= with > in RecurringDetector<'a>::calculate_recency_confidence
+src/recurring.rs:343:9: replace RecurringDetector<'a>::calculate_average_day_of_month -> u8 with 1
+src/recurring.rs:344:14: replace / with * in RecurringDetector<'a>::calculate_average_day_of_month
+src/recurring.rs:353:9: replace RecurringDetector<'a>::calculate_next_date -> Option<String> with Some(String::new())
+src/recurring.rs:353:9: replace RecurringDetector<'a>::calculate_next_date -> Option<String> with Some("xyzzy".into())
+src/recurring.rs:354:51: replace + with - in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:355:53: replace + with - in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:358:23: replace += with -= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:358:23: replace += with *= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:359:26: replace > with >= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:361:26: replace += with -= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:361:26: replace += with *= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:368:23: replace += with -= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:369:26: replace > with >= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:370:27: replace -= with /= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:371:26: replace += with -= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:371:26: replace += with *= in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:377:45: replace + with - in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:377:45: replace + with * in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:417:5: replace generate_suggestion_id -> String with String::new()
+src/recurring.rs:417:5: replace generate_suggestion_id -> String with "xyzzy".into()
+src/recurring.rs:428:37: replace < with <= in RecurringSuggestion::variance_display
+src/recurring.rs:440:9: replace RecurringSuggestion::recurrence_display -> String with String::new()
+src/recurring.rs:440:9: replace RecurringSuggestion::recurrence_display -> String with "xyzzy".into()
+src/state.rs:18:9: replace AppState::visible_transactions -> impl Iterator<Item =&Transaction> with ::std::iter::empty()
+src/suggestion.rs:56:30: replace > with == in CategorySuggester::compute_suggestions
+src/suggestion.rs:56:30: replace > with < in CategorySuggester::compute_suggestions
+src/suggestion.rs:56:30: replace > with >= in CategorySuggester::compute_suggestions
+src/suggestion.rs:84:13: replace + with - in CategorySuggester::score_transaction
+src/suggestion.rs:84:13: replace + with * in CategorySuggester::score_transaction
+src/suggestion.rs:83:13: replace + with * in CategorySuggester::score_transaction
+src/suggestion.rs:82:44: replace * with + in CategorySuggester::score_transaction
+src/suggestion.rs:82:44: replace * with / in CategorySuggester::score_transaction
+src/suggestion.rs:83:37: replace * with + in CategorySuggester::score_transaction
+src/suggestion.rs:83:37: replace * with / in CategorySuggester::score_transaction
+src/suggestion.rs:84:36: replace * with + in CategorySuggester::score_transaction
+src/suggestion.rs:84:36: replace * with / in CategorySuggester::score_transaction
+src/suggestion.rs:85:37: replace * with + in CategorySuggester::score_transaction
+src/suggestion.rs:91:9: replace CategorySuggester::payee_score -> u32 with 1
+src/suggestion.rs:103:9: replace CategorySuggester::amount_score -> u32 with 0
+src/suggestion.rs:103:9: replace CategorySuggester::amount_score -> u32 with 1
+src/suggestion.rs:106:24: replace && with || in CategorySuggester::amount_score
+src/suggestion.rs:115:23: replace - with + in CategorySuggester::amount_score
+src/suggestion.rs:115:23: replace - with / in CategorySuggester::amount_score
+src/suggestion.rs:116:26: replace / with % in CategorySuggester::amount_score
+src/suggestion.rs:116:26: replace / with * in CategorySuggester::amount_score
+src/suggestion.rs:119:48: replace * with + in CategorySuggester::amount_score
+src/suggestion.rs:119:48: replace * with / in CategorySuggester::amount_score
+src/suggestion.rs:119:26: replace - with + in CategorySuggester::amount_score
+src/suggestion.rs:119:26: replace - with / in CategorySuggester::amount_score
+src/suggestion.rs:124:9: replace CategorySuggester::recency_score -> u32 with 0
+src/suggestion.rs:124:9: replace CategorySuggester::recency_score -> u32 with 1
+src/suggestion.rs:125:39: replace - with + in CategorySuggester::recency_score
+src/suggestion.rs:129:29: replace <= with > in CategorySuggester::recency_score
+src/suggestion.rs:131:29: replace <= with > in CategorySuggester::recency_score
+src/suggestion.rs:133:29: replace <= with > in CategorySuggester::recency_score
+src/suggestion.rs:142:24: replace >= with < in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:37: replace + with - in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:37: replace + with * in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:24: replace + with - in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:24: replace + with * in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:18: replace * with + in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:18: replace * with / in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:32: replace * with + in CategorySuggester::parse_date_to_days
+src/suggestion.rs:146:32: replace * with / in CategorySuggester::parse_date_to_days
+src/suggestion.rs:173:61: replace + with * in CategorySuggester::rerank_with_query
+src/suggestion.rs:173:56: replace * with + in CategorySuggester::rerank_with_query
+src/suggestion.rs:173:56: replace * with / in CategorySuggester::rerank_with_query
+src/sync.rs:61:9: replace SyncState::with_last_sync -> Self with Default::default()
+src/sync.rs:80:9: replace SyncState::start_sync -> bool with true
+src/sync.rs:80:9: replace SyncState::start_sync -> bool with false
+src/sync.rs:99:9: replace SyncState::poll_events -> Vec<SyncEvent> with vec![]
+src/sync.rs:146:5: replace run_sync_process with ()
+src/sync.rs:165:5: replace sync_spiir -> Result<(), String> with Ok(())
+src/sync.rs:181:8: delete ! in sync_spiir
+src/sync.rs:211:33: replace || with && in sync_spiir
+src/sync.rs:215:68: replace && with || in sync_spiir
+src/sync.rs:215:40: replace && with || in sync_spiir
+src/sync.rs:215:8: delete ! in sync_spiir
+src/sync.rs:215:43: delete ! in sync_spiir
+src/sync.rs:215:71: delete ! in sync_spiir
+src/sync.rs:230:8: delete ! in sync_spiir
+src/sync.rs:238:8: delete ! in sync_spiir
+src/sync.rs:269:31: replace < with <= in format_relative_time
+src/sync.rs:271:38: replace < with <= in format_relative_time
+src/sync.rs:274:36: replace < with <= in format_relative_time
+src/sync.rs:284:5: replace get_sync_data_dir -> Option<PathBuf> with None
+src/sync.rs:284:5: replace get_sync_data_dir -> Option<PathBuf> with Some(Default::default())
+src/tui.rs:38:5: replace restore with ()
+src/app/handlers/mod.rs:203:36: replace == with != in App::apply_undo_action
+src/app/handlers/mod.rs:226:36: replace == with != in App::apply_undo_action
+src/app/handlers/mod.rs:296:9: replace App::handle_jump_back with ()
+src/app/handlers/mod.rs:303:9: replace App::handle_jump_forward with ()
+src/app/handlers/mod.rs:310:9: replace App::load_categories_or_empty -> Vec<String> with vec![]
+src/app/handlers/mod.rs:310:9: replace App::load_categories_or_empty -> Vec<String> with vec![String::new()]
+src/app/handlers/mod.rs:310:9: replace App::load_categories_or_empty -> Vec<String> with vec!["xyzzy".into()]
+src/app/handlers/mod.rs:315:9: replace App::load_payees_or_empty -> Vec<String> with vec![]
+src/app/handlers/mod.rs:315:9: replace App::load_payees_or_empty -> Vec<String> with vec![String::new()]
+src/app/handlers/mod.rs:315:9: replace App::load_payees_or_empty -> Vec<String> with vec!["xyzzy".into()]
+src/app/keys.rs:12:9: replace App::handle_modal_key -> Result<bool> with Ok(true)
+src/app/keys.rs:12:9: replace App::handle_modal_key -> Result<bool> with Ok(false)
+src/app/keys.rs:31:9: replace App::process_modal_result -> Result<bool> with Ok(true)
+src/app/keys.rs:31:9: replace App::process_modal_result -> Result<bool> with Ok(false)
+src/app/keys.rs:37:20: replace match guard matches!(self.active_modal, ActiveModal::TextEditor(_)) with true in App::process_modal_result
+src/app/keys.rs:37:20: replace match guard matches!(self.active_modal, ActiveModal::TextEditor(_)) with false in App::process_modal_result
+src/app/keys.rs:86:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:76:27: replace == with != in App::map_key_to_action
+src/app/keys.rs:85:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:84:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:83:21: replace == with != in App::map_key_to_action
+src/app/keys.rs:84:31: replace == with != in App::map_key_to_action
+src/app/keys.rs:85:27: replace == with != in App::map_key_to_action
+src/app/keys.rs:94:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:93:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:92:21: replace == with != in App::map_key_to_action
+src/app/keys.rs:93:27: replace == with != in App::map_key_to_action
+src/app/keys.rs:119:13: delete match arm KeyCode::Left in App::map_key_to_action
+src/app/keys.rs:120:13: delete match arm KeyCode::Right in App::map_key_to_action
+src/app/keys.rs:127:13: delete match arm KeyCode::Char('?') in App::map_key_to_action
+src/app/keys.rs:115:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:115:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:117:29: replace match guard !filter_showing with true in App::map_key_to_action
+src/app/keys.rs:117:29: replace match guard !filter_showing with false in App::map_key_to_action
+src/app/keys.rs:118:48: replace match guard self.panel_open with true in App::map_key_to_action
+src/app/keys.rs:118:48: replace match guard self.panel_open with false in App::map_key_to_action
+src/app/keys.rs:121:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:121:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:124:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:124:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:128:35: replace match guard !key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:128:35: replace match guard !key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:129:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:129:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:130:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:130:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:131:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+src/app/keys.rs:131:35: replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+src/app/keys.rs:117:29: delete ! in App::map_key_to_action
+src/app/keys.rs:128:35: delete ! in App::map_key_to_action
+src/app/keys.rs:135:31: replace == with != in App::map_key_to_action
+src/app/keys.rs:137:38: replace == with != in App::map_key_to_action
+src/app/keys.rs:153:13: delete match arm KeyCode::Char('j') | KeyCode::Down in App::handle_account_panel_key
+src/app/keys.rs:158:13: delete match arm KeyCode::Char('k') | KeyCode::Up in App::handle_account_panel_key
+src/app/keys.rs:163:13: delete match arm KeyCode::Char('J') in App::handle_account_panel_key
+src/app/keys.rs:164:13: delete match arm KeyCode::Char('K') in App::handle_account_panel_key
+src/app/keys.rs:165:13: delete match arm KeyCode::Char('h') in App::handle_account_panel_key
+src/app/keys.rs:166:13: delete match arm KeyCode::Char('l') in App::handle_account_panel_key
+src/app/keys.rs:167:13: delete match arm KeyCode::Enter in App::handle_account_panel_key
+src/app/keys.rs:175:13: delete match arm KeyCode::Char('A') in App::handle_account_panel_key
+src/app/keys.rs:200:37: replace && with || in App::handle_transactions_key
+src/app/keys.rs:184:48: replace == with != in App::handle_transactions_key
+src/app/keys.rs:200:21: replace == with != in App::handle_transactions_key
+src/app/keys.rs:222:13: delete match arm KeyCode::Char('h') in App::handle_transactions_key
+src/app/keys.rs:223:13: delete match arm KeyCode::Char('l') in App::handle_transactions_key
+src/app/keys.rs:224:13: delete match arm KeyCode::Char('v') in App::handle_transactions_key
+src/app/keys.rs:232:13: delete match arm KeyCode::Char('c') in App::handle_transactions_key
+src/app/keys.rs:239:13: delete match arm KeyCode::Char(' ') in App::handle_transactions_key
+src/app/keys.rs:246:13: delete match arm KeyCode::Char('m') in App::handle_transactions_key
+src/app/keys.rs:253:13: delete match arm KeyCode::Char('/') | KeyCode::Char('-') in App::handle_transactions_key
+src/app/keys.rs:257:13: delete match arm KeyCode::Char('H') in App::handle_transactions_key
+src/app/keys.rs:258:13: delete match arm KeyCode::Char('s') in App::handle_transactions_key
+src/app/keys.rs:259:13: delete match arm KeyCode::Char('S') in App::handle_transactions_key
+src/app/keys.rs:260:13: delete match arm KeyCode::Char('r') in App::handle_transactions_key
+src/app/keys.rs:267:13: delete match arm KeyCode::Char('o') in App::handle_transactions_key
+src/app/keys.rs:271:13: delete match arm KeyCode::Char('O') in App::handle_transactions_key
+src/app/keys.rs:282:35: replace == with != in App::handle_budget_key
+src/app/keys.rs:293:21: replace == with != in App::handle_budget_key
+src/app/keys.rs:313:13: delete match arm KeyCode::Char('h') in App::handle_budget_key
+src/app/keys.rs:314:13: delete match arm KeyCode::Char('l') in App::handle_budget_key
+src/app/keys.rs:315:13: delete match arm KeyCode::Char('J') in App::handle_budget_key
+src/app/keys.rs:316:13: delete match arm KeyCode::Char('K') in App::handle_budget_key
+src/app/keys.rs:317:13: delete match arm KeyCode::Char('n') in App::handle_budget_key
+src/app/keys.rs:318:13: delete match arm KeyCode::Char('N') in App::handle_budget_key
+src/app/keys.rs:319:13: delete match arm KeyCode::Char('x') in App::handle_budget_key
+src/app/keys.rs:332:13: delete match arm KeyCode::Char('b') in App::handle_budget_key
+src/app/keys.rs:333:13: delete match arm KeyCode::Char('B') in App::handle_budget_key
+src/app/keys.rs:334:13: delete match arm KeyCode::Char('t') in App::handle_budget_key
+src/app/keys.rs:335:13: delete match arm KeyCode::Char('H') in App::handle_budget_key
+src/app/keys.rs:336:13: delete match arm KeyCode::Char('I') in App::handle_budget_key
+src/app/keys.rs:337:13: delete match arm KeyCode::Char('O') in App::handle_budget_key
+src/app/keys.rs:338:13: delete match arm KeyCode::F(1) in App::handle_budget_key
+src/app/keys.rs:339:13: delete match arm KeyCode::Char('.') in App::handle_budget_key
+src/app/keys.rs:340:13: delete match arm KeyCode::Char(' ') in App::handle_budget_key
+src/app/keys.rs:341:13: delete match arm KeyCode::Char('/') in App::handle_budget_key
+src/app/keys.rs:347:13: delete match arm KeyCode::Char('r') in App::handle_budget_key
+src/app/keys.rs:360:13: delete match arm KeyCode::Enter in App::handle_budget_key
+src/app/keys.rs:386:13: delete match arm KeyCode::Char('h') in App::handle_category_panel_key
+src/app/keys.rs:387:13: delete match arm KeyCode::Char('l') in App::handle_category_panel_key
+src/app/keys.rs:388:13: delete match arm KeyCode::Char('v') in App::handle_category_panel_key
+src/app/keys.rs:396:13: delete match arm KeyCode::Char(' ') in App::handle_category_panel_key
+src/app/keys.rs:403:13: delete match arm KeyCode::Char('m') in App::handle_category_panel_key
+src/app/keys.rs:410:13: delete match arm KeyCode::Char('c') in App::handle_category_panel_key
+src/app/keys.rs:417:13: delete match arm KeyCode::Enter in App::handle_category_panel_key
+src/app/keys.rs:424:13: delete match arm KeyCode::Char('S') in App::handle_category_panel_key
+src/app/keys.rs:437:35: replace == with != in App::handle_schedule_key
+src/app/keys.rs:448:21: replace == with != in App::handle_schedule_key
+src/app/keys.rs:468:13: delete match arm KeyCode::Char('l') in App::handle_schedule_key
+src/app/keys.rs:467:13: delete match arm KeyCode::Char('h') in App::handle_schedule_key
+src/app/keys.rs:475:13: delete match arm KeyCode::Char('/') in App::handle_schedule_key
+src/app/keys.rs:469:13: delete match arm KeyCode::Tab in App::handle_schedule_key
+src/app/keys.rs:481:13: delete match arm KeyCode::Char('n') in App::handle_schedule_key
+src/app/keys.rs:482:13: delete match arm KeyCode::Char('e') in App::handle_schedule_key
+src/app/keys.rs:483:13: delete match arm KeyCode::Char('x') in App::handle_schedule_key
+src/app/keys.rs:484:13: delete match arm KeyCode::Char('m') in App::handle_schedule_key
+src/app/keys.rs:485:13: delete match arm KeyCode::Enter in App::handle_schedule_key
+src/app/keys.rs:496:13: delete match arm KeyCode::Char('I') in App::handle_schedule_key
+src/app/keys.rs:505:13: delete match arm KeyCode::Char('r') in App::handle_schedule_key
+src/app/keys.rs:514:13: delete match arm KeyCode::Char('o') in App::handle_schedule_key
+src/app/keys.rs:522:13: delete match arm KeyCode::Char('O') in App::handle_schedule_key
+src/app/keys.rs:487:41: replace == with != in App::handle_schedule_key
+src/app/keys.rs:498:41: replace == with != in App::handle_schedule_key
+src/app/keys.rs:507:41: replace == with != in App::handle_schedule_key
+src/app/keys.rs:537:21: delete match arm KeyCode::Enter in App::handle_settings_key
+src/app/keys.rs:543:21: delete match arm KeyCode::Esc in App::handle_settings_key
+src/app/keys.rs:547:21: delete match arm KeyCode::Backspace in App::handle_settings_key
+src/app/keys.rs:551:21: delete match arm KeyCode::Char(c) in App::handle_settings_key
+src/app/keys.rs:559:21: delete match arm KeyCode::Enter in App::handle_settings_key
+src/app/keys.rs:563:21: delete match arm KeyCode::Char('x') in App::handle_settings_key
+src/app/keys.rs:569:21: delete match arm KeyCode::Char('j') | KeyCode::Down in App::handle_settings_key
+src/app/keys.rs:573:21: delete match arm KeyCode::Char('k') | KeyCode::Up in App::handle_settings_key
+src/app/mouse.rs:11:9: replace App::handle_mouse with ()
+src/app/mouse.rs:23:13: delete match arm MouseEventKind::ScrollUp | MouseEventKind::ScrollDown in App::handle_mouse
+src/app/mouse.rs:31:13: delete match arm MouseEventKind::Down(MouseButton::Left) in App::handle_mouse
+src/app/mouse.rs:45:13: delete match arm MouseEventKind::Drag(MouseButton::Left) in App::handle_mouse
+src/app/mouse.rs:56:13: delete match arm MouseEventKind::Up(MouseButton::Left) in App::handle_mouse
+src/app/mouse.rs:27:21: delete - in App::handle_mouse
+src/app/mouse.rs:33:21: replace && with || in App::handle_mouse
+src/app/mouse.rs:34:25: replace || with && in App::handle_mouse
+src/app/mouse.rs:33:38: replace == with != in App::handle_mouse
+src/app/mouse.rs:34:41: replace == with != in App::handle_mouse
+src/app/mouse.rs:38:21: replace && with || in App::handle_mouse
+src/app/mouse.rs:38:54: replace || with && in App::handle_mouse
+src/app/mouse.rs:38:38: replace == with != in App::handle_mouse
+src/app/mouse.rs:38:70: replace == with != in App::handle_mouse
+src/app/mouse.rs:38:86: replace + with - in App::handle_mouse
+src/app/mouse.rs:38:86: replace + with * in App::handle_mouse
+src/app/mouse.rs:41:43: replace == with != in App::handle_mouse
+src/app/mouse.rs:57:36: replace != with == in App::handle_mouse
+src/app/mouse.rs:69:9: replace App::handle_mouse_scroll with ()
+src/app/mouse.rs:69:12: delete ! in App::handle_mouse_scroll
+src/app/mouse.rs:71:17: delete match arm ActiveModal::CategoryPicker(m) in App::handle_mouse_scroll
+src/app/mouse.rs:72:17: delete match arm ActiveModal::SimilarTransactions(m) in App::handle_mouse_scroll
+src/app/mouse.rs:73:17: delete match arm ActiveModal::ScrollableText(m) in App::handle_mouse_scroll
+src/app/mouse.rs:74:17: delete match arm ActiveModal::TransactionMatcher(m) in App::handle_mouse_scroll
+src/app/mouse.rs:121:9: replace App::handle_mouse_click with ()
+src/app/render.rs:22:5: replace render_filter_box -> Rect with Default::default()
+src/app/render.rs:22:8: delete ! in render_filter_box
+src/app/render.rs:46:40: replace + with - in render_filter_box
+src/app/render.rs:46:40: replace + with * in render_filter_box
+src/app/render.rs:46:36: replace + with - in render_filter_box
+src/app/render.rs:46:36: replace + with * in render_filter_box
+src/app/render.rs:47:36: replace + with - in render_filter_box
+src/app/render.rs:47:36: replace + with * in render_filter_box
+src/app/render.rs:57:5: replace advance_schedule_to_month -> Option<ScheduledTransaction> with None
+src/app/render.rs:58:23: replace >= with < in advance_schedule_to_month
+src/app/render.rs:62:28: replace == with != in advance_schedule_to_month
+src/app/render.rs:69:26: replace >= with < in advance_schedule_to_month
+src/app/render.rs:80:9: replace App::render_account_panel with ()
+src/app/render.rs:93:61: replace == with != in App::render_account_panel
+src/app/render.rs:97:9: replace App::render_transactions with ()
+src/app/render.rs:103:61: replace == with != in App::render_transactions
+src/app/render.rs:107:9: replace App::render_budget with ()
+src/app/render.rs:114:28: replace == with != in App::render_budget
+src/app/render.rs:120:9: replace App::render_schedule with ()
+src/app/render.rs:127:28: replace == with != in App::render_schedule
+src/app/render.rs:133:9: replace App::render_settings with ()
+src/app/render.rs:135:69: replace == with != in App::render_settings
+src/app/render.rs:140:9: replace App::render_category_detail with ()
+src/app/render.rs:141:34: replace == with != in App::render_category_detail
+src/app/render.rs:194:43: replace == with != in App::render_category_detail
+src/app/render.rs:208:39: replace + with - in App::render_category_detail
+src/app/render.rs:208:39: replace + with * in App::render_category_detail
+src/app/render.rs:241:9: replace App::render_category_stats with ()
+src/app/render.rs:277:9: replace App::render_category_sparkline with ()
+src/app/render.rs:313:34: replace * with + in App::render_category_sparkline
+src/app/render.rs:313:34: replace * with / in App::render_category_sparkline
+src/app/render.rs:331:9: replace App::render_category_target with ()
+src/app/render.rs:354:54: replace * with + in App::render_category_target
+src/app/render.rs:354:54: replace * with / in App::render_category_target
+src/app/render.rs:371:51: replace > with == in App::render_category_target
+src/app/render.rs:371:51: replace > with < in App::render_category_target
+src/app/render.rs:371:51: replace > with >= in App::render_category_target
+src/app/render.rs:372:55: replace * with + in App::render_category_target
+src/app/render.rs:372:55: replace * with / in App::render_category_target
+src/app/render.rs:372:37: replace / with % in App::render_category_target
+src/app/render.rs:372:37: replace / with * in App::render_category_target
+src/app/render.rs:378:57: replace / with % in App::render_category_target
+src/app/render.rs:378:57: replace / with * in App::render_category_target
+src/app/render.rs:378:44: replace * with + in App::render_category_target
+src/app/render.rs:378:44: replace * with / in App::render_category_target
+src/app/render.rs:381:54: replace >= with < in App::render_category_target
+src/app/render.rs:383:40: replace >= with < in App::render_category_target
+src/app/render.rs:415:9: replace App::render_category_obligations with ()
+src/app/render.rs:456:9: replace App::render_category_schedules with ()
+src/app/render.rs:478:52: replace > with == in App::render_category_schedules
+src/app/render.rs:478:52: replace > with < in App::render_category_schedules
+src/app/render.rs:478:52: replace > with >= in App::render_category_schedules
+src/app/render.rs:485:52: replace < with == in App::render_category_schedules
+src/app/render.rs:485:52: replace < with > in App::render_category_schedules
+src/app/render.rs:485:52: replace < with <= in App::render_category_schedules
+src/app/render.rs:503:9: replace App::render_category_transactions with ()
+src/app/render.rs:503:34: replace == with != in App::render_category_transactions
+src/app/render.rs:533:9: replace App::render_header_categories with ()
+src/app/render.rs:555:53: replace == with != in App::render_header_categories
+src/app/render.rs:570:54: replace < with == in App::render_header_categories
+src/app/render.rs:570:54: replace < with > in App::render_header_categories
+src/app/render.rs:570:54: replace < with <= in App::render_header_categories
+src/app/render.rs:572:40: replace > with == in App::render_header_categories
+src/app/render.rs:572:40: replace > with < in App::render_header_categories
+src/app/render.rs:572:40: replace > with >= in App::render_header_categories
+src/app/render.rs:578:56: replace < with == in App::render_header_categories
+src/app/render.rs:578:56: replace < with > in App::render_header_categories
+src/app/render.rs:578:56: replace < with <= in App::render_header_categories
+src/app/render.rs:580:41: replace > with == in App::render_header_categories
+src/app/render.rs:580:41: replace > with < in App::render_header_categories
+src/app/render.rs:580:41: replace > with >= in App::render_header_categories
+src/app/render.rs:604:9: replace App::render_footer with ()
+src/app/render.rs:604:28: delete ! in App::render_footer
+src/app/render.rs:619:30: replace == with != in App::render_footer
+src/app/render.rs:655:9: replace App::render_modal with ()
+src/components/account_panel.rs:142:9: replace AccountPanel::previous with ()
+src/components/account_panel.rs:153:13: delete match arm Some(AccountRow::Transactions) in AccountPanel::selected_account
+src/components/account_panel.rs:167:46: replace match guard self.archived_accounts[*idx].name == name with true in AccountPanel::select_account_by_name
+src/components/account_panel.rs:241:46: replace match guard i + 1 < self.archived_accounts.len() with true in AccountPanel::move_down
+src/components/account_panel.rs:241:46: replace match guard i + 1 < self.archived_accounts.len() with false in AccountPanel::move_down
+src/components/account_panel.rs:241:52: replace < with == in AccountPanel::move_down
+src/components/account_panel.rs:241:52: replace < with > in AccountPanel::move_down
+src/components/account_panel.rs:241:52: replace < with <= in AccountPanel::move_down
+src/components/account_panel.rs:241:48: replace + with - in AccountPanel::move_down
+src/components/account_panel.rs:241:48: replace + with * in AccountPanel::move_down
+src/components/account_panel.rs:242:50: replace + with - in AccountPanel::move_down
+src/components/account_panel.rs:242:50: replace + with * in AccountPanel::move_down
+src/components/account_panel.rs:259:46: replace match guard i > 0 with true in AccountPanel::move_up
+src/components/account_panel.rs:259:46: replace match guard i > 0 with false in AccountPanel::move_up
+src/components/account_panel.rs:259:48: replace > with == in AccountPanel::move_up
+src/components/account_panel.rs:259:48: replace > with < in AccountPanel::move_up
+src/components/account_panel.rs:259:48: replace > with >= in AccountPanel::move_up
+src/components/account_panel.rs:260:50: replace - with + in AccountPanel::move_up
+src/components/account_panel.rs:260:50: replace - with / in AccountPanel::move_up
+src/components/account_panel.rs:278:9: replace AccountPanel::handle_mouse_scroll with ()
+src/components/account_panel.rs:284:35: replace > with == in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:284:35: replace > with < in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:284:35: replace > with >= in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:285:21: replace + with - in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:285:21: replace + with * in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:287:36: delete - in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:294:43: replace + with - in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:294:43: replace + with * in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:296:38: replace - with + in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:296:38: replace - with / in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:298:25: replace < with == in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:298:25: replace < with > in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:305:32: replace > with == in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:298:25: replace < with <= in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:305:32: replace > with < in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:305:32: replace > with >= in AccountPanel::handle_mouse_scroll
+src/components/account_panel.rs:317:9: replace AccountPanel::handle_mouse_click -> bool with true
+src/components/account_panel.rs:317:9: replace AccountPanel::handle_mouse_click -> bool with false
+src/components/account_panel.rs:318:36: replace + with - in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:318:36: replace + with * in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:319:16: replace < with == in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:319:16: replace < with > in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:319:16: replace < with <= in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:322:33: replace - with + in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:322:33: replace - with / in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:324:43: replace + with - in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:324:43: replace + with * in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:326:26: replace < with == in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:326:44: replace && with || in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:326:26: replace < with > in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:326:26: replace < with <= in AccountPanel::handle_mouse_click
+src/components/account_panel.rs:336:9: replace <impl super::Component for AccountPanel>::render with ()
+src/components/budget/mod.rs:43:17: replace == with != in ObligationStatus::worst
+src/components/budget/mod.rs:45:25: replace == with != in ObligationStatus::worst
+src/components/budget/mod.rs:97:20: replace < with <= in CategorySum::available
+src/components/budget/mod.rs:131:73: replace + with - in CategorySum::obligation_status
+src/components/budget/mod.rs:132:58: replace + with - in CategorySum::obligation_status
+src/components/budget/mod.rs:165:30: replace += with -= in aggregate_category_sums
+src/components/budget/mod.rs:165:30: replace += with *= in aggregate_category_sums
+src/components/budget/mod.rs:169:34: replace += with -= in aggregate_category_sums
+src/components/budget/mod.rs:169:34: replace += with *= in aggregate_category_sums
+src/components/budget/mod.rs:171:23: replace += with -= in aggregate_category_sums
+src/components/budget/mod.rs:171:23: replace += with *= in aggregate_category_sums
+src/components/budget/mod.rs:367:9: replace BudgetView::refresh_data with ()
+src/components/budget/mod.rs:369:45: replace || with && in BudgetView::refresh_data
+src/components/budget/mod.rs:369:48: delete ! in BudgetView::refresh_data
+src/components/budget/mod.rs:369:25: delete ! in BudgetView::refresh_data
+src/components/budget/mod.rs:378:54: replace == with != in BudgetView::refresh_data
+src/components/budget/mod.rs:447:60: replace - with + in BudgetView::refresh_data
+src/components/budget/mod.rs:447:60: replace - with / in BudgetView::refresh_data
+src/components/budget/mod.rs:454:40: replace < with <= in BudgetView::next_month
+src/components/budget/mod.rs:454:36: replace + with - in BudgetView::next_month
+src/components/budget/mod.rs:454:36: replace + with * in BudgetView::next_month
+src/components/budget/mod.rs:461:36: replace > with >= in BudgetView::previous_month
+src/components/budget/mod.rs:475:9: replace BudgetView::go_to_current_month with ()
+src/components/budget/mod.rs:482:82: replace / with % in BudgetView::go_to_month
+src/components/budget/mod.rs:482:82: replace / with * in BudgetView::go_to_month
+src/components/budget/mod.rs:493:9: replace BudgetView::select_month_by_index with ()
+src/components/budget/mod.rs:493:16: replace < with == in BudgetView::select_month_by_index
+src/components/budget/mod.rs:493:16: replace < with > in BudgetView::select_month_by_index
+src/components/budget/mod.rs:493:16: replace < with <= in BudgetView::select_month_by_index
+src/components/budget/mod.rs:512:9: replace BudgetView::update_filter with ()
+src/components/budget/mod.rs:597:9: replace BudgetView::ensure_selected_visible with ()
+src/components/budget/mod.rs:597:24: replace == with != in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:600:36: replace < with == in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:600:36: replace < with > in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:600:36: replace < with <= in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:602:43: replace >= with < in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:602:71: replace + with - in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:602:71: replace + with * in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:603:91: replace - with + in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:603:91: replace - with / in BudgetView::ensure_selected_visible
+src/components/budget/mod.rs:609:9: replace BudgetView::position_in_filtered -> Option<usize> with Some(0)
+src/components/budget/mod.rs:609:9: replace BudgetView::position_in_filtered -> Option<usize> with None
+src/components/budget/mod.rs:609:9: replace BudgetView::position_in_filtered -> Option<usize> with Some(1)
+src/components/budget/mod.rs:609:54: replace == with != in BudgetView::position_in_filtered
+src/components/budget/mod.rs:614:9: replace BudgetView::current_filtered_pos -> usize with 0
+src/components/budget/mod.rs:614:9: replace BudgetView::current_filtered_pos -> usize with 1
+src/components/budget/mod.rs:622:9: replace BudgetView::select_filtered_pos with ()
+src/components/budget/mod.rs:629:9: replace BudgetView::next with ()
+src/components/budget/mod.rs:633:36: replace + with - in BudgetView::next
+src/components/budget/mod.rs:633:36: replace + with * in BudgetView::next
+src/components/budget/mod.rs:633:73: replace - with + in BudgetView::next
+src/components/budget/mod.rs:633:73: replace - with / in BudgetView::next
+src/components/budget/mod.rs:648:9: replace BudgetView::page_down with ()
+src/components/budget/mod.rs:639:9: replace BudgetView::previous with ()
+src/components/budget/mod.rs:653:36: replace + with - in BudgetView::page_down
+src/components/budget/mod.rs:653:36: replace + with * in BudgetView::page_down
+src/components/budget/mod.rs:653:81: replace - with + in BudgetView::page_down
+src/components/budget/mod.rs:653:81: replace - with / in BudgetView::page_down
+src/components/budget/mod.rs:656:29: replace + with - in BudgetView::page_down
+src/components/budget/mod.rs:656:29: replace + with * in BudgetView::page_down
+src/components/budget/mod.rs:661:9: replace BudgetView::page_up with ()
+src/components/budget/mod.rs:672:9: replace BudgetView::adjust_scroll with ()
+src/components/budget/mod.rs:695:21: replace + with * in BudgetView::move_down
+src/components/budget/mod.rs:716:37: replace < with <= in BudgetView::move_down
+src/components/budget/mod.rs:719:51: replace + with * in BudgetView::move_down
+src/components/budget/mod.rs:720:69: replace + with * in BudgetView::move_down
+src/components/budget/mod.rs:726:47: replace + with * in BudgetView::move_down
+src/components/budget/mod.rs:727:65: replace + with * in BudgetView::move_down
+src/components/budget/mod.rs:756:51: replace - with + in BudgetView::move_up
+src/components/budget/mod.rs:756:51: replace - with / in BudgetView::move_up
+src/components/budget/mod.rs:757:69: replace - with + in BudgetView::move_up
+src/components/budget/mod.rs:757:69: replace - with / in BudgetView::move_up
+src/components/budget/mod.rs:763:47: replace - with + in BudgetView::move_up
+src/components/budget/mod.rs:763:47: replace - with / in BudgetView::move_up
+src/components/budget/mod.rs:764:65: replace - with + in BudgetView::move_up
+src/components/budget/mod.rs:764:65: replace - with / in BudgetView::move_up
+src/components/budget/mod.rs:768:9: replace BudgetView::ensure_order_complete with ()
+src/components/budget/mod.rs:785:9: replace BudgetView::add_header with ()
+src/components/budget/mod.rs:794:9: replace BudgetView::add_category with ()
+src/components/budget/mod.rs:798:9: replace BudgetView::add_item with ()
+src/components/budget/mod.rs:807:80: replace == with != in BudgetView::add_item
+src/components/budget/mod.rs:824:9: replace BudgetView::delete_header -> Option<String> with None
+src/components/budget/mod.rs:824:9: replace BudgetView::delete_header -> Option<String> with Some(String::new())
+src/components/budget/mod.rs:824:9: replace BudgetView::delete_header -> Option<String> with Some("xyzzy".into())
+src/components/budget/mod.rs:830:74: replace == with != in BudgetView::delete_header
+src/components/budget/mod.rs:832:50: replace != with == in BudgetView::delete_header
+src/components/budget/mod.rs:846:9: replace BudgetView::delete_category with ()
+src/components/budget/mod.rs:846:42: replace != with == in BudgetView::delete_category
+src/components/budget/mod.rs:847:45: replace != with == in BudgetView::delete_category
+src/components/budget/mod.rs:848:46: replace != with == in BudgetView::delete_category
+src/components/budget/mod.rs:854:13: replace BudgetView::rename_category::rename_in_list with ()
+src/components/budget/mod.rs:853:9: replace BudgetView::rename_category with ()
+src/components/budget/mod.rs:855:25: replace == with != in BudgetView::rename_category::rename_in_list
+src/components/budget/mod.rs:865:37: replace == with != in BudgetView::rename_category
+src/components/budget/mod.rs:878:9: replace BudgetView::rename_header with ()
+src/components/budget/mod.rs:881:22: replace == with != in BudgetView::rename_header
+src/components/budget/mod.rs:892:26: replace == with != in BudgetView::rename_header
+src/components/budget/mod.rs:886:24: replace == with != in BudgetView::rename_header
+src/components/budget/mod.rs:910:9: replace BudgetView::selected_header -> Option<&str> with None
+src/components/budget/mod.rs:910:9: replace BudgetView::selected_header -> Option<&str> with Some("")
+src/components/budget/mod.rs:910:9: replace BudgetView::selected_header -> Option<&str> with Some("xyzzy")
+src/components/budget/mod.rs:920:9: replace BudgetView::selected_category_sum -> Option<&CategorySum> with None
+src/components/budget/mod.rs:959:9: replace BudgetView::selected_header_sum -> Option<CategorySum> with None
+src/components/budget/mod.rs:985:9: replace BudgetView::toggle_fold -> bool with true
+src/components/budget/mod.rs:985:9: replace BudgetView::toggle_fold -> bool with false
+src/components/budget/mod.rs:986:70: replace == with != in BudgetView::toggle_fold
+src/components/budget/mod.rs:1045:9: replace BudgetView::update_budgets with ()
+src/components/budget/mod.rs:1055:9: replace BudgetView::update_targets with ()
+src/components/budget/mod.rs:1065:9: replace BudgetView::toggle_hidden -> bool with true
+src/components/budget/mod.rs:1065:9: replace BudgetView::toggle_hidden -> bool with false
+src/components/budget/mod.rs:1066:73: replace == with != in BudgetView::toggle_hidden
+src/components/budget/mod.rs:1083:9: replace BudgetView::toggle_ignored -> bool with true
+src/components/budget/mod.rs:1083:9: replace BudgetView::toggle_ignored -> bool with false
+src/components/budget/mod.rs:1084:74: replace == with != in BudgetView::toggle_ignored
+src/components/budget/mod.rs:1089:77: replace == with != in BudgetView::toggle_ignored
+src/components/budget/mod.rs:1104:9: replace BudgetView::toggle_inflow_category -> bool with true
+src/components/budget/mod.rs:1104:9: replace BudgetView::toggle_inflow_category -> bool with false
+src/components/budget/mod.rs:1106:77: replace == with != in BudgetView::toggle_inflow_category
+src/components/budget/mod.rs:1140:33: replace += with -= in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1140:33: replace += with *= in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1141:33: replace += with -= in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1141:33: replace += with *= in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1146:54: replace > with == in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1146:54: replace > with < in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1146:54: replace > with >= in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1147:63: replace / with % in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1147:63: replace / with * in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1156:35: replace > with == in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1156:35: replace > with < in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1156:35: replace > with >= in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1173:56: delete - in BudgetView::get_bulk_budget_assignments
+src/components/budget/mod.rs:1186:9: replace BudgetView::center with ()
+src/components/budget/mod.rs:1189:41: replace / with % in BudgetView::center
+src/components/budget/mod.rs:1189:41: replace / with * in BudgetView::center
+src/components/budget/mod.rs:1196:9: replace BudgetView::home with ()
+src/components/budget/mod.rs:1204:9: replace BudgetView::end with ()
+src/components/budget/mod.rs:1205:56: replace - with + in BudgetView::end
+src/components/budget/mod.rs:1205:56: replace - with / in BudgetView::end
+src/components/budget/mod.rs:1216:9: replace BudgetView::set_viewport_height with ()
+src/components/budget/mod.rs:1235:9: replace BudgetView::handle_mouse_click -> Option<BudgetClickAction> with None
+src/components/budget/mod.rs:1220:9: replace BudgetView::handle_mouse_scroll with ()
+src/components/budget/mod.rs:1235:37: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1236:16: replace == with != in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1235:37: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1237:36: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1237:36: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1238:20: replace < with == in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1238:20: replace < with > in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1238:20: replace < with <= in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1241:32: replace - with + in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1241:32: replace - with / in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1243:24: replace < with == in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1243:24: replace < with > in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1246:44: replace - with + in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1243:24: replace < with <= in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1246:44: replace - with / in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1247:57: replace / with % in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1247:57: replace / with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1248:54: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1248:54: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1249:26: replace < with == in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1249:26: replace < with <= in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1249:26: replace < with > in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1256:36: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1256:36: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1257:16: replace < with == in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1257:16: replace < with > in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1257:16: replace < with <= in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1260:33: replace - with + in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1260:33: replace - with / in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1262:41: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1262:41: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1264:24: replace < with == in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1264:24: replace < with > in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1264:24: replace < with <= in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1270:46: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1270:46: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:43: replace && with || in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:24: replace >= with < in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:50: replace < with == in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:50: replace < with > in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:50: replace < with <= in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:68: replace + with * in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1271:68: replace + with - in BudgetView::handle_mouse_click
+src/components/budget/mod.rs:1284:9: replace <impl ListNavigable for BudgetView>::navigate_down with ()
+src/components/budget/mod.rs:1292:9: replace <impl ListNavigable for BudgetView>::page_down with ()
+src/components/budget/mod.rs:1288:9: replace <impl ListNavigable for BudgetView>::navigate_up with ()
+src/components/budget/mod.rs:1296:9: replace <impl ListNavigable for BudgetView>::page_up with ()
+src/components/budget/mod.rs:1300:9: replace <impl ListNavigable for BudgetView>::home with ()
+src/components/budget/mod.rs:1304:9: replace <impl ListNavigable for BudgetView>::end with ()
+src/components/budget/mod.rs:1308:9: replace <impl ListNavigable for BudgetView>::center with ()
+src/components/budget/mod.rs:1314:9: replace <impl super::Component for BudgetView>::render with ()
+src/components/budget/mod.rs:1334:41: replace > with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1334:41: replace > with < in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1342:64: replace / with % in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1334:41: replace > with >= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1342:64: replace / with * in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1343:40: replace + with - in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1343:40: replace + with * in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1346:46: replace < with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1346:46: replace < with > in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1346:46: replace < with <= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1352:50: replace / with % in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1352:50: replace / with * in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1353:34: replace + with - in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1366:70: replace - with + in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1353:34: replace + with * in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1366:70: replace - with / in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1368:36: replace == with != in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1370:34: replace == with != in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1405:23: replace < with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1405:23: replace < with > in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1405:23: replace < with <= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1407:40: replace - with + in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1407:40: replace - with / in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1425:26: delete ! in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1436:16: delete ! in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1438:34: replace += with -= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1438:34: replace += with *= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1441:35: replace += with -= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1441:35: replace += with *= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1443:33: replace += with -= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1443:33: replace += with *= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1444:30: replace < with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1444:30: replace < with > in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1444:30: replace < with <= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1445:37: replace += with -= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1452:38: replace - with + in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1445:37: replace += with *= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1452:38: replace - with / in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1453:52: replace - with + in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1453:52: replace - with / in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1454:42: replace && with || in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1454:69: replace > with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1454:69: replace > with < in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1454:69: replace > with >= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1463:32: replace > with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1463:32: replace > with < in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1463:32: replace > with >= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1507:28: replace < with == in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1507:28: replace < with > in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1507:28: replace < with <= in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1543:55: replace + with - in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1543:55: replace + with * in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1561:25: replace || with && in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1608:28: replace + with - in <impl super::Component for BudgetView>::render
+src/components/budget/mod.rs:1608:28: replace + with * in <impl super::Component for BudgetView>::render
+src/components/footer.rs:24:9: replace Footer::render_with_sync with ()
+src/components/footer.rs:65:9: replace Footer::status_message_width -> u16 with 0
+src/components/footer.rs:65:9: replace Footer::status_message_width -> u16 with 1
+src/components/footer.rs:66:13: delete match arm Some(StatusMessage::Success{message, ..}) | Some(StatusMessage::Error{message, ..}) in Footer::status_message_width
+src/components/footer.rs:69:32: replace + with - in Footer::status_message_width
+src/components/footer.rs:69:32: replace + with * in Footer::status_message_width
+src/components/footer.rs:76:9: replace Footer::format_status_message -> Line<'static> with Default::default()
+src/components/footer.rs:95:9: replace Footer::format_sync_status -> Line<'static> with Default::default()
+src/components/footer.rs:104:54: replace % with / in Footer::format_sync_status
+src/components/footer.rs:104:54: replace % with + in Footer::format_sync_status
+src/components/footer.rs:104:39: replace / with % in Footer::format_sync_status
+src/components/footer.rs:104:39: replace / with * in Footer::format_sync_status
+src/components/footer.rs:120:43: replace > with == in Footer::format_sync_status
+src/components/footer.rs:120:43: replace > with < in Footer::format_sync_status
+src/components/footer.rs:120:43: replace > with >= in Footer::format_sync_status
+src/components/schedule.rs:132:13: replace + with * in ScheduleView::set_suggestions
+src/components/schedule.rs:135:19: replace + with - in ScheduleView::set_suggestions
+src/components/schedule.rs:135:19: replace + with * in ScheduleView::set_suggestions
+src/components/schedule.rs:138:41: replace && with || in ScheduleView::set_suggestions
+src/components/schedule.rs:138:12: delete ! in ScheduleView::set_suggestions
+src/components/schedule.rs:153:18: replace < with <= in ScheduleView::suggestion_at_index
+src/components/schedule.rs:210:9: replace ScheduleView::selected -> Option<&ScheduledTransaction> with None
+src/components/schedule.rs:210:25: replace == with != in ScheduleView::selected
+src/components/schedule.rs:241:12: delete ! in ScheduleView::delete_selected
+src/components/schedule.rs:266:40: replace && with || in ScheduleView::ignore_selected_suggestion
+src/components/schedule.rs:268:16: delete ! in ScheduleView::ignore_selected_suggestion
+src/components/schedule.rs:287:12: delete ! in ScheduleView::refresh
+src/components/schedule.rs:288:50: replace - with + in ScheduleView::refresh
+src/components/schedule.rs:296:9: replace ScheduleView::update_filter with ()
+src/components/schedule.rs:288:50: replace - with / in ScheduleView::refresh
+src/components/schedule.rs:329:9: replace ScheduleView::center with ()
+src/components/schedule.rs:336:9: replace ScheduleView::page_down with ()
+src/components/schedule.rs:343:9: replace ScheduleView::page_up with ()
+src/components/schedule.rs:350:9: replace ScheduleView::home with ()
+src/components/schedule.rs:355:9: replace ScheduleView::end with ()
+src/components/schedule.rs:355:41: replace > with < in ScheduleView::end
+src/components/schedule.rs:355:41: replace > with == in ScheduleView::end
+src/components/schedule.rs:355:41: replace > with >= in ScheduleView::end
+src/components/schedule.rs:365:9: replace ScheduleView::selected_schedule_index -> Option<usize> with None
+src/components/schedule.rs:365:9: replace ScheduleView::selected_schedule_index -> Option<usize> with Some(0)
+src/components/schedule.rs:365:9: replace ScheduleView::selected_schedule_index -> Option<usize> with Some(1)
+src/components/schedule.rs:369:9: replace ScheduleView::schedule_offset -> usize with 0
+src/components/schedule.rs:369:9: replace ScheduleView::schedule_offset -> usize with 1
+src/components/schedule.rs:373:9: replace ScheduleView::selected_suggestion_index -> Option<usize> with None
+src/components/schedule.rs:373:9: replace ScheduleView::selected_suggestion_index -> Option<usize> with Some(0)
+src/components/schedule.rs:373:9: replace ScheduleView::selected_suggestion_index -> Option<usize> with Some(1)
+src/components/schedule.rs:377:9: replace ScheduleView::suggestion_offset -> usize with 0
+src/components/schedule.rs:377:9: replace ScheduleView::suggestion_offset -> usize with 1
+src/components/schedule.rs:388:9: replace ScheduleView::restore_state with ()
+src/components/schedule.rs:396:9: replace ScheduleView::handle_mouse_scroll with ()
+src/components/schedule.rs:403:9: replace ScheduleView::handle_mouse_click -> bool with true
+src/components/schedule.rs:403:9: replace ScheduleView::handle_mouse_click -> bool with false
+src/components/schedule.rs:404:42: replace > with == in ScheduleView::handle_mouse_click
+src/components/schedule.rs:404:42: replace > with < in ScheduleView::handle_mouse_click
+src/components/schedule.rs:404:42: replace > with >= in ScheduleView::handle_mouse_click
+src/components/schedule.rs:406:32: replace + with - in ScheduleView::handle_mouse_click
+src/components/schedule.rs:406:32: replace + with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:406:53: replace / with % in ScheduleView::handle_mouse_click
+src/components/schedule.rs:406:53: replace / with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:412:40: replace + with - in ScheduleView::handle_mouse_click
+src/components/schedule.rs:412:40: replace + with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:415:16: replace < with == in ScheduleView::handle_mouse_click
+src/components/schedule.rs:415:16: replace < with > in ScheduleView::handle_mouse_click
+src/components/schedule.rs:415:16: replace < with <= in ScheduleView::handle_mouse_click
+src/components/schedule.rs:416:40: replace + with - in ScheduleView::handle_mouse_click
+src/components/schedule.rs:416:40: replace + with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:417:20: replace < with == in ScheduleView::handle_mouse_click
+src/components/schedule.rs:417:20: replace < with > in ScheduleView::handle_mouse_click
+src/components/schedule.rs:417:20: replace < with <= in ScheduleView::handle_mouse_click
+src/components/schedule.rs:420:37: replace - with + in ScheduleView::handle_mouse_click
+src/components/schedule.rs:420:37: replace - with / in ScheduleView::handle_mouse_click
+src/components/schedule.rs:422:47: replace + with - in ScheduleView::handle_mouse_click
+src/components/schedule.rs:422:47: replace + with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:424:30: replace < with == in ScheduleView::handle_mouse_click
+src/components/schedule.rs:424:30: replace < with > in ScheduleView::handle_mouse_click
+src/components/schedule.rs:424:30: replace < with <= in ScheduleView::handle_mouse_click
+src/components/schedule.rs:430:55: replace + with - in ScheduleView::handle_mouse_click
+src/components/schedule.rs:430:55: replace + with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:431:20: replace < with == in ScheduleView::handle_mouse_click
+src/components/schedule.rs:431:20: replace < with > in ScheduleView::handle_mouse_click
+src/components/schedule.rs:431:20: replace < with <= in ScheduleView::handle_mouse_click
+src/components/schedule.rs:434:37: replace - with + in ScheduleView::handle_mouse_click
+src/components/schedule.rs:434:37: replace - with / in ScheduleView::handle_mouse_click
+src/components/schedule.rs:436:47: replace + with - in ScheduleView::handle_mouse_click
+src/components/schedule.rs:436:47: replace + with * in ScheduleView::handle_mouse_click
+src/components/schedule.rs:438:30: replace < with == in ScheduleView::handle_mouse_click
+src/components/schedule.rs:438:30: replace < with > in ScheduleView::handle_mouse_click
+src/components/schedule.rs:438:30: replace < with <= in ScheduleView::handle_mouse_click
+src/components/schedule.rs:450:9: replace <impl ListNavigable for ScheduleView>::navigate_down with ()
+src/components/schedule.rs:454:9: replace <impl ListNavigable for ScheduleView>::navigate_up with ()
+src/components/schedule.rs:458:9: replace <impl ListNavigable for ScheduleView>::page_down with ()
+src/components/schedule.rs:462:9: replace <impl ListNavigable for ScheduleView>::page_up with ()
+src/components/schedule.rs:466:9: replace <impl ListNavigable for ScheduleView>::home with ()
+src/components/schedule.rs:470:9: replace <impl ListNavigable for ScheduleView>::end with ()
+src/components/schedule.rs:474:9: replace <impl ListNavigable for ScheduleView>::center with ()
+src/components/schedule.rs:480:9: replace <impl super::Component for ScheduleView>::render with ()
+src/components/schedule.rs:481:42: replace > with == in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:481:42: replace > with < in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:481:42: replace > with >= in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:483:32: replace + with - in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:483:32: replace + with * in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:483:53: replace / with % in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:483:53: replace / with * in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:499:54: replace && with || in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:499:70: replace == with != in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:509:33: replace == with != in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:548:46: replace < with == in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:548:46: replace < with > in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:548:46: replace < with <= in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:555:48: replace < with == in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:555:48: replace < with > in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:555:48: replace < with <= in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:571:25: delete ! in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:578:44: replace < with == in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:578:44: replace < with > in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:578:44: replace < with <= in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:637:32: replace + with - in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:637:32: replace + with * in <impl super::Component for ScheduleView>::render
+src/components/schedule.rs:653:9: replace ScheduleView::render_suggestion_row -> Row<'static> with Default::default()
+src/components/schedule.rs:657:33: replace < with == in ScheduleView::render_suggestion_row
+src/components/schedule.rs:657:33: replace < with > in ScheduleView::render_suggestion_row
+src/components/schedule.rs:657:33: replace < with <= in ScheduleView::render_suggestion_row
+src/components/schedule.rs:663:33: replace / with % in ScheduleView::render_suggestion_row
+src/components/schedule.rs:663:33: replace / with * in ScheduleView::render_suggestion_row
+src/components/schedule.rs:666:24: replace >= with < in ScheduleView::render_suggestion_row
+src/components/schedule.rs:668:24: replace >= with < in ScheduleView::render_suggestion_row
+src/components/schedule.rs:687:9: replace ScheduleView::render_suggestions with ()
+src/components/schedule.rs:690:54: replace && with || in ScheduleView::render_suggestions
+src/components/schedule.rs:690:70: replace == with != in ScheduleView::render_suggestions
+src/components/schedule.rs:730:12: delete ! in ScheduleView::render_suggestions
+src/components/schedule.rs:781:23: replace + with - in ScheduleView::render_suggestions
+src/components/schedule.rs:781:23: replace + with * in ScheduleView::render_suggestions
+src/components/settings.rs:28:9: replace SettingKey::label -> &'static str with "xyzzy"
+src/components/settings.rs:28:9: replace SettingKey::label -> &'static str with ""
+src/components/settings.rs:36:9: replace SettingKey::input_hint -> &'static str with ""
+src/components/settings.rs:36:9: replace SettingKey::input_hint -> &'static str with "xyzzy"
+src/components/settings.rs:44:9: replace SettingKey::is_password -> bool with true
+src/components/settings.rs:44:9: replace SettingKey::is_password -> bool with false
+src/components/settings.rs:76:9: replace SettingsView::set_sync_config with ()
+src/components/settings.rs:163:25: replace > with >= in SettingsView::move_up
+src/components/settings.rs:172:25: replace < with <= in SettingsView::move_down
+src/components/settings.rs:179:9: replace SettingsView::handle_mouse_scroll with ()
+src/components/settings.rs:179:18: replace < with == in SettingsView::handle_mouse_scroll
+src/components/settings.rs:179:18: replace < with <= in SettingsView::handle_mouse_scroll
+src/components/settings.rs:187:9: replace SettingsView::handle_mouse_click -> bool with true
+src/components/settings.rs:179:18: replace < with > in SettingsView::handle_mouse_scroll
+src/components/settings.rs:187:9: replace SettingsView::handle_mouse_click -> bool with false
+src/components/settings.rs:188:36: replace + with - in SettingsView::handle_mouse_click
+src/components/settings.rs:188:36: replace + with * in SettingsView::handle_mouse_click
+src/components/settings.rs:189:16: replace < with == in SettingsView::handle_mouse_click
+src/components/settings.rs:189:16: replace < with > in SettingsView::handle_mouse_click
+src/components/settings.rs:189:16: replace < with <= in SettingsView::handle_mouse_click
+src/components/settings.rs:192:33: replace - with + in SettingsView::handle_mouse_click
+src/components/settings.rs:192:33: replace - with / in SettingsView::handle_mouse_click
+src/components/settings.rs:193:25: replace < with == in SettingsView::handle_mouse_click
+src/components/settings.rs:193:25: replace < with > in SettingsView::handle_mouse_click
+src/components/settings.rs:193:25: replace < with <= in SettingsView::handle_mouse_click
+src/components/settings.rs:227:9: replace <impl super::Component for SettingsView>::render with ()
+src/components/settings.rs:245:47: replace + with - in <impl super::Component for SettingsView>::render
+src/components/settings.rs:245:47: replace + with * in <impl super::Component for SettingsView>::render
+src/components/settings.rs:289:36: replace match guard key.is_password() with true in <impl super::Component for SettingsView>::render
+src/components/settings.rs:289:36: replace match guard key.is_password() with false in <impl super::Component for SettingsView>::render
+src/components/transactions.rs:62:9: replace ColumnVisibility::all -> Self with Default::default()
+src/components/transactions.rs:75:9: replace ColumnVisibility::compact -> Self with Default::default()
+src/components/transactions.rs:122:9: replace TransactionsView::set_title with ()
+src/components/transactions.rs:167:9: replace TransactionsView::scroll_offset -> usize with 0
+src/components/transactions.rs:167:9: replace TransactionsView::scroll_offset -> usize with 1
+src/components/transactions.rs:171:9: replace TransactionsView::set_scroll_offset with ()
+src/components/transactions.rs:175:9: replace TransactionsView::item_count -> usize with 0
+src/components/transactions.rs:175:9: replace TransactionsView::item_count -> usize with 1
+src/components/transactions.rs:179:9: replace TransactionsView::handle_mouse_scroll with ()
+src/components/transactions.rs:183:9: replace TransactionsView::handle_mouse_click with ()
+src/components/transactions.rs:274:9: replace <impl ListNavigable for TransactionsView>::center with ()
+src/components/transactions.rs:280:9: replace <impl super::Component for TransactionsView>::render with ()
+src/components/transactions.rs:293:33: replace == with != in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:386:50: replace < with == in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:386:50: replace < with > in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:386:50: replace < with <= in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:393:47: replace && with || in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:393:67: replace == with != in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:396:56: replace || with && in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:400:36: replace < with == in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:400:36: replace < with > in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:400:36: replace < with <= in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:466:25: replace && with || in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:465:25: replace && with || in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:464:25: replace && with || in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:464:32: replace >= with < in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:465:32: replace <= with > in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:466:38: replace != with == in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:518:23: replace + with - in <impl super::Component for TransactionsView>::render
+src/components/transactions.rs:518:23: replace + with * in <impl super::Component for TransactionsView>::render
+src/db/helpers.rs:23:5: replace load_string_set -> Result<Vec<String>> with Ok(vec![])
+src/db/helpers.rs:23:5: replace load_string_set -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/helpers.rs:23:5: replace load_string_set -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/helpers.rs:37:5: replace add_to_string_set -> Result<()> with Ok(())
+src/db/helpers.rs:48:5: replace remove_from_string_set -> Result<()> with Ok(())
+src/db/helpers.rs:64:40: replace != with == in row_to_transaction
+src/db/helpers.rs:65:44: replace != with == in row_to_transaction
+src/db/helpers.rs:70:5: replace load_order -> Result<Vec<String>> with Ok(vec![])
+src/db/helpers.rs:70:5: replace load_order -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/helpers.rs:70:5: replace load_order -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/helpers.rs:84:5: replace save_order -> Result<()> with Ok(())
+src/db/accounts.rs:35:5: replace load_archived_accounts -> Result<Vec<String>> with Ok(vec![])
+src/db/accounts.rs:35:5: replace load_archived_accounts -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/accounts.rs:35:5: replace load_archived_accounts -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/accounts.rs:44:5: replace archive_account -> Result<()> with Ok(())
+src/db/accounts.rs:52:5: replace unarchive_account -> Result<()> with Ok(())
+src/db/accounts.rs:60:5: replace load_account_order -> Result<Vec<String>> with Ok(vec![])
+src/db/accounts.rs:60:5: replace load_account_order -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/accounts.rs:60:5: replace load_account_order -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/accounts.rs:64:5: replace save_account_order -> Result<()> with Ok(())
+src/db/budgets.rs:15:5: replace load_category_order -> Result<Vec<String>> with Ok(vec![])
+src/db/budgets.rs:15:5: replace load_category_order -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/budgets.rs:15:5: replace load_category_order -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/budgets.rs:19:5: replace save_category_order -> Result<()> with Ok(())
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::new())
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::new())]))
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([(String::new(), Default::default())]))]))
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))]))
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([("xyzzy".into(), HashMap::new())]))
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([(String::new(), Default::default())]))]))
+src/db/budgets.rs:23:5: replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([("xyzzy".into(), Default::default())]))]))
+src/db/budgets.rs:56:5: replace load_hidden_categories -> Result<Vec<String>> with Ok(vec![])
+src/db/budgets.rs:56:5: replace load_hidden_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/budgets.rs:56:5: replace load_hidden_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/budgets.rs:60:5: replace hide_category -> Result<()> with Ok(())
+src/db/budgets.rs:64:5: replace unhide_category -> Result<()> with Ok(())
+src/db/budgets.rs:68:5: replace load_ignored_categories -> Result<Vec<String>> with Ok(vec![])
+src/db/budgets.rs:68:5: replace load_ignored_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/budgets.rs:68:5: replace load_ignored_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/budgets.rs:72:5: replace ignore_category -> Result<()> with Ok(())
+src/db/budgets.rs:80:5: replace load_inflow_categories -> Result<Vec<String>> with Ok(vec![])
+src/db/budgets.rs:76:5: replace unignore_category -> Result<()> with Ok(())
+src/db/budgets.rs:80:5: replace load_inflow_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/budgets.rs:80:5: replace load_inflow_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/budgets.rs:84:5: replace add_inflow_category -> Result<()> with Ok(())
+src/db/budgets.rs:88:5: replace remove_inflow_category -> Result<()> with Ok(())
+src/db/budgets.rs:92:5: replace load_category_targets -> Result<Vec<CategoryTarget>> with Ok(vec![])
+src/db/budgets.rs:116:5: replace save_category_target -> Result<()> with Ok(())
+src/db/budgets.rs:134:5: replace delete_category_target -> Result<()> with Ok(())
+src/db/schedules.rs:9:5: replace load_scheduled_transactions -> Result<Vec<ScheduledTransaction>> with Ok(vec![])
+src/db/schedules.rs:39:5: replace save_scheduled_transaction -> Result<()> with Ok(())
+src/db/schedules.rs:58:5: replace delete_scheduled_transaction -> Result<()> with Ok(())
+src/db/schedules.rs:84:5: replace update_schedule_next_date -> Result<()> with Ok(())
+src/db/schedules.rs:96:5: replace save_schedule_match -> Result<()> with Ok(())
+src/db/schedules.rs:109:5: replace get_candidate_transactions -> Result<Vec<Transaction>> with Ok(vec![])
+src/db/schedules.rs:110:46: replace * with + in get_candidate_transactions
+src/db/schedules.rs:110:46: replace * with / in get_candidate_transactions
+src/db/schedules.rs:111:33: replace - with + in get_candidate_transactions
+src/db/schedules.rs:111:33: replace - with / in get_candidate_transactions
+src/db/schedules.rs:112:33: replace + with - in get_candidate_transactions
+src/db/schedules.rs:112:33: replace + with * in get_candidate_transactions
+src/db/schedules.rs:157:5: replace ignore_recurring_suggestion -> Result<()> with Ok(())
+src/db/settings.rs:7:5: replace load_panel_sizes -> Result<(u16, u16)> with Ok((0, 0))
+src/db/settings.rs:7:5: replace load_panel_sizes -> Result<(u16, u16)> with Ok((0, 1))
+src/db/settings.rs:7:5: replace load_panel_sizes -> Result<(u16, u16)> with Ok((1, 1))
+src/db/settings.rs:7:5: replace load_panel_sizes -> Result<(u16, u16)> with Ok((1, 0))
+src/db/settings.rs:18:13: delete match arm "left_panel_width" in load_panel_sizes
+src/db/settings.rs:19:13: delete match arm "right_panel_width" in load_panel_sizes
+src/db/settings.rs:27:5: replace save_panel_sizes -> Result<()> with Ok(())
+src/db/settings.rs:39:5: replace load_budget_start_date -> Result<Option<String>> with Ok(None)
+src/db/settings.rs:39:5: replace load_budget_start_date -> Result<Option<String>> with Ok(Some(String::new()))
+src/db/settings.rs:39:5: replace load_budget_start_date -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+src/db/settings.rs:50:5: replace save_budget_start_date -> Result<()> with Ok(())
+src/db/settings.rs:51:20: replace match guard !d.is_empty() with true in save_budget_start_date
+src/db/settings.rs:51:20: replace match guard !d.is_empty() with false in save_budget_start_date
+src/db/settings.rs:51:20: delete ! in save_budget_start_date
+src/db/settings.rs:65:5: replace load_sync_config -> Result<Option<(String, String)>> with Ok(None)
+src/db/settings.rs:65:5: replace load_sync_config -> Result<Option<(String, String)>> with Ok(Some((String::new(), String::new())))
+src/db/settings.rs:65:5: replace load_sync_config -> Result<Option<(String, String)>> with Ok(Some((String::new(), "xyzzy".into())))
+src/db/settings.rs:65:5: replace load_sync_config -> Result<Option<(String, String)>> with Ok(Some(("xyzzy".into(), "xyzzy".into())))
+src/db/settings.rs:72:31: replace match guard !u.is_empty() && !p.is_empty() with true in load_sync_config
+src/db/settings.rs:65:5: replace load_sync_config -> Result<Option<(String, String)>> with Ok(Some(("xyzzy".into(), String::new())))
+src/db/settings.rs:72:31: replace match guard !u.is_empty() && !p.is_empty() with false in load_sync_config
+src/db/settings.rs:72:45: replace && with || in load_sync_config
+src/db/settings.rs:72:31: delete ! in load_sync_config
+src/db/settings.rs:72:48: delete ! in load_sync_config
+src/db/settings.rs:78:5: replace save_sync_setting -> Result<()> with Ok(())
+src/db/settings.rs:80:20: replace match guard !v.is_empty() with true in save_sync_setting
+src/db/settings.rs:80:20: replace match guard !v.is_empty() with false in save_sync_setting
+src/db/settings.rs:80:20: delete ! in save_sync_setting
+src/db/settings.rs:94:5: replace load_sync_setting -> Result<Option<String>> with Ok(None)
+src/db/settings.rs:94:5: replace load_sync_setting -> Result<Option<String>> with Ok(Some(String::new()))
+src/db/settings.rs:94:5: replace load_sync_setting -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+src/db/settings.rs:105:5: replace save_last_sync -> Result<()> with Ok(())
+src/db/settings.rs:114:5: replace load_last_sync -> Result<Option<chrono::DateTime<chrono::Local>>> with Ok(None)
+src/db/settings.rs:130:5: replace load_folded_headers -> Result<Vec<String>> with Ok(vec![])
+src/db/settings.rs:130:5: replace load_folded_headers -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/settings.rs:130:5: replace load_folded_headers -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/settings.rs:134:5: replace fold_header -> Result<()> with Ok(())
+src/db/settings.rs:138:5: replace unfold_header -> Result<()> with Ok(())
+src/db/transactions.rs:11:5: replace import_transactions -> Result<(usize, usize)> with Ok((0, 0))
+src/db/transactions.rs:11:5: replace import_transactions -> Result<(usize, usize)> with Ok((1, 0))
+src/db/transactions.rs:11:5: replace import_transactions -> Result<(usize, usize)> with Ok((1, 1))
+src/db/transactions.rs:11:5: replace import_transactions -> Result<(usize, usize)> with Ok((0, 1))
+src/db/transactions.rs:27:19: replace > with == in import_transactions
+src/db/transactions.rs:27:19: replace > with < in import_transactions
+src/db/transactions.rs:27:19: replace > with >= in import_transactions
+src/db/transactions.rs:28:22: replace += with -= in import_transactions
+src/db/transactions.rs:28:22: replace += with *= in import_transactions
+src/db/transactions.rs:30:21: replace += with -= in import_transactions
+src/db/transactions.rs:30:21: replace += with *= in import_transactions
+src/db/transactions.rs:38:5: replace load_transactions -> Result<Vec<Transaction>> with Ok(vec![])
+src/db/transactions.rs:51:5: replace load_categories -> Result<Vec<String>> with Ok(vec![])
+src/db/transactions.rs:51:5: replace load_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/transactions.rs:51:5: replace load_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/transactions.rs:67:5: replace load_payees -> Result<Vec<String>> with Ok(vec![])
+src/db/transactions.rs:67:5: replace load_payees -> Result<Vec<String>> with Ok(vec![String::new()])
+src/db/transactions.rs:67:5: replace load_payees -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/db/transactions.rs:149:5: replace set_transaction_cleared -> Result<()> with Ok(())
+src/db/transactions.rs:176:5: replace set_transaction_next_month -> Result<()> with Ok(())
+src/modals/budget_editor.rs:28:9: replace BudgetOption::label -> &'static str with ""
+src/modals/budget_editor.rs:28:9: replace BudgetOption::label -> &'static str with "xyzzy"
+src/modals/budget_editor.rs:133:35: replace match guard self.is_manual_selected() with true in <impl Modal for BudgetEditorModal>::handle_key
+src/modals/budget_editor.rs:137:33: replace match guard c.is_ascii_digit() || c == '.' || c == '-' with true in <impl Modal for BudgetEditorModal>::handle_key
+src/modals/budget_editor.rs:147:9: replace <impl Modal for BudgetEditorModal>::render with ()
+src/modals/budget_editor.rs:147:55: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:147:55: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:157:33: replace == with != in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:161:17: delete match arm BudgetOption::Clear in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:164:17: delete match arm BudgetOption::Manual in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:188:29: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:188:29: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:189:18: replace < with == in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:189:18: replace < with > in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:189:18: replace < with <= in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:189:28: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:189:28: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:200:32: replace && with || in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:57: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:53: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:53: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:57: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:48: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:48: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:44: replace + with - in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:201:44: replace + with * in <impl Modal for BudgetEditorModal>::render
+src/modals/budget_editor.rs:209:9: replace <impl Modal for BudgetEditorModal>::help_text -> &'static str with ""
+src/modals/budget_editor.rs:209:9: replace <impl Modal for BudgetEditorModal>::help_text -> &'static str with "xyzzy"
+src/modals/category_picker.rs:66:12: delete ! in CategoryPickerModal::new_for_reassign
+src/modals/category_picker.rs:98:16: delete ! in CategoryPickerModal::merge_categories
+src/modals/category_picker.rs:185:12: delete ! in CategoryPickerModal::result_category
+src/modals/category_picker.rs:233:13: delete match arm KeyCode::Up | KeyCode::BackTab in <impl Modal for CategoryPickerModal>::handle_key
+src/modals/category_picker.rs:247:9: replace <impl Modal for CategoryPickerModal>::render with ()
+src/modals/category_picker.rs:284:38: replace + with - in <impl Modal for CategoryPickerModal>::render
+src/modals/category_picker.rs:284:38: replace + with * in <impl Modal for CategoryPickerModal>::render
+src/modals/category_picker.rs:311:50: replace - with + in <impl Modal for CategoryPickerModal>::render
+src/modals/category_picker.rs:311:50: replace - with / in <impl Modal for CategoryPickerModal>::render
+src/modals/category_picker.rs:326:9: replace <impl Modal for CategoryPickerModal>::handle_mouse_scroll with ()
+src/modals/category_picker.rs:335:9: replace <impl Modal for CategoryPickerModal>::help_text -> &'static str with ""
+src/modals/category_picker.rs:335:9: replace <impl Modal for CategoryPickerModal>::help_text -> &'static str with "xyzzy"
+src/modals/confirm.rs:63:9: replace <impl Modal for ConfirmModal>::render with ()
+src/modals/confirm.rs:74:32: replace + with - in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:74:32: replace + with * in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:75:42: replace == with != in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:83:41: replace == with != in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:92:47: replace - with + in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:92:47: replace - with / in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:92:29: replace + with - in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:92:29: replace + with * in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:92:43: replace / with % in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:92:43: replace / with * in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:93:46: replace + with - in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:93:46: replace + with * in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:93:28: replace + with - in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:93:28: replace + with * in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:93:42: replace / with % in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:93:42: replace / with * in <impl Modal for ConfirmModal>::render
+src/modals/confirm.rs:116:9: replace <impl Modal for ConfirmModal>::help_text -> &'static str with ""
+src/modals/confirm.rs:116:9: replace <impl Modal for ConfirmModal>::help_text -> &'static str with "xyzzy"
+src/modals/help.rs:29:5: replace build_keybindings_lines -> Vec<Line<'static>> with vec![]
+src/modals/help.rs:29:5: replace build_keybindings_lines -> Vec<Line<'static>> with vec![Default::default()]
+src/modals/help.rs:129:5: replace build_budget_help_lines -> Vec<Line<'static>> with vec![]
+src/modals/help.rs:129:5: replace build_budget_help_lines -> Vec<Line<'static>> with vec![Default::default()]
+src/modals/schedule_editor.rs:63:5: replace render_picker_suggestions with ()
+src/modals/schedule_editor.rs:66:9: replace && with || in render_picker_suggestions
+src/modals/schedule_editor.rs:65:9: replace && with || in render_picker_suggestions
+src/modals/schedule_editor.rs:65:12: delete ! in render_picker_suggestions
+src/modals/schedule_editor.rs:66:12: delete ! in render_picker_suggestions
+src/modals/schedule_editor.rs:71:35: replace && with || in render_picker_suggestions
+src/modals/schedule_editor.rs:71:38: delete ! in render_picker_suggestions
+src/modals/schedule_editor.rs:76:44: replace + with - in render_picker_suggestions
+src/modals/schedule_editor.rs:76:44: replace + with * in render_picker_suggestions
+src/modals/schedule_editor.rs:77:66: replace + with - in render_picker_suggestions
+src/modals/schedule_editor.rs:77:66: replace + with * in render_picker_suggestions
+src/modals/schedule_editor.rs:78:65: replace + with - in render_picker_suggestions
+src/modals/schedule_editor.rs:78:65: replace + with * in render_picker_suggestions
+src/modals/schedule_editor.rs:78:55: replace - with + in render_picker_suggestions
+src/modals/schedule_editor.rs:78:55: replace - with / in render_picker_suggestions
+src/modals/schedule_editor.rs:81:25: replace + with - in render_picker_suggestions
+src/modals/schedule_editor.rs:81:25: replace + with * in render_picker_suggestions
+src/modals/schedule_editor.rs:113:45: replace && with || in render_picker_suggestions
+src/modals/schedule_editor.rs:115:39: replace - with + in render_picker_suggestions
+src/modals/schedule_editor.rs:115:39: replace - with / in render_picker_suggestions
+src/modals/schedule_editor.rs:122:30: replace > with == in render_picker_suggestions
+src/modals/schedule_editor.rs:122:30: replace > with < in render_picker_suggestions
+src/modals/schedule_editor.rs:122:30: replace > with >= in render_picker_suggestions
+src/modals/schedule_editor.rs:129:35: replace + with - in render_picker_suggestions
+src/modals/schedule_editor.rs:129:35: replace + with * in render_picker_suggestions
+src/modals/schedule_editor.rs:280:9: replace ScheduleEditorModal::current_input -> Option<&TextInput> with None
+src/modals/schedule_editor.rs:280:9: replace ScheduleEditorModal::current_input -> Option<&TextInput> with Some(Box::leak(Box::new(Default::default())))
+src/modals/schedule_editor.rs:330:9: replace ScheduleEditorModal::has_payee_create_option -> bool with true
+src/modals/schedule_editor.rs:330:9: replace ScheduleEditorModal::has_payee_create_option -> bool with false
+src/modals/schedule_editor.rs:332:13: replace && with || in ScheduleEditorModal::has_payee_create_option
+src/modals/schedule_editor.rs:331:9: delete ! in ScheduleEditorModal::has_payee_create_option
+src/modals/schedule_editor.rs:332:16: delete ! in ScheduleEditorModal::has_payee_create_option
+src/modals/schedule_editor.rs:340:9: replace ScheduleEditorModal::has_category_create_option -> bool with true
+src/modals/schedule_editor.rs:340:9: replace ScheduleEditorModal::has_category_create_option -> bool with false
+src/modals/schedule_editor.rs:342:13: replace && with || in ScheduleEditorModal::has_category_create_option
+src/modals/schedule_editor.rs:341:9: delete ! in ScheduleEditorModal::has_category_create_option
+src/modals/schedule_editor.rs:342:16: delete ! in ScheduleEditorModal::has_category_create_option
+src/modals/schedule_editor.rs:398:30: replace match guard self.field_focus == ScheduleField::Description with false in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:422:28: replace match guard self.field_focus == ScheduleField::Description with false in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:436:30: replace match guard self.field_focus == ScheduleField::Category with false in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:460:28: replace match guard self.field_focus == ScheduleField::Category with false in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:474:30: replace match guard self.field_focus == ScheduleField::Recurrence with true in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:480:28: replace match guard self.field_focus == ScheduleField::Recurrence with true in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:406:32: replace >= with < in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:406:68: replace - with + in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:406:68: replace - with / in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:425:24: delete ! in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:428:75: replace - with + in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:428:75: replace - with / in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:444:32: replace >= with < in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:444:71: replace - with + in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:444:71: replace - with / in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:463:24: delete ! in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:466:78: replace - with + in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:466:78: replace - with / in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:495:37: replace == with != in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:490:37: replace == with != in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:500:37: replace == with != in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:510:21: delete match arm ScheduleField::NextDate in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:510:67: replace || with && in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:510:72: replace == with != in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:522:41: replace == with != in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:527:41: replace == with != in ScheduleEditorModal::handle_field_key
+src/modals/schedule_editor.rs:595:47: replace == with != in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:574:9: replace ScheduleEditorModal::render_fields with ()
+src/modals/schedule_editor.rs:610:54: replace + with - in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:610:54: replace + with * in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:610:50: replace + with - in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:610:50: replace + with * in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:611:50: replace + with - in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:611:50: replace + with * in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:624:9: replace <impl Modal for ScheduleEditorModal>::render with ()
+src/modals/schedule_editor.rs:628:43: replace / with % in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:628:43: replace / with * in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:628:28: replace - with + in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:628:28: replace - with / in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:629:45: replace / with % in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:629:45: replace / with * in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:629:29: replace - with + in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:629:29: replace - with / in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:662:29: replace == with != in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:672:29: replace == with != in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:682:29: replace == with != in <impl Modal for ScheduleEditorModal>::render
+src/modals/schedule_editor.rs:695:9: replace <impl Modal for ScheduleEditorModal>::help_text -> &'static str with ""
+src/modals/schedule_editor.rs:695:9: replace <impl Modal for ScheduleEditorModal>::help_text -> &'static str with "xyzzy"
+src/modals/scrollable_text.rs:84:9: replace <impl Modal for ScrollableTextModal>::render with ()
+src/modals/scrollable_text.rs:99:27: replace > with == in <impl Modal for ScrollableTextModal>::render
+src/modals/scrollable_text.rs:99:27: replace > with < in <impl Modal for ScrollableTextModal>::render
+src/modals/scrollable_text.rs:99:27: replace > with >= in <impl Modal for ScrollableTextModal>::render
+src/modals/scrollable_text.rs:116:9: replace <impl Modal for ScrollableTextModal>::handle_mouse_scroll with ()
+src/modals/scrollable_text.rs:120:36: replace < with == in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/scrollable_text.rs:120:36: replace < with > in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/scrollable_text.rs:120:36: replace < with <= in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/scrollable_text.rs:120:32: replace + with - in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/scrollable_text.rs:120:32: replace + with * in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/scrollable_text.rs:121:33: replace += with -= in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/scrollable_text.rs:121:33: replace += with *= in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+src/modals/similar_transactions.rs:58:9: replace SimilarTransactionsModal::is_empty -> bool with true
+src/modals/similar_transactions.rs:127:9: replace <impl Modal for SimilarTransactionsModal>::render with ()
+src/modals/similar_transactions.rs:172:9: replace <impl Modal for SimilarTransactionsModal>::handle_mouse_scroll with ()
+src/modals/similar_transactions.rs:176:9: replace <impl Modal for SimilarTransactionsModal>::help_text -> &'static str with ""
+src/modals/similar_transactions.rs:176:9: replace <impl Modal for SimilarTransactionsModal>::help_text -> &'static str with "xyzzy"
+src/modals/target_editor.rs:40:5: replace recurrence_display -> &'static str with ""
+src/modals/target_editor.rs:40:5: replace recurrence_display -> &'static str with "xyzzy"
+src/modals/target_editor.rs:41:9: delete match arm None in recurrence_display
+src/modals/target_editor.rs:42:9: delete match arm Some(Recurrence::Monthly(_)) in recurrence_display
+src/modals/target_editor.rs:43:9: delete match arm Some(Recurrence::Bimonthly) in recurrence_display
+src/modals/target_editor.rs:44:9: delete match arm Some(Recurrence::Quarterly) in recurrence_display
+src/modals/target_editor.rs:45:9: delete match arm Some(Recurrence::Semiannual) in recurrence_display
+src/modals/target_editor.rs:46:9: delete match arm Some(Recurrence::Yearly) in recurrence_display
+src/modals/target_editor.rs:143:51: replace match guard self.field == Field::Recurrence with true in <impl Modal for TargetEditorModal>::handle_key
+src/modals/target_editor.rs:147:49: replace match guard self.field == Field::Recurrence with true in <impl Modal for TargetEditorModal>::handle_key
+src/modals/target_editor.rs:179:69: replace || with && in <impl Modal for TargetEditorModal>::handle_key
+src/modals/target_editor.rs:195:9: replace <impl Modal for TargetEditorModal>::render with ()
+src/modals/target_editor.rs:221:42: replace == with != in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:222:29: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:222:29: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:222:40: replace * with / in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:222:40: replace * with + in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:224:18: replace >= with < in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:224:29: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:224:29: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:237:32: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:237:32: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:239:40: replace - with + in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:239:40: replace - with / in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:22: replace < with == in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:22: replace < with > in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:22: replace < with <= in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:18: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:18: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:32: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:244:32: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:245:47: replace == with != in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:260:36: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:260:36: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:261:30: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:261:30: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:262:44: replace - with + in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:262:44: replace - with / in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:269:31: replace == with != in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:34: replace < with == in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:34: replace < with > in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:34: replace < with <= in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:30: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:30: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:44: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:271:44: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:276:48: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:276:48: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:277:42: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:277:42: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:278:56: replace - with + in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:278:56: replace - with / in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:284:52: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:284:48: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:284:52: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:284:48: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:285:64: replace + with - in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:285:64: replace + with * in <impl Modal for TargetEditorModal>::render
+src/modals/target_editor.rs:293:9: replace <impl Modal for TargetEditorModal>::help_text -> &'static str with ""
+src/modals/target_editor.rs:293:9: replace <impl Modal for TargetEditorModal>::help_text -> &'static str with "xyzzy"
+src/modals/text_editor.rs:81:48: replace == with != in <impl Modal for TextEditorModal>::handle_key
+src/modals/text_editor.rs:116:9: replace <impl Modal for TextEditorModal>::render with ()
+src/modals/text_editor.rs:135:17: delete field y from struct Rect expression in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:136:17: delete field height from struct Rect expression in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:135:28: replace + with - in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:135:28: replace + with * in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:141:55: replace + with - in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:141:55: replace + with * in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:141:32: replace + with - in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:141:32: replace + with * in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:142:32: replace + with * in <impl Modal for TextEditorModal>::render
+src/modals/text_editor.rs:142:32: replace + with - in <impl Modal for TextEditorModal>::render
+src/modals/transaction_matcher.rs:68:9: replace <impl Modal for TransactionMatcherModal>::render with ()
+src/modals/transaction_matcher.rs:78:13: delete field show_status from struct TransactionDisplayConfig expression in <impl Modal for TransactionMatcherModal>::render
+src/modals/transaction_matcher.rs:79:13: delete field show_category from struct TransactionDisplayConfig expression in <impl Modal for TransactionMatcherModal>::render
+src/modals/transaction_matcher.rs:80:13: delete field show_account from struct TransactionDisplayConfig expression in <impl Modal for TransactionMatcherModal>::render
+src/modals/transaction_matcher.rs:81:13: delete field payee_width from struct TransactionDisplayConfig expression in <impl Modal for TransactionMatcherModal>::render
+src/modals/transaction_matcher.rs:115:9: replace <impl Modal for TransactionMatcherModal>::help_text -> &'static str with ""
+src/modals/transaction_matcher.rs:106:9: replace <impl Modal for TransactionMatcherModal>::handle_mouse_scroll with ()
+src/modals/transaction_matcher.rs:115:9: replace <impl Modal for TransactionMatcherModal>::help_text -> &'static str with "xyzzy"
+src/repository/sqlite.rs:45:9: replace <impl TransactionRepository for SqliteRepository>::load_transactions -> Result<Vec<Transaction>> with Ok(vec![])
+src/repository/sqlite.rs:49:9: replace <impl TransactionRepository for SqliteRepository>::import_transactions -> Result<(usize, usize)> with Ok((0, 0))
+src/repository/sqlite.rs:49:9: replace <impl TransactionRepository for SqliteRepository>::import_transactions -> Result<(usize, usize)> with Ok((0, 1))
+src/repository/sqlite.rs:49:9: replace <impl TransactionRepository for SqliteRepository>::import_transactions -> Result<(usize, usize)> with Ok((1, 0))
+src/repository/sqlite.rs:49:9: replace <impl TransactionRepository for SqliteRepository>::import_transactions -> Result<(usize, usize)> with Ok((1, 1))
+src/repository/sqlite.rs:61:9: replace <impl TransactionRepository for SqliteRepository>::set_cleared -> Result<()> with Ok(())
+src/repository/sqlite.rs:57:9: replace <impl TransactionRepository for SqliteRepository>::update_user_category_bulk -> Result<()> with Ok(())
+src/repository/sqlite.rs:65:9: replace <impl TransactionRepository for SqliteRepository>::set_cleared_bulk -> Result<()> with Ok(())
+src/repository/sqlite.rs:69:9: replace <impl TransactionRepository for SqliteRepository>::set_next_month -> Result<()> with Ok(())
+src/repository/sqlite.rs:73:9: replace <impl TransactionRepository for SqliteRepository>::set_next_month_bulk -> Result<()> with Ok(())
+src/repository/sqlite.rs:77:9: replace <impl TransactionRepository for SqliteRepository>::rename_payee -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:77:9: replace <impl TransactionRepository for SqliteRepository>::rename_payee -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:84:9: replace <impl TransactionRepository for SqliteRepository>::get_candidate_transactions -> Result<Vec<Transaction>> with Ok(vec![])
+src/repository/sqlite.rs:77:9: replace <impl TransactionRepository for SqliteRepository>::rename_payee -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:90:9: replace <impl CategoryRepository for SqliteRepository>::load_categories -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:90:9: replace <impl CategoryRepository for SqliteRepository>::load_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:90:9: replace <impl CategoryRepository for SqliteRepository>::load_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:94:9: replace <impl CategoryRepository for SqliteRepository>::load_payees -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:94:9: replace <impl CategoryRepository for SqliteRepository>::load_payees -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:98:9: replace <impl CategoryRepository for SqliteRepository>::unassign_category -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:94:9: replace <impl CategoryRepository for SqliteRepository>::load_payees -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:98:9: replace <impl CategoryRepository for SqliteRepository>::unassign_category -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:98:9: replace <impl CategoryRepository for SqliteRepository>::unassign_category -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:102:9: replace <impl CategoryRepository for SqliteRepository>::reassign_category -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:102:9: replace <impl CategoryRepository for SqliteRepository>::reassign_category -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:106:9: replace <impl CategoryRepository for SqliteRepository>::rename_category -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:102:9: replace <impl CategoryRepository for SqliteRepository>::reassign_category -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:106:9: replace <impl CategoryRepository for SqliteRepository>::rename_category -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:106:9: replace <impl CategoryRepository for SqliteRepository>::rename_category -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:110:9: replace <impl CategoryRepository for SqliteRepository>::load_category_order -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:110:9: replace <impl CategoryRepository for SqliteRepository>::load_category_order -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:110:9: replace <impl CategoryRepository for SqliteRepository>::load_category_order -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:118:9: replace <impl CategoryRepository for SqliteRepository>::load_hidden_categories -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:114:9: replace <impl CategoryRepository for SqliteRepository>::save_category_order -> Result<()> with Ok(())
+src/repository/sqlite.rs:118:9: replace <impl CategoryRepository for SqliteRepository>::load_hidden_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:118:9: replace <impl CategoryRepository for SqliteRepository>::load_hidden_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:122:9: replace <impl CategoryRepository for SqliteRepository>::set_hidden -> Result<()> with Ok(())
+src/repository/sqlite.rs:132:9: replace <impl CategoryRepository for SqliteRepository>::load_ignored_categories -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:132:9: replace <impl CategoryRepository for SqliteRepository>::load_ignored_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:132:9: replace <impl CategoryRepository for SqliteRepository>::load_ignored_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:136:9: replace <impl CategoryRepository for SqliteRepository>::set_ignored -> Result<()> with Ok(())
+src/repository/sqlite.rs:146:9: replace <impl CategoryRepository for SqliteRepository>::load_inflow_categories -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:146:9: replace <impl CategoryRepository for SqliteRepository>::load_inflow_categories -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:150:9: replace <impl CategoryRepository for SqliteRepository>::set_inflow -> Result<()> with Ok(())
+src/repository/sqlite.rs:146:9: replace <impl CategoryRepository for SqliteRepository>::load_inflow_categories -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::new())
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([(String::new(), Default::default())]))]))
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))]))
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::new())]))
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([("xyzzy".into(), HashMap::new())]))
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([("xyzzy".into(), Default::default())]))]))
+src/repository/sqlite.rs:162:9: replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([(String::new(), Default::default())]))]))
+src/repository/sqlite.rs:174:9: replace <impl BudgetRepository for SqliteRepository>::load_targets -> Result<Vec<CategoryTarget>> with Ok(vec![])
+src/repository/sqlite.rs:178:9: replace <impl BudgetRepository for SqliteRepository>::save_target -> Result<()> with Ok(())
+src/repository/sqlite.rs:182:9: replace <impl BudgetRepository for SqliteRepository>::delete_target -> Result<()> with Ok(())
+src/repository/sqlite.rs:186:9: replace <impl BudgetRepository for SqliteRepository>::load_folded_headers -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:186:9: replace <impl BudgetRepository for SqliteRepository>::load_folded_headers -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:186:9: replace <impl BudgetRepository for SqliteRepository>::load_folded_headers -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:190:9: replace <impl BudgetRepository for SqliteRepository>::set_folded -> Result<()> with Ok(())
+src/repository/sqlite.rs:202:9: replace <impl ScheduleRepository for SqliteRepository>::load_schedules -> Result<Vec<ScheduledTransaction>> with Ok(vec![])
+src/repository/sqlite.rs:206:9: replace <impl ScheduleRepository for SqliteRepository>::save_schedule -> Result<()> with Ok(())
+src/repository/sqlite.rs:210:9: replace <impl ScheduleRepository for SqliteRepository>::delete_schedule -> Result<()> with Ok(())
+src/repository/sqlite.rs:214:9: replace <impl ScheduleRepository for SqliteRepository>::rename_schedule_payee -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:214:9: replace <impl ScheduleRepository for SqliteRepository>::rename_schedule_payee -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:214:9: replace <impl ScheduleRepository for SqliteRepository>::rename_schedule_payee -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:218:9: replace <impl ScheduleRepository for SqliteRepository>::update_next_date -> Result<()> with Ok(())
+src/repository/sqlite.rs:222:9: replace <impl ScheduleRepository for SqliteRepository>::save_match -> Result<()> with Ok(())
+src/repository/sqlite.rs:226:9: replace <impl ScheduleRepository for SqliteRepository>::load_matched_transaction_ids -> Result<HashSet<String>> with Ok(HashSet::from_iter([String::new()]))
+src/repository/sqlite.rs:226:9: replace <impl ScheduleRepository for SqliteRepository>::load_matched_transaction_ids -> Result<HashSet<String>> with Ok(HashSet::new())
+src/repository/sqlite.rs:230:9: replace <impl ScheduleRepository for SqliteRepository>::load_ignored_suggestions -> Result<HashSet<String>> with Ok(HashSet::new())
+src/repository/sqlite.rs:226:9: replace <impl ScheduleRepository for SqliteRepository>::load_matched_transaction_ids -> Result<HashSet<String>> with Ok(HashSet::from_iter(["xyzzy".into()]))
+src/repository/sqlite.rs:230:9: replace <impl ScheduleRepository for SqliteRepository>::load_ignored_suggestions -> Result<HashSet<String>> with Ok(HashSet::from_iter([String::new()]))
+src/repository/sqlite.rs:234:9: replace <impl ScheduleRepository for SqliteRepository>::ignore_suggestion -> Result<()> with Ok(())
+src/repository/sqlite.rs:240:9: replace <impl AccountRepository for SqliteRepository>::load_accounts -> Result<Vec<Account>> with Ok(vec![])
+src/repository/sqlite.rs:230:9: replace <impl ScheduleRepository for SqliteRepository>::load_ignored_suggestions -> Result<HashSet<String>> with Ok(HashSet::from_iter(["xyzzy".into()]))
+src/repository/sqlite.rs:244:9: replace <impl AccountRepository for SqliteRepository>::load_archived -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:244:9: replace <impl AccountRepository for SqliteRepository>::load_archived -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:244:9: replace <impl AccountRepository for SqliteRepository>::load_archived -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:258:9: replace <impl AccountRepository for SqliteRepository>::load_order -> Result<Vec<String>> with Ok(vec![])
+src/repository/sqlite.rs:248:9: replace <impl AccountRepository for SqliteRepository>::set_archived -> Result<()> with Ok(())
+src/repository/sqlite.rs:258:9: replace <impl AccountRepository for SqliteRepository>::load_order -> Result<Vec<String>> with Ok(vec![String::new()])
+src/repository/sqlite.rs:258:9: replace <impl AccountRepository for SqliteRepository>::load_order -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+src/repository/sqlite.rs:262:9: replace <impl AccountRepository for SqliteRepository>::save_order -> Result<()> with Ok(())
+src/repository/sqlite.rs:268:9: replace <impl SettingsRepository for SqliteRepository>::load_panel_sizes -> Result<(u16, u16)> with Ok((0, 1))
+src/repository/sqlite.rs:268:9: replace <impl SettingsRepository for SqliteRepository>::load_panel_sizes -> Result<(u16, u16)> with Ok((0, 0))
+src/repository/sqlite.rs:268:9: replace <impl SettingsRepository for SqliteRepository>::load_panel_sizes -> Result<(u16, u16)> with Ok((1, 0))
+src/repository/sqlite.rs:268:9: replace <impl SettingsRepository for SqliteRepository>::load_panel_sizes -> Result<(u16, u16)> with Ok((1, 1))
+src/repository/sqlite.rs:272:9: replace <impl SettingsRepository for SqliteRepository>::save_panel_sizes -> Result<()> with Ok(())
+src/repository/sqlite.rs:276:9: replace <impl SettingsRepository for SqliteRepository>::load_budget_start_date -> Result<Option<String>> with Ok(Some(String::new()))
+src/repository/sqlite.rs:276:9: replace <impl SettingsRepository for SqliteRepository>::load_budget_start_date -> Result<Option<String>> with Ok(None)
+src/repository/sqlite.rs:276:9: replace <impl SettingsRepository for SqliteRepository>::load_budget_start_date -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+src/repository/sqlite.rs:280:9: replace <impl SettingsRepository for SqliteRepository>::save_budget_start_date -> Result<()> with Ok(())
+src/repository/sqlite.rs:284:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_config -> Result<Option<(String, String)>> with Ok(None)
+src/repository/sqlite.rs:284:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_config -> Result<Option<(String, String)>> with Ok(Some((String::new(), "xyzzy".into())))
+src/repository/sqlite.rs:284:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_config -> Result<Option<(String, String)>> with Ok(Some((String::new(), String::new())))
+src/repository/sqlite.rs:284:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_config -> Result<Option<(String, String)>> with Ok(Some(("xyzzy".into(), String::new())))
+src/repository/sqlite.rs:284:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_config -> Result<Option<(String, String)>> with Ok(Some(("xyzzy".into(), "xyzzy".into())))
+src/repository/sqlite.rs:292:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_setting -> Result<Option<String>> with Ok(None)
+src/repository/sqlite.rs:288:9: replace <impl SettingsRepository for SqliteRepository>::save_sync_setting -> Result<()> with Ok(())
+src/repository/sqlite.rs:292:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_setting -> Result<Option<String>> with Ok(Some(String::new()))
+src/repository/sqlite.rs:296:9: replace <impl SettingsRepository for SqliteRepository>::save_last_sync -> Result<()> with Ok(())
+src/repository/sqlite.rs:292:9: replace <impl SettingsRepository for SqliteRepository>::load_sync_setting -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+src/repository/sqlite.rs:300:9: replace <impl SettingsRepository for SqliteRepository>::load_last_sync -> Result<Option<DateTime<Local>>> with Ok(None)
+src/app/handlers/budget.rs:17:13: delete match arm Action::OpenHeaderEditor in App::handle_budget_action
+src/app/handlers/budget.rs:25:13: delete match arm Action::ConfirmDeleteHeader in App::handle_budget_action
+src/app/handlers/budget.rs:21:13: delete match arm Action::OpenCategoryEditor in App::handle_budget_action
+src/app/handlers/budget.rs:36:13: delete match arm Action::DeleteHeader in App::handle_budget_action
+src/app/handlers/budget.rs:56:13: delete match arm Action::OpenCategoryPickerForReassign(old_category) in App::handle_budget_action
+src/app/handlers/budget.rs:47:13: delete match arm Action::ConfirmDeleteCategory in App::handle_budget_action
+src/app/handlers/budget.rs:66:13: delete match arm Action::DeleteCategoryReassign(old_category, new_category) in App::handle_budget_action
+src/app/handlers/budget.rs:76:13: delete match arm Action::DeleteCategoryUnassign(category) in App::handle_budget_action
+src/app/handlers/budget.rs:86:13: delete match arm Action::OpenBudgetEditor in App::handle_budget_action
+src/app/handlers/budget.rs:161:13: delete match arm Action::OpenBulkBudgetPicker in App::handle_budget_action
+src/app/handlers/budget.rs:227:13: delete match arm Action::SetTarget(category, amount, date, recurrence) in App::handle_budget_action
+src/app/handlers/budget.rs:214:13: delete match arm Action::OpenTargetEditor in App::handle_budget_action
+src/app/handlers/budget.rs:252:13: delete match arm Action::ToggleHidden in App::handle_budget_action
+src/app/handlers/budget.rs:246:13: delete match arm Action::DeleteTarget(category) in App::handle_budget_action
+src/app/handlers/budget.rs:283:13: delete match arm Action::ToggleInflowCategory in App::handle_budget_action
+src/app/handlers/budget.rs:265:13: delete match arm Action::ToggleIgnored in App::handle_budget_action
+src/app/handlers/budget.rs:296:13: delete match arm Action::ToggleCategoryPanel in App::handle_budget_action
+src/app/handlers/budget.rs:307:13: delete match arm Action::GoToCurrentMonth in App::handle_budget_action
+src/app/handlers/budget.rs:318:13: delete match arm Action::ToggleFold in App::handle_budget_action
+src/app/handlers/budget.rs:60:35: replace != with == in App::handle_budget_action
+src/app/handlers/budget.rs:69:86: replace == with != in App::handle_budget_action
+src/app/handlers/budget.rs:79:86: replace == with != in App::handle_budget_action
+src/app/handlers/budget.rs:206:30: replace > with < in App::handle_budget_action
+src/app/handlers/budget.rs:206:30: replace > with == in App::handle_budget_action
+src/app/handlers/budget.rs:206:30: replace > with >= in App::handle_budget_action
+src/app/handlers/budget.rs:218:83: replace == with != in App::handle_budget_action
+src/app/handlers/budget.rs:278:35: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:303:48: delete ! in App::handle_budget_action
+src/app/handlers/budget.rs:385:9: replace App::finalize_category_deletion -> Result<()> with Ok(())
+src/app/handlers/category.rs:22:25: delete ! in App::toggle_field_db_and_undo
+src/app/handlers/category.rs:48:9: replace App::toggle_field_bulk -> Result<()> with Ok(())
+src/app/handlers/category.rs:55:25: delete ! in App::toggle_field_bulk
+src/app/handlers/category.rs:95:13: delete match arm Action::OpenCategoryPicker in App::handle_category_action
+src/app/handlers/category.rs:99:13: delete match arm Action::OpenCategoryPickerBulk in App::handle_category_action
+src/app/handlers/category.rs:96:13: delete match arm Action::OpenCategoryPickerForTransaction(idx) in App::handle_category_action
+src/app/handlers/category.rs:113:13: delete match arm Action::ApplyCategoryBulk(category) in App::handle_category_action
+src/app/handlers/category.rs:146:13: delete match arm Action::ToggleClearedForTransaction(idx) in App::handle_category_action
+src/app/handlers/category.rs:147:13: delete match arm Action::ToggleClearedBulk in App::handle_category_action
+src/app/handlers/category.rs:156:13: delete match arm Action::ToggleNextMonthForTransaction(idx) in App::handle_category_action
+src/app/handlers/category.rs:157:13: delete match arm Action::ToggleNextMonthBulk in App::handle_category_action
+src/app/handlers/category.rs:172:13: delete match arm Action::ToggleHideCleared in App::handle_category_action
+src/app/handlers/category.rs:116:20: delete ! in App::handle_category_action
+src/app/handlers/category.rs:101:46: replace == with != in App::handle_category_action
+src/app/handlers/category.rs:150:26: replace > with == in App::handle_category_action
+src/app/handlers/category.rs:150:26: replace > with < in App::handle_category_action
+src/app/handlers/category.rs:150:26: replace > with >= in App::handle_category_action
+src/app/handlers/category.rs:164:26: replace > with == in App::handle_category_action
+src/app/handlers/category.rs:164:26: replace > with < in App::handle_category_action
+src/app/handlers/category.rs:173:37: delete ! in App::handle_category_action
+src/app/handlers/category.rs:164:26: replace > with >= in App::handle_category_action
+src/app/handlers/category.rs:182:9: replace App::open_category_picker -> Result<()> with Ok(())
+src/app/handlers/category.rs:186:21: replace match guard self.focus == Focus::CategoryPanel with true in App::open_category_picker
+src/app/handlers/category.rs:186:32: replace == with != in App::open_category_picker
+src/app/handlers/category.rs:186:21: replace match guard self.focus == Focus::CategoryPanel with false in App::open_category_picker
+src/app/handlers/category.rs:216:9: replace App::apply_category_to_index -> Result<()> with Ok(())
+src/app/handlers/category.rs:237:9: replace App::refresh_budget_view with ()
+src/app/handlers/category.rs:298:34: replace == with != in App::toggle_cleared_selected
+src/app/handlers/category.rs:308:9: replace App::toggle_cleared_category_panel -> Result<()> with Ok(())
+src/app/handlers/category.rs:318:35: delete ! in App::toggle_cleared_category_panel
+src/app/handlers/category.rs:321:34: replace == with != in App::toggle_cleared_category_panel
+src/app/handlers/category.rs:331:9: replace App::toggle_cleared_for_index -> Result<()> with Ok(())
+src/app/handlers/category.rs:340:35: delete ! in App::toggle_cleared_for_index
+src/app/handlers/category.rs:344:34: replace == with != in App::toggle_cleared_for_index
+src/app/handlers/category.rs:368:37: replace == with != in App::toggle_next_month_selected
+src/app/handlers/category.rs:378:9: replace App::toggle_next_month_category_panel -> Result<()> with Ok(())
+src/app/handlers/category.rs:388:38: delete ! in App::toggle_next_month_category_panel
+src/app/handlers/category.rs:391:37: replace == with != in App::toggle_next_month_category_panel
+src/app/handlers/category.rs:410:38: delete ! in App::toggle_next_month_for_index
+src/app/handlers/category.rs:401:9: replace App::toggle_next_month_for_index -> Result<()> with Ok(())
+src/app/handlers/category.rs:414:37: replace == with != in App::toggle_next_month_for_index
+src/app/handlers/category.rs:424:9: replace App::sync_similar_transactions_modal with ()
+src/app/handlers/navigation.rs:10:9: replace App::handle_navigation_action -> Result<()> with Ok(())
+src/app/handlers/navigation.rs:11:13: delete match arm Action::ClosePanel in App::handle_navigation_action
+src/app/handlers/navigation.rs:28:13: delete match arm Action::SelectItem in App::handle_navigation_action
+src/app/handlers/navigation.rs:21:13: delete match arm Action::SwitchFocus in App::handle_navigation_action
+src/app/handlers/navigation.rs:41:13: delete match arm Action::NavigateRight in App::handle_navigation_action
+src/app/handlers/navigation.rs:31:13: delete match arm Action::NavigateLeft in App::handle_navigation_action
+src/app/handlers/navigation.rs:51:13: delete match arm Action::FocusLeft in App::handle_navigation_action
+src/app/handlers/navigation.rs:61:13: delete match arm Action::FocusRight in App::handle_navigation_action
+src/app/handlers/navigation.rs:86:13: delete match arm Action::MoveUp in App::handle_navigation_action
+src/app/handlers/navigation.rs:72:13: delete match arm Action::MoveDown in App::handle_navigation_action
+src/app/handlers/navigation.rs:12:31: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:52:31: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:54:38: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:55:24: delete ! in App::handle_navigation_action
+src/app/handlers/navigation.rs:62:31: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:65:21: replace && with || in App::handle_navigation_action
+src/app/handlers/navigation.rs:66:21: replace && with || in App::handle_navigation_action
+src/app/handlers/navigation.rs:65:39: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:64:38: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:79:38: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:93:38: replace == with != in App::handle_navigation_action
+src/app/handlers/navigation.rs:106:9: replace App::handle_archive_action -> Result<()> with Ok(())
+src/app/handlers/navigation.rs:106:23: replace != with == in App::handle_archive_action
+src/app/handlers/navigation.rs:115:54: replace != with == in App::handle_archive_action
+src/app/handlers/rename.rs:11:9: replace App::handle_rename_action -> Result<()> with Ok(())
+src/app/handlers/rename.rs:12:13: delete match arm Action::OpenRenameHeader(old_name) in App::handle_rename_action
+src/app/handlers/rename.rs:17:13: delete match arm Action::RenameHeader(old_name, new_name) in App::handle_rename_action
+src/app/handlers/rename.rs:34:13: delete match arm Action::OpenRenameCategory(old_name) in App::handle_rename_action
+src/app/handlers/rename.rs:39:13: delete match arm Action::RenameCategory(old_name, new_name) in App::handle_rename_action
+src/app/handlers/rename.rs:65:13: delete match arm Action::RenamePayee(old_payee, new_payee) in App::handle_rename_action
+src/app/handlers/rename.rs:60:13: delete match arm Action::OpenRenamePayee(old_payee) in App::handle_rename_action
+src/app/handlers/rename.rs:74:13: delete match arm Action::OpenRenameSchedulePayee(old_payee) in App::handle_rename_action
+src/app/handlers/rename.rs:79:13: delete match arm Action::RenameSchedulePayee(old_payee, new_payee) in App::handle_rename_action
+src/app/handlers/rename.rs:53:46: replace == with != in App::handle_rename_action
+src/app/handlers/rename.rs:42:86: replace == with != in App::handle_rename_action
+src/app/handlers/rename.rs:68:86: replace == with != in App::handle_rename_action
+src/app/handlers/rename.rs:83:49: replace == with != in App::handle_rename_action
+src/app/handlers/schedule.rs:11:9: replace App::handle_schedule_action -> Result<()> with Ok(())
+src/app/handlers/schedule.rs:19:13: delete match arm Action::EditSchedule in App::handle_schedule_action
+src/app/handlers/schedule.rs:12:13: delete match arm Action::OpenScheduleEditor in App::handle_schedule_action
+src/app/handlers/schedule.rs:35:13: delete match arm Action::ConfirmDeleteSchedule in App::handle_schedule_action
+src/app/handlers/schedule.rs:32:13: delete match arm Action::SaveSchedule in App::handle_schedule_action
+src/app/handlers/schedule.rs:46:13: delete match arm Action::DeleteSchedule in App::handle_schedule_action
+src/app/handlers/schedule.rs:54:13: delete match arm Action::OpenTransactionMatcher in App::handle_schedule_action
+src/app/handlers/schedule.rs:64:13: delete match arm Action::MatchTransaction(schedule_id, transaction_id) in App::handle_schedule_action
+src/app/handlers/schedule.rs:67:13: delete match arm Action::OpenScheduleEditorFromSuggestion in App::handle_schedule_action
+src/app/handlers/schedule.rs:80:13: delete match arm Action::OpenScheduleEditorFromTransaction in App::handle_schedule_action
+src/app/handlers/schedule.rs:94:13: delete match arm Action::IgnoreRecurringSuggestion(suggestion_id) in App::handle_schedule_action
+src/app/handlers/schedule.rs:81:49: replace == with != in App::handle_schedule_action
+src/app/handlers/schedule.rs:107:9: replace App::save_schedule -> Result<()> with Ok(())
+src/app/handlers/schedule.rs:128:9: replace App::match_transaction -> Result<()> with Ok(())
+src/app/handlers/schedule.rs:131:82: replace == with != in App::match_transaction
+src/app/handlers/search.rs:11:13: delete match arm Action::OpenSimilarTransactions in App::handle_search_action
+src/app/handlers/search.rs:10:9: replace App::handle_search_action -> Result<()> with Ok(())
+src/app/handlers/search.rs:19:13: delete match arm Action::NavigateToTransaction(id) in App::handle_search_action
+src/app/handlers/search.rs:14:24: delete ! in App::handle_search_action
+src/app/handlers/search.rs:22:77: replace == with != in App::handle_search_action
+src/app/handlers/search.rs:29:90: replace == with != in App::handle_search_action
+src/app/handlers/search.rs:44:9: replace App::handle_save_budget_start_date -> Result<()> with Ok(())
+src/app/handlers/search.rs:61:17: delete match arm "username" in App::handle_save_sync_setting
+src/app/handlers/search.rs:57:9: replace App::handle_save_sync_setting -> Result<()> with Ok(())
+src/app/handlers/search.rs:62:17: delete match arm "password" in App::handle_save_sync_setting
+src/app/handlers/search.rs:72:9: replace App::rebuild_sync_config with ()
+src/app/handlers/search.rs:76:45: replace match guard !user.is_empty() && !pass.is_empty() with true in App::rebuild_sync_config
+src/app/handlers/search.rs:76:45: replace match guard !user.is_empty() && !pass.is_empty() with false in App::rebuild_sync_config
+src/app/handlers/search.rs:76:45: delete ! in App::rebuild_sync_config
+src/app/handlers/search.rs:76:62: replace && with || in App::rebuild_sync_config
+src/app/handlers/search.rs:76:65: delete ! in App::rebuild_sync_config
+src/components/budget/calculations.rs:44:5: replace activity_style -> Style with Default::default()
+src/components/budget/calculations.rs:44:14: replace == with != in activity_style
+src/components/budget/calculations.rs:46:21: replace < with == in activity_style
+src/components/budget/calculations.rs:46:21: replace < with > in activity_style
+src/components/budget/calculations.rs:46:21: replace < with <= in activity_style
+src/components/budget/calculations.rs:58:5: replace increment_month -> (i32, u32) with (0, 0)
+src/components/budget/calculations.rs:58:5: replace increment_month -> (i32, u32) with (1, 0)
+src/components/budget/calculations.rs:58:5: replace increment_month -> (i32, u32) with (0, 1)
+src/components/budget/calculations.rs:58:5: replace increment_month -> (i32, u32) with (1, 1)
+src/components/budget/calculations.rs:58:5: replace increment_month -> (i32, u32) with (-1, 0)
+src/components/budget/calculations.rs:58:5: replace increment_month -> (i32, u32) with (-1, 1)
+src/components/budget/calculations.rs:58:14: replace >= with < in increment_month
+src/components/budget/calculations.rs:59:15: replace + with - in increment_month
+src/components/budget/calculations.rs:59:15: replace + with * in increment_month
+src/components/budget/calculations.rs:89:5: replace current_month -> String with String::new()
+src/components/budget/calculations.rs:94:5: replace generate_future_months -> Vec<String> with vec![String::new()]
+src/components/budget/calculations.rs:94:5: replace generate_future_months -> Vec<String> with vec!["xyzzy".into()]
+src/components/budget/calculations.rs:116:74: replace >= with < in build_months_list
+src/components/budget/calculations.rs:132:5: replace is_future_month -> bool with true
+src/components/budget/calculations.rs:132:11: replace > with == in is_future_month
+src/components/budget/calculations.rs:132:5: replace is_future_month -> bool with false
+src/components/budget/calculations.rs:132:11: replace > with < in is_future_month
+src/components/budget/calculations.rs:132:11: replace > with >= in is_future_month
+src/components/budget/calculations.rs:141:5: replace calculate_cleared_months -> HashSet<String> with HashSet::new()
+src/components/budget/calculations.rs:141:5: replace calculate_cleared_months -> HashSet<String> with HashSet::from_iter([String::new()])
+src/components/budget/calculations.rs:141:5: replace calculate_cleared_months -> HashSet<String> with HashSet::from_iter(["xyzzy".into()])
+src/components/budget/calculations.rs:152:36: replace != with == in calculate_cleared_months
+src/components/budget/calculations.rs:149:16: delete ! in calculate_cleared_months
+src/components/budget/calculations.rs:156:16: delete ! in calculate_cleared_months
+src/components/budget/calculations.rs:161:29: replace && with || in calculate_cleared_months
+src/components/budget/calculations.rs:221:21: replace > with >= in calculate_month_stats
+src/components/budget/calculations.rs:263:41: replace match guard !ignored_categories.contains(&cs.category) with true in calculate_complete_stats
+src/components/budget/calculations.rs:263:41: replace match guard !ignored_categories.contains(&cs.category) with false in calculate_complete_stats
+src/components/budget/calculations.rs:263:41: delete ! in calculate_complete_stats
+src/components/budget/calculations.rs:280:30: replace < with <= in calculate_scheduled_due
+src/components/budget/calculations.rs:304:42: replace || with && in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:326:30: replace += with -= in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:326:30: replace += with *= in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:327:44: replace - with + in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:334:26: replace > with == in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:334:26: replace > with >= in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:336:26: replace += with -= in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:336:26: replace += with *= in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:337:32: replace * with + in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:337:32: replace * with / in calculate_scheduled_savings_needed
+src/components/budget/calculations.rs:383:5: replace calculate_target_needed -> Decimal with Default::default()
+src/components/budget/calculations.rs:383:64: replace == with != in calculate_target_needed
+src/components/budget/calculations.rs:391:37: replace && with || in calculate_target_needed
+src/components/budget/calculations.rs:391:12: delete ! in calculate_target_needed
+src/components/budget/calculations.rs:391:84: replace < with > in calculate_target_needed
+src/components/budget/calculations.rs:391:84: replace < with == in calculate_target_needed
+src/components/budget/calculations.rs:396:51: replace * with + in calculate_target_needed
+src/components/budget/calculations.rs:391:84: replace < with <= in calculate_target_needed
+src/components/budget/calculations.rs:396:51: replace * with / in calculate_target_needed
+src/components/budget/calculations.rs:401:50: replace - with + in calculate_target_needed
+src/components/budget/calculations.rs:402:26: replace <= with > in calculate_target_needed
+src/components/budget/calculations.rs:401:50: replace - with / in calculate_target_needed
+src/components/budget/calculations.rs:412:28: replace / with % in calculate_target_needed
+src/components/budget/calculations.rs:409:25: replace <= with > in calculate_target_needed
+src/components/budget/calculations.rs:412:28: replace / with * in calculate_target_needed
+src/components/budget/calculations.rs:441:48: replace && with || in calculate_monthly_totals
+src/components/budget/calculations.rs:453:13: replace || with && in calculate_monthly_totals
+src/components/budget/calculations.rs:454:13: replace || with && in calculate_monthly_totals
+src/components/budget/calculations.rs:466:12: delete ! in calculate_monthly_totals
+src/components/budget/calculations.rs:492:59: replace > with == in create_category_sums
+src/components/budget/calculations.rs:492:59: replace > with < in create_category_sums
+src/components/budget/calculations.rs:492:59: replace > with >= in create_category_sums
+src/components/budget/calculations.rs:499:37: replace - with + in create_category_sums
+src/components/budget/calculations.rs:509:56: replace || with && in create_category_sums
+src/components/budget/calculations.rs:528:5: replace sort_category_sums with ()
+src/components/budget/calculations.rs:509:31: delete ! in create_category_sums
+src/components/budget/calculations.rs:530:58: replace == with != in sort_category_sums
+src/components/budget/calculations.rs:529:58: replace == with != in sort_category_sums
+src/components/budget/calculations.rs:536:41: replace - with + in sort_category_sums
+src/components/budget/calculations.rs:537:41: replace - with + in sort_category_sums
+src/components/budget/calculations.rs:565:5: replace is_auto_generated_header -> bool with false
+src/components/budget/calculations.rs:565:22: replace || with && in is_auto_generated_header
+src/components/budget/calculations.rs:574:5: replace append_special_header with ()
+src/components/budget/calculations.rs:582:17: delete match arm BudgetItem::Category(cs) in append_special_header
+src/components/budget/calculations.rs:603:8: delete ! in append_special_header
+src/components/budget/calculations.rs:586:12: delete ! in append_special_header
+src/components/budget/calculations.rs:644:66: replace + with * in build_items_from_sums
+src/components/budget/calculations.rs:651:73: replace == with != in build_items_from_sums
+src/components/budget/calculations.rs:664:20: delete ! in build_items_from_sums
+src/components/budget/calculations.rs:781:5: replace format_avg_amount -> String with String::new()
+src/components/budget/calculations.rs:781:5: replace format_avg_amount -> String with "xyzzy".into()
+src/components/budget/calculations.rs:782:20: replace match guard a != Decimal::ZERO with true in format_avg_amount
+src/components/budget/calculations.rs:782:20: replace match guard a != Decimal::ZERO with false in format_avg_amount
+src/components/budget/calculations.rs:782:22: replace != with == in format_avg_amount
+src/components/budget/calculations.rs:799:5: replace render_category_row -> Row<'static> with Default::default()
+src/components/budget/calculations.rs:893:5: replace render_header_row -> Row<'static> with Default::default()
+src/components/budget/calculations.rs:823:34: replace || with && in render_category_row
+src/components/budget/calculations.rs:895:47: replace || with && in render_header_row
+src/components/budget/calculations.rs:895:34: replace == with != in render_header_row
+src/components/budget/calculations.rs:895:55: replace == with != in render_header_row
+src/components/budget/rollover.rs:29:57: replace && with || in calculate_rollover_for_month
+src/components/budget/rollover.rs:29:21: delete ! in calculate_rollover_for_month
+src/components/budget/rollover.rs:44:57: replace && with || in calculate_rollover_for_month
+src/components/budget/rollover.rs:44:21: delete ! in calculate_rollover_for_month
+src/components/budget/rollover.rs:91:40: delete ! in calculate_rollover_for_month
+src/components/budget/rollover.rs:99:49: replace - with + in calculate_rollover_for_month
+src/components/budget/rollover.rs:99:34: replace + with - in calculate_rollover_for_month
+src/components/budget/rollover.rs:99:34: replace + with * in calculate_rollover_for_month
+src/components/budget/rollover.rs:138:26: replace - with + in process_month_rollovers
+src/components/budget/rollover.rs:145:25: replace < with == in process_month_rollovers
+src/components/budget/rollover.rs:146:30: replace += with -= in process_month_rollovers
+src/components/budget/rollover.rs:145:25: replace < with <= in process_month_rollovers
+src/components/budget/rollover.rs:146:30: replace += with *= in process_month_rollovers
+src/components/budget/rollover.rs:161:28: replace += with -= in apply_inflow_categories
+src/components/budget/rollover.rs:161:28: replace += with *= in apply_inflow_categories

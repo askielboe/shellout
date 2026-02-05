@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace > with == in TableNavigator::scroll_viewport
+@@ -444,17 +444,17 @@
+ 
+     pub fn scroll_viewport(&mut self, delta: i16) {
+         if self.len == 0 {
+             return;
+         }
+ 
+         let offset = self.table_state.offset();
+         let max_offset = self.len.saturating_sub(1);
+-        let new_offset = if delta > 0 {
++        let new_offset = if delta == /* ~ changed by cargo-mutants ~ */ 0 {
+             (offset + delta as usize).min(max_offset)
+         } else {
+             offset.saturating_sub((-delta) as usize)
+         };
+         *self.table_state.offset_mut() = new_offset;
+         self.scroll_state = self.scroll_state.position(new_offset);
+ 
+         if let Some(selected) = self.table_state.selected() {

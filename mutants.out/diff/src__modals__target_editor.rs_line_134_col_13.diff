@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ delete match arm KeyCode::Esc in <impl Modal for TargetEditorModal>::handle_key
+@@ -126,17 +126,17 @@
+             false
+         }
+     }
+ }
+ 
+ impl Modal for TargetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+-            KeyCode::Esc => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Tab => {
+                 self.next_field();
+                 ModalResult::Continue
+             }
+             KeyCode::BackTab => {
+                 self.previous_field();
+                 ModalResult::Continue
+             }

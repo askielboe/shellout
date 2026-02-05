@@ -1,0 +1,21 @@
+--- src/modals/transaction_matcher.rs
++++ replace + with - in <impl Modal for TransactionMatcherModal>::handle_key
+@@ -35,17 +35,17 @@
+ }
+ 
+ impl Modal for TransactionMatcherModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Down | KeyCode::Char('j') => {
+                 let current = self.list_state.selected().unwrap_or(0);
+-                let next = (current + 1).min(self.candidates.len().saturating_sub(1));
++                let next = (current - /* ~ changed by cargo-mutants ~ */ 1).min(self.candidates.len().saturating_sub(1));
+                 self.list_state.select(Some(next));
+                 ModalResult::Continue
+             }
+             KeyCode::Up | KeyCode::Char('k') => {
+                 let current = self.list_state.selected().unwrap_or(0);
+                 self.list_state.select(Some(current.saturating_sub(1)));
+                 ModalResult::Continue
+             }

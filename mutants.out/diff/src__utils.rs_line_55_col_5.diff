@@ -1,0 +1,26 @@
+--- src/utils.rs
++++ replace pad_to_width -> String with String::new()
+@@ -47,22 +47,17 @@
+     use unicode_width::UnicodeWidthChar;
+     s.chars()
+         .take(char_count)
+         .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
+         .sum()
+ }
+ 
+ pub fn pad_to_width(s: &str, width: usize) -> String {
+-    let current_width = s.width();
+-    if current_width >= width {
+-        s.to_string()
+-    } else {
+-        format!("{}{}", s, " ".repeat(width - current_width))
+-    }
++    String::new() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn calculate_average(values: &[Decimal]) -> Decimal {
+     if values.is_empty() {
+         Decimal::ZERO
+     } else {
+         values.iter().sum::<Decimal>() / Decimal::from(values.len())
+     }

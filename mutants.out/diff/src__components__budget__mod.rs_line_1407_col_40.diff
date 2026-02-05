@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace - with + in <impl super::Component for BudgetView>::render
+@@ -1399,17 +1399,17 @@
+                 Style::new().fg(Color::Yellow),
+             ));
+         }
+ 
+         // Fill remaining space to the right edge (handles integer division remainder)
+         let used_width: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+         if used_width < inner_width {
+             spans.push(ratatui::text::Span::raw(
+-                " ".repeat(inner_width - used_width),
++                " ".repeat(inner_width + /* ~ changed by cargo-mutants ~ */ used_width),
+             ));
+         }
+ 
+         let tabs_text = Text::from(Line::from(spans));
+         let tabs = Paragraph::new(tabs_text).block(
+             Block::default()
+                 .borders(Borders::ALL)
+                 .border_type(border_type)

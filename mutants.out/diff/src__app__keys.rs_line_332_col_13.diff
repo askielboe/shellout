@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('b') in App::handle_budget_key
+@@ -324,17 +324,17 @@
+                         Action::ConfirmDeleteCategory
+                     } else {
+                         Action::Noop
+                     }
+                 } else {
+                     Action::Noop
+                 }
+             }
+-            KeyCode::Char('b') => Action::OpenBudgetEditor,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('B') => Action::OpenBulkBudgetPicker,
+             KeyCode::Char('t') => Action::OpenTargetEditor,
+             KeyCode::Char('H') => Action::ToggleHidden,
+             KeyCode::Char('I') => Action::ToggleIgnored,
+             KeyCode::Char('O') => Action::ToggleInflowCategory,
+             KeyCode::F(1) => Action::OpenBudgetHelp,
+             KeyCode::Char('.') => Action::GoToCurrentMonth,
+             KeyCode::Char(' ') => Action::ApproveCategoryTransactions,

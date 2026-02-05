@@ -1,0 +1,23 @@
+--- src/history.rs
++++ replace NavigationHistory::back -> Option<NavigationSnapshot> with None
+@@ -50,19 +50,17 @@
+         self.back_stack.push(current);
+ 
+         if self.back_stack.len() > self.capacity {
+             self.back_stack.remove(0);
+         }
+     }
+ 
+     pub fn back(&mut self, current: NavigationSnapshot) -> Option<NavigationSnapshot> {
+-        let previous = self.back_stack.pop()?;
+-        self.forward_stack.push(current);
+-        Some(previous)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn forward(&mut self, current: NavigationSnapshot) -> Option<NavigationSnapshot> {
+         let next = self.forward_stack.pop()?;
+         self.back_stack.push(current);
+         Some(next)
+     }
+ }

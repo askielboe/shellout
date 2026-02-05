@@ -1,0 +1,21 @@
+--- src/app/handlers/rename.rs
++++ replace == with != in App::handle_rename_action
+@@ -75,17 +75,17 @@
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenameSchedulePayee(old_payee),
+                 ));
+             }
+             Action::RenameSchedulePayee(old_payee, new_payee) => {
+                 self.repo.rename_schedule_payee(&old_payee, &new_payee)?;
+                 if let Some(ref mut schedule_view) = self.schedule_view {
+                     for schedule in &mut schedule_view.schedules {
+-                        if schedule.description == old_payee {
++                        if schedule.description != /* ~ changed by cargo-mutants ~ */ old_payee {
+                             schedule.description = new_payee.clone();
+                         }
+                     }
+                 }
+                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));
+             }
+             _ => {}
+         }

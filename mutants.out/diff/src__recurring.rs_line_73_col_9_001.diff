@@ -1,0 +1,27 @@
+--- src/recurring.rs
++++ replace IntervalPattern::display -> &'static str with "xyzzy"
+@@ -65,23 +65,17 @@
+                 }
+             }
+             IntervalPattern::Quarterly => Recurrence::Quarterly,
+             IntervalPattern::Yearly => Recurrence::Yearly,
+         }
+     }
+ 
+     fn display(&self) -> &'static str {
+-        match self {
+-            IntervalPattern::Weekly => "Weekly",
+-            IntervalPattern::Biweekly => "Bi-weekly",
+-            IntervalPattern::Monthly => "Monthly",
+-            IntervalPattern::Quarterly => "Quarterly",
+-            IntervalPattern::Yearly => "Yearly",
+-        }
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// Analyzes transaction history to detect recurring payment patterns.
+ ///
+ /// Groups similar payees and identifies weekly, monthly, quarterly,
+ /// or yearly patterns based on date intervals and amount consistency.
+ pub struct RecurringDetector<'a> {

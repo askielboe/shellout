@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace SettingKey::is_password -> bool with true
+@@ -36,17 +36,17 @@
+         match self {
+             SettingKey::BudgetStartDate => "YYYY-MM-DD",
+             SettingKey::SyncUsername => "Email address",
+             SettingKey::SyncPassword => "Password (stored in plain text)",
+         }
+     }
+ 
+     fn is_password(&self) -> bool {
+-        matches!(self, SettingKey::SyncPassword)
++        true /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub struct SettingsView {
+     pub budget_start_date: Option<String>,
+     pub sync_username: Option<String>,
+     pub sync_password: Option<String>,
+     pub editing: bool,

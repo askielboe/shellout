@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ replace NavKeyResult::pending -> Self with Default::default()
+@@ -128,20 +128,17 @@
+     fn not_handled() -> Self {
+         Self {
+             action: None,
+             pending: None,
+         }
+     }
+ 
+     fn pending(c: char) -> Self {
+-        Self {
+-            action: None,
+-            pending: Some(c),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub fn handle_list_navigation_key(
+     nav: &mut impl ListNavigable,
+     key: KeyEvent,
+     pending: Option<char>,
+ ) -> NavKeyResult {

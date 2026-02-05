@@ -1,0 +1,40 @@
+--- src/app/handlers/category.rs
++++ replace App::toggle_next_month_category_panel -> Result<()> with Ok(())
+@@ -370,36 +370,17 @@
+         } else {
+             "Next month on"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 
+     fn toggle_next_month_category_panel(&mut self) -> Result<()> {
+-        let was_next_month = self
+-            .category_panel_selected_transaction()
+-            .map(|t| t.next_month);
+-        if let Some((id, old_next_month)) = self
+-            .category_panel_selected_transaction()
+-            .map(|t| (t.id.clone(), t.next_month))
+-        {
+-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+-        }
+-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+-            transaction.next_month = !transaction.next_month;
+-        }
+-        self.refresh_budget_view();
+-        let msg = if was_next_month == Some(true) {
+-            "Next month off"
+-        } else {
+-            "Next month on"
+-        };
+-        self.set_status(StatusMessage::success(msg));
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
+         let was_next_month = self.all_transactions.get(idx).map(|t| t.next_month);
+         if let Some((id, old_next_month)) = self
+             .all_transactions
+             .get(idx)
+             .map(|t| (t.id.clone(), t.next_month))

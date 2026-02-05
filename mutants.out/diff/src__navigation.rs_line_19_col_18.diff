@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace < with == in mouse_to_list_index
+@@ -11,17 +11,17 @@
+ pub fn mouse_to_list_index(
+     mouse_row: u16,
+     area: Rect,
+     scroll_offset: usize,
+     header_offset: usize,
+     item_count: usize,
+ ) -> Option<usize> {
+     let content_start = area.y + header_offset as u16;
+-    if mouse_row < content_start {
++    if mouse_row == /* ~ changed by cargo-mutants ~ */ content_start {
+         return None;
+     }
+     let relative_row = (mouse_row - content_start) as usize;
+     let absolute_index = scroll_offset + relative_row;
+     if absolute_index < item_count {
+         Some(absolute_index)
+     } else {
+         None

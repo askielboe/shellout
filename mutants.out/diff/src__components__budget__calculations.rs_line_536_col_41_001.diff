@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace - with / in sort_category_sums
+@@ -528,17 +528,17 @@
+     sums.sort_by(|a, b| {
+         let a_pos = category_order.iter().position(|c| c == &a.category);
+         let b_pos = category_order.iter().position(|c| c == &b.category);
+         match (a_pos, b_pos) {
+             (Some(a_i), Some(b_i)) => a_i.cmp(&b_i),
+             (Some(_), None) => std::cmp::Ordering::Less,
+             (None, Some(_)) => std::cmp::Ordering::Greater,
+             (None, None) => {
+-                let a_total = a.outflow - a.inflow;
++                let a_total = a.outflow / /* ~ changed by cargo-mutants ~ */ a.inflow;
+                 let b_total = b.outflow - b.inflow;
+                 b_total.cmp(&a_total)
+             }
+         }
+     });
+ }
+ 
+ enum CategoryPlacement {

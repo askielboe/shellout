@@ -1,0 +1,21 @@
+--- src/bin/spiir_probe.rs
++++ replace || with && in main
+@@ -135,17 +135,17 @@
+                             .headers()
+                             .get("content-type")
+                             .and_then(|v| v.to_str().ok())
+                             .unwrap_or("")
+                             .to_string();
+ 
+                         let json_text = export_resp.text()?;
+ 
+-                        if content_type.contains("json") || json_text.starts_with('[') {
++                        if content_type.contains("json") && /* ~ changed by cargo-mutants ~ */ json_text.starts_with('[') {
+                             println!("\n  ✓ SUCCESS! Got JSON ({} bytes)", json_text.len());
+                             println!(
+                                 "  Preview: {}...",
+                                 json_text.chars().take(300).collect::<String>()
+                             );
+ 
+                             fs::write("spiir_export.json", &json_text)?;
+                             println!("\n  Saved to spiir_export.json");

@@ -1,0 +1,26 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::set_budgets_bulk with ()
+@@ -1023,22 +1023,17 @@
+     }
+ 
+     pub fn set_budgets_bulk(
+         &mut self,
+         budgets: &[(String, Decimal)],
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        let month = self.selected_month().to_string();
+-        let month_budgets = self.all_budgets.entry(month).or_default();
+-        for (category, amount) in budgets {
+-            month_budgets.insert(category.clone(), *amount);
+-        }
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn update_budgets(
+         &mut self,
+         all_budgets: HashMap<String, HashMap<String, Decimal>>,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {

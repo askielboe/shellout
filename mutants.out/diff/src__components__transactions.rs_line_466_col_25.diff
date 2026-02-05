@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace && with || in <impl super::Component for TransactionsView>::render
+@@ -458,17 +458,17 @@
+                 }
+ 
+                 let row = Row::new(cells);
+ 
+                 if let Some((start, end)) = selection_range {
+                     if self.is_visual_mode()
+                         && idx >= start
+                         && idx <= end
+-                        && Some(idx) != self.nav.selected()
++                        || /* ~ changed by cargo-mutants ~ */ Some(idx) != self.nav.selected()
+                     {
+                         row.style(Style::new().bg(Color::DarkGray))
+                     } else {
+                         row
+                     }
+                 } else {
+                     row
+                 }

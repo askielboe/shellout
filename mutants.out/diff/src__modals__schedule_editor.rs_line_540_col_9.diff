@@ -1,0 +1,51 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::handle_enter -> ModalResult with Default::default()
+@@ -532,47 +532,17 @@
+                 }
+                 ModalResult::Continue
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn handle_enter(&mut self) -> ModalResult {
+-        match self.field_focus {
+-            ScheduleField::Description => {
+-                let selected = self.payee_picker.input_or_selected().to_string();
+-                self.payee_picker.input.text = selected.clone();
+-                self.payee_picker.update_filter();
+-                self.description = selected;
+-                self.next_field();
+-                ModalResult::Continue
+-            }
+-            ScheduleField::Category => {
+-                let selected = self.category_picker.input_or_selected().to_string();
+-                self.category_picker.input.text = selected.clone();
+-                self.category_picker.update_filter();
+-                self.category = selected;
+-                self.next_field();
+-                ModalResult::Continue
+-            }
+-            ScheduleField::Amount => {
+-                self.next_field();
+-                ModalResult::Continue
+-            }
+-            ScheduleField::Recurrence => {
+-                let selected = self.recurrence_picker.input_or_selected().to_string();
+-                self.recurrence_picker.input.text = selected.clone();
+-                self.recurrence_picker.update_filter();
+-                self.recurrence = recurrence_from_display(&selected);
+-                self.next_field();
+-                ModalResult::Continue
+-            }
+-            ScheduleField::NextDate => ModalResult::Action(Action::SaveSchedule),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_fields(&self, frame: &mut Frame, field_layout: &[Rect]) {
+         let fields: [(&str, &str, ScheduleField); 5] = [
+             (
+                 "Payee",
+                 &self.payee_picker.input.text,
+                 ScheduleField::Description,

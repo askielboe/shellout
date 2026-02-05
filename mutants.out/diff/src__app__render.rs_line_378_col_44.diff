@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace * with + in App::render_category_target
+@@ -370,17 +370,17 @@
+                 // One-time target display (existing behavior)
+                 let progress = if t.target_amount > Decimal::ZERO {
+                     (t.saved_amount / t.target_amount * Decimal::from(100)).round()
+                 } else {
+                     Decimal::ZERO
+                 };
+                 let progress_pct = progress.to_i32().unwrap_or(0).clamp(0, 100) as usize;
+                 let bar_width = 20;
+-                let filled = (progress_pct * bar_width) / 100;
++                let filled = (progress_pct + /* ~ changed by cargo-mutants ~ */ bar_width) / 100;
+                 let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_width - filled));
+ 
+                 let progress_style = if progress_pct >= 100 {
+                     Style::new().fg(Color::Green)
+                 } else if progress_pct >= 50 {
+                     Style::new().fg(Color::Yellow)
+                 } else {
+                     Style::new().fg(Color::Red)

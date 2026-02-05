@@ -1,0 +1,41 @@
+--- src/db/budgets.rs
++++ replace load_category_targets -> Result<Vec<CategoryTarget>> with Ok(vec![Default::default()])
+@@ -84,37 +84,17 @@
+     add_to_string_set(conn, "inflow_categories", "category_name", category)
+ }
+ 
+ pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
+     remove_from_string_set(conn, "inflow_categories", "category_name", category)
+ }
+ 
+ pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
+-    let mut stmt = conn.prepare(
+-        "SELECT id, category_name, target_amount, target_date, saved_amount, created_at, recurrence
+-         FROM category_targets ORDER BY target_date ASC",
+-    )?;
+-
+-    let targets = stmt
+-        .query_map([], |row| {
+-            let recurrence_str: Option<String> = row.get(6)?;
+-            Ok(CategoryTarget {
+-                id: row.get(0)?,
+-                category_name: row.get(1)?,
+-                target_amount: decimal_from_db(row.get(2)?),
+-                target_date: row.get(3)?,
+-                saved_amount: decimal_from_db(row.get(4)?),
+-                created_at: row.get(5)?,
+-                recurrence: recurrence_str.and_then(|s| Recurrence::from_db_string(&s)),
+-            })
+-        })?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    Ok(targets)
++    Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Result<()> {
+     conn.execute(
+         "INSERT OR REPLACE INTO category_targets
+          (id, category_name, target_amount, target_date, saved_amount, created_at, recurrence)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+         params![

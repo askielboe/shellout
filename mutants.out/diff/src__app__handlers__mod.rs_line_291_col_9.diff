@@ -1,0 +1,22 @@
+--- src/app/handlers/mod.rs
++++ replace App::push_undo with ()
+@@ -283,18 +283,17 @@
+                 }
+                 inverse_actions.reverse();
+                 Ok(UndoAction::Batch(inverse_actions))
+             }
+         }
+     }
+ 
+     pub(crate) fn push_undo(&mut self, action: UndoAction) {
+-        self.redo_stack.clear();
+-        self.undo_stack.push(action);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_jump_back(&mut self) {
+         let current = self.capture_navigation_snapshot();
+         if let Some(snapshot) = self.navigation_history.back(current) {
+             self.restore_navigation_snapshot(&snapshot);
+         }
+     }

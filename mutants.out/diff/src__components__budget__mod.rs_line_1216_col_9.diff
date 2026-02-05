@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::set_viewport_height with ()
+@@ -1208,17 +1208,17 @@
+             *self.table_state.offset_mut() = self
+                 .filtered_indices
+                 .len()
+                 .saturating_sub(self.viewport_height);
+         }
+     }
+ 
+     pub fn set_viewport_height(&mut self, height: usize) {
+-        self.viewport_height = height;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+         crate::navigation::scroll_table_viewport(
+             &mut self.table_state,
+             delta,
+             self.filtered_indices.len(),
+             self.viewport_height,

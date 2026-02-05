@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace < with > in calculate_scheduled_due
+@@ -272,17 +272,17 @@
+ fn calculate_scheduled_due(
+     schedules: &[ScheduledTransaction],
+     category: &str,
+     month: &str,
+ ) -> Decimal {
+     schedules
+         .iter()
+         .filter(|s| s.category == category && s.next_date.starts_with(month))
+-        .filter(|s| s.amount < Decimal::ZERO)
++        .filter(|s| s.amount > /* ~ changed by cargo-mutants ~ */ Decimal::ZERO)
+         .map(|s| s.amount.abs())
+         .sum()
+ }
+ 
+ fn calculate_scheduled_savings_needed(
+     schedules: &[ScheduledTransaction],
+     category: &str,
+     viewing_month: &str,

@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace < with <= in <impl Modal for BudgetEditorModal>::render
+@@ -181,17 +181,17 @@
+ 
+             let style = if is_selected {
+                 Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+             } else {
+                 Style::new()
+             };
+ 
+             let y = inner.y + i as u16;
+-            if y < inner.y + inner.height {
++            if y <= /* ~ changed by cargo-mutants ~ */ inner.y + inner.height {
+                 frame.render_widget(
+                     Paragraph::new(line).style(style),
+                     Rect {
+                         x: inner.x,
+                         y,
+                         width: inner.width,
+                         height: 1,
+                     },

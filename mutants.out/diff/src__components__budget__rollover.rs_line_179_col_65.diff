@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ replace += with -= in calculate_scheduled_dues_for_month
+@@ -171,17 +171,17 @@
+ ) -> HashMap<String, Decimal> {
+     let mut dues: HashMap<String, Decimal> = HashMap::new();
+     for schedule in schedules {
+         if schedule.amount >= Decimal::ZERO {
+             continue;
+         }
+         let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
+         if schedule_month == month {
+-            *dues.entry(schedule.category.clone()).or_default() += schedule.amount.abs();
++            *dues.entry(schedule.category.clone()).or_default() -= /* ~ changed by cargo-mutants ~ */ schedule.amount.abs();
+         }
+     }
+     dues
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;

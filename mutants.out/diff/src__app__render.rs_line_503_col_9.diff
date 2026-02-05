@@ -1,0 +1,40 @@
+--- src/app/render.rs
++++ replace App::render_category_transactions with ()
+@@ -495,36 +495,17 @@
+                 })
+                 .collect()
+         };
+ 
+         frame.render_widget(Paragraph::new(text).block(block), area);
+     }
+ 
+     fn render_category_transactions(&mut self, frame: &mut Frame, area: Rect, month: &str) {
+-        let focused = self.focus == Focus::CategoryPanel;
+-
+-        let transactions: Vec<Transaction> = self
+-            .category_panel_transactions()
+-            .iter()
+-            .map(|t| (*t).clone())
+-            .collect();
+-
+-        let count = transactions.len();
+-        let indices: Vec<usize> = (0..count).collect();
+-
+-        self.category_panel_view.update_count(count);
+-        self.category_panel_view
+-            .set_title(format!("Transactions ({})", month));
+-        self.category_panel_view.budget_start_date = self.budget_start_date.clone();
+-        self.category_panel_view.current_month = Some(month.to_string());
+-
+-        let state = create_temp_state(&transactions, &indices);
+-        self.category_panel_view
+-            .render(frame, area, &state, focused);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_header_categories(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         categories: &[String],
+         month: &str,

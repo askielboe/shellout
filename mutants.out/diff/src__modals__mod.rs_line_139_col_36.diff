@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ replace <= with > in <impl Modal for OptionPickerModal<F>>::handle_key
+@@ -131,17 +131,17 @@
+                 self.next();
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) if c.is_ascii_digit() => {
+                 let idx = c
+                     .to_digit(10)
+                     .expect("is_ascii_digit guard ensures valid digit")
+                     as usize;
+-                if idx >= 1 && idx <= self.options.len() {
++                if idx >= 1 && idx > /* ~ changed by cargo-mutants ~ */ self.options.len() {
+                     return ModalResult::Action((self.make_action)(idx - 1));
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => ModalResult::Action((self.make_action)(self.selected)),
+             _ => ModalResult::Continue,
+         }
+     }

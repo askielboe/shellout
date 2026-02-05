@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace - with + in calculate_stats_impl
+@@ -146,17 +146,17 @@
+                 .unwrap_or((Decimal::ZERO, Decimal::ZERO));
+             (m.clone(), income, spending)
+         })
+         .collect();
+ 
+     // Use net activity (inflow - outflow) per month for averages
+     let all_net: Vec<Decimal> = monthly_spending
+         .iter()
+-        .map(|(_, income, spending)| (*income - *spending).abs())
++        .map(|(_, income, spending)| (*income + /* ~ changed by cargo-mutants ~ */ *spending).abs())
+         .collect();
+ 
+     CategoryStats {
+         avg_all_time: calculate_average(&all_net),
+         avg_12_months: last_n_average(&all_net, 12),
+         avg_6_months: last_n_average(&all_net, 6),
+         avg_3_months: last_n_average(&all_net, 3),
+         monthly_data: monthly_spending,

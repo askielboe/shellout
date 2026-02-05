@@ -1,0 +1,23 @@
+--- src/history.rs
++++ replace NavigationHistory::forward -> Option<NavigationSnapshot> with None
+@@ -56,19 +56,17 @@
+ 
+     pub fn back(&mut self, current: NavigationSnapshot) -> Option<NavigationSnapshot> {
+         let previous = self.back_stack.pop()?;
+         self.forward_stack.push(current);
+         Some(previous)
+     }
+ 
+     pub fn forward(&mut self, current: NavigationSnapshot) -> Option<NavigationSnapshot> {
+-        let next = self.forward_stack.pop()?;
+-        self.back_stack.push(current);
+-        Some(next)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     fn make_snapshot(view_mode: ViewMode, selected: Option<usize>) -> NavigationSnapshot {

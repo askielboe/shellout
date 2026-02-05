@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace - with / in Recurrence::calculate_previous_date
+@@ -185,17 +185,17 @@
+     pub fn calculate_previous_date(&self, current_date: &str) -> Option<String> {
+         use chrono::{Datelike, NaiveDate};
+ 
+         let date = NaiveDate::parse_from_str(current_date, "%Y-%m-%d").ok()?;
+ 
+         match self {
+             Recurrence::Once => None,
+             Recurrence::Weekly => {
+-                let prev = date - chrono::Duration::days(7);
++                let prev = date / /* ~ changed by cargo-mutants ~ */ chrono::Duration::days(7);
+                 Some(prev.format("%Y-%m-%d").to_string())
+             }
+             Recurrence::Biweekly => {
+                 let prev = date - chrono::Duration::days(14);
+                 Some(prev.format("%Y-%m-%d").to_string())
+             }
+             Recurrence::Monthly(day) => {
+                 let (mut year, mut month) = (date.year(), date.month());

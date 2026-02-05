@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace == with != in App::render_category_detail
+@@ -133,17 +133,17 @@
+         self.component_areas.main_view = Some(area);
+         if let Some(ref mut settings) = self.settings_view {
+             settings.render(frame, area, &dummy_state(), self.focus == Focus::Main);
+         }
+     }
+ 
+     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
+         self.component_areas.category_panel = Some(area);
+-        let focused = self.focus == Focus::CategoryPanel;
++        let focused = self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel;
+         let Some(ref budget) = self.budget_view else {
+             return;
+         };
+ 
+         // Check if a category or header is selected
+         let (display_name, is_header, categories) = if let Some(cat) = budget.selected_category() {
+             (cat.to_string(), false, vec![cat.to_string()])
+         } else if let Some(header) = budget.selected_header() {

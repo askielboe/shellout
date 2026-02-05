@@ -1,0 +1,25 @@
+--- src/utils.rs
++++ replace display_width_up_to -> usize with 1
+@@ -39,21 +39,17 @@
+     }
+ }
+ 
+ pub fn display_width(s: &str) -> usize {
+     s.width()
+ }
+ 
+ pub fn display_width_up_to(s: &str, char_count: usize) -> usize {
+-    use unicode_width::UnicodeWidthChar;
+-    s.chars()
+-        .take(char_count)
+-        .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
+-        .sum()
++    1 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn pad_to_width(s: &str, width: usize) -> String {
+     let current_width = s.width();
+     if current_width >= width {
+         s.to_string()
+     } else {
+         format!("{}{}", s, " ".repeat(width - current_width))

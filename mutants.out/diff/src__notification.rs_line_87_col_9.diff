@@ -1,0 +1,21 @@
+--- src/notification.rs
++++ replace NotificationQueue::push with ()
+@@ -79,17 +79,17 @@
+         Self {
+             notifications: Vec::new(),
+             max_visible: MAX_VISIBLE_NOTIFICATIONS,
+         }
+     }
+ 
+     /// Adds a notification to the queue.
+     pub fn push(&mut self, notification: Notification) {
+-        self.notifications.push(notification);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Removes expired notifications.
+     pub fn tick(&mut self) {
+         self.notifications.retain(|n| !n.is_expired());
+     }
+ 
+     /// Returns the visible notifications (up to max_visible).

@@ -1,0 +1,45 @@
+--- src/components/budget/calculations.rs
++++ replace calculate_cleared_months -> HashSet<String> with HashSet::from_iter(["xyzzy".into()])
+@@ -133,41 +133,17 @@
+ }
+ 
+ pub fn calculate_cleared_months(
+     transactions: &[Transaction],
+     months: &[String],
+     archived: &[String],
+     budget_start_date: Option<&str>,
+ ) -> HashSet<String> {
+-    let mut cleared = HashSet::new();
+-    for month in months {
+-        let mut has_transactions = false;
+-        let mut all_cleared = true;
+-        for t in transactions {
+-            if archived.contains(&t.account_name) {
+-                continue;
+-            }
+-            if !t.is_on_or_after(budget_start_date) {
+-                continue;
+-            }
+-            if t.effective_month() != *month {
+-                continue;
+-            }
+-            has_transactions = true;
+-            if !t.cleared {
+-                all_cleared = false;
+-                break;
+-            }
+-        }
+-        if has_transactions && all_cleared {
+-            cleared.insert(month.clone());
+-        }
+-    }
+-    cleared
++    HashSet::from_iter(["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn calculate_cleared_accounts(
+     transactions: &[Transaction],
+     account_names: &[String],
+     budget_start_date: Option<&str>,
+ ) -> HashSet<String> {
+     let mut cleared = HashSet::new();

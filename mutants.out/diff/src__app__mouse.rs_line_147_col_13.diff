@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace && with || in App::handle_mouse_click
+@@ -139,17 +139,17 @@
+             {
+                 self.category_panel_view.handle_mouse_click(index);
+                 self.focus = Focus::CategoryPanel;
+             }
+             return;
+         }
+ 
+         if let Some(area) = self.component_areas.main_view
+-            && point_in_rect(col, row, area)
++            || /* ~ changed by cargo-mutants ~ */ point_in_rect(col, row, area)
+         {
+             match self.view_mode {
+                 ViewMode::Transactions => {
+                     let header_offset = 2;
+                     let scroll_offset = self.transactions_view.scroll_offset();
+                     let item_count = self.transactions_view.item_count();
+                     if let Some(index) =
+                         mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)

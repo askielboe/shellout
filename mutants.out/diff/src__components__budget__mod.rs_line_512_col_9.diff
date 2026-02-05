@@ -1,0 +1,38 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::update_filter with ()
+@@ -504,34 +504,17 @@
+             self.budget_start_date.as_deref(),
+         );
+         self.update_items(transactions, archived);
+     }
+ 
+     /// Updates the filtered indices based on the current filter query.
+     pub fn update_filter(&mut self) {
+         // Remember current selection before updating
+-        let current_selection = self.table_state.selected();
+-
+-        if self.filter.has_filter() {
+-            self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
+-                BudgetItem::Header(name, _, _) => name.clone(),
+-                BudgetItem::Category(sum) => sum.category.clone(),
+-            });
+-        } else {
+-            self.filtered_indices = (0..self.items.len()).collect();
+-        }
+-
+-        // Preserve selection if the item is still visible, otherwise select first item
+-        let selection_visible =
+-            current_selection.is_some_and(|sel| self.filtered_indices.contains(&sel));
+-        if !selection_visible && let Some(&first_idx) = self.filtered_indices.first() {
+-            self.table_state.select(Some(first_idx));
+-        }
+-        self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
+         let month = self.selected_month().to_string();
+         let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
+             transactions,
+             &month,
+             archived,

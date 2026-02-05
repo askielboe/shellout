@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace make_header_entry -> String with "xyzzy".into()
+@@ -208,17 +208,17 @@
+     s.starts_with(HEADER_PREFIX)
+ }
+ 
+ pub fn header_name(s: &str) -> &str {
+     s.strip_prefix(HEADER_PREFIX).unwrap_or(s)
+ }
+ 
+ pub fn make_header_entry(name: &str) -> String {
+-    format!("{}{}", HEADER_PREFIX, name)
++    "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub struct BudgetView {
+     pub months: Vec<String>,
+     pub current_month: String,
+     pub selected_month_idx: usize,
+     pub month_scroll_offset: usize,
+     pub category_order: Vec<String>,

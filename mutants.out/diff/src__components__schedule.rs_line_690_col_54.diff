@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace && with || in ScheduleView::render_suggestions
+@@ -682,17 +682,17 @@
+             Cell::from(s.confidence_display()).style(conf_style),
+         ])
+     }
+ 
+     fn render_suggestions(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
+         let viewport_height = area.height.saturating_sub(3) as usize;
+         self.suggestions_nav.set_viewport_height(viewport_height);
+ 
+-        let (border_style, border_type) = if focused && self.section == ScheduleSection::Suggestions
++        let (border_style, border_type) = if focused || /* ~ changed by cargo-mutants ~ */ self.section == ScheduleSection::Suggestions
+         {
+             (Style::new().fg(Color::Cyan), BorderType::Double)
+         } else {
+             (Style::new().fg(Color::DarkGray), BorderType::Plain)
+         };
+ 
+         let header = Row::new(vec![
+             Cell::from("Payee"),

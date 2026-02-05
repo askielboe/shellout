@@ -1,0 +1,21 @@
+--- src/filter.rs
++++ delete ! in FilterState::handle_key
+@@ -62,17 +62,17 @@
+     /// This is true when editing or when there's filter text.
+     pub fn should_show(&self) -> bool {
+         self.active || self.has_filter()
+     }
+ 
+     /// Handles a key event in editing mode.
+     /// Returns true if the key was handled.
+     pub fn handle_key(&mut self, code: KeyCode) -> bool {
+-        if !self.active {
++        if  /* ~ changed by cargo-mutants ~ */self.active {
+             return false;
+         }
+ 
+         match code {
+             KeyCode::Enter => {
+                 // Exit editing mode but keep filter applied
+                 self.exit_editing();
+                 true

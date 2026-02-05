@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace BudgetEditorModal::is_manual_selected -> bool with false
+@@ -100,17 +100,17 @@
+     fn selected_value(&self) -> Option<Decimal> {
+         match &self.options[self.selected] {
+             BudgetOption::Manual => self.manual_input.parse().ok(),
+             opt => opt.value(),
+         }
+     }
+ 
+     fn is_manual_selected(&self) -> bool {
+-        matches!(self.options[self.selected], BudgetOption::Manual)
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl Modal for BudgetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Down | KeyCode::Char('j') => {

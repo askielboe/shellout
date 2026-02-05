@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace == with != in <impl Modal for BudgetEditorModal>::render
+@@ -149,17 +149,17 @@
+             "Uncategorized"
+         } else {
+             &self.category
+         };
+         let title = format!(" {} ", truncate(display_name, 24));
+         let inner = render_popup_frame(frame, area, 36, popup_height, &title, Color::Cyan);
+ 
+         for (i, opt) in self.options.iter().enumerate() {
+-            let is_selected = i == self.selected;
++            let is_selected = i != /* ~ changed by cargo-mutants ~ */ self.selected;
+             let prefix = if is_selected { "▶ " } else { "  " };
+ 
+             let line = match opt {
+                 BudgetOption::Clear => {
+                     format!("{}{}", prefix, opt.label())
+                 }
+                 BudgetOption::Manual => {
+                     let input_display = if self.manual_input.is_empty() {

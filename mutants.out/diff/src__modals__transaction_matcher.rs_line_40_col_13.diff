@@ -1,0 +1,21 @@
+--- src/modals/transaction_matcher.rs
++++ delete match arm KeyCode::Esc in <impl Modal for TransactionMatcherModal>::handle_key
+@@ -32,17 +32,17 @@
+             list_state,
+         }
+     }
+ }
+ 
+ impl Modal for TransactionMatcherModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+-            KeyCode::Esc => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Down | KeyCode::Char('j') => {
+                 let current = self.list_state.selected().unwrap_or(0);
+                 let next = (current + 1).min(self.candidates.len().saturating_sub(1));
+                 self.list_state.select(Some(next));
+                 ModalResult::Continue
+             }
+             KeyCode::Up | KeyCode::Char('k') => {
+                 let current = self.list_state.selected().unwrap_or(0);

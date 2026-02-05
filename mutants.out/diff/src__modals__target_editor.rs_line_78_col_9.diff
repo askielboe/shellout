@@ -1,0 +1,25 @@
+--- src/modals/target_editor.rs
++++ replace TargetEditorModal::previous_field with ()
+@@ -70,21 +70,17 @@
+         self.field = match self.field {
+             Field::Amount => Field::Date,
+             Field::Date => Field::Recurrence,
+             Field::Recurrence => Field::Amount,
+         };
+     }
+ 
+     fn previous_field(&mut self) {
+-        self.field = match self.field {
+-            Field::Amount => Field::Recurrence,
+-            Field::Date => Field::Amount,
+-            Field::Recurrence => Field::Date,
+-        };
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn current_input(&mut self) -> Option<&mut String> {
+         match self.field {
+             Field::Amount => Some(&mut self.amount_input),
+             Field::Date => Some(&mut self.date_input),
+             Field::Recurrence => None,
+         }

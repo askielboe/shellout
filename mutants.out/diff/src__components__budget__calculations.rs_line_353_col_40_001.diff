@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace - with / in calculate_scheduled_savings_needed
+@@ -345,17 +345,17 @@
+ 
+         // Future month before due date - spread remaining over months until due
+         let months_until_due = months_between(viewing_month, schedule_month);
+         if months_until_due < 1 {
+             continue;
+         }
+         // Track total obligation before subtracting accumulated
+         total_obligation += amount_needed;
+-        let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
++        let remaining = (amount_needed / /* ~ changed by cargo-mutants ~ */ accumulated_savings).max(Decimal::ZERO);
+         total_needed += (remaining / Decimal::from(months_until_due)).round_dp(2);
+     }
+ 
+     // The accumulated amount is the portion of accumulated_savings that's reserved
+     // for future scheduled payments (capped at the total obligation)
+     let accumulated_reserved = accumulated_savings.min(total_obligation).max(Decimal::ZERO);
+ 
+     ScheduledSavingsResult {

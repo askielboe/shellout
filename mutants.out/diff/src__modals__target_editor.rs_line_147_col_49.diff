@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace match guard self.field == Field::Recurrence with true in <impl Modal for TargetEditorModal>::handle_key
+@@ -139,17 +139,17 @@
+             KeyCode::BackTab => {
+                 self.previous_field();
+                 ModalResult::Continue
+             }
+             KeyCode::Down | KeyCode::Char('j') if self.field == Field::Recurrence => {
+                 self.cycle_recurrence(true);
+                 ModalResult::Continue
+             }
+-            KeyCode::Up | KeyCode::Char('k') if self.field == Field::Recurrence => {
++            KeyCode::Up | KeyCode::Char('k') if true /* ~ changed by cargo-mutants ~ */ => {
+                 self.cycle_recurrence(false);
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => {
+                 if self.amount_input.is_empty() {
+                     ModalResult::Action(Action::DeleteTarget(self.category.clone()))
+                 } else if let Some(amount) = self.parsed_amount() {
+                     if amount == Decimal::ZERO {

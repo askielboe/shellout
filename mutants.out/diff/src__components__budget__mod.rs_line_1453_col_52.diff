@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace - with + in <impl super::Component for BudgetView>::render
+@@ -1445,17 +1445,17 @@
+                     total_overspent += available;
+                 }
+             }
+         }
+ 
+         let total_inflow = self.stats.total_inflow;
+         let overbudget_rollover = self.stats.overbudget_rollover;
+         let to_budget = total_inflow - overbudget_rollover;
+-        let overbudgeted_this_month = total_budget - to_budget;
++        let overbudgeted_this_month = total_budget + /* ~ changed by cargo-mutants ~ */ to_budget;
+         let is_overbudgeted = has_budget && overbudgeted_this_month > Decimal::ZERO;
+         let mut stats_left = Vec::new();
+         stats_left.push(ratatui::text::Span::raw(" "));
+         stats_left.push(ratatui::text::Span::styled("Inflow: ", Style::new()));
+         stats_left.push(ratatui::text::Span::styled(
+             format!("{:.2}", total_inflow),
+             Style::new().fg(Color::Green),
+         ));

@@ -1,0 +1,25 @@
+--- src/db/transactions.rs
++++ replace set_transactions_next_month_bulk -> Result<()> with Ok(())
+@@ -180,21 +180,10 @@
+     Ok(())
+ }
+ 
+ pub fn set_transactions_next_month_bulk(
+     conn: &Connection,
+     ids: &[&str],
+     next_month: bool,
+ ) -> Result<()> {
+-    if ids.is_empty() {
+-        return Ok(());
+-    }
+-    let sql = format!(
+-        "UPDATE transactions SET next_month = ?1 WHERE id IN ({})",
+-        make_placeholders(ids.len())
+-    );
+-    let next_month_val = next_month as i32;
+-    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&next_month_val];
+-    params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+-    conn.execute(&sql, rusqlite::params_from_iter(params))?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }

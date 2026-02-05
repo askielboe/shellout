@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in BudgetView::page_down
+@@ -645,17 +645,17 @@
+     }
+ 
+     pub fn page_down(&mut self, page_size: usize) {
+         if self.filtered_indices.is_empty() {
+             return;
+         }
+         let current_offset = self.table_state.offset();
+         let current_pos = self.current_filtered_pos();
+-        let new_pos = (current_pos + page_size).min(self.filtered_indices.len() - 1);
++        let new_pos = (current_pos - /* ~ changed by cargo-mutants ~ */ page_size).min(self.filtered_indices.len() - 1);
+         self.select_filtered_pos(new_pos);
+         let new_offset =
+             (current_offset + page_size).min(self.filtered_indices.len().saturating_sub(1));
+         *self.table_state.offset_mut() = new_offset;
+     }
+ 
+     pub fn page_up(&mut self, page_size: usize) {
+         if self.filtered_indices.is_empty() {

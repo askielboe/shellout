@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace < with > in adjust_list_offset
+@@ -222,17 +222,17 @@
+ 
+ /// Adjusts the list offset to maintain scrolloff distance from edges.
+ pub fn adjust_list_offset(
+     list_state: &mut ListState,
+     new_selection: usize,
+     viewport_height: usize,
+ ) {
+     let offset = list_state.offset();
+-    if new_selection < offset + SCROLLOFF {
++    if new_selection > /* ~ changed by cargo-mutants ~ */ offset + SCROLLOFF {
+         *list_state.offset_mut() = new_selection.saturating_sub(SCROLLOFF);
+     } else if new_selection >= offset + viewport_height.saturating_sub(SCROLLOFF) {
+         *list_state.offset_mut() = (new_selection + SCROLLOFF + 1).saturating_sub(viewport_height);
+     }
+ }
+ 
+ /// A navigator for ratatui List widgets with scrolloff support.
+ pub struct ListNavigator {

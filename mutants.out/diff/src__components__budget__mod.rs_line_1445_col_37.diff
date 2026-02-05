@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace += with -= in <impl super::Component for BudgetView>::render
+@@ -1437,17 +1437,17 @@
+                 if let Some(b) = cs.budget {
+                     total_budget += b;
+                     has_budget = true;
+                 }
+                 total_obligations += cs.obligations();
+                 let available = cs.available();
+                 total_available += available;
+                 if available < Decimal::ZERO {
+-                    total_overspent += available;
++                    total_overspent -= /* ~ changed by cargo-mutants ~ */ available;
+                 }
+             }
+         }
+ 
+         let total_inflow = self.stats.total_inflow;
+         let overbudget_rollover = self.stats.overbudget_rollover;
+         let to_budget = total_inflow - overbudget_rollover;
+         let overbudgeted_this_month = total_budget - to_budget;

@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace dummy_state -> crate::state::AppState with Default::default()
+@@ -871,17 +871,17 @@
+         }
+ 
+         self.render_footer(frame, main_layout[1]);
+         self.render_modal(frame, area);
+     }
+ }
+ 
+ pub(crate) fn dummy_state() -> crate::state::AppState {
+-    crate::state::AppState::new(vec![])
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(crate) fn create_temp_state(
+     transactions: &[Transaction],
+     filtered: &[usize],
+ ) -> crate::state::AppState {
+     let mut state = crate::state::AppState::new(transactions.to_vec());
+     state.filtered_indices = filtered.to_vec();

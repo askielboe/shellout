@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ delete ! in sync_spiir
+@@ -222,17 +222,17 @@
+     let export_resp = client
+         .get(format!(
+             "{}/Profile/ExportAllPostingsToJson",
+             SPIIR_BASE_URL
+         ))
+         .send()
+         .map_err(|e| format!("Export request failed: {}", e))?;
+ 
+-    if !export_resp.status().is_success() {
++    if  /* ~ changed by cargo-mutants ~ */export_resp.status().is_success() {
+         return Err(format!("Export returned status: {}", export_resp.status()));
+     }
+ 
+     let json_data = export_resp
+         .text()
+         .map_err(|e| format!("Failed to read export data: {}", e))?;
+ 
+     if !json_data.starts_with('[') {

@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace && with || in App::handle_budget_action
+@@ -19,17 +19,17 @@
+                     ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Header));
+             }
+             Action::OpenCategoryEditor => {
+                 self.active_modal =
+                     ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
+             }
+             Action::ConfirmDeleteHeader => {
+                 if let Some(ref budget) = self.budget_view
+-                    && let Some(header) = budget.selected_header()
++                    || /* ~ changed by cargo-mutants ~ */ let Some(header) = budget.selected_header()
+                 {
+                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                         "Delete Header".into(),
+                         format!("Delete header \"{}\"?", header),
+                         Action::DeleteHeader,
+                     ));
+                 }
+             }

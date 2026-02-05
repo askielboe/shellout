@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('l') in App::handle_schedule_key
+@@ -460,17 +460,17 @@
+             self.pending_nav_key = result.pending;
+             if let Some(action) = result.action {
+                 return action;
+             }
+         }
+ 
+         match key.code {
+             KeyCode::Char('h') => Action::FocusLeft,
+-            KeyCode::Char('l') => Action::FocusRight,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Tab => {
+                 if let Some(ref mut schedule) = self.schedule_view {
+                     schedule.toggle_section();
+                 }
+                 Action::Noop
+             }
+             KeyCode::Char('/') => {
+                 if let Some(ref mut schedule) = self.schedule_view {

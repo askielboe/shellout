@@ -1,0 +1,42 @@
+--- src/components/budget/calculations.rs
++++ replace calculate_complete_stats -> MonthStats with Default::default()
+@@ -240,38 +240,17 @@
+     ignored_categories: &[String],
+     inflow_categories: &[String],
+     items: &[BudgetItem],
+     total_overspent: Decimal,
+     total_rollover: Decimal,
+     overbudget_rollover: Decimal,
+     budget_start_date: Option<&str>,
+ ) -> MonthStats {
+-    let mut stats = calculate_month_stats(
+-        transactions,
+-        month,
+-        archived,
+-        ignored_categories,
+-        inflow_categories,
+-        budget_start_date,
+-    );
+-    stats.total_overspent = total_overspent;
+-    stats.total_rollover = total_rollover;
+-    stats.overbudget_rollover = overbudget_rollover;
+-
+-    stats.total_needed = items
+-        .iter()
+-        .filter_map(|item| match item {
+-            BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => {
+-                Some(cs.needed())
+-            }
+-            _ => None,
+-        })
+-        .sum();
+-    stats
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn calculate_scheduled_due(
+     schedules: &[ScheduledTransaction],
+     category: &str,
+     month: &str,
+ ) -> Decimal {
+     schedules

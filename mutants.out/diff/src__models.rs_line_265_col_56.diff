@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace / with % in Recurrence::occurrences_per_month
+@@ -257,17 +257,17 @@
+ 
+         match self {
+             Recurrence::Once => dec!(0),
+             Recurrence::Weekly => Decimal::from(52) / Decimal::from(12),
+             Recurrence::Biweekly => Decimal::from(26) / Decimal::from(12),
+             Recurrence::Monthly(_) | Recurrence::MonthlyLast => dec!(1),
+             Recurrence::Bimonthly => Decimal::from(1) / Decimal::from(2),
+             Recurrence::Quarterly => Decimal::from(1) / Decimal::from(3),
+-            Recurrence::Semiannual => Decimal::from(1) / Decimal::from(6),
++            Recurrence::Semiannual => Decimal::from(1) % /* ~ changed by cargo-mutants ~ */ Decimal::from(6),
+             Recurrence::Yearly => Decimal::from(1) / Decimal::from(12),
+         }
+     }
+ }
+ 
+ fn days_in_month(year: i32, month: u32) -> u32 {
+     use chrono::{Datelike, NaiveDate};
+     let (next_year, next_month) = if month == 12 {

@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace + with - in truncate
+@@ -24,17 +24,17 @@
+ pub fn truncate(s: &str, max: usize) -> String {
+     if s.width() <= max {
+         s.to_string()
+     } else {
+         let mut result = String::new();
+         let mut width = 0;
+         for c in s.chars() {
+             let char_width = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+-            if width + char_width >= max {
++            if width - /* ~ changed by cargo-mutants ~ */ char_width >= max {
+                 break;
+             }
+             result.push(c);
+             width += char_width;
+         }
+         format!("{}…", result)
+     }
+ }

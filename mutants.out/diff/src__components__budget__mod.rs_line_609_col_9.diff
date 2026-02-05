@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::position_in_filtered -> Option<usize> with None
+@@ -601,17 +601,17 @@
+             self.month_scroll_offset = self.selected_month_idx;
+         } else if self.selected_month_idx >= self.month_scroll_offset + max_visible {
+             self.month_scroll_offset = self.selected_month_idx.saturating_sub(max_visible - 1);
+         }
+     }
+ 
+     /// Returns the position of the given item index in filtered_indices, if present.
+     fn position_in_filtered(&self, item_idx: usize) -> Option<usize> {
+-        self.filtered_indices.iter().position(|&i| i == item_idx)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns the current selection position in filtered_indices.
+     fn current_filtered_pos(&self) -> usize {
+         self.table_state
+             .selected()
+             .and_then(|idx| self.position_in_filtered(idx))
+             .unwrap_or(0)

@@ -1,0 +1,28 @@
+--- src/components/budget/rollover.rs
++++ replace apply_inflow_categories -> Decimal with Default::default()
+@@ -150,24 +150,17 @@
+         }
+     }
+ }
+ 
+ fn apply_inflow_categories(
+     rollovers: &mut HashMap<String, Decimal>,
+     inflow_categories: &[String],
+ ) -> Decimal {
+-    let mut total_rollover = Decimal::ZERO;
+-    for category in inflow_categories {
+-        if let Some(rollover) = rollovers.get(category) {
+-            total_rollover += *rollover;
+-            rollovers.insert(category.clone(), Decimal::ZERO);
+-        }
+-    }
+-    total_rollover
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn calculate_scheduled_dues_for_month(
+     schedules: &[ScheduledTransaction],
+     month: &str,
+ ) -> HashMap<String, Decimal> {
+     let mut dues: HashMap<String, Decimal> = HashMap::new();
+     for schedule in schedules {

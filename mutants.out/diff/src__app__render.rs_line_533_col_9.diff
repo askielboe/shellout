@@ -1,0 +1,88 @@
+--- src/app/render.rs
++++ replace App::render_header_categories with ()
+@@ -525,84 +525,17 @@
+     fn render_header_categories(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         categories: &[String],
+         month: &str,
+         focused: bool,
+     ) {
+-        let border_type = if focused {
+-            BorderType::Double
+-        } else {
+-            BorderType::Plain
+-        };
+-
+-        let block = Block::default()
+-            .borders(Borders::ALL)
+-            .border_type(border_type)
+-            .border_style(Style::new().fg(Color::Cyan))
+-            .title(format!(" Categories ({}) ", month))
+-            .title_style(Style::new().bold());
+-
+-        // Get category sums for display
+-        let budget = self.budget_view.as_ref();
+-        let category_sums: Vec<_> = budget
+-            .map(|b| {
+-                categories
+-                    .iter()
+-                    .filter_map(|cat| {
+-                        b.all_category_sums
+-                            .iter()
+-                            .find(|cs| &cs.category == cat)
+-                            .map(|cs| (cat.as_str(), cs))
+-                    })
+-                    .collect::<Vec<_>>()
+-            })
+-            .unwrap_or_default();
+-
+-        let text: Vec<Line> = if category_sums.is_empty() {
+-            vec![Line::from(" No categories".fg(Color::DarkGray))]
+-        } else {
+-            let name_width = area.width.saturating_sub(25) as usize;
+-            category_sums
+-                .iter()
+-                .map(|(name, cs)| {
+-                    let activity = cs.net();
+-                    let activity_style = if activity < Decimal::ZERO {
+-                        Style::new().fg(Color::Red)
+-                    } else if activity > Decimal::ZERO {
+-                        Style::new().fg(Color::Green)
+-                    } else {
+-                        Style::new()
+-                    };
+-                    let available = cs.available();
+-                    let available_style = if available < Decimal::ZERO {
+-                        Style::new().fg(Color::Red)
+-                    } else if available > Decimal::ZERO {
+-                        Style::new().fg(Color::Green)
+-                    } else {
+-                        Style::new()
+-                    };
+-
+-                    Line::from(vec![
+-                        Span::raw(format!(
+-                            " {:<width$}",
+-                            truncate(name, name_width),
+-                            width = name_width
+-                        )),
+-                        Span::styled(format!("{:>9.2}", activity), activity_style),
+-                        Span::raw(" "),
+-                        Span::styled(format!("{:>9.2}", available), available_style),
+-                    ])
+-                })
+-                .collect()
+-        };
+-
+-        frame.render_widget(Paragraph::new(text).block(block), area);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn render_footer(&self, frame: &mut Frame, area: Rect) {
+         let help_text = if !matches!(self.active_modal, ActiveModal::None) {
+             match &self.active_modal {
+                 ActiveModal::CategoryPicker(m) => m.help_text(),
+                 ActiveModal::TextEditor(m) => m.help_text(),
+                 ActiveModal::BudgetEditor(m) => m.help_text(),

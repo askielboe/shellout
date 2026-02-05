@@ -1,0 +1,38 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::selected_header_sum -> Option<CategorySum> with None
+@@ -951,34 +951,17 @@
+             }
+         }
+ 
+         categories
+     }
+ 
+     /// Returns aggregated CategorySum for the selected header's categories.
+     pub fn selected_header_sum(&self) -> Option<CategorySum> {
+-        let header = self.selected_header()?;
+-        let categories = self.categories_under_header(header);
+-
+-        if categories.is_empty() {
+-            return None;
+-        }
+-
+-        let sums: Vec<&CategorySum> = self
+-            .all_category_sums
+-            .iter()
+-            .filter(|cs| categories.contains(&cs.category))
+-            .collect();
+-
+-        if sums.is_empty() {
+-            return None;
+-        }
+-
+-        Some(aggregate_category_sums(&sums))
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn toggle_fold(
+         &mut self,
+         header: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {

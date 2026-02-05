@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_transactions_key
+@@ -192,17 +192,17 @@
+                 if let Some(all_idx) = selected_all_idx {
+                     self.select_transaction_by_all_idx(all_idx);
+                 }
+                 return Action::Noop;
+             }
+         }
+ 
+         // Handle Esc when filter is applied but not editing
+-        if key.code == KeyCode::Esc && self.transaction_filter.has_filter() {
++        if key.code != /* ~ changed by cargo-mutants ~ */ KeyCode::Esc && self.transaction_filter.has_filter() {
+             // Preserve selection before clearing filter
+             let selected_all_idx = self.selected_transaction_all_idx();
+             self.transaction_filter.deactivate();
+             self.update_filter();
+             // Restore selection and center view
+             if let Some(all_idx) = selected_all_idx {
+                 self.select_transaction_by_all_idx(all_idx);
+             }

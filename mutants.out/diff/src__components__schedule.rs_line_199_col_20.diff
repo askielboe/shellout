@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ delete ! in ScheduleView::toggle_section
+@@ -191,17 +191,17 @@
+                 if has_suggestions {
+                     self.section = ScheduleSection::Suggestions;
+                     if self.suggestions_nav.selected().is_none() {
+                         self.suggestions_nav.select(Some(0));
+                     }
+                 }
+             }
+             ScheduleSection::Suggestions => {
+-                if !self.schedules.is_empty() {
++                if  /* ~ changed by cargo-mutants ~ */self.schedules.is_empty() {
+                     self.section = ScheduleSection::Schedules;
+                     if self.nav.selected().is_none() {
+                         self.nav.select(Some(0));
+                     }
+                 }
+             }
+         }
+     }

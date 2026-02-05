@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace <impl Modal for BudgetEditorModal>::help_text -> &'static str with ""
+@@ -201,17 +201,17 @@
+                     let cursor_x = inner.x + 2 + 12 + 1 + display_width(&self.manual_input) as u16;
+                     frame.set_cursor_position((cursor_x, y));
+                 }
+             }
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " Enter: apply | Type: manual | Esc: cancel"
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{key, test_state};
+     use rust_decimal_macros::dec;

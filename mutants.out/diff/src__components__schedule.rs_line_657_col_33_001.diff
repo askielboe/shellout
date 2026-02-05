@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace < with > in ScheduleView::render_suggestion_row
+@@ -649,17 +649,17 @@
+ }
+ 
+ impl ScheduleView {
+     fn render_suggestion_row(s: &RecurringSuggestion, is_ignored: bool) -> Row<'static> {
+         let grey_style = Style::new().fg(Color::DarkGray);
+ 
+         let amount_style = if is_ignored {
+             grey_style
+-        } else if s.mean_amount < Decimal::ZERO {
++        } else if s.mean_amount > /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             Style::new().fg(Color::Red)
+         } else {
+             Style::new().fg(Color::Green)
+         };
+ 
+         let conf = s.confidence / 10;
+         let conf_style = if is_ignored {
+             grey_style

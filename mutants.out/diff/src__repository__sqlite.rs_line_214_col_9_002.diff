@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl ScheduleRepository for SqliteRepository>::rename_schedule_payee -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+@@ -206,17 +206,17 @@
+         self.with_connection(|conn| db::save_scheduled_transaction(conn, schedule))
+     }
+ 
+     fn delete_schedule(&self, id: &str) -> Result<()> {
+         self.with_connection(|conn| db::delete_scheduled_transaction(conn, id))
+     }
+ 
+     fn rename_schedule_payee(&self, old: &str, new: &str) -> Result<Vec<String>> {
+-        self.with_connection(|conn| db::rename_schedule_payee(conn, old, new))
++        Ok(vec!["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn update_next_date(&self, id: &str, next_date: &str) -> Result<()> {
+         self.with_connection(|conn| db::update_schedule_next_date(conn, id, next_date))
+     }
+ 
+     fn save_match(&self, schedule_id: &str, transaction_id: &str) -> Result<()> {
+         self.with_connection(|conn| db::save_schedule_match(conn, schedule_id, transaction_id))

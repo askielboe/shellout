@@ -1,0 +1,22 @@
+--- src/repository/sqlite.rs
++++ replace SqliteRepository::with_connection_mut -> Result<T> with Ok(Default::default())
+@@ -30,18 +30,17 @@
+         let conn = Connection::open(&self.db_path)?;
+         f(&conn)
+     }
+ 
+     fn with_connection_mut<F, T>(&self, f: F) -> Result<T>
+     where
+         F: FnOnce(&mut Connection) -> Result<T>,
+     {
+-        let mut conn = Connection::open(&self.db_path)?;
+-        f(&mut conn)
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl TransactionRepository for SqliteRepository {
+     fn load_transactions(&self) -> Result<Vec<Transaction>> {
+         self.with_connection(db::load_transactions)
+     }
+ 

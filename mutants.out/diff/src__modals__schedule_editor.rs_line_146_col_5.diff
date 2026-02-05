@@ -1,0 +1,28 @@
+--- src/modals/schedule_editor.rs
++++ replace init_recurrence_picker -> StringPicker with Default::default()
+@@ -138,24 +138,17 @@
+ fn recurrence_from_display(display: &str) -> Recurrence {
+     Recurrence::all_options()
+         .into_iter()
+         .find(|r| r.display() == display)
+         .unwrap_or(Recurrence::Once)
+ }
+ 
+ fn init_recurrence_picker(recurrence: Recurrence) -> StringPicker {
+-    let mut picker = StringPicker::new(recurrence_display_names());
+-    picker.update_filter();
+-    picker.input.text = recurrence.display();
+-    let display = recurrence.display();
+-    if let Some(idx) = picker.filtered.iter().position(|r| r == &display) {
+-        picker.list_state.select(Some(idx));
+-    }
+-    picker
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ impl ScheduleEditorModal {
+     pub fn new(categories: Vec<String>, payees: Vec<String>) -> Self {
+         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+ 
+         Self {
+             id: None,

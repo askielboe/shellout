@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace mask_password -> String with "xyzzy".into()
+@@ -214,17 +214,17 @@
+         (Ok(y), Ok(m), Ok(d)) => {
+             (1900..=2100).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d)
+         }
+         _ => false,
+     }
+ }
+ 
+ fn mask_password(s: &str) -> String {
+-    "•".repeat(s.len().min(20))
++    "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ impl super::Component for SettingsView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+         let (border_style, border_type) = if focused {
+             (Style::new().fg(Color::Cyan), BorderType::Double)
+         } else {
+             (Style::new().fg(Color::DarkGray), BorderType::Plain)

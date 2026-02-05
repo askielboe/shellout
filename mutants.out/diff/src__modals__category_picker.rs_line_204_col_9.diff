@@ -1,0 +1,25 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::placeholder -> Option<&str> with None
+@@ -196,21 +196,17 @@
+         if let Some(suggestion) = self.suggester.top_suggestion() {
+             return suggestion.to_string();
+         }
+ 
+         self.input.text.clone()
+     }
+ 
+     fn placeholder(&self) -> Option<&str> {
+-        if self.input.text.is_empty() {
+-            self.suggester.top_suggestion()
+-        } else {
+-            None
+-        }
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl Modal for CategoryPickerModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Enter => {

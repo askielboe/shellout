@@ -1,0 +1,28 @@
+--- src/app/mod.rs
++++ replace App::reload_targets with ()
+@@ -348,24 +348,17 @@
+                 all_budgets,
+                 &self.all_transactions,
+                 &self.archived_account_names,
+             );
+         }
+     }
+ 
+     pub(crate) fn reload_targets(&mut self) {
+-        let targets = self.load_targets();
+-        if let Some(ref mut budget) = self.budget_view {
+-            budget.update_targets(
+-                targets,
+-                &self.all_transactions,
+-                &self.archived_account_names,
+-            );
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn save_category_order(&self) -> Result<()> {
+         self.repo.save_category_order(&self.category_order)
+     }
+ 
+     pub(crate) fn save_hidden_category(&self, category: &str, hidden: bool) -> Result<()> {
+         self.repo.set_hidden(category, hidden)

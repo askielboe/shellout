@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with * in CategorySum::obligations
+@@ -84,17 +84,17 @@
+     pub fn balance(&self) -> Decimal {
+         self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
+     }
+ 
+     pub fn obligations(&self) -> Decimal {
+         self.scheduled_due
+             + self.scheduled_savings_needed
+             + self.scheduled_savings_accumulated
+-            + self.target_needed
++            * /* ~ changed by cargo-mutants ~ */ self.target_needed
+     }
+ 
+     pub fn available(&self) -> Decimal {
+         let balance = self.balance();
+         if balance < Decimal::ZERO {
+             balance
+         } else {
+             (balance - self.obligations()).max(Decimal::ZERO)

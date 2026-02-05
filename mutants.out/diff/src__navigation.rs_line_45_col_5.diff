@@ -1,0 +1,45 @@
+--- src/navigation.rs
++++ replace scroll_list_viewport with ()
+@@ -37,41 +37,17 @@
+ }
+ 
+ pub fn scroll_list_viewport(
+     list_state: &mut ListState,
+     delta: i16,
+     len: usize,
+     viewport_height: usize,
+ ) {
+-    if len == 0 {
+-        return;
+-    }
+-
+-    let offset = list_state.offset();
+-    let max_offset = len.saturating_sub(1);
+-    let new_offset = if delta > 0 {
+-        (offset + delta as usize).min(max_offset)
+-    } else {
+-        offset.saturating_sub((-delta) as usize)
+-    };
+-    *list_state.offset_mut() = new_offset;
+-
+-    if let Some(selected) = list_state.selected() {
+-        let visible_start = new_offset;
+-        let visible_end = (new_offset + viewport_height)
+-            .saturating_sub(1)
+-            .min(len - 1);
+-
+-        if selected < visible_start {
+-            list_state.select(Some(visible_start));
+-        } else if selected > visible_end {
+-            list_state.select(Some(visible_end));
+-        }
+-    }
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn scroll_table_viewport(
+     table_state: &mut TableState,
+     delta: i16,
+     len: usize,
+     viewport_height: usize,
+ ) {

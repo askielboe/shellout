@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace % with / in subtract_months
+@@ -299,17 +299,17 @@
+ fn subtract_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
+     use chrono::{Datelike, NaiveDate};
+ 
+     let total_months = date.year() * 12 + date.month0() as i32 - months as i32;
+     if total_months < 0 {
+         return None;
+     }
+     let year = total_months / 12;
+-    let month = (total_months % 12) as u32 + 1;
++    let month = (total_months / /* ~ changed by cargo-mutants ~ */ 12) as u32 + 1;
+     let days_in_target = days_in_month(year, month);
+     let day = date.day().min(days_in_target);
+     Some(
+         NaiveDate::from_ymd_opt(year, month, day)?
+             .format("%Y-%m-%d")
+             .to_string(),
+     )
+ }

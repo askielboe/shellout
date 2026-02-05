@@ -1,0 +1,48 @@
+--- src/components/budget/calculations.rs
++++ replace calculate_month_stats -> MonthStats with Default::default()
+@@ -197,44 +197,17 @@
+ pub fn calculate_month_stats(
+     transactions: &[Transaction],
+     month: &str,
+     archived: &[String],
+     ignored_categories: &[String],
+     inflow_categories: &[String],
+     budget_start_date: Option<&str>,
+ ) -> MonthStats {
+-    let mut total_inflow = Decimal::ZERO;
+-
+-    for t in transactions {
+-        if archived.contains(&t.account_name) {
+-            continue;
+-        }
+-        if !t.is_on_or_after(budget_start_date) {
+-            continue;
+-        }
+-        if t.effective_month() != month {
+-            continue;
+-        }
+-        let category = t.display_category();
+-        if ignored_categories.contains(&category.to_string()) {
+-            continue;
+-        }
+-        if t.amount > Decimal::ZERO && inflow_categories.contains(&category.to_string()) {
+-            total_inflow += t.amount;
+-        }
+-    }
+-
+-    MonthStats {
+-        total_inflow,
+-        total_needed: Decimal::ZERO,
+-        total_overspent: Decimal::ZERO,
+-        total_rollover: Decimal::ZERO,
+-        overbudget_rollover: Decimal::ZERO,
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[allow(clippy::too_many_arguments)]
+ pub fn calculate_complete_stats(
+     transactions: &[Transaction],
+     month: &str,
+     archived: &[String],
+     ignored_categories: &[String],

@@ -1,0 +1,21 @@
+--- src/notification.rs
++++ delete ! in NotificationQueue::tick
+@@ -84,17 +84,17 @@
+ 
+     /// Adds a notification to the queue.
+     pub fn push(&mut self, notification: Notification) {
+         self.notifications.push(notification);
+     }
+ 
+     /// Removes expired notifications.
+     pub fn tick(&mut self) {
+-        self.notifications.retain(|n| !n.is_expired());
++        self.notifications.retain(|n|  /* ~ changed by cargo-mutants ~ */n.is_expired());
+     }
+ 
+     /// Returns the visible notifications (up to max_visible).
+     pub fn visible(&self) -> impl Iterator<Item = &Notification> {
+         self.notifications.iter().take(self.max_visible)
+     }
+ }
+ 

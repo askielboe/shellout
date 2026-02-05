@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace != with == in BudgetView::get_bulk_budget_assignments
+@@ -1164,17 +1164,17 @@
+                 })
+                 .collect(),
+             BulkBudgetOption::Net => self
+                 .items
+                 .iter()
+                 .filter_map(|item| {
+                     if let BudgetItem::Category(cs) = item {
+                         let net = cs.net();
+-                        if net != Decimal::ZERO {
++                        if net == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                             Some((cs.category.clone(), -net))
+                         } else {
+                             None
+                         }
+                     } else {
+                         None
+                     }
+                 })

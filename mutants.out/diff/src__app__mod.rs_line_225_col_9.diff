@@ -1,0 +1,103 @@
+--- src/app/mod.rs
++++ replace App::update_filter with ()
+@@ -217,99 +217,17 @@
+         let (suggestions, ignored) = detector.detect();
+ 
+         if let Some(ref mut schedule_view) = self.schedule_view {
+             schedule_view.set_suggestions(suggestions, ignored);
+         }
+     }
+ 
+     pub(crate) fn update_filter(&mut self) {
+-        if self.account_panel.is_budget_selected() {
+-            self.view_mode = ViewMode::Budget;
+-            let all_budgets = self.load_all_budgets();
+-            let schedules = self
+-                .schedule_view
+-                .as_ref()
+-                .map(|sv| sv.schedules.clone())
+-                .unwrap_or_default();
+-            let targets = self.load_targets();
+-            if let Some(ref mut bv) = self.budget_view {
+-                bv.refresh_data(
+-                    &self.all_transactions,
+-                    &self.archived_account_names,
+-                    self.category_order.clone(),
+-                    all_budgets,
+-                    self.hidden_categories.clone(),
+-                    self.ignored_categories.clone(),
+-                    self.inflow_categories.clone(),
+-                    schedules,
+-                    targets,
+-                    self.budget_start_date.clone(),
+-                );
+-            } else {
+-                self.budget_view = Some(BudgetView::new(
+-                    &self.all_transactions,
+-                    &self.archived_account_names,
+-                    self.category_order.clone(),
+-                    all_budgets,
+-                    self.hidden_categories.clone(),
+-                    self.ignored_categories.clone(),
+-                    self.inflow_categories.clone(),
+-                    self.folded_headers.clone(),
+-                    schedules,
+-                    targets,
+-                    self.budget_start_date.clone(),
+-                ));
+-            }
+-        } else if self.account_panel.is_schedule_selected() {
+-            self.view_mode = ViewMode::Schedule;
+-            self.close_category_panel();
+-        } else if self.account_panel.is_settings_selected() {
+-            self.view_mode = ViewMode::Settings;
+-            self.close_category_panel();
+-        } else {
+-            self.view_mode = ViewMode::Transactions;
+-            self.close_category_panel();
+-
+-            let account_filter = self.account_panel.selected_account();
+-            let hide_cleared = self.hide_cleared;
+-
+-            // First apply account and cleared filters
+-            let base_indices: Vec<usize> = self
+-                .all_transactions
+-                .iter()
+-                .enumerate()
+-                .filter(|(_, t)| account_filter.is_none_or(|a| t.account_name == a))
+-                .filter(|(_, t)| !hide_cleared || !t.cleared)
+-                .map(|(i, _)| i)
+-                .collect();
+-
+-            // Then apply text filter if active
+-            if self.transaction_filter.has_filter() {
+-                let transactions: Vec<_> = base_indices
+-                    .iter()
+-                    .filter_map(|&i| self.all_transactions.get(i).map(|t| (i, t)))
+-                    .collect();
+-                let filtered = self
+-                    .transaction_filter
+-                    .filter_indices(&transactions, |(_, t)| {
+-                        format!("{} {} {}", t.description, t.display_category(), t.amount)
+-                    });
+-                self.filtered_indices = filtered
+-                    .into_iter()
+-                    .filter_map(|i| transactions.get(i).map(|(idx, _)| *idx))
+-                    .collect();
+-            } else {
+-                self.filtered_indices = base_indices;
+-            }
+-
+-            self.transactions_view
+-                .update_count(self.filtered_indices.len());
+-            self.refresh_transaction_sort();
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn refresh_transaction_sort(&mut self) {
+         let visible: Vec<&Transaction> = self
+             .filtered_indices
+             .iter()
+             .filter_map(|&i| self.all_transactions.get(i))
+             .collect();

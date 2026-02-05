@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace && with || in point_in_rect
+@@ -24,17 +24,17 @@
+     if absolute_index < item_count {
+         Some(absolute_index)
+     } else {
+         None
+     }
+ }
+ 
+ pub fn point_in_rect(x: u16, y: u16, rect: Rect) -> bool {
+-    x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
++    x >= rect.x || /* ~ changed by cargo-mutants ~ */ x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
+ }
+ 
+ pub fn scroll_direction(delta: i16) -> (usize, bool) {
+     (delta.unsigned_abs() as usize, delta > 0)
+ }
+ 
+ pub fn scroll_list_viewport(
+     list_state: &mut ListState,

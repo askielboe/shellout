@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::refresh with ()
+@@ -492,23 +492,17 @@
+     ) {
+         if idx < self.months.len() {
+             self.selected_month_idx = idx;
+             self.update_items(transactions, archived);
+         }
+     }
+ 
+     pub fn refresh(&mut self, transactions: &[Transaction], archived: &[String]) {
+-        self.cleared_months = calculate_cleared_months(
+-            transactions,
+-            &self.months,
+-            archived,
+-            self.budget_start_date.as_deref(),
+-        );
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Updates the filtered indices based on the current filter query.
+     pub fn update_filter(&mut self) {
+         // Remember current selection before updating
+         let current_selection = self.table_state.selected();
+ 
+         if self.filter.has_filter() {

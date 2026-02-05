@@ -1,0 +1,31 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Enter in App::handle_schedule_key
+@@ -477,27 +477,17 @@
+                     schedule.filter.activate();
+                 }
+                 Action::Noop
+             }
+             KeyCode::Char('n') => Action::OpenScheduleEditor,
+             KeyCode::Char('e') => Action::EditSchedule,
+             KeyCode::Char('x') => Action::ConfirmDeleteSchedule,
+             KeyCode::Char('m') => Action::OpenTransactionMatcher,
+-            KeyCode::Enter => {
+-                if let Some(ref schedule) = self.schedule_view {
+-                    if schedule.section == ScheduleSection::Suggestions {
+-                        Action::OpenScheduleEditorFromSuggestion
+-                    } else {
+-                        Action::Noop
+-                    }
+-                } else {
+-                    Action::Noop
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('I') => {
+                 if let Some(ref schedule) = self.schedule_view
+                     && schedule.section == ScheduleSection::Suggestions
+                     && let Some(suggestion) = schedule.selected_suggestion()
+                 {
+                     return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
+                 }
+                 Action::Noop

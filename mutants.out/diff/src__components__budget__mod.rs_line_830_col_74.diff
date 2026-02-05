@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::delete_header
+@@ -822,17 +822,17 @@
+         archived: &[String],
+     ) -> Option<String> {
+         let selected = self.table_state.selected()?;
+         let item = self.items.get(selected)?;
+ 
+         if let BudgetItem::Header(name, ..) = item {
+             let name = name.clone();
+             let key = make_header_entry(&name);
+-            if let Some(pos) = self.category_order.iter().position(|c| c == &key) {
++            if let Some(pos) = self.category_order.iter().position(|c| c != /* ~ changed by cargo-mutants ~ */ &key) {
+                 self.category_order.remove(pos);
+                 self.folded_headers.retain(|h| h != &name);
+                 self.update_items(transactions, archived);
+                 return Some(name);
+             }
+         }
+         None
+     }

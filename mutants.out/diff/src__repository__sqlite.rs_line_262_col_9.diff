@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl AccountRepository for SqliteRepository>::save_order -> Result<()> with Ok(())
+@@ -254,17 +254,17 @@
+         })
+     }
+ 
+     fn load_order(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_account_order)
+     }
+ 
+     fn save_order(&self, accounts: &[String]) -> Result<()> {
+-        self.with_connection_mut(|conn| db::save_account_order(conn, accounts))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl SettingsRepository for SqliteRepository {
+     fn load_panel_sizes(&self) -> Result<(u16, u16)> {
+         self.with_connection(db::load_panel_sizes)
+     }
+ 

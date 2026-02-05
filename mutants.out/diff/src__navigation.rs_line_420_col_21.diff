@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace > with == in TableNavigator::home
+@@ -412,17 +412,17 @@
+             None => 0,
+         };
+         self.select(Some(i));
+         let new_offset = current_offset.saturating_sub(page_size);
+         *self.table_state.offset_mut() = new_offset;
+     }
+ 
+     pub fn home(&mut self) {
+-        if self.len > 0 {
++        if self.len == /* ~ changed by cargo-mutants ~ */ 0 {
+             self.select(Some(0));
+             *self.table_state.offset_mut() = 0;
+         }
+     }
+ 
+     pub fn end(&mut self) {
+         if self.len > 0 {
+             self.select(Some(self.len - 1));

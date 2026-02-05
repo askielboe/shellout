@@ -1,0 +1,102 @@
+--- src/app/mod.rs
++++ replace App::draw with ()
+@@ -785,98 +785,17 @@
+         };
+ 
+         let _ = std::fs::create_dir_all(&data_dir);
+         let output_path = data_dir.join("sync_temp.json");
+         self.sync_state.start_sync(config, output_path);
+     }
+ 
+     fn draw(&mut self, frame: &mut Frame) {
+-        self.component_areas = ComponentAreas::default();
+-        let area = frame.area();
+-        let main_layout = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(area);
+-
+-        match self.view_mode {
+-            ViewMode::Transactions => {
+-                if self.panel_open {
+-                    let h_layout = Layout::horizontal([
+-                        Constraint::Length(self.left_panel_width),
+-                        Constraint::Min(0),
+-                    ])
+-                    .split(main_layout[0]);
+-                    self.render_account_panel(frame, h_layout[0]);
+-                    self.render_transactions(frame, h_layout[1]);
+-                } else {
+-                    self.render_transactions(frame, main_layout[0]);
+-                }
+-            }
+-            ViewMode::Budget => match (self.panel_open, self.category_panel_open) {
+-                (true, true) => {
+-                    let h_layout = Layout::horizontal([
+-                        Constraint::Length(self.left_panel_width),
+-                        Constraint::Min(0),
+-                        Constraint::Length(self.right_panel_width),
+-                    ])
+-                    .split(main_layout[0]);
+-                    self.render_account_panel(frame, h_layout[0]);
+-                    self.render_budget(frame, h_layout[1]);
+-                    self.render_category_detail(frame, h_layout[2]);
+-                }
+-                (true, false) => {
+-                    let h_layout = Layout::horizontal([
+-                        Constraint::Length(self.left_panel_width),
+-                        Constraint::Min(0),
+-                    ])
+-                    .split(main_layout[0]);
+-                    self.render_account_panel(frame, h_layout[0]);
+-                    self.render_budget(frame, h_layout[1]);
+-                }
+-                (false, true) => {
+-                    let h_layout = Layout::horizontal([
+-                        Constraint::Min(0),
+-                        Constraint::Length(self.right_panel_width),
+-                    ])
+-                    .split(main_layout[0]);
+-                    self.render_budget(frame, h_layout[0]);
+-                    self.render_category_detail(frame, h_layout[1]);
+-                }
+-                (false, false) => {
+-                    self.render_budget(frame, main_layout[0]);
+-                }
+-            },
+-            ViewMode::Schedule => {
+-                if self.panel_open {
+-                    let h_layout = Layout::horizontal([
+-                        Constraint::Length(self.left_panel_width),
+-                        Constraint::Min(0),
+-                    ])
+-                    .split(main_layout[0]);
+-                    self.render_account_panel(frame, h_layout[0]);
+-                    self.render_schedule(frame, h_layout[1]);
+-                } else {
+-                    self.render_schedule(frame, main_layout[0]);
+-                }
+-            }
+-            ViewMode::Settings => {
+-                if self.panel_open {
+-                    let h_layout = Layout::horizontal([
+-                        Constraint::Length(self.left_panel_width),
+-                        Constraint::Min(0),
+-                    ])
+-                    .split(main_layout[0]);
+-                    self.render_account_panel(frame, h_layout[0]);
+-                    self.render_settings(frame, h_layout[1]);
+-                } else {
+-                    self.render_settings(frame, main_layout[0]);
+-                }
+-            }
+-        }
+-
+-        self.render_footer(frame, main_layout[1]);
+-        self.render_modal(frame, area);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub(crate) fn dummy_state() -> crate::state::AppState {
+     crate::state::AppState::new(vec![])
+ }
+ 
+ pub(crate) fn create_temp_state(

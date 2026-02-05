@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace == with != in TargetEditorModal::cycle_recurrence
+@@ -93,17 +93,17 @@
+     fn parsed_amount(&self) -> Option<Decimal> {
+         self.amount_input.parse().ok()
+     }
+ 
+     fn cycle_recurrence(&mut self, forward: bool) {
+         let options = recurrence_options();
+         let current_idx = options
+             .iter()
+-            .position(|r| *r == self.recurrence)
++            .position(|r| *r != /* ~ changed by cargo-mutants ~ */ self.recurrence)
+             .unwrap_or(0);
+ 
+         let new_idx = if forward {
+             (current_idx + 1) % options.len()
+         } else {
+             (current_idx + options.len() - 1) % options.len()
+         };
+ 

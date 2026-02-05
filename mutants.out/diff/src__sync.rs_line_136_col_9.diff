@@ -1,0 +1,26 @@
+--- src/sync.rs
++++ replace SyncState::update_import_stats with ()
+@@ -128,22 +128,17 @@
+                 self.status = SyncStatus::Error { message };
+                 self.receiver = None;
+                 None
+             }
+         }
+     }
+ 
+     pub fn update_import_stats(&mut self, imported: usize) {
+-        if let SyncStatus::Success { timestamp, .. } = self.status {
+-            self.status = SyncStatus::Success {
+-                timestamp,
+-                imported,
+-            };
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ fn run_sync_process(config: SyncConfig, output_path: PathBuf, sender: Sender<SyncEvent>) {
+     let _ = sender.send(SyncEvent::Started);
+ 
+     match sync_spiir(&config, &output_path, &sender) {
+         Ok(()) => {

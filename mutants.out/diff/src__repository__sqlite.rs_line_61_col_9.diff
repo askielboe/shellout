@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl TransactionRepository for SqliteRepository>::set_cleared -> Result<()> with Ok(())
+@@ -53,17 +53,17 @@
+         self.with_connection(|conn| db::update_user_category(conn, id, category))
+     }
+ 
+     fn update_user_category_bulk(&self, ids: &[&str], category: &str) -> Result<()> {
+         self.with_connection(|conn| db::update_user_category_bulk(conn, ids, category))
+     }
+ 
+     fn set_cleared(&self, id: &str, cleared: bool) -> Result<()> {
+-        self.with_connection(|conn| db::set_transaction_cleared(conn, id, cleared))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn set_cleared_bulk(&self, ids: &[&str], cleared: bool) -> Result<()> {
+         self.with_connection(|conn| db::set_transactions_cleared_bulk(conn, ids, cleared))
+     }
+ 
+     fn set_next_month(&self, id: &str, next_month: bool) -> Result<()> {
+         self.with_connection(|conn| db::set_transaction_next_month(conn, id, next_month))

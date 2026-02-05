@@ -1,0 +1,29 @@
+--- src/picker.rs
++++ replace FuzzyPicker<T>::next with ()
+@@ -119,25 +119,17 @@
+             self.list_state.select(None);
+         } else {
+             self.list_state.select(Some(0));
+             self.scroll_state = self.scroll_state.position(0);
+         }
+     }
+ 
+     pub fn next(&mut self) {
+-        if self.filtered.is_empty() {
+-            return;
+-        }
+-        let i = match self.list_state.selected() {
+-            Some(i) => (i + 1).min(self.filtered.len() - 1),
+-            None => 0,
+-        };
+-        self.list_state.select(Some(i));
+-        self.scroll_state = self.scroll_state.position(i);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn previous(&mut self) {
+         if self.filtered.is_empty() {
+             return;
+         }
+         let i = match self.list_state.selected() {
+             Some(i) => i.saturating_sub(1),

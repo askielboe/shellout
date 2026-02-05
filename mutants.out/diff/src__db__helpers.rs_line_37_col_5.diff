@@ -1,0 +1,23 @@
+--- src/db/helpers.rs
++++ replace add_to_string_set -> Result<()> with Ok(())
+@@ -29,19 +29,17 @@
+ }
+ 
+ pub(super) fn add_to_string_set(
+     conn: &Connection,
+     table: &str,
+     column: &str,
+     value: &str,
+ ) -> Result<()> {
+-    let sql = format!("INSERT OR IGNORE INTO {} ({}) VALUES (?1)", table, column);
+-    conn.execute(&sql, params![value])?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn remove_from_string_set(
+     conn: &Connection,
+     table: &str,
+     column: &str,
+     value: &str,
+ ) -> Result<()> {

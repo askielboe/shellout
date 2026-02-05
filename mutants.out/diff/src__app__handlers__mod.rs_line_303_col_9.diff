@@ -1,0 +1,24 @@
+--- src/app/handlers/mod.rs
++++ replace App::handle_jump_forward with ()
+@@ -295,20 +295,17 @@
+     fn handle_jump_back(&mut self) {
+         let current = self.capture_navigation_snapshot();
+         if let Some(snapshot) = self.navigation_history.back(current) {
+             self.restore_navigation_snapshot(&snapshot);
+         }
+     }
+ 
+     fn handle_jump_forward(&mut self) {
+-        let current = self.capture_navigation_snapshot();
+-        if let Some(snapshot) = self.navigation_history.forward(current) {
+-            self.restore_navigation_snapshot(&snapshot);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn load_categories_or_empty(&mut self) -> Vec<String> {
+         let result = self.repo.load_categories();
+         self.unwrap_or_warn(result, "Failed to load categories")
+     }
+ 
+     pub(crate) fn load_payees_or_empty(&mut self) -> Vec<String> {

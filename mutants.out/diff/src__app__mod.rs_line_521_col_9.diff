@@ -1,0 +1,22 @@
+--- src/app/mod.rs
++++ replace App::reset_category_panel with ()
+@@ -513,18 +513,17 @@
+                     return true;
+                 }
+                 false
+             })
+             .nth(selected)
+     }
+ 
+     pub(crate) fn reset_category_panel(&mut self) {
+-        let count = self.category_panel_transactions().len();
+-        self.category_panel_view.update_count(count);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn close_category_panel(&mut self) {
+         self.category_panel_open = false;
+         if self.focus == Focus::CategoryPanel {
+             self.focus = Focus::Main;
+         }
+     }

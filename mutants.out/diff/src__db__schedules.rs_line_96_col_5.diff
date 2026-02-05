@@ -1,0 +1,27 @@
+--- src/db/schedules.rs
++++ replace save_schedule_match -> Result<()> with Ok(())
+@@ -88,23 +88,17 @@
+     Ok(())
+ }
+ 
+ pub fn save_schedule_match(
+     conn: &Connection,
+     schedule_id: &str,
+     transaction_id: &str,
+ ) -> Result<()> {
+-    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+-    conn.execute(
+-        "INSERT OR IGNORE INTO schedule_matches (schedule_id, transaction_id, matched_at)
+-         VALUES (?1, ?2, ?3)",
+-        params![schedule_id, transaction_id, now],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn get_candidate_transactions(
+     conn: &Connection,
+     schedule: &ScheduledTransaction,
+ ) -> Result<Vec<Transaction>> {
+     let amount_f64 = decimal_to_db(schedule.amount);
+     let amount_tolerance = (amount_f64.abs() * 0.1).max(1.0);

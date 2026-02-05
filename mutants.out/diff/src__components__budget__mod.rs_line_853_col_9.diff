@@ -1,0 +1,42 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::rename_category with ()
+@@ -845,38 +845,17 @@
+     ) {
+         self.category_order.retain(|c| c != category);
+         self.hidden_categories.retain(|c| c != category);
+         self.ignored_categories.retain(|c| c != category);
+         self.update_items(transactions, archived);
+     }
+ 
+     pub fn rename_category(&mut self, old_name: &str, new_name: &str) {
+-        fn rename_in_list(list: &mut [String], old: &str, new: &str) {
+-            for item in list {
+-                if item == old {
+-                    *item = new.to_string();
+-                }
+-            }
+-        }
+-        rename_in_list(&mut self.category_order, old_name, new_name);
+-        rename_in_list(&mut self.hidden_categories, old_name, new_name);
+-        rename_in_list(&mut self.ignored_categories, old_name, new_name);
+-        rename_in_list(&mut self.inflow_categories, old_name, new_name);
+-        for target in &mut self.targets {
+-            if target.category_name == old_name {
+-                target.category_name = new_name.to_string();
+-                target.id = format!("target-{}", new_name);
+-            }
+-        }
+-        for month_budgets in self.all_budgets.values_mut() {
+-            if let Some(amount) = month_budgets.remove(old_name) {
+-                month_budgets.insert(new_name.to_string(), amount);
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn rename_header(&mut self, old_name: &str, new_name: &str) {
+         let old_key = make_header_entry(old_name);
+         let new_key = make_header_entry(new_name);
+         for item in &mut self.category_order {
+             if *item == old_key {
+                 *item = new_key.clone();

@@ -1,0 +1,21 @@
+--- src/modals/similar_transactions.rs
++++ replace == with != in SimilarTransactionsModal::update_transaction
+@@ -68,17 +68,17 @@
+     fn selected_transaction(&self) -> Option<&Transaction> {
+         self.nav
+             .selected()
+             .and_then(|i| self.transactions.get(i))
+             .map(|(_, t, _)| t)
+     }
+ 
+     pub fn update_transaction(&mut self, idx: usize, transaction: Transaction) {
+-        if let Some(entry) = self.transactions.iter_mut().find(|(i, _, _)| *i == idx) {
++        if let Some(entry) = self.transactions.iter_mut().find(|(i, _, _)| *i != /* ~ changed by cargo-mutants ~ */ idx) {
+             entry.1 = transaction;
+         }
+     }
+ }
+ 
+ impl Modal for SimilarTransactionsModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {

@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ delete ! in calculate_rollover_for_month
+@@ -21,17 +21,17 @@
+     all_budgets: &HashMap<String, HashMap<String, Decimal>>,
+     budget_start_date: Option<&str>,
+     inflow_categories: &[String],
+     schedules: &[ScheduledTransaction],
+     target_month: &str,
+ ) -> RolloverResult {
+     let mut all_categories: HashSet<String> = transactions
+         .iter()
+-        .filter(|t| !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date))
++        .filter(|t|  /* ~ changed by cargo-mutants ~ */archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date))
+         .map(|t| t.display_category().to_string())
+         .collect();
+ 
+     for month_budgets in all_budgets.values() {
+         for category in month_budgets.keys() {
+             all_categories.insert(category.clone());
+         }
+     }

@@ -1,0 +1,68 @@
+--- src/app/render.rs
++++ replace App::render_footer with ()
+@@ -596,64 +596,17 @@
+                 })
+                 .collect()
+         };
+ 
+         frame.render_widget(Paragraph::new(text).block(block), area);
+     }
+ 
+     pub(crate) fn render_footer(&self, frame: &mut Frame, area: Rect) {
+-        let help_text = if !matches!(self.active_modal, ActiveModal::None) {
+-            match &self.active_modal {
+-                ActiveModal::CategoryPicker(m) => m.help_text(),
+-                ActiveModal::TextEditor(m) => m.help_text(),
+-                ActiveModal::BudgetEditor(m) => m.help_text(),
+-                ActiveModal::ScheduleEditor(m) => m.help_text(),
+-                ActiveModal::TransactionMatcher(m) => m.help_text(),
+-                ActiveModal::TargetEditor(m) => m.help_text(),
+-                ActiveModal::SimilarTransactions(m) => m.help_text(),
+-                ActiveModal::ScrollableText(m) => m.help_text(),
+-                ActiveModal::Confirm(m) => m.help_text(),
+-                ActiveModal::BulkBudgetPicker(m) => m.help_text(),
+-                ActiveModal::CategoryDeletePicker(m) => m.help_text(),
+-                ActiveModal::None => "",
+-            }
+-        } else if self.focus == Focus::Accounts {
+-            " j/k: navigate | J/K: reorder | A: archive | Enter: select | ^Q: quit"
+-        } else {
+-            match self.view_mode {
+-                ViewMode::Transactions => {
+-                    " /: filter | s: similar | S: schedule | Space: approve | m: next | c: category | r: rename | ^Q: quit"
+-                }
+-                ViewMode::Budget => {
+-                    " F1: help | /: filter | Enter: details | Space: approve | b: budget | B: bulk | t: target | ^Q: quit"
+-                }
+-                ViewMode::Schedule => {
+-                    " /: filter | n: new | e: edit | x: delete | m: match | ^Q: quit"
+-                }
+-                ViewMode::Settings => " Enter: edit | x: clear | ^Q: quit",
+-            }
+-        };
+-        let sync_status = if self.sync_config.is_some() {
+-            Some(&self.sync_state.status)
+-        } else {
+-            None
+-        };
+-        let status_message = match &self.status_message {
+-            crate::status::StatusMessage::None => None,
+-            msg => Some(msg),
+-        };
+-        Footer::render_with_sync(
+-            frame,
+-            area,
+-            help_text,
+-            sync_status,
+-            self.notification_queue.visible(),
+-            status_message,
+-        );
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {
+         match &mut self.active_modal {
+             ActiveModal::CategoryPicker(modal) => modal.render(frame, area, &dummy_state()),
+             ActiveModal::TextEditor(modal) => modal.render(frame, area, &dummy_state()),
+             ActiveModal::BudgetEditor(modal) => modal.render(frame, area, &dummy_state()),
+             ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),

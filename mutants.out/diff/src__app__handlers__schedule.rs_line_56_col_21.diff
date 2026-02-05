@@ -1,0 +1,21 @@
+--- src/app/handlers/schedule.rs
++++ replace && with || in App::handle_schedule_action
+@@ -48,17 +48,17 @@
+                     && let Some(id) = schedule_view.delete_selected()
+                 {
+                     self.repo.delete_schedule(&id)?;
+                     self.set_status(StatusMessage::success("Schedule deleted"));
+                 }
+             }
+             Action::OpenTransactionMatcher => {
+                 if let Some(ref schedule_view) = self.schedule_view
+-                    && let Some(schedule) = schedule_view.selected()
++                    || /* ~ changed by cargo-mutants ~ */ let Some(schedule) = schedule_view.selected()
+                 {
+                     let candidates = self.repo.get_candidate_transactions(schedule)?;
+                     self.active_modal = ActiveModal::TransactionMatcher(
+                         TransactionMatcherModal::new(schedule.id.clone(), candidates),
+                     );
+                 }
+             }
+             Action::MatchTransaction(schedule_id, transaction_id) => {

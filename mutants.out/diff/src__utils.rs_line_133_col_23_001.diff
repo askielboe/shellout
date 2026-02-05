@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace += with *= in calculate_stats_impl
+@@ -125,17 +125,17 @@
+         }
+         let month = t.date.get(0..7).unwrap_or("").to_string();
+         let (income, spending) = monthly_data
+             .entry(month)
+             .or_insert((Decimal::ZERO, Decimal::ZERO));
+         if t.amount >= Decimal::ZERO {
+             *income += t.amount;
+         } else {
+-            *spending += t.amount.abs();
++            *spending *= /* ~ changed by cargo-mutants ~ */ t.amount.abs();
+         }
+     }
+ 
+     let mut months: Vec<_> = monthly_data.keys().cloned().collect();
+     months.sort();
+ 
+     let monthly_spending: Vec<(String, Decimal, Decimal)> = months
+         .iter()

@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::selected_row -> Option<&AccountRow> with None
+@@ -105,17 +105,17 @@
+                 for i in 0..self.archived_accounts.len() {
+                     self.rows.push(AccountRow::Archived(i));
+                 }
+             }
+         }
+     }
+ 
+     pub fn selected_row(&self) -> Option<&AccountRow> {
+-        self.list_state.selected().and_then(|i| self.rows.get(i))
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn is_selectable(&self, idx: usize) -> bool {
+         matches!(
+             self.rows.get(idx),
+             Some(
+                 AccountRow::Budget
+                     | AccountRow::Transactions

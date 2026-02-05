@@ -1,0 +1,33 @@
+--- src/db/settings.rs
++++ replace save_sync_setting -> Result<()> with Ok(())
+@@ -70,29 +70,17 @@
+ 
+     match (username, password) {
+         (Some(u), Some(p)) if !u.is_empty() && !p.is_empty() => Ok(Some((u, p))),
+         _ => Ok(None),
+     }
+ }
+ 
+ pub fn save_sync_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
+-    let full_key = format!("sync_{}", key);
+-    match value {
+-        Some(v) if !v.is_empty() => {
+-            conn.execute(
+-                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES (?1, 0, ?2)",
+-                params![full_key, v],
+-            )?;
+-        }
+-        _ => {
+-            conn.execute("DELETE FROM settings WHERE key = ?1", params![full_key])?;
+-        }
+-    }
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_sync_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
+     let full_key = format!("sync_{}", key);
+     let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = ?1")?;
+     let result = stmt.query_row(params![full_key], |row| row.get::<_, Option<String>>(0));
+     match result {
+         Ok(value) => Ok(value),

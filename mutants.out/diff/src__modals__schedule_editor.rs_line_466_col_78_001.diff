@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace - with / in ScheduleEditorModal::handle_field_key
+@@ -458,17 +458,17 @@
+                 ModalResult::Continue
+             }
+             KeyCode::Up if self.field_focus == ScheduleField::Category => {
+                 if self.category_create_selected {
+                     self.category_create_selected = false;
+                     if !self.category_picker.filtered.is_empty() {
+                         self.category_picker
+                             .list_state
+-                            .select(Some(self.category_picker.filtered.len() - 1));
++                            .select(Some(self.category_picker.filtered.len() / /* ~ changed by cargo-mutants ~ */ 1));
+                     }
+                 } else {
+                     self.category_picker.previous();
+                 }
+                 self.category = self.category_picker.input_or_selected().to_string();
+                 ModalResult::Continue
+             }
+             KeyCode::Down if self.field_focus == ScheduleField::Recurrence => {

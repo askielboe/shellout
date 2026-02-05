@@ -1,0 +1,30 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::DeleteCategoryUnassign(category) in App::handle_budget_action
+@@ -68,26 +68,17 @@
+                 for id in &affected_ids {
+                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+                         tx.user_category = Some(new_category.clone());
+                     }
+                 }
+                 self.finalize_category_deletion(&old_category)?;
+                 self.set_status(StatusMessage::success("Category deleted"));
+             }
+-            Action::DeleteCategoryUnassign(category) => {
+-                let affected_ids = self.repo.unassign_category(&category)?;
+-                for id in &affected_ids {
+-                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
+-                        tx.user_category = None;
+-                    }
+-                }
+-                self.finalize_category_deletion(&category)?;
+-                self.set_status(StatusMessage::success("Category deleted"));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenBudgetEditor => {
+                 if let Some(ref budget) = self.budget_view
+                     && let Some(cs) = budget.selected_category_sum()
+                 {
+                     let category = cs.category.clone();
+                     let stats = calculate_category_stats(
+                         &self.all_transactions,
+                         &category,

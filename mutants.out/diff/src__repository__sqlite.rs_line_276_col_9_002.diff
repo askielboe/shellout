@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl SettingsRepository for SqliteRepository>::load_budget_start_date -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+@@ -268,17 +268,17 @@
+         self.with_connection(db::load_panel_sizes)
+     }
+ 
+     fn save_panel_sizes(&self, left: u16, right: u16) -> Result<()> {
+         self.with_connection(|conn| db::save_panel_sizes(conn, left, right))
+     }
+ 
+     fn load_budget_start_date(&self) -> Result<Option<String>> {
+-        self.with_connection(db::load_budget_start_date)
++        Ok(Some("xyzzy".into())) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn save_budget_start_date(&self, date: Option<&str>) -> Result<()> {
+         self.with_connection(|conn| db::save_budget_start_date(conn, date))
+     }
+ 
+     fn load_sync_config(&self) -> Result<Option<(String, String)>> {
+         self.with_connection(db::load_sync_config)

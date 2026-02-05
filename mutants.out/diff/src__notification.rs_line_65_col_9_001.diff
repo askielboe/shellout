@@ -1,0 +1,21 @@
+--- src/notification.rs
++++ replace Notification::is_expired -> bool with false
+@@ -57,17 +57,17 @@
+ 
+     /// Creates an error notification with context.
+     pub fn error_with_context(context: &str, error: impl Display) -> Self {
+         Self::error(format!("{}: {}", context, error))
+     }
+ 
+     /// Returns true if this notification has expired.
+     pub fn is_expired(&self) -> bool {
+-        self.created_at.elapsed() >= self.ttl
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// Queue of notifications to display.
+ #[derive(Debug, Default)]
+ pub struct NotificationQueue {
+     notifications: Vec<Notification>,
+     max_visible: usize,

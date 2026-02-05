@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace < with > in is_valid_month
+@@ -1,17 +1,17 @@
+ use std::collections::HashMap;
+ 
+ use rust_decimal::Decimal;
+ use unicode_width::UnicodeWidthStr;
+ 
+ use crate::models::Transaction;
+ 
+ pub fn is_valid_month(s: &str) -> bool {
+-    if s.len() < 7 {
++    if s.len() > /* ~ changed by cargo-mutants ~ */ 7 {
+         return false;
+     }
+     let bytes = s.as_bytes();
+     if bytes[4] != b'-' {
+         return false;
+     }
+     let year: Option<i32> = s[0..4].parse().ok();
+     let month: Option<u32> = s[5..7].parse().ok();

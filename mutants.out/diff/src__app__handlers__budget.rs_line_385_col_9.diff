@@ -1,0 +1,25 @@
+--- src/app/handlers/budget.rs
++++ replace App::finalize_category_deletion -> Result<()> with Ok(())
+@@ -377,21 +377,11 @@
+                 self.reset_category_panel();
+             }
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     fn finalize_category_deletion(&mut self, category: &str) -> Result<()> {
+-        if let Some(ref mut budget) = self.budget_view {
+-            budget.delete_category(
+-                category,
+-                &self.all_transactions,
+-                &self.archived_account_names,
+-            );
+-            self.category_order = budget.category_order.clone();
+-            self.hidden_categories = budget.hidden_categories.clone();
+-            self.ignored_categories = budget.ignored_categories.clone();
+-        }
+-        self.save_category_order()
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ }

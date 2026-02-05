@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in <impl super::Component for BudgetView>::render
+@@ -1600,17 +1600,17 @@
+         frame.render_stateful_widget(table, layout[2], &mut render_state);
+ 
+         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+             .begin_symbol(Some("↑"))
+             .end_symbol(Some("↓"));
+ 
+         let scrollbar_area = Rect {
+             x: layout[2].right().saturating_sub(1),
+-            y: layout[2].y + 1,
++            y: layout[2].y - /* ~ changed by cargo-mutants ~ */ 1,
+             width: 1,
+             height: layout[2].height.saturating_sub(2),
+         };
+ 
+         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
+     }
+ }
+ 

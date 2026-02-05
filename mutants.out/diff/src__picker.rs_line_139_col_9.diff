@@ -1,0 +1,29 @@
+--- src/picker.rs
++++ replace FuzzyPicker<T>::previous with ()
+@@ -131,25 +131,17 @@
+             Some(i) => (i + 1).min(self.filtered.len() - 1),
+             None => 0,
+         };
+         self.list_state.select(Some(i));
+         self.scroll_state = self.scroll_state.position(i);
+     }
+ 
+     pub fn previous(&mut self) {
+-        if self.filtered.is_empty() {
+-            return;
+-        }
+-        let i = match self.list_state.selected() {
+-            Some(i) => i.saturating_sub(1),
+-            None => 0,
+-        };
+-        self.list_state.select(Some(i));
+-        self.scroll_state = self.scroll_state.position(i);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_item(&self) -> Option<&T> {
+         self.list_state
+             .selected()
+             .and_then(|i| self.filtered.get(i))
+     }
+ 

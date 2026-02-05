@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace && with || in render_picker_suggestions
+@@ -105,17 +105,17 @@
+         .block(suggestions_block)
+         .highlight_style(
+             Style::new()
+                 .add_modifier(Modifier::REVERSED)
+                 .fg(Color::Cyan),
+         )
+         .highlight_symbol("> ");
+ 
+-    let mut list_state = if create_selected && has_create_option {
++    let mut list_state = if create_selected || /* ~ changed by cargo-mutants ~ */ has_create_option {
+         let mut state = ListState::default();
+         state.select(Some(items.len() - 1));
+         state
+     } else {
+         picker.list_state.clone()
+     };
+     frame.render_stateful_widget(list, suggestions_area, &mut list_state);
+ 

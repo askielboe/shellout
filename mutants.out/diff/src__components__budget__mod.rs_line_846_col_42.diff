@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace != with == in BudgetView::delete_category
+@@ -838,17 +838,17 @@
+     }
+ 
+     pub fn delete_category(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        self.category_order.retain(|c| c != category);
++        self.category_order.retain(|c| c == /* ~ changed by cargo-mutants ~ */ category);
+         self.hidden_categories.retain(|c| c != category);
+         self.ignored_categories.retain(|c| c != category);
+         self.update_items(transactions, archived);
+     }
+ 
+     pub fn rename_category(&mut self, old_name: &str, new_name: &str) {
+         fn rename_in_list(list: &mut [String], old: &str, new: &str) {
+             for item in list {

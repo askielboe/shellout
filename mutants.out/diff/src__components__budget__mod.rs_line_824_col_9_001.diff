@@ -1,0 +1,34 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::delete_header -> Option<String> with Some(String::new())
+@@ -816,30 +816,17 @@
+         self.update_items(transactions, archived);
+     }
+ 
+     pub fn delete_header(
+         &mut self,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> Option<String> {
+-        let selected = self.table_state.selected()?;
+-        let item = self.items.get(selected)?;
+-
+-        if let BudgetItem::Header(name, ..) = item {
+-            let name = name.clone();
+-            let key = make_header_entry(&name);
+-            if let Some(pos) = self.category_order.iter().position(|c| c == &key) {
+-                self.category_order.remove(pos);
+-                self.folded_headers.retain(|h| h != &name);
+-                self.update_items(transactions, archived);
+-                return Some(name);
+-            }
+-        }
+-        None
++        Some(String::new()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn delete_category(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {

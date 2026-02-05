@@ -1,0 +1,26 @@
+--- src/app/handlers/mod.rs
++++ replace App::execute_redo -> Result<()> with Ok(())
+@@ -152,22 +152,17 @@
+             return Ok(());
+         };
+         let redo_action = self.apply_undo_action(&undo_action)?;
+         self.redo_stack.push(redo_action);
+         Ok(())
+     }
+ 
+     fn execute_redo(&mut self) -> Result<()> {
+-        let Some(redo_action) = self.redo_stack.pop() else {
+-            return Ok(());
+-        };
+-        let undo_action = self.apply_undo_action(&redo_action)?;
+-        self.undo_stack.push(undo_action);
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn apply_undo_action(&mut self, undo_action: &UndoAction) -> Result<UndoAction> {
+         match undo_action {
+             UndoAction::SetCategory {
+                 transaction_id,
+                 old_category,
+             } => {

@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace < with > in <impl super::Component for ScheduleView>::render
+@@ -570,17 +570,17 @@
+ 
+         let footer = if !self.schedules.is_empty() {
+             let monthly_sum = self.monthly_sum();
+             let currency = self
+                 .schedules
+                 .first()
+                 .map(|s| s.currency.as_str())
+                 .unwrap_or("");
+-            let sum_style = if monthly_sum < Decimal::ZERO {
++            let sum_style = if monthly_sum > /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                 Style::new().fg(Color::Red).bold()
+             } else {
+                 Style::new().fg(Color::Green).bold()
+             };
+ 
+             Some(
+                 Row::new(vec![
+                     Cell::from(""),

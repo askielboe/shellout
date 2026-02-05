@@ -1,0 +1,37 @@
+--- src/suggestion.rs
++++ replace CategorySuggester::rerank_with_query -> Vec<String> with vec![String::new()]
+@@ -156,33 +156,17 @@
+     pub fn sorted_categories(&self) -> Vec<String> {
+         self.suggestions
+             .iter()
+             .map(|s| s.category.clone())
+             .collect()
+     }
+ 
+     pub fn rerank_with_query(&self, query: &str) -> Vec<String> {
+-        if query.is_empty() {
+-            return self.sorted_categories();
+-        }
+-
+-        let mut scored: Vec<_> = self
+-            .suggestions
+-            .iter()
+-            .filter_map(|s| {
+-                fuzzy_score(query, &s.category).map(|query_score| {
+-                    let combined = (query_score as u64 * 3) + (s.score as u64);
+-                    (s.category.clone(), combined)
+-                })
+-            })
+-            .collect();
+-
+-        scored.sort_by(|a, b| b.1.cmp(&a.1));
+-        scored.into_iter().map(|(cat, _)| cat).collect()
++        vec![String::new()] /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use rust_decimal_macros::dec;
+ 

@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete ! in App::toggle_next_month_for_index
+@@ -402,17 +402,17 @@
+         if let Some((id, old_next_month)) = self
+             .all_transactions
+             .get(idx)
+             .map(|t| (t.id.clone(), t.next_month))
+         {
+             self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+         }
+         if let Some(transaction) = self.all_transactions.get_mut(idx) {
+-            transaction.next_month = !transaction.next_month;
++            transaction.next_month =  /* ~ changed by cargo-mutants ~ */transaction.next_month;
+         }
+         self.sync_similar_transactions_modal(idx);
+         self.refresh_budget_view();
+         let msg = if was_next_month == Some(true) {
+             "Next month off"
+         } else {
+             "Next month on"
+         };

@@ -1,0 +1,25 @@
+--- src/components/budget/calculations.rs
++++ replace increment_month -> (i32, u32) with (-1, 0)
+@@ -50,21 +50,17 @@
+     }
+ }
+ 
+ pub fn extract_month(date: &str) -> String {
+     date.get(0..7).unwrap_or("").to_string()
+ }
+ 
+ pub fn increment_month(year: i32, month: u32) -> (i32, u32) {
+-    if month >= 12 {
+-        (year + 1, 1)
+-    } else {
+-        (year, month + 1)
+-    }
++    (-1, 0) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn decrement_month(year: i32, month: u32) -> (i32, u32) {
+     if month <= 1 {
+         (year - 1, 12)
+     } else {
+         (year, month - 1)
+     }

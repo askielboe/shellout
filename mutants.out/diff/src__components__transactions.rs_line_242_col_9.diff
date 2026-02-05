@@ -1,0 +1,23 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::find_display_row_for_filtered_pos -> Option<usize> with None
+@@ -234,19 +234,17 @@
+ 
+     pub fn sorted_index(&self, display_row: usize) -> Option<usize> {
+         self.sorted_indices.get(display_row).copied()
+     }
+ 
+     /// Returns the display row that shows the transaction at the given filtered position.
+     /// This is the reverse of `sorted_index`.
+     pub fn find_display_row_for_filtered_pos(&self, filtered_pos: usize) -> Option<usize> {
+-        self.sorted_indices
+-            .iter()
+-            .position(|&idx| idx == filtered_pos)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl ListNavigable for TransactionsView {
+     fn navigate_down(&mut self) {
+         self.nav.next();
+     }
+ 

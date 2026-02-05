@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace != with == in calculate_month_stats
+@@ -206,17 +206,17 @@
+ 
+     for t in transactions {
+         if archived.contains(&t.account_name) {
+             continue;
+         }
+         if !t.is_on_or_after(budget_start_date) {
+             continue;
+         }
+-        if t.effective_month() != month {
++        if t.effective_month() == /* ~ changed by cargo-mutants ~ */ month {
+             continue;
+         }
+         let category = t.display_category();
+         if ignored_categories.contains(&category.to_string()) {
+             continue;
+         }
+         if t.amount > Decimal::ZERO && inflow_categories.contains(&category.to_string()) {
+             total_inflow += t.amount;

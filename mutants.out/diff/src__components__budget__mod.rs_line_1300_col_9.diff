@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace <impl ListNavigable for BudgetView>::home with ()
+@@ -1292,17 +1292,17 @@
+         self.page_down(page_size);
+     }
+ 
+     fn page_up(&mut self, page_size: usize) {
+         self.page_up(page_size);
+     }
+ 
+     fn home(&mut self) {
+-        self.home();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn end(&mut self) {
+         self.end();
+     }
+ 
+     fn center(&mut self) {
+         self.center();

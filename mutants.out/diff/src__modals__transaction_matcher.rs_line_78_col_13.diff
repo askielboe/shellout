@@ -1,0 +1,21 @@
+--- src/modals/transaction_matcher.rs
++++ delete field show_status from struct TransactionDisplayConfig expression in <impl Modal for TransactionMatcherModal>::render
+@@ -70,17 +70,17 @@
+         if self.candidates.is_empty() {
+             let text = Paragraph::new("No matching transactions found.\nPress Esc to cancel.")
+                 .style(Style::new().fg(Color::DarkGray));
+             frame.render_widget(text, inner);
+             return;
+         }
+ 
+         let config = TransactionDisplayConfig {
+-            show_status: false,
++             /* ~ changed by cargo-mutants ~ */
+             show_category: false,
+             show_account: true,
+             payee_width: 35,
+             ..Default::default()
+         };
+ 
+         let items: Vec<ListItem> = self
+             .candidates

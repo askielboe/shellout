@@ -1,0 +1,21 @@
+--- src/notification.rs
++++ replace NotificationQueue::visible -> impl Iterator<Item =&Notification> with ::std::iter::once(Box::leak(Box::new(Default::default())))
+@@ -89,17 +89,17 @@
+ 
+     /// Removes expired notifications.
+     pub fn tick(&mut self) {
+         self.notifications.retain(|n| !n.is_expired());
+     }
+ 
+     /// Returns the visible notifications (up to max_visible).
+     pub fn visible(&self) -> impl Iterator<Item = &Notification> {
+-        self.notifications.iter().take(self.max_visible)
++        ::std::iter::once(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use std::thread::sleep;
+ 

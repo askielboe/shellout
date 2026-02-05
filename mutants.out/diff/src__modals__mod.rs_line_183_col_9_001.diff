@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ replace <impl Modal for OptionPickerModal<F>>::help_text -> &'static str with "xyzzy"
+@@ -175,17 +175,17 @@
+                     width: inner.width,
+                     height: 1,
+                 },
+             );
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        self.help
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub mod budget_editor;
+ pub mod bulk_budget_picker;
+ pub mod category_delete_picker;
+ pub mod category_picker;
+ pub mod confirm;

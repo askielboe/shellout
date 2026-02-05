@@ -1,0 +1,27 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::current_input -> Option<&TextInput> with Some(Box::leak(Box::new(Default::default())))
+@@ -272,23 +272,17 @@
+             field_focus: ScheduleField::Description,
+             category_picker,
+             payee_create_selected: false,
+             category_create_selected: false,
+         }
+     }
+ 
+     fn current_input(&self) -> Option<&TextInput> {
+-        match self.field_focus {
+-            ScheduleField::Description => Some(&self.payee_picker.input),
+-            ScheduleField::Category => Some(&self.category_picker.input),
+-            ScheduleField::Amount => Some(&self.amount),
+-            ScheduleField::Recurrence => Some(&self.recurrence_picker.input),
+-            ScheduleField::NextDate => Some(&self.next_date),
+-        }
++        Some(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn current_input_mut(&mut self) -> Option<&mut TextInput> {
+         match self.field_focus {
+             ScheduleField::Description => Some(&mut self.payee_picker.input),
+             ScheduleField::Category => Some(&mut self.category_picker.input),
+             ScheduleField::Amount => Some(&mut self.amount),
+             ScheduleField::Recurrence => Some(&mut self.recurrence_picker.input),

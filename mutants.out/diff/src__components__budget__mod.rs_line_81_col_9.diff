@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace CategorySum::net -> Decimal with Default::default()
+@@ -73,17 +73,17 @@
+     /// Accumulated savings already reserved for future scheduled payments
+     pub scheduled_savings_accumulated: Decimal,
+     pub target_needed: Decimal,
+     pub all_cleared: bool,
+ }
+ 
+ impl CategorySum {
+     pub fn net(&self) -> Decimal {
+-        self.inflow - self.outflow
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn balance(&self) -> Decimal {
+         self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
+     }
+ 
+     pub fn obligations(&self) -> Decimal {
+         self.scheduled_due

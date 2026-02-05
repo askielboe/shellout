@@ -1,0 +1,85 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::get_bulk_budget_assignments -> Vec<(String, Decimal)> with vec![(String::new(), Default::default())]
+@@ -1110,81 +1110,17 @@
+                 self.inflow_categories.push(category);
+                 true
+             };
+         self.update_items(transactions, archived);
+         is_now_inflow
+     }
+ 
+     pub fn get_bulk_budget_assignments(&self, option: BulkBudgetOption) -> Vec<(String, Decimal)> {
+-        match option {
+-            BulkBudgetOption::AssignedLastMonth => {
+-                let Some(prev_month) = previous_month(self.selected_month()) else {
+-                    return vec![];
+-                };
+-                self.all_budgets
+-                    .get(&prev_month)
+-                    .map(|budgets| {
+-                        budgets
+-                            .iter()
+-                            .map(|(cat, amount)| (cat.clone(), *amount))
+-                            .collect()
+-                    })
+-                    .unwrap_or_default()
+-            }
+-            BulkBudgetOption::AverageAssigned => {
+-                let mut category_totals: HashMap<String, (Decimal, usize)> = HashMap::new();
+-                for budgets in self.all_budgets.values() {
+-                    for (cat, amount) in budgets {
+-                        let entry = category_totals
+-                            .entry(cat.clone())
+-                            .or_insert((Decimal::ZERO, 0));
+-                        entry.0 += amount;
+-                        entry.1 += 1;
+-                    }
+-                }
+-                category_totals
+-                    .into_iter()
+-                    .filter(|(_, (_, count))| *count > 0)
+-                    .map(|(cat, (total, count))| (cat, (total / Decimal::from(count)).round_dp(2)))
+-                    .collect()
+-            }
+-            BulkBudgetOption::Needed => self
+-                .items
+-                .iter()
+-                .filter_map(|item| {
+-                    if let BudgetItem::Category(cs) = item {
+-                        let needed = cs.needed();
+-                        if needed > Decimal::ZERO {
+-                            Some((cs.category.clone(), needed))
+-                        } else {
+-                            None
+-                        }
+-                    } else {
+-                        None
+-                    }
+-                })
+-                .collect(),
+-            BulkBudgetOption::Net => self
+-                .items
+-                .iter()
+-                .filter_map(|item| {
+-                    if let BudgetItem::Category(cs) = item {
+-                        let net = cs.net();
+-                        if net != Decimal::ZERO {
+-                            Some((cs.category.clone(), -net))
+-                        } else {
+-                            None
+-                        }
+-                    } else {
+-                        None
+-                    }
+-                })
+-                .collect(),
+-        }
++        vec![(String::new(), Default::default())] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn center(&mut self) {
+         if let Some(selected) = self.table_state.selected()
+             && let Some(pos) = self.position_in_filtered(selected)
+         {
+             let half = DEFAULT_VIEWPORT / 2;
+             let offset = pos.saturating_sub(half);

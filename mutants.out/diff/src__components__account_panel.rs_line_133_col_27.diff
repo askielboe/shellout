@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace + with - in AccountPanel::next
+@@ -125,17 +125,17 @@
+                     | AccountRow::ArchivedHeader
+                     | AccountRow::Archived(_)
+             )
+         )
+     }
+ 
+     pub fn next(&mut self) {
+         let current = self.list_state.selected().unwrap_or(0);
+-        for i in (current + 1)..self.rows.len() {
++        for i in (current - /* ~ changed by cargo-mutants ~ */ 1)..self.rows.len() {
+             if self.is_selectable(i) {
+                 self.list_state.select(Some(i));
+                 return;
+             }
+         }
+     }
+ 
+     pub fn previous(&mut self) {

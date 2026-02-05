@@ -1,0 +1,21 @@
+--- src/app/handlers/mod.rs
++++ replace && with || in App::apply_undo_action
+@@ -257,17 +257,17 @@
+                             .all_budgets
+                             .entry(month.clone())
+                             .or_default()
+                             .insert(category.clone(), *amount);
+                     }
+                 } else {
+                     self.repo.delete_budget(category, month)?;
+                     if let Some(ref mut budget) = self.budget_view
+-                        && let Some(m) = budget.all_budgets.get_mut(month)
++                        || /* ~ changed by cargo-mutants ~ */ let Some(m) = budget.all_budgets.get_mut(month)
+                     {
+                         m.remove(category);
+                     }
+                 }
+                 if let Some(ref mut budget) = self.budget_view {
+                     budget.refresh(&self.all_transactions, &self.archived_account_names);
+                 }
+                 Ok(UndoAction::SetBudget {

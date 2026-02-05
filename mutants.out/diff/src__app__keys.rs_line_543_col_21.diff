@@ -1,0 +1,24 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Esc in App::handle_settings_key
+@@ -535,20 +535,17 @@
+             if settings.editing {
+                 match key.code {
+                     KeyCode::Enter => {
+                         if let Some((setting_key, value)) = settings.confirm_editing() {
+                             return Self::setting_key_to_action(setting_key, value);
+                         }
+                         return Action::Noop;
+                     }
+-                    KeyCode::Esc => {
+-                        settings.cancel_editing();
+-                        return Action::Noop;
+-                    }
++                     /* ~ changed by cargo-mutants ~ */
+                     KeyCode::Backspace => {
+                         settings.pop_char();
+                         return Action::Noop;
+                     }
+                     KeyCode::Char(c) => {
+                         settings.push_char(c);
+                         return Action::Noop;
+                     }

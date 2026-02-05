@@ -1,0 +1,28 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::next with ()
+@@ -158,24 +158,17 @@
+                 .get(ignored_index)
+                 .map(|s| (s, true))
+         } else {
+             None
+         }
+     }
+ 
+     pub fn next(&mut self) {
+-        match self.section {
+-            ScheduleSection::Schedules => {
+-                self.nav.next();
+-            }
+-            ScheduleSection::Suggestions => {
+-                self.suggestions_nav.next();
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn previous(&mut self) {
+         match self.section {
+             ScheduleSection::Schedules => {
+                 self.nav.previous();
+             }
+             ScheduleSection::Suggestions => {

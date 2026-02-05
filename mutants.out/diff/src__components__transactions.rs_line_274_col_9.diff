@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace <impl ListNavigable for TransactionsView>::center with ()
+@@ -266,17 +266,17 @@
+         self.nav.home();
+     }
+ 
+     fn end(&mut self) {
+         self.nav.end();
+     }
+ 
+     fn center(&mut self) {
+-        self.nav.center(20);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl super::Component for TransactionsView {
+     fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool) {
+         let viewport_height = area.height.saturating_sub(3) as usize;
+         self.nav.set_viewport_height(viewport_height);
+ 

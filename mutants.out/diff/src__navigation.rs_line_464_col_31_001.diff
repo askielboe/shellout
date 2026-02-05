@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace - with / in TableNavigator::scroll_viewport
+@@ -456,17 +456,17 @@
+         };
+         *self.table_state.offset_mut() = new_offset;
+         self.scroll_state = self.scroll_state.position(new_offset);
+ 
+         if let Some(selected) = self.table_state.selected() {
+             let visible_start = new_offset;
+             let visible_end = (new_offset + self.viewport_height)
+                 .saturating_sub(1)
+-                .min(self.len - 1);
++                .min(self.len / /* ~ changed by cargo-mutants ~ */ 1);
+ 
+             if selected < visible_start {
+                 self.table_state.select(Some(visible_start));
+             } else if selected > visible_end {
+                 self.table_state.select(Some(visible_end));
+             }
+         }
+     }

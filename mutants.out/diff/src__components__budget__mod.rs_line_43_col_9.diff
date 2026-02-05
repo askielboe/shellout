@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace ObligationStatus::worst -> Self with Default::default()
+@@ -35,23 +35,17 @@
+     Green,
+     Yellow,
+     Red,
+     Hidden,
+ }
+ 
+ impl ObligationStatus {
+     pub fn worst(self, other: Self) -> Self {
+-        if self == Self::Hidden {
+-            other
+-        } else if other == Self::Hidden {
+-            self
+-        } else {
+-            self.max(other)
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[derive(Clone)]
+ pub struct MonthStats {
+     pub total_inflow: Decimal,
+     pub total_needed: Decimal,
+     pub total_overspent: Decimal,

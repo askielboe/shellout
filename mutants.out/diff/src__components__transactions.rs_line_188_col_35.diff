@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ delete ! in TransactionsView::cycle_sort
+@@ -180,17 +180,17 @@
+     }
+ 
+     pub fn handle_mouse_click(&mut self, index: usize) {
+         self.nav.select(Some(index));
+     }
+ 
+     pub fn cycle_sort(&mut self, column: TransactionSortColumn) {
+         if self.sort_column == column {
+-            self.sort_ascending = !self.sort_ascending;
++            self.sort_ascending =  /* ~ changed by cargo-mutants ~ */self.sort_ascending;
+         } else {
+             self.sort_column = column;
+             self.sort_ascending = matches!(
+                 column,
+                 TransactionSortColumn::Payee
+                     | TransactionSortColumn::Category
+                     | TransactionSortColumn::Account
+             );

@@ -1,0 +1,34 @@
+--- src/app/handlers/schedule.rs
++++ delete match arm Action::OpenScheduleEditorFromTransaction in App::handle_schedule_action
+@@ -72,30 +72,17 @@
+                 if let Some(suggestion) = suggestion {
+                     let categories = self.load_categories_or_empty();
+                     let payees = self.load_payees_or_empty();
+                     self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+                         ScheduleEditorModal::from_suggestion(&suggestion, categories, payees),
+                     ));
+                 }
+             }
+-            Action::OpenScheduleEditorFromTransaction => {
+-                let transaction = if self.focus == Focus::CategoryPanel {
+-                    self.category_panel_selected_transaction().cloned()
+-                } else {
+-                    self.selected_transaction().cloned()
+-                };
+-                if let Some(transaction) = transaction {
+-                    let categories = self.load_categories_or_empty();
+-                    let payees = self.load_payees_or_empty();
+-                    self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+-                        ScheduleEditorModal::from_transaction(&transaction, categories, payees),
+-                    ));
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::IgnoreRecurringSuggestion(suggestion_id) => {
+                 self.repo.ignore_suggestion(&suggestion_id)?;
+                 if let Some(ref mut schedule_view) = self.schedule_view {
+                     schedule_view.ignore_selected_suggestion();
+                 }
+                 self.set_status(StatusMessage::success("Suggestion ignored"));
+             }
+             _ => {}

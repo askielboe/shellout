@@ -1,0 +1,22 @@
+--- src/app/mod.rs
++++ replace App::push_navigation_state with ()
+@@ -652,18 +652,17 @@
+                 snapshot.schedule_offset,
+                 snapshot.schedule_suggestions_selected,
+                 snapshot.schedule_suggestions_offset,
+             );
+         }
+     }
+ 
+     pub(crate) fn push_navigation_state(&mut self) {
+-        let snapshot = self.capture_navigation_snapshot();
+-        self.navigation_history.push(snapshot);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn run(mut self, mut terminal: DefaultTerminal) -> Result<()> {
+         loop {
+             terminal.draw(|frame| self.draw(frame))?;
+ 
+             self.poll_sync_events()?;
+             self.notification_queue.tick();

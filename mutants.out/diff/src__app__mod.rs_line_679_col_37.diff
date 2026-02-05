@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace != with == in App::run
+@@ -671,17 +671,17 @@
+ 
+             if event::poll(Duration::from_millis(100))? {
+                 let term_size = terminal.size()?;
+                 match event::read()? {
+                     Event::Mouse(mouse) => {
+                         self.handle_mouse(mouse, term_size.width);
+                     }
+                     Event::Key(key) => {
+-                        if key.kind != KeyEventKind::Press {
++                        if key.kind == /* ~ changed by cargo-mutants ~ */ KeyEventKind::Press {
+                             continue;
+                         }
+ 
+                         if !matches!(self.active_modal, ActiveModal::None) {
+                             if self.handle_modal_key(key)? {
+                                 break;
+                             }
+                             continue;

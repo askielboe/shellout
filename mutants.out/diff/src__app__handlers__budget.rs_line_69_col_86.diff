@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace == with != in App::handle_budget_action
+@@ -61,17 +61,17 @@
+                     .collect();
+                 self.active_modal = ActiveModal::CategoryPicker(
+                     CategoryPickerModal::new_for_reassign(categories_filtered, old_category),
+                 );
+             }
+             Action::DeleteCategoryReassign(old_category, new_category) => {
+                 let affected_ids = self.repo.reassign_category(&old_category, &new_category)?;
+                 for id in &affected_ids {
+-                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
++                    if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id != /* ~ changed by cargo-mutants ~ */ *id) {
+                         tx.user_category = Some(new_category.clone());
+                     }
+                 }
+                 self.finalize_category_deletion(&old_category)?;
+                 self.set_status(StatusMessage::success("Category deleted"));
+             }
+             Action::DeleteCategoryUnassign(category) => {
+                 let affected_ids = self.repo.unassign_category(&category)?;

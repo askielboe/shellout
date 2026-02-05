@@ -1,0 +1,21 @@
+--- src/modals/confirm.rs
++++ replace - with + in <impl Modal for ConfirmModal>::handle_key
+@@ -37,17 +37,17 @@
+                 self.selected = 0;
+                 ModalResult::Continue
+             }
+             KeyCode::Right | KeyCode::Char('l') => {
+                 self.selected = 1;
+                 ModalResult::Continue
+             }
+             KeyCode::Tab => {
+-                self.selected = 1 - self.selected;
++                self.selected = 1 + /* ~ changed by cargo-mutants ~ */ self.selected;
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => {
+                 if self.selected == 0 {
+                     ModalResult::Action(self.confirm_action.clone())
+                 } else {
+                     ModalResult::Close
+                 }

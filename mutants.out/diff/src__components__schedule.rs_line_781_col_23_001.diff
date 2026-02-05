@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace + with * in ScheduleView::render_suggestions
+@@ -773,17 +773,17 @@
+         frame.render_stateful_widget(table, area, &mut self.suggestions_nav.table_state);
+ 
+         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+             .begin_symbol(Some("↑"))
+             .end_symbol(Some("↓"));
+ 
+         let scrollbar_area = Rect {
+             x: area.right().saturating_sub(1),
+-            y: area.y + 1,
++            y: area.y * /* ~ changed by cargo-mutants ~ */ 1,
+             width: 1,
+             height: area.height.saturating_sub(2),
+         };
+ 
+         frame.render_stateful_widget(
+             scrollbar,
+             scrollbar_area,
+             &mut self.suggestions_nav.scroll_state,

@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('K') in App::handle_account_panel_key
+@@ -156,17 +156,17 @@
+                 Action::Noop
+             }
+             KeyCode::Char('k') | KeyCode::Up => {
+                 self.account_panel.previous();
+                 self.update_filter();
+                 Action::Noop
+             }
+             KeyCode::Char('J') => Action::MoveDown,
+-            KeyCode::Char('K') => Action::MoveUp,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('h') => Action::FocusLeft,
+             KeyCode::Char('l') => Action::FocusRight,
+             KeyCode::Enter => {
+                 if self.account_panel.is_archived_header_selected() {
+                     self.account_panel.toggle_archived_fold();
+                     Action::Noop
+                 } else {
+                     Action::SelectItem

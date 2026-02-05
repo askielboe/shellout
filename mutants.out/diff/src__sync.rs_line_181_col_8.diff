@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ delete ! in sync_spiir
+@@ -173,17 +173,17 @@
+         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+ 
+     let _ = sender.send(SyncEvent::Progress("Fetching login page...".to_string()));
+     let login_page = client
+         .get(format!("{}/log-ind", SPIIR_BASE_URL))
+         .send()
+         .map_err(|e| format!("Failed to fetch login page: {}", e))?;
+ 
+-    if !login_page.status().is_success() {
++    if  /* ~ changed by cargo-mutants ~ */login_page.status().is_success() {
+         return Err(format!(
+             "Login page returned status: {}",
+             login_page.status()
+         ));
+     }
+ 
+     let html = login_page
+         .text()

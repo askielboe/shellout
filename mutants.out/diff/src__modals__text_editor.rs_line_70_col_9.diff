@@ -1,0 +1,63 @@
+--- src/modals/text_editor.rs
++++ replace <impl Modal for TextEditorModal>::handle_key -> ModalResult with Default::default()
+@@ -62,59 +62,17 @@
+             | TextEditorKind::RenamePayee(_)
+             | TextEditorKind::RenameSchedulePayee(_) => 0,
+         }
+     }
+ }
+ 
+ impl Modal for TextEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Enter => {
+-                if self.input.text.is_empty() {
+-                    ModalResult::Close
+-                } else {
+-                    let action = match &self.kind {
+-                        TextEditorKind::Header | TextEditorKind::Category => {
+-                            Action::ApplyCategory(self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenameHeader(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenameHeader(old.clone(), self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenameCategory(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenameCategory(old.clone(), self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenamePayee(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenamePayee(old.clone(), self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenameSchedulePayee(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenameSchedulePayee(old.clone(), self.input.text.clone())
+-                        }
+-                    };
+-                    ModalResult::Action(action)
+-                }
+-            }
+-            _ => {
+-                self.input.handle_key(key.code);
+-                ModalResult::Continue
+-            }
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
+ 
+         let (text, style) = match &self.kind {
+             TextEditorKind::Header | TextEditorKind::RenameHeader(_) => (
+                 format!("= {} =", self.input.text),

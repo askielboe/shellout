@@ -1,0 +1,37 @@
+--- src/app/handlers/category.rs
++++ replace App::apply_category_to_category_panel -> Result<()> with Ok(())
+@@ -236,33 +236,17 @@
+     fn refresh_budget_view(&mut self) {
+         if let Some(ref mut budget) = self.budget_view {
+             budget.refresh(&self.all_transactions, &self.archived_account_names);
+         }
+         self.reset_category_panel();
+     }
+ 
+     fn apply_category_to_category_panel(&mut self, category: &str) -> Result<()> {
+-        let undo_data = self
+-            .category_panel_selected_transaction()
+-            .map(|t| (t.id.clone(), t.user_category.clone()));
+-        if let Some((id, old_category)) = undo_data {
+-            self.push_undo(UndoAction::SetCategory {
+-                transaction_id: id.clone(),
+-                old_category,
+-            });
+-            self.repo.update_user_category(&id, category)?;
+-            self.repo.set_cleared(&id, true)?;
+-        }
+-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+-            transaction.user_category = Some(category.to_string());
+-            transaction.cleared = true;
+-        }
+-        self.refresh_budget_view();
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn apply_category_to_selected(&mut self, category: &str) -> Result<()> {
+         let undo_data = self
+             .selected_transaction()
+             .map(|t| (t.id.clone(), t.user_category.clone()));
+         if let Some((id, old_category)) = undo_data {
+             self.push_undo(UndoAction::SetCategory {

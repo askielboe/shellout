@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace > with == in scroll_table_viewport
+@@ -76,17 +76,17 @@
+     viewport_height: usize,
+ ) {
+     if len == 0 {
+         return;
+     }
+ 
+     let offset = table_state.offset();
+     let max_offset = len.saturating_sub(1);
+-    let new_offset = if delta > 0 {
++    let new_offset = if delta == /* ~ changed by cargo-mutants ~ */ 0 {
+         (offset + delta as usize).min(max_offset)
+     } else {
+         offset.saturating_sub((-delta) as usize)
+     };
+     *table_state.offset_mut() = new_offset;
+ 
+     if let Some(selected) = table_state.selected() {
+         let visible_start = new_offset;

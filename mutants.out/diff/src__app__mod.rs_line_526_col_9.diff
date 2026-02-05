@@ -1,0 +1,24 @@
+--- src/app/mod.rs
++++ replace App::close_category_panel with ()
+@@ -518,20 +518,17 @@
+     }
+ 
+     pub(crate) fn reset_category_panel(&mut self) {
+         let count = self.category_panel_transactions().len();
+         self.category_panel_view.update_count(count);
+     }
+ 
+     pub(crate) fn close_category_panel(&mut self) {
+-        self.category_panel_open = false;
+-        if self.focus == Focus::CategoryPanel {
+-            self.focus = Focus::Main;
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn toggle_panel(&mut self) {
+         self.panel_open = !self.panel_open;
+         self.focus = if self.panel_open {
+             Focus::Accounts
+         } else {
+             Focus::Main

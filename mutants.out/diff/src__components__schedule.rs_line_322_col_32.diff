@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace == with != in ScheduleView::add
+@@ -314,17 +314,17 @@
+     pub fn add(&mut self, schedule: ScheduledTransaction) {
+         let new_id = schedule.id.clone();
+         self.schedules.push(schedule);
+         self.apply_sort();
+         self.nav.update_len(self.schedules.len());
+         let insert_pos = self
+             .schedules
+             .iter()
+-            .position(|s| s.id == new_id)
++            .position(|s| s.id != /* ~ changed by cargo-mutants ~ */ new_id)
+             .unwrap_or(0);
+         self.nav.select(Some(insert_pos));
+         self.section = ScheduleSection::Schedules;
+     }
+ 
+     pub fn center(&mut self) {
+         match self.section {
+             ScheduleSection::Schedules => self.nav.center(20),

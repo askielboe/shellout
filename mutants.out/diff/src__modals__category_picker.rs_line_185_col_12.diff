@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ delete ! in CategoryPickerModal::result_category
+@@ -177,17 +177,17 @@
+             .map(|s| s.as_str())
+     }
+ 
+     fn result_category(&self) -> String {
+         if self.create_new_selected {
+             return self.input.text.trim().to_string();
+         }
+ 
+-        if !self.input.text.is_empty() {
++        if  /* ~ changed by cargo-mutants ~ */self.input.text.is_empty() {
+             if let Some(selected) = self.selected() {
+                 return selected.to_string();
+             }
+             return self.input.text.clone();
+         }
+ 
+         if let Some(selected) = self.selected() {
+             return selected.to_string();

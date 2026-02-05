@@ -1,0 +1,24 @@
+--- src/components/settings.rs
++++ replace SettingsView::cancel_editing with ()
+@@ -104,20 +104,17 @@
+             self.editing = true;
+             self.editing_key = Some(key);
+             self.input = self.get_value(key).cloned().unwrap_or_default();
+             self.error_message = None;
+         }
+     }
+ 
+     pub fn cancel_editing(&mut self) {
+-        self.editing = false;
+-        self.editing_key = None;
+-        self.input.clear();
+-        self.error_message = None;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn confirm_editing(&mut self) -> Option<(SettingKey, String)> {
+         let key = self.editing_key?;
+ 
+         let trimmed = self.input.trim();
+         if trimmed.is_empty() {
+             self.editing = false;

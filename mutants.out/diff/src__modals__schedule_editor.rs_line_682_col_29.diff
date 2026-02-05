@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in <impl Modal for ScheduleEditorModal>::render
+@@ -674,17 +674,17 @@
+                 frame,
+                 &self.category_picker,
+                 inner,
+                 field_layout[1],
+                 true,
+                 self.category_create_selected,
+             );
+         }
+-        if self.field_focus == ScheduleField::Recurrence {
++        if self.field_focus != /* ~ changed by cargo-mutants ~ */ ScheduleField::Recurrence {
+             render_picker_suggestions(
+                 frame,
+                 &self.recurrence_picker,
+                 inner,
+                 field_layout[3],
+                 false,
+                 false,
+             );

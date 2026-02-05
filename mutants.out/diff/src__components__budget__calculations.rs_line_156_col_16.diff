@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in calculate_cleared_months
+@@ -148,17 +148,17 @@
+             }
+             if !t.is_on_or_after(budget_start_date) {
+                 continue;
+             }
+             if t.effective_month() != *month {
+                 continue;
+             }
+             has_transactions = true;
+-            if !t.cleared {
++            if  /* ~ changed by cargo-mutants ~ */t.cleared {
+                 all_cleared = false;
+                 break;
+             }
+         }
+         if has_transactions && all_cleared {
+             cleared.insert(month.clone());
+         }
+     }

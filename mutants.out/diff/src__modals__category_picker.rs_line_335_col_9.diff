@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ replace <impl Modal for CategoryPickerModal>::help_text -> &'static str with ""
+@@ -327,17 +327,17 @@
+             &mut self.list_state,
+             delta,
+             self.filtered.len(),
+             14,
+         );
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " Type to search | ↓ to create new | Enter: apply | Esc: cancel"
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{TestTransaction, key, test_state};
+     use rust_decimal_macros::dec;

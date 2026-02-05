@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in calculate_month_stats
+@@ -203,17 +203,17 @@
+     budget_start_date: Option<&str>,
+ ) -> MonthStats {
+     let mut total_inflow = Decimal::ZERO;
+ 
+     for t in transactions {
+         if archived.contains(&t.account_name) {
+             continue;
+         }
+-        if !t.is_on_or_after(budget_start_date) {
++        if  /* ~ changed by cargo-mutants ~ */t.is_on_or_after(budget_start_date) {
+             continue;
+         }
+         if t.effective_month() != month {
+             continue;
+         }
+         let category = t.display_category();
+         if ignored_categories.contains(&category.to_string()) {
+             continue;

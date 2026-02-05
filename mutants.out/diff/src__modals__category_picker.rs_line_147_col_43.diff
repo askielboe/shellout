@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ replace - with + in CategoryPickerModal::next
+@@ -139,17 +139,17 @@
+         }
+         if self.filtered.is_empty() {
+             if self.has_create_new_option() {
+                 self.create_new_selected = true;
+             }
+             return;
+         }
+         let current = self.list_state.selected().unwrap_or(0);
+-        if current >= self.filtered.len() - 1 {
++        if current >= self.filtered.len() + /* ~ changed by cargo-mutants ~ */ 1 {
+             if self.has_create_new_option() {
+                 self.list_state.select(None);
+                 self.create_new_selected = true;
+             }
+         } else {
+             self.list_state.select(Some(current + 1));
+         }
+     }

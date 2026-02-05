@@ -1,0 +1,70 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::ApplyBulkBudget(option) in App::handle_budget_action
+@@ -156,66 +156,17 @@
+                         });
+                         self.set_status(StatusMessage::success("Budget cleared"));
+                     }
+                 }
+             }
+             Action::OpenBulkBudgetPicker => {
+                 self.active_modal = ActiveModal::BulkBudgetPicker(bulk_budget_picker::new());
+             }
+-            Action::ApplyBulkBudget(option) => {
+-                let assignments_and_month = if let Some(ref budget) = self.budget_view {
+-                    let month = budget.selected_month().to_string();
+-                    let assignments = budget.get_bulk_budget_assignments(option);
+-                    let old_values: Vec<_> = assignments
+-                        .iter()
+-                        .map(|(cat, _)| {
+-                            let old = budget
+-                                .all_budgets
+-                                .get(&month)
+-                                .and_then(|m| m.get(cat))
+-                                .copied();
+-                            (cat.clone(), old)
+-                        })
+-                        .collect();
+-                    Some((assignments, month, old_values))
+-                } else {
+-                    None
+-                };
+-                if let Some((assignments, month, old_values)) = assignments_and_month {
+-                    let count = assignments.len();
+-                    if let Some(ref mut budget) = self.budget_view {
+-                        budget.set_budgets_bulk(
+-                            &assignments,
+-                            &self.all_transactions,
+-                            &self.archived_account_names,
+-                        );
+-                    }
+-                    for (category, amount) in &assignments {
+-                        self.repo.save_budget(category, &month, *amount)?;
+-                    }
+-                    let undo_actions: Vec<_> = old_values
+-                        .into_iter()
+-                        .map(|(category, old_amount)| UndoAction::SetBudget {
+-                            category,
+-                            month: month.clone(),
+-                            old_amount,
+-                        })
+-                        .collect();
+-                    if !undo_actions.is_empty() {
+-                        self.push_undo(UndoAction::Batch(undo_actions));
+-                    }
+-                    if count > 0 {
+-                        self.set_status(StatusMessage::success(format!(
+-                            "{} budgets updated",
+-                            count
+-                        )));
+-                    }
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenTargetEditor => {
+                 if let Some(ref budget) = self.budget_view
+                     && let Some(category) = budget.selected_category()
+                 {
+                     let existing = budget.targets.iter().find(|t| t.category_name == category);
+                     self.active_modal = ActiveModal::TargetEditor(TargetEditorModal::new(
+                         category.to_string(),
+                         existing.map(|t| t.target_amount),

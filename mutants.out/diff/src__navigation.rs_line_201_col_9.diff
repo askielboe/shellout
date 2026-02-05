@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ delete match arm KeyCode::End in handle_list_navigation_key
+@@ -193,20 +193,17 @@
+         KeyCode::Home => {
+             nav.home();
+             NavKeyResult::handled()
+         }
+         KeyCode::Char('G') => {
+             nav.end();
+             NavKeyResult::handled()
+         }
+-        KeyCode::End => {
+-            nav.end();
+-            NavKeyResult::handled()
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         KeyCode::Char('z') => NavKeyResult::pending('z'),
+         _ => NavKeyResult::not_handled(),
+     }
+ }
+ 
+ pub fn adjust_table_offset(
+     table_state: &mut TableState,
+     new_selection: usize,

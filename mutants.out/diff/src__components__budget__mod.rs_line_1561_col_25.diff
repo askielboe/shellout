@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace || with && in <impl super::Component for BudgetView>::render
+@@ -1553,17 +1553,17 @@
+             .iter()
+             .filter_map(|&idx| self.items.get(idx))
+             .map(|item| match item {
+                 BudgetItem::Header(name, aggregate, worst_status) => {
+                     render_header_row(name, aggregate, *worst_status)
+                 }
+                 BudgetItem::Category(cs) => {
+                     let is_greyed = ignored_categories.contains(&cs.category)
+-                        || hidden_categories.contains(&cs.category);
++                        && /* ~ changed by cargo-mutants ~ */ hidden_categories.contains(&cs.category);
+                     let is_inflow = self.inflow_categories.contains(&cs.category);
+                     render_category_row(cs, is_greyed, is_inflow)
+                 }
+             })
+             .collect();
+ 
+         let widths = [
+             Constraint::Fill(max_category),

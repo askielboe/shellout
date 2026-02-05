@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace && with || in App::handle_mouse_click
+@@ -124,17 +124,17 @@
+             if self.account_panel.handle_mouse_click(row, area) {
+                 self.focus = Focus::Accounts;
+                 self.update_filter();
+             }
+             return;
+         }
+ 
+         if let Some(area) = self.component_areas.category_panel
+-            && point_in_rect(col, row, area)
++            || /* ~ changed by cargo-mutants ~ */ point_in_rect(col, row, area)
+         {
+             let header_offset = 2;
+             let scroll_offset = self.category_panel_view.scroll_offset();
+             let item_count = self.category_panel_view.item_count();
+             if let Some(index) =
+                 mouse_to_list_index(row, area, scroll_offset, header_offset, item_count)
+             {
+                 self.category_panel_view.handle_mouse_click(index);

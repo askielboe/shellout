@@ -1,0 +1,23 @@
+--- src/app/handlers/navigation.rs
++++ delete match arm Action::SelectItem in App::handle_navigation_action
+@@ -20,19 +20,17 @@
+             }
+             Action::SwitchFocus => {
+                 self.focus = match self.focus {
+                     Focus::Accounts => Focus::Main,
+                     Focus::Main => Focus::Accounts,
+                     Focus::CategoryPanel => Focus::Main,
+                 };
+             }
+-            Action::SelectItem => {
+-                self.focus = Focus::Main;
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::NavigateLeft => {
+                 if let ViewMode::Budget = self.view_mode
+                     && let Some(ref mut budget) = self.budget_view
+                 {
+                     budget.previous_month(&self.all_transactions, &self.archived_account_names);
+                     budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                     self.reload_budgets();
+                     self.reset_category_panel();

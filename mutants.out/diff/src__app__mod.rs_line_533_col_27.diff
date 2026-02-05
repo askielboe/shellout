@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ delete ! in App::toggle_panel
+@@ -525,17 +525,17 @@
+     pub(crate) fn close_category_panel(&mut self) {
+         self.category_panel_open = false;
+         if self.focus == Focus::CategoryPanel {
+             self.focus = Focus::Main;
+         }
+     }
+ 
+     pub(crate) fn toggle_panel(&mut self) {
+-        self.panel_open = !self.panel_open;
++        self.panel_open =  /* ~ changed by cargo-mutants ~ */self.panel_open;
+         self.focus = if self.panel_open {
+             Focus::Accounts
+         } else {
+             Focus::Main
+         };
+     }
+ 
+     /// Set a status message to display in the footer.

@@ -1,0 +1,21 @@
+--- src/bin/spiir_probe.rs
++++ replace == with != in main
+@@ -86,17 +86,17 @@
+             Ok(resp) => {
+                 let status = resp.status();
+                 let final_url = resp.url().to_string();
+                 println!("  Status: {}", status);
+                 println!("  Final URL: {}", final_url);
+ 
+                 println!("\n  New cookies:");
+                 for (name, value) in resp.headers() {
+-                    if name.as_str().to_lowercase() == "set-cookie" {
++                    if name.as_str().to_lowercase() != /* ~ changed by cargo-mutants ~ */ "set-cookie" {
+                         let cookie_str = value.to_str().unwrap_or("");
+                         let cookie_name = cookie_str.split('=').next().unwrap_or("");
+                         println!("    {}", cookie_name);
+                     }
+                 }
+ 
+                 let body = resp.text()?;
+ 

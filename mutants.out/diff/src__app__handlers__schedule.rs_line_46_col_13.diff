@@ -1,0 +1,28 @@
+--- src/app/handlers/schedule.rs
++++ delete match arm Action::DeleteSchedule in App::handle_schedule_action
+@@ -38,24 +38,17 @@
+                 {
+                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                         "Delete Schedule".into(),
+                         format!("Delete \"{}\"?", schedule.description),
+                         Action::DeleteSchedule,
+                     ));
+                 }
+             }
+-            Action::DeleteSchedule => {
+-                if let Some(ref mut schedule_view) = self.schedule_view
+-                    && let Some(id) = schedule_view.delete_selected()
+-                {
+-                    self.repo.delete_schedule(&id)?;
+-                    self.set_status(StatusMessage::success("Schedule deleted"));
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenTransactionMatcher => {
+                 if let Some(ref schedule_view) = self.schedule_view
+                     && let Some(schedule) = schedule_view.selected()
+                 {
+                     let candidates = self.repo.get_candidate_transactions(schedule)?;
+                     self.active_modal = ActiveModal::TransactionMatcher(
+                         TransactionMatcherModal::new(schedule.id.clone(), candidates),
+                     );

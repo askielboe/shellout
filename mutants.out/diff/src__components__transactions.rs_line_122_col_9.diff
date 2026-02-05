@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::set_title with ()
+@@ -114,17 +114,17 @@
+     }
+ 
+     pub fn with_columns(mut self, columns: ColumnVisibility) -> Self {
+         self.columns = columns;
+         self
+     }
+ 
+     pub fn set_title(&mut self, title: String) {
+-        self.title = Some(title);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_index(&self) -> Option<usize> {
+         self.nav.selected()
+     }
+ 
+     pub fn update_count(&mut self, count: usize) {
+         let old_count = self.nav.len();

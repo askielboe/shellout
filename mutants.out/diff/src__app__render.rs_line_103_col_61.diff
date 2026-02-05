@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace == with != in App::render_transactions
+@@ -95,17 +95,17 @@
+ 
+     pub(crate) fn render_transactions(&mut self, frame: &mut Frame, area: Rect) {
+         self.component_areas.main_view = Some(area);
+         let state = create_temp_state(&self.all_transactions, &self.filtered_indices);
+         self.transactions_view.budget_start_date = self.budget_start_date.clone();
+ 
+         let content_area = render_filter_box(frame, &self.transaction_filter, area);
+         self.transactions_view
+-            .render(frame, content_area, &state, self.focus == Focus::Main);
++            .render(frame, content_area, &state, self.focus != /* ~ changed by cargo-mutants ~ */ Focus::Main);
+     }
+ 
+     pub(crate) fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
+         self.component_areas.main_view = Some(area);
+         if let Some(ref mut budget) = self.budget_view {
+             let content_area = render_filter_box(frame, &budget.filter, area);
+             budget.render(
+                 frame,

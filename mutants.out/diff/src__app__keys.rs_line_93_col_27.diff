@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::map_key_to_action
+@@ -85,17 +85,17 @@
+             && self.focus == Focus::Main
+             && self.transactions_view.is_visual_mode()
+         {
+             self.transactions_view.exit_visual_mode();
+             return Action::Noop;
+         }
+ 
+         if key.code == KeyCode::Esc
+-            && self.focus == Focus::CategoryPanel
++            && self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel
+             && self.category_panel_view.is_visual_mode()
+         {
+             self.category_panel_view.exit_visual_mode();
+             return Action::Noop;
+         }
+ 
+         // Check if any filter is showing (editing or has text applied)
+         let filter_showing = match self.view_mode {

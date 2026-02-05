@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace match guard key.modifiers.contains(KeyModifiers::CONTROL) with false in App::map_key_to_action
+@@ -116,17 +116,17 @@
+             // Only close panel if no filter is showing; let view-specific handlers clear filters
+             KeyCode::Esc if !filter_showing => Action::ClosePanel,
+             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
+             KeyCode::Left => Action::NavigateLeft,
+             KeyCode::Right => Action::NavigateRight,
+             KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusLeft
+             }
+-            KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
++            KeyCode::Char('l') if false /* ~ changed by cargo-mutants ~ */ => {
+                 Action::FocusRight
+             }
+             KeyCode::Char('?') => Action::OpenHelp,
+             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
+             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
+             KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpBack,
+             KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::JumpForward

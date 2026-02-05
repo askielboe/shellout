@@ -1,0 +1,21 @@
+--- src/app/handlers/schedule.rs
++++ replace == with != in App::match_transaction
+@@ -123,17 +123,17 @@
+         self.set_status(StatusMessage::success("Schedule saved"));
+         Ok(())
+     }
+ 
+     fn match_transaction(&mut self, schedule_id: &str, transaction_id: &str) -> Result<()> {
+         self.repo.save_match(schedule_id, transaction_id)?;
+ 
+         if let Some(ref schedule_view) = self.schedule_view
+-            && let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id)
++            && let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id != /* ~ changed by cargo-mutants ~ */ schedule_id)
+         {
+             if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
+                 self.repo.update_next_date(schedule_id, &next_date)?;
+             } else {
+                 self.repo.delete_schedule(schedule_id)?;
+             }
+         }
+ 

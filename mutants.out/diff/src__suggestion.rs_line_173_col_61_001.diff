@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace + with * in CategorySuggester::rerank_with_query
+@@ -165,17 +165,17 @@
+             return self.sorted_categories();
+         }
+ 
+         let mut scored: Vec<_> = self
+             .suggestions
+             .iter()
+             .filter_map(|s| {
+                 fuzzy_score(query, &s.category).map(|query_score| {
+-                    let combined = (query_score as u64 * 3) + (s.score as u64);
++                    let combined = (query_score as u64 * 3) * /* ~ changed by cargo-mutants ~ */ (s.score as u64);
+                     (s.category.clone(), combined)
+                 })
+             })
+             .collect();
+ 
+         scored.sort_by(|a, b| b.1.cmp(&a.1));
+         scored.into_iter().map(|(cat, _)| cat).collect()
+     }

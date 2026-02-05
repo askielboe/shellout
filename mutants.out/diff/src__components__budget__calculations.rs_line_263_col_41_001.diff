@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace match guard !ignored_categories.contains(&cs.category) with false in calculate_complete_stats
+@@ -255,17 +255,17 @@
+     );
+     stats.total_overspent = total_overspent;
+     stats.total_rollover = total_rollover;
+     stats.overbudget_rollover = overbudget_rollover;
+ 
+     stats.total_needed = items
+         .iter()
+         .filter_map(|item| match item {
+-            BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => {
++            BudgetItem::Category(cs) if false /* ~ changed by cargo-mutants ~ */ => {
+                 Some(cs.needed())
+             }
+             _ => None,
+         })
+         .sum();
+     stats
+ }
+ 

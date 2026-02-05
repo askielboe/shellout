@@ -1,0 +1,30 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::toggle_fold -> bool with false
+@@ -977,26 +977,17 @@
+     }
+ 
+     pub fn toggle_fold(
+         &mut self,
+         header: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {
+-        let header = header.to_string();
+-        if let Some(pos) = self.folded_headers.iter().position(|h| h == &header) {
+-            self.folded_headers.remove(pos);
+-            self.update_items(transactions, archived);
+-            false
+-        } else {
+-            self.folded_headers.push(header);
+-            self.update_items(transactions, archived);
+-            true
+-        }
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn set_budget(
+         &mut self,
+         category: &str,
+         amount: Decimal,
+         transactions: &[Transaction],
+         archived: &[String],

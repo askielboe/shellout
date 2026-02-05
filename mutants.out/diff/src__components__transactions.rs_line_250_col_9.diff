@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace <impl ListNavigable for TransactionsView>::navigate_down with ()
+@@ -242,17 +242,17 @@
+         self.sorted_indices
+             .iter()
+             .position(|&idx| idx == filtered_pos)
+     }
+ }
+ 
+ impl ListNavigable for TransactionsView {
+     fn navigate_down(&mut self) {
+-        self.nav.next();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn navigate_up(&mut self) {
+         self.nav.previous();
+     }
+ 
+     fn page_down(&mut self, page_size: usize) {
+         self.nav.page_down(page_size);

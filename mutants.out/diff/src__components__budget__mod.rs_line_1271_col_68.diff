@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in BudgetView::handle_mouse_click
+@@ -1263,17 +1263,17 @@
+ 
+         if clicked_pos < self.filtered_indices.len() {
+             let item_idx = self.filtered_indices[clicked_pos];
+             self.table_state.select(Some(item_idx));
+             self.scroll_state = self.scroll_state.position(clicked_pos);
+ 
+             if let Some(BudgetItem::Header(name, ..)) = self.items.get(item_idx) {
+                 let table_content_x = area.x + 1;
+-                if col >= table_content_x && col < table_content_x + 4 {
++                if col >= table_content_x && col < table_content_x - /* ~ changed by cargo-mutants ~ */ 4 {
+                     return Some(BudgetClickAction::ToggleFold(name.clone()));
+                 }
+             }
+ 
+             return Some(BudgetClickAction::SelectRow);
+         }
+         None
+     }

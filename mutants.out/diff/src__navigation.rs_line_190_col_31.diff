@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace match guard !key.modifiers.contains(KeyModifiers::SHIFT) with true in handle_list_navigation_key
+@@ -182,17 +182,17 @@
+         KeyCode::PageDown => {
+             nav.page_down(10);
+             NavKeyResult::handled()
+         }
+         KeyCode::PageUp => {
+             nav.page_up(10);
+             NavKeyResult::handled()
+         }
+-        KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
++        KeyCode::Char('g') if true /* ~ changed by cargo-mutants ~ */ => {
+             NavKeyResult::pending('g')
+         }
+         KeyCode::Home => {
+             nav.home();
+             NavKeyResult::handled()
+         }
+         KeyCode::Char('G') => {
+             nav.end();

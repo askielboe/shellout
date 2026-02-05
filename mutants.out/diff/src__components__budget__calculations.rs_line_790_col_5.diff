@@ -1,0 +1,26 @@
+--- src/components/budget/calculations.rs
++++ replace status_indicator_span -> Span<'static> with Default::default()
+@@ -782,22 +782,17 @@
+         Some(a) if a != Decimal::ZERO => format_amount(a.abs().ceil()),
+         _ => EMPTY_AMOUNT.to_string(),
+     }
+ }
+ 
+ /// Creates a status indicator span based on the obligation status.
+ /// This is extracted for testability - the color must match the ObligationStatus.
+ fn status_indicator_span(status: ObligationStatus) -> Span<'static> {
+-    match status {
+-        ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
+-        ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
+-        ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
+-        ObligationStatus::Hidden => Span::raw("  "),
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {
+     let grey_style = Style::new().fg(Color::DarkGray);
+ 
+     let activity = cs.net();
+     let activity_style_val = if is_ignored {
+         grey_style

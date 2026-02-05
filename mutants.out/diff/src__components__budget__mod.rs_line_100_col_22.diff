@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace - with + in CategorySum::available
+@@ -92,17 +92,17 @@
+             + self.target_needed
+     }
+ 
+     pub fn available(&self) -> Decimal {
+         let balance = self.balance();
+         if balance < Decimal::ZERO {
+             balance
+         } else {
+-            (balance - self.obligations()).max(Decimal::ZERO)
++            (balance + /* ~ changed by cargo-mutants ~ */ self.obligations()).max(Decimal::ZERO)
+         }
+     }
+ 
+     pub fn needed(&self) -> Decimal {
+         // scheduled_due can be covered by existing funds (rollover + net)
+         // Note: net can be negative (overspending), which increases the uncovered amount
+         let available_for_due = self.rollover + self.net();
+         let uncovered_due = (self.scheduled_due - available_for_due).max(Decimal::ZERO);

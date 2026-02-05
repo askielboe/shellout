@@ -1,0 +1,21 @@
+--- src/modals/text_editor.rs
++++ delete match arm KeyCode::Esc in <impl Modal for TextEditorModal>::handle_key
+@@ -63,17 +63,17 @@
+             | TextEditorKind::RenameSchedulePayee(_) => 0,
+         }
+     }
+ }
+ 
+ impl Modal for TextEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+-            KeyCode::Esc => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Enter => {
+                 if self.input.text.is_empty() {
+                     ModalResult::Close
+                 } else {
+                     let action = match &self.kind {
+                         TextEditorKind::Header | TextEditorKind::Category => {
+                             Action::ApplyCategory(self.input.text.clone())
+                         }

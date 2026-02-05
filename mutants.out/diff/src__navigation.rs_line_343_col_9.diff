@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace TableNavigator::len -> usize with 0
+@@ -335,17 +335,17 @@
+         self.table_state.selected()
+     }
+ 
+     pub fn offset(&self) -> usize {
+         self.table_state.offset()
+     }
+ 
+     pub fn len(&self) -> usize {
+-        self.len
++        0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn select(&mut self, index: Option<usize>) {
+         self.table_state.select(index);
+         if let Some(i) = index {
+             self.scroll_state = self.scroll_state.position(i);
+         }
+     }

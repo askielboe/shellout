@@ -1,0 +1,27 @@
+--- src/app/handlers/schedule.rs
++++ delete match arm Action::IgnoreRecurringSuggestion(suggestion_id) in App::handle_schedule_action
+@@ -86,23 +86,17 @@
+                 if let Some(transaction) = transaction {
+                     let categories = self.load_categories_or_empty();
+                     let payees = self.load_payees_or_empty();
+                     self.active_modal = ActiveModal::ScheduleEditor(Box::new(
+                         ScheduleEditorModal::from_transaction(&transaction, categories, payees),
+                     ));
+                 }
+             }
+-            Action::IgnoreRecurringSuggestion(suggestion_id) => {
+-                self.repo.ignore_suggestion(&suggestion_id)?;
+-                if let Some(ref mut schedule_view) = self.schedule_view {
+-                    schedule_view.ignore_selected_suggestion();
+-                }
+-                self.set_status(StatusMessage::success("Suggestion ignored"));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     fn save_schedule(&mut self) -> Result<()> {
+         let ActiveModal::ScheduleEditor(ref editor) = self.active_modal else {
+             return Ok(());

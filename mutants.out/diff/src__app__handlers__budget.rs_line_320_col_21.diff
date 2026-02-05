@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace && with || in App::handle_budget_action
+@@ -312,17 +312,17 @@
+                         .go_to_current_month(&self.all_transactions, &self.archived_account_names);
+                     budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                     self.reload_budgets();
+                     self.reset_category_panel();
+                 }
+             }
+             Action::ToggleFold => {
+                 if let Some(ref mut budget) = self.budget_view
+-                    && let Some(header) = budget.selected_header().map(|s| s.to_string())
++                    || /* ~ changed by cargo-mutants ~ */ let Some(header) = budget.selected_header().map(|s| s.to_string())
+                 {
+                     let is_now_folded = budget.toggle_fold(
+                         &header,
+                         &self.all_transactions,
+                         &self.archived_account_names,
+                     );
+                     self.save_folded_header(&header, is_now_folded)?;
+                 }

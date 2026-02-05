@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace / with % in Recurrence::occurrences_per_month
+@@ -252,17 +252,17 @@
+ 
+     /// Returns average monthly frequency for budget calculations.
+     pub fn occurrences_per_month(&self) -> rust_decimal::Decimal {
+         use rust_decimal::Decimal;
+         use rust_decimal_macros::dec;
+ 
+         match self {
+             Recurrence::Once => dec!(0),
+-            Recurrence::Weekly => Decimal::from(52) / Decimal::from(12),
++            Recurrence::Weekly => Decimal::from(52) % /* ~ changed by cargo-mutants ~ */ Decimal::from(12),
+             Recurrence::Biweekly => Decimal::from(26) / Decimal::from(12),
+             Recurrence::Monthly(_) | Recurrence::MonthlyLast => dec!(1),
+             Recurrence::Bimonthly => Decimal::from(1) / Decimal::from(2),
+             Recurrence::Quarterly => Decimal::from(1) / Decimal::from(3),
+             Recurrence::Semiannual => Decimal::from(1) / Decimal::from(6),
+             Recurrence::Yearly => Decimal::from(1) / Decimal::from(12),
+         }
+     }

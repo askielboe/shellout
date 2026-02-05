@@ -1,0 +1,28 @@
+--- src/app/mouse.rs
++++ delete match arm MouseEventKind::Up(MouseButton::Left) in App::handle_mouse
+@@ -48,24 +48,17 @@
+                 }
+                 DragState::RightPanel => {
+                     self.right_panel_width = term_width
+                         .saturating_sub(mouse.column)
+                         .clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
+                 }
+                 DragState::None => {}
+             },
+-            MouseEventKind::Up(MouseButton::Left) => {
+-                if self.drag_state != DragState::None {
+-                    let _ = self
+-                        .repo
+-                        .save_panel_sizes(self.left_panel_width, self.right_panel_width);
+-                }
+-                self.drag_state = DragState::None;
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {}
+         }
+     }
+ 
+     fn handle_mouse_scroll(&mut self, col: u16, row: u16, delta: i16) {
+         if !matches!(self.active_modal, ActiveModal::None) {
+             match &mut self.active_modal {
+                 ActiveModal::CategoryPicker(m) => m.handle_mouse_scroll(delta),

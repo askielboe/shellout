@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace != with == in App::handle_mouse
+@@ -49,17 +49,17 @@
+                 DragState::RightPanel => {
+                     self.right_panel_width = term_width
+                         .saturating_sub(mouse.column)
+                         .clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
+                 }
+                 DragState::None => {}
+             },
+             MouseEventKind::Up(MouseButton::Left) => {
+-                if self.drag_state != DragState::None {
++                if self.drag_state == /* ~ changed by cargo-mutants ~ */ DragState::None {
+                     let _ = self
+                         .repo
+                         .save_panel_sizes(self.left_panel_width, self.right_panel_width);
+                 }
+                 self.drag_state = DragState::None;
+             }
+             _ => {}
+         }

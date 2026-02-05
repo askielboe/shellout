@@ -1,0 +1,27 @@
+--- src/app/mod.rs
++++ replace App::unwrap_or_warn -> T with Default::default()
+@@ -317,23 +317,17 @@
+     }
+ 
+     /// Unwraps a Result, warning on error and returning default.
+     fn unwrap_or_warn<T: Default, E: std::fmt::Display>(
+         &mut self,
+         result: Result<T, E>,
+         context: &str,
+     ) -> T {
+-        match result {
+-            Ok(value) => value,
+-            Err(e) => {
+-                self.notify_warning(format!("{}: {}", context, e));
+-                T::default()
+-            }
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn load_all_budgets(&mut self) -> HashMap<String, HashMap<String, Decimal>> {
+         let result = self.repo.load_all_budgets();
+         self.unwrap_or_warn(result, "Failed to load budgets")
+     }
+ 
+     pub(crate) fn load_targets(&mut self) -> Vec<CategoryTarget> {

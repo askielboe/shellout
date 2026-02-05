@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace && with || in calculate_cleared_months
+@@ -153,17 +153,17 @@
+                 continue;
+             }
+             has_transactions = true;
+             if !t.cleared {
+                 all_cleared = false;
+                 break;
+             }
+         }
+-        if has_transactions && all_cleared {
++        if has_transactions || /* ~ changed by cargo-mutants ~ */ all_cleared {
+             cleared.insert(month.clone());
+         }
+     }
+     cleared
+ }
+ 
+ pub fn calculate_cleared_accounts(
+     transactions: &[Transaction],

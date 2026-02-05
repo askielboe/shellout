@@ -1,0 +1,26 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::set_budget with ()
+@@ -996,22 +996,17 @@
+ 
+     pub fn set_budget(
+         &mut self,
+         category: &str,
+         amount: Decimal,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        let month = self.selected_month().to_string();
+-        self.all_budgets
+-            .entry(month)
+-            .or_default()
+-            .insert(category.to_string(), amount);
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn clear_budget(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {

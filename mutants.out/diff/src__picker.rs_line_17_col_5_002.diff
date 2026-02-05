@@ -1,0 +1,38 @@
+--- src/picker.rs
++++ replace fuzzy_score -> Option<u32> with Some(1)
+@@ -9,34 +9,17 @@
+ pub const MAX_SIMILARITY_SCORE: u32 = 1000;
+ 
+ thread_local! {
+     static MATCHER: std::cell::RefCell<Matcher> = std::cell::RefCell::new(Matcher::new(Config::DEFAULT));
+     static BUF: std::cell::RefCell<Vec<char>> = const { std::cell::RefCell::new(Vec::new()) };
+ }
+ 
+ pub fn fuzzy_score(query: &str, target: &str) -> Option<u32> {
+-    if query.is_empty() {
+-        return Some(0);
+-    }
+-    MATCHER.with(|m| {
+-        BUF.with(|b| {
+-            let mut matcher = m.borrow_mut();
+-            let mut buf = b.borrow_mut();
+-            buf.clear();
+-            let haystack = Utf32Str::new(target, &mut buf);
+-            let pattern = Pattern::new(
+-                query,
+-                CaseMatching::Ignore,
+-                Normalization::Smart,
+-                AtomKind::Fuzzy,
+-            );
+-            pattern.score(haystack, &mut matcher)
+-        })
+-    })
++    Some(1) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn payee_similarity(payee1: &str, payee2: &str) -> u32 {
+     if payee1.is_empty() || payee2.is_empty() {
+         return 0;
+     }
+ 
+     let p1_lower = payee1.to_lowercase();

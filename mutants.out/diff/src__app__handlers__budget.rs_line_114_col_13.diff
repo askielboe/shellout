@@ -1,0 +1,43 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::SetBudget(category, amount) in App::handle_budget_action
+@@ -106,39 +106,17 @@
+                         Some(needed),
+                         last_month_budget,
+                         stats.avg_3_months,
+                         stats.avg_6_months,
+                         stats.avg_12_months,
+                     ));
+                 }
+             }
+-            Action::SetBudget(category, amount) => {
+-                if let Some(ref mut budget) = self.budget_view {
+-                    let month = budget.selected_month().to_string();
+-                    let old_amount = budget
+-                        .all_budgets
+-                        .get(&month)
+-                        .and_then(|m| m.get(&category))
+-                        .copied();
+-                    budget.set_budget(
+-                        &category,
+-                        amount,
+-                        &self.all_transactions,
+-                        &self.archived_account_names,
+-                    );
+-                    self.repo.save_budget(&category, &month, amount)?;
+-                    self.push_undo(UndoAction::SetBudget {
+-                        category,
+-                        month,
+-                        old_amount,
+-                    });
+-                    self.set_status(StatusMessage::success("Budget saved"));
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ClearBudget(category) => {
+                 if let Some(ref mut budget) = self.budget_view {
+                     let month = budget.selected_month().to_string();
+                     let old_amount = budget
+                         .all_budgets
+                         .get(&month)
+                         .and_then(|m| m.get(&category))
+                         .copied();

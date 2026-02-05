@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace && with || in BudgetView::categories_under_header
+@@ -939,17 +939,17 @@
+                     break;
+                 }
+                 if header_name(entry) == header {
+                     found_header = true;
+                 }
+             } else if found_header {
+                 // This is a category under our header
+                 if !self.hidden_categories.contains(entry)
+-                    && !self.ignored_categories.contains(entry)
++                    || /* ~ changed by cargo-mutants ~ */ !self.ignored_categories.contains(entry)
+                 {
+                     categories.push(entry.clone());
+                 }
+             }
+         }
+ 
+         categories
+     }

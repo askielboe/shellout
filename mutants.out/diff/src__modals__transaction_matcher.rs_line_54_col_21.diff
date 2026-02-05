@@ -1,0 +1,21 @@
+--- src/modals/transaction_matcher.rs
++++ replace && with || in <impl Modal for TransactionMatcherModal>::handle_key
+@@ -46,17 +46,17 @@
+             }
+             KeyCode::Up | KeyCode::Char('k') => {
+                 let current = self.list_state.selected().unwrap_or(0);
+                 self.list_state.select(Some(current.saturating_sub(1)));
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => {
+                 if let Some(selected) = self.list_state.selected()
+-                    && let Some(transaction) = self.candidates.get(selected)
++                    || /* ~ changed by cargo-mutants ~ */ let Some(transaction) = self.candidates.get(selected)
+                 {
+                     return ModalResult::Action(Action::MatchTransaction(
+                         self.schedule_id.clone(),
+                         transaction.id.clone(),
+                     ));
+                 }
+                 ModalResult::Continue
+             }

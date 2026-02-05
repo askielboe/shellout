@@ -1,0 +1,37 @@
+--- src/app/mod.rs
++++ replace App::trigger_sync with ()
+@@ -765,33 +765,17 @@
+     }
+ 
+     /// Adds a warning notification.
+     pub fn notify_warning(&mut self, message: impl Into<String>) {
+         self.notification_queue.push(Notification::warning(message));
+     }
+ 
+     fn trigger_sync(&mut self) {
+-        use crate::sync::get_sync_data_dir;
+-
+-        if self.sync_state.is_syncing() {
+-            return;
+-        }
+-
+-        let Some(ref config) = self.sync_config else {
+-            return;
+-        };
+-
+-        let Some(data_dir) = get_sync_data_dir() else {
+-            return;
+-        };
+-
+-        let _ = std::fs::create_dir_all(&data_dir);
+-        let output_path = data_dir.join("sync_temp.json");
+-        self.sync_state.start_sync(config, output_path);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn draw(&mut self, frame: &mut Frame) {
+         self.component_areas = ComponentAreas::default();
+         let area = frame.area();
+         let main_layout = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(area);
+ 
+         match self.view_mode {

@@ -1,0 +1,21 @@
+--- src/modals/similar_transactions.rs
++++ replace SimilarTransactionsModal::is_empty -> bool with false
+@@ -50,17 +50,17 @@
+         Self {
+             reference_payee,
+             nav: ListNavigator::new(scored.len()),
+             transactions: scored,
+         }
+     }
+ 
+     pub fn is_empty(&self) -> bool {
+-        self.transactions.is_empty()
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn selected_index(&self) -> Option<usize> {
+         self.nav
+             .selected()
+             .and_then(|i| self.transactions.get(i))
+             .map(|(idx, _, _)| *idx)
+     }

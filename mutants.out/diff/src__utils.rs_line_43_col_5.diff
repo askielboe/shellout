@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace display_width -> usize with 0
+@@ -35,17 +35,17 @@
+             result.push(c);
+             width += char_width;
+         }
+         format!("{}…", result)
+     }
+ }
+ 
+ pub fn display_width(s: &str) -> usize {
+-    s.width()
++    0 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn display_width_up_to(s: &str, char_count: usize) -> usize {
+     use unicode_width::UnicodeWidthChar;
+     s.chars()
+         .take(char_count)
+         .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
+         .sum()

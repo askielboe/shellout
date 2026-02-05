@@ -1,0 +1,36 @@
+--- src/models.rs
++++ replace Recurrence::from_db_string -> Option<Self> with None
+@@ -87,32 +87,17 @@
+             Recurrence::Quarterly => "quarterly".into(),
+             Recurrence::Semiannual => "semiannual".into(),
+             Recurrence::Yearly => "yearly".into(),
+         }
+     }
+ 
+     /// Parses from database string representation.
+     pub fn from_db_string(s: &str) -> Option<Self> {
+-        match s {
+-            "once" => Some(Recurrence::Once),
+-            "weekly" => Some(Recurrence::Weekly),
+-            "biweekly" => Some(Recurrence::Biweekly),
+-            "monthly_last" => Some(Recurrence::MonthlyLast),
+-            "bimonthly" => Some(Recurrence::Bimonthly),
+-            "quarterly" => Some(Recurrence::Quarterly),
+-            "semiannual" => Some(Recurrence::Semiannual),
+-            "yearly" => Some(Recurrence::Yearly),
+-            s if s.starts_with("monthly_") => s
+-                .strip_prefix("monthly_")?
+-                .parse::<u8>()
+-                .ok()
+-                .map(Recurrence::Monthly),
+-            _ => None,
+-        }
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns a human-readable description.
+     pub fn display(&self) -> String {
+         match self {
+             Recurrence::Once => "Once".into(),
+             Recurrence::Weekly => "Weekly".into(),
+             Recurrence::Biweekly => "Every 2 weeks".into(),

@@ -1,0 +1,22 @@
+--- src/components/settings.rs
++++ replace SettingsView::set_sync_config with ()
+@@ -68,18 +68,17 @@
+             editing_key: None,
+             input: String::new(),
+             error_message: None,
+             list_state,
+         }
+     }
+ 
+     pub fn set_sync_config(&mut self, username: Option<String>, password: Option<String>) {
+-        self.sync_username = username;
+-        self.sync_password = password;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_key(&self) -> Option<SettingKey> {
+         self.list_state
+             .selected()
+             .and_then(|i| SettingKey::all().get(i).copied())
+     }
+ 

@@ -1,0 +1,28 @@
+--- src/modals/budget_editor.rs
++++ delete match arm BudgetOption::Manual in <impl Modal for BudgetEditorModal>::render
+@@ -156,24 +156,17 @@
+         for (i, opt) in self.options.iter().enumerate() {
+             let is_selected = i == self.selected;
+             let prefix = if is_selected { "▶ " } else { "  " };
+ 
+             let line = match opt {
+                 BudgetOption::Clear => {
+                     format!("{}{}", prefix, opt.label())
+                 }
+-                BudgetOption::Manual => {
+-                    let input_display = if self.manual_input.is_empty() {
+-                        "".to_string()
+-                    } else {
+-                        self.manual_input.clone()
+-                    };
+-                    format!("{}{:<12} {}", prefix, opt.label(), input_display)
+-                }
++                 /* ~ changed by cargo-mutants ~ */
+                 _ => {
+                     format!(
+                         "{}{:<12} {:>10.2}",
+                         prefix,
+                         opt.label(),
+                         opt.value().unwrap_or(Decimal::ZERO)
+                     )
+                 }

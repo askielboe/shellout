@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace - with + in render_picker_suggestions
+@@ -107,17 +107,17 @@
+             Style::new()
+                 .add_modifier(Modifier::REVERSED)
+                 .fg(Color::Cyan),
+         )
+         .highlight_symbol("> ");
+ 
+     let mut list_state = if create_selected && has_create_option {
+         let mut state = ListState::default();
+-        state.select(Some(items.len() - 1));
++        state.select(Some(items.len() + /* ~ changed by cargo-mutants ~ */ 1));
+         state
+     } else {
+         picker.list_state.clone()
+     };
+     frame.render_stateful_widget(list, suggestions_area, &mut list_state);
+ 
+     if picker.filtered.len() > max_visible {
+         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)

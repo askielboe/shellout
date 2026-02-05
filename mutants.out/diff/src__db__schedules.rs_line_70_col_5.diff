@@ -1,0 +1,31 @@
+--- src/db/schedules.rs
++++ replace rename_schedule_payee -> Result<Vec<String>> with Ok(vec![])
+@@ -62,27 +62,17 @@
+     Ok(())
+ }
+ 
+ pub fn rename_schedule_payee(
+     conn: &Connection,
+     old_payee: &str,
+     new_payee: &str,
+ ) -> Result<Vec<String>> {
+-    let mut stmt = conn.prepare("SELECT id FROM scheduled_transactions WHERE description = ?1")?;
+-    let ids: Vec<String> = stmt
+-        .query_map(params![old_payee], |row| row.get(0))?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    conn.execute(
+-        "UPDATE scheduled_transactions SET description = ?1 WHERE description = ?2",
+-        params![new_payee, old_payee],
+-    )?;
+-
+-    Ok(ids)
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn update_schedule_next_date(conn: &Connection, id: &str, next_date: &str) -> Result<()> {
+     conn.execute(
+         "UPDATE scheduled_transactions SET next_date = ?1 WHERE id = ?2",
+         params![next_date, id],
+     )?;
+     Ok(())

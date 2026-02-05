@@ -1,0 +1,21 @@
+--- src/modals/category_delete_picker.rs
++++ delete match arm 0 in new
+@@ -17,17 +17,17 @@
+     OptionPickerModal::new(
+         OPTIONS,
+         format!(" Delete \"{}\" ", category),
+         Color::Red,
+         40,
+         6,
+         " j/k: select | 1-2: quick select | Enter: confirm | Esc: cancel",
+         Box::new(move |i| match i {
+-            0 => Action::OpenCategoryPickerForReassign(cat1.clone()),
++             /* ~ changed by cargo-mutants ~ */
+             _ => Action::DeleteCategoryUnassign(cat2.clone()),
+         }),
+     )
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;

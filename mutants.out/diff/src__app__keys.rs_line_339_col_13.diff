@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('.') in App::handle_budget_key
+@@ -331,17 +331,17 @@
+             }
+             KeyCode::Char('b') => Action::OpenBudgetEditor,
+             KeyCode::Char('B') => Action::OpenBulkBudgetPicker,
+             KeyCode::Char('t') => Action::OpenTargetEditor,
+             KeyCode::Char('H') => Action::ToggleHidden,
+             KeyCode::Char('I') => Action::ToggleIgnored,
+             KeyCode::Char('O') => Action::ToggleInflowCategory,
+             KeyCode::F(1) => Action::OpenBudgetHelp,
+-            KeyCode::Char('.') => Action::GoToCurrentMonth,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char(' ') => Action::ApproveCategoryTransactions,
+             KeyCode::Char('/') => {
+                 if let Some(ref mut budget) = self.budget_view {
+                     budget.filter.activate();
+                 }
+                 Action::Noop
+             }
+             KeyCode::Char('r') => {

@@ -1,0 +1,22 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::update_targets with ()
+@@ -1047,18 +1047,17 @@
+     }
+ 
+     pub fn update_targets(
+         &mut self,
+         targets: Vec<CategoryTarget>,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        self.targets = targets;
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn toggle_hidden(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {

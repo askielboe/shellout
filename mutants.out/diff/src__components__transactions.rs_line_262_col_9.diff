@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace <impl ListNavigable for TransactionsView>::page_up with ()
+@@ -254,17 +254,17 @@
+         self.nav.previous();
+     }
+ 
+     fn page_down(&mut self, page_size: usize) {
+         self.nav.page_down(page_size);
+     }
+ 
+     fn page_up(&mut self, page_size: usize) {
+-        self.nav.page_up(page_size);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn home(&mut self) {
+         self.nav.home();
+     }
+ 
+     fn end(&mut self) {
+         self.nav.end();

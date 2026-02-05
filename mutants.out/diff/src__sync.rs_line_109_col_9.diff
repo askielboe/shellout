@@ -1,0 +1,44 @@
+--- src/sync.rs
++++ replace SyncState::handle_event -> Option<PathBuf> with None
+@@ -101,40 +101,17 @@
+             while let Ok(event) = receiver.try_recv() {
+                 events.push(event);
+             }
+         }
+         events
+     }
+ 
+     pub fn handle_event(&mut self, event: SyncEvent) -> Option<PathBuf> {
+-        match event {
+-            SyncEvent::Started => {
+-                self.status = SyncStatus::Syncing {
+-                    started: Instant::now(),
+-                };
+-                None
+-            }
+-            SyncEvent::Progress(_msg) => None,
+-            SyncEvent::Completed { json_path } => {
+-                let now = Local::now();
+-                self.status = SyncStatus::Success {
+-                    timestamp: now,
+-                    imported: 0,
+-                };
+-                self.last_sync = Some(now);
+-                self.receiver = None;
+-                Some(json_path)
+-            }
+-            SyncEvent::Error(message) => {
+-                self.status = SyncStatus::Error { message };
+-                self.receiver = None;
+-                None
+-            }
+-        }
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn update_import_stats(&mut self, imported: usize) {
+         if let SyncStatus::Success { timestamp, .. } = self.status {
+             self.status = SyncStatus::Success {
+                 timestamp,
+                 imported,
+             };

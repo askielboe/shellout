@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace scroll_direction -> (usize, bool) with (0, false)
+@@ -28,17 +28,17 @@
+     }
+ }
+ 
+ pub fn point_in_rect(x: u16, y: u16, rect: Rect) -> bool {
+     x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
+ }
+ 
+ pub fn scroll_direction(delta: i16) -> (usize, bool) {
+-    (delta.unsigned_abs() as usize, delta > 0)
++    (0, false) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn scroll_list_viewport(
+     list_state: &mut ListState,
+     delta: i16,
+     len: usize,
+     viewport_height: usize,
+ ) {

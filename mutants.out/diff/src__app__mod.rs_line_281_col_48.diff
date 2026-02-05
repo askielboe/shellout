@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace || with && in App::update_filter
+@@ -273,17 +273,17 @@
+             let hide_cleared = self.hide_cleared;
+ 
+             // First apply account and cleared filters
+             let base_indices: Vec<usize> = self
+                 .all_transactions
+                 .iter()
+                 .enumerate()
+                 .filter(|(_, t)| account_filter.is_none_or(|a| t.account_name == a))
+-                .filter(|(_, t)| !hide_cleared || !t.cleared)
++                .filter(|(_, t)| !hide_cleared && /* ~ changed by cargo-mutants ~ */ !t.cleared)
+                 .map(|(i, _)| i)
+                 .collect();
+ 
+             // Then apply text filter if active
+             if self.transaction_filter.has_filter() {
+                 let transactions: Vec<_> = base_indices
+                     .iter()
+                     .filter_map(|&i| self.all_transactions.get(i).map(|t| (i, t)))

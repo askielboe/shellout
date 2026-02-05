@@ -1,0 +1,21 @@
+--- src/models.rs
++++ delete match arm "biweekly" in Recurrence::from_db_string
+@@ -90,17 +90,17 @@
+         }
+     }
+ 
+     /// Parses from database string representation.
+     pub fn from_db_string(s: &str) -> Option<Self> {
+         match s {
+             "once" => Some(Recurrence::Once),
+             "weekly" => Some(Recurrence::Weekly),
+-            "biweekly" => Some(Recurrence::Biweekly),
++             /* ~ changed by cargo-mutants ~ */
+             "monthly_last" => Some(Recurrence::MonthlyLast),
+             "bimonthly" => Some(Recurrence::Bimonthly),
+             "quarterly" => Some(Recurrence::Quarterly),
+             "semiannual" => Some(Recurrence::Semiannual),
+             "yearly" => Some(Recurrence::Yearly),
+             s if s.starts_with("monthly_") => s
+                 .strip_prefix("monthly_")?
+                 .parse::<u8>()

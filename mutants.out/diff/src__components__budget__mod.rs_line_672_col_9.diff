@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::adjust_scroll with ()
+@@ -664,17 +664,17 @@
+         let current_offset = self.table_state.offset();
+         let new_pos = self.current_filtered_pos().saturating_sub(page_size);
+         self.select_filtered_pos(new_pos);
+         let new_offset = current_offset.saturating_sub(page_size);
+         *self.table_state.offset_mut() = new_offset;
+     }
+ 
+     fn adjust_scroll(&mut self, new_selection: usize) {
+-        adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn order_key_for_item(&self, item: &BudgetItem) -> String {
+         match item {
+             BudgetItem::Header(name, ..) => make_header_entry(name),
+             BudgetItem::Category(sum) => sum.category.clone(),
+         }
+     }

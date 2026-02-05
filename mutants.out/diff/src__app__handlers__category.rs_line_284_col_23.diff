@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ replace == with != in App::toggle_cleared_selected
+@@ -276,17 +276,17 @@
+             transaction.user_category = Some(category.to_string());
+             transaction.cleared = true;
+         }
+         self.refresh_budget_view();
+         Ok(())
+     }
+ 
+     fn toggle_cleared_selected(&mut self) -> Result<()> {
+-        if self.focus == Focus::CategoryPanel {
++        if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel {
+             return self.toggle_cleared_category_panel();
+         }
+         let was_cleared = self.selected_transaction().map(|t| t.cleared);
+         if let Some((id, old_cleared)) = self
+             .selected_transaction()
+             .map(|t| (t.id.clone(), t.cleared))
+         {
+             self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;

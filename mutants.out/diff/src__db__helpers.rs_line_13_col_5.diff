@@ -1,0 +1,21 @@
+--- src/db/helpers.rs
++++ replace decimal_to_db -> f64 with 0.0
+@@ -5,17 +5,17 @@
+ 
+ use crate::models::Transaction;
+ 
+ pub(super) fn decimal_from_db(value: f64) -> Decimal {
+     Decimal::from_f64(value).unwrap_or(Decimal::ZERO)
+ }
+ 
+ pub(super) fn decimal_to_db(value: Decimal) -> f64 {
+-    value.to_f64().unwrap_or(0.0)
++    0.0 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn make_placeholders(count: usize) -> String {
+     std::iter::repeat_n("?", count)
+         .collect::<Vec<_>>()
+         .join(", ")
+ }
+ 

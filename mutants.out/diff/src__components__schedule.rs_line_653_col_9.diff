@@ -1,0 +1,51 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::render_suggestion_row -> Row<'static> with Default::default()
+@@ -645,47 +645,17 @@
+             let suggestions_area = layout[1];
+             self.render_suggestions(frame, suggestions_area, focused);
+         }
+     }
+ }
+ 
+ impl ScheduleView {
+     fn render_suggestion_row(s: &RecurringSuggestion, is_ignored: bool) -> Row<'static> {
+-        let grey_style = Style::new().fg(Color::DarkGray);
+-
+-        let amount_style = if is_ignored {
+-            grey_style
+-        } else if s.mean_amount < Decimal::ZERO {
+-            Style::new().fg(Color::Red)
+-        } else {
+-            Style::new().fg(Color::Green)
+-        };
+-
+-        let conf = s.confidence / 10;
+-        let conf_style = if is_ignored {
+-            grey_style
+-        } else if conf >= 80 {
+-            Style::new().fg(Color::Green)
+-        } else if conf >= 50 {
+-            Style::new().fg(Color::Yellow)
+-        } else {
+-            Style::new().fg(Color::Red)
+-        };
+-
+-        let base_style = if is_ignored { grey_style } else { Style::new() };
+-
+-        Row::new(vec![
+-            Cell::from(s.description.clone()).style(base_style),
+-            Cell::from(s.category.clone()).style(base_style),
+-            Cell::from(s.variance_display()).style(amount_style),
+-            Cell::from(s.recurrence_display()).style(base_style),
+-            Cell::from(truncate(&s.next_date, 10)).style(base_style),
+-            Cell::from(s.confidence_display()).style(conf_style),
+-        ])
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_suggestions(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
+         let viewport_height = area.height.saturating_sub(3) as usize;
+         self.suggestions_nav.set_viewport_height(viewport_height);
+ 
+         let (border_style, border_type) = if focused && self.section == ScheduleSection::Suggestions
+         {

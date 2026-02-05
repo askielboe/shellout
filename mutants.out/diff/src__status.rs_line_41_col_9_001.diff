@@ -1,0 +1,26 @@
+--- src/status.rs
++++ replace StatusMessage::is_expired -> bool with false
+@@ -33,22 +33,17 @@
+         Self::Error {
+             message: message.into(),
+             timestamp: Instant::now(),
+         }
+     }
+ 
+     /// Check if the message has expired based on the given timeout in seconds.
+     pub fn is_expired(&self, timeout_secs: u64) -> bool {
+-        match self {
+-            Self::None => true,
+-            Self::Success { timestamp, .. } | Self::Error { timestamp, .. } => {
+-                timestamp.elapsed().as_secs() >= timeout_secs
+-            }
+-        }
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use std::thread::sleep;
+     use std::time::Duration;

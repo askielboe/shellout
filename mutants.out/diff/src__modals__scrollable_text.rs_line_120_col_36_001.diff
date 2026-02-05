@@ -1,0 +1,21 @@
+--- src/modals/scrollable_text.rs
++++ replace < with > in <impl Modal for ScrollableTextModal>::handle_mouse_scroll
+@@ -112,17 +112,17 @@
+         }
+     }
+ 
+     fn handle_mouse_scroll(&mut self, delta: i16) {
+         let content_height = self.content_height();
+         let (count, down) = crate::navigation::scroll_direction(delta);
+         for _ in 0..count {
+             if down {
+-                if self.scroll + 1 < content_height {
++                if self.scroll + 1 > /* ~ changed by cargo-mutants ~ */ content_height {
+                     self.scroll += 1;
+                 }
+             } else {
+                 self.scroll = self.scroll.saturating_sub(1);
+             }
+         }
+     }
+ 

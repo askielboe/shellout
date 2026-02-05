@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ delete ! in handle_list_navigation_key
+@@ -182,17 +182,17 @@
+         KeyCode::PageDown => {
+             nav.page_down(10);
+             NavKeyResult::handled()
+         }
+         KeyCode::PageUp => {
+             nav.page_up(10);
+             NavKeyResult::handled()
+         }
+-        KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
++        KeyCode::Char('g') if  /* ~ changed by cargo-mutants ~ */key.modifiers.contains(KeyModifiers::SHIFT) => {
+             NavKeyResult::pending('g')
+         }
+         KeyCode::Home => {
+             nav.home();
+             NavKeyResult::handled()
+         }
+         KeyCode::Char('G') => {
+             nav.end();

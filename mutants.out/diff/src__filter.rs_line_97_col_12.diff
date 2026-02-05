@@ -1,0 +1,21 @@
+--- src/filter.rs
++++ delete ! in FilterState::filter_indices
+@@ -89,17 +89,17 @@
+         }
+     }
+ 
+     /// Filters a list of items, returning indices of matching items sorted by score.
+     pub fn filter_indices<T, F>(&self, items: &[T], get_text: F) -> Vec<usize>
+     where
+         F: Fn(&T) -> String,
+     {
+-        if !self.has_filter() {
++        if  /* ~ changed by cargo-mutants ~ */self.has_filter() {
+             return (0..items.len()).collect();
+         }
+ 
+         let query = self.query();
+         let mut matches: Vec<(usize, u32)> = items
+             .iter()
+             .enumerate()
+             .filter_map(|(idx, item)| {

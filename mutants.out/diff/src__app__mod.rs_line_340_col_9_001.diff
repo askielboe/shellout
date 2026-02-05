@@ -1,0 +1,22 @@
+--- src/app/mod.rs
++++ replace App::load_targets -> Vec<CategoryTarget> with vec![Default::default()]
+@@ -332,18 +332,17 @@
+     }
+ 
+     pub(crate) fn load_all_budgets(&mut self) -> HashMap<String, HashMap<String, Decimal>> {
+         let result = self.repo.load_all_budgets();
+         self.unwrap_or_warn(result, "Failed to load budgets")
+     }
+ 
+     pub(crate) fn load_targets(&mut self) -> Vec<CategoryTarget> {
+-        let result = self.repo.load_targets();
+-        self.unwrap_or_warn(result, "Failed to load targets")
++        vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn reload_budgets(&mut self) {
+         let all_budgets = self.load_all_budgets();
+         if let Some(ref mut budget) = self.budget_view {
+             budget.update_budgets(
+                 all_budgets,
+                 &self.all_transactions,

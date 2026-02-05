@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace > with == in <impl super::Component for BudgetView>::render
+@@ -1455,17 +1455,17 @@
+         let mut stats_left = Vec::new();
+         stats_left.push(ratatui::text::Span::raw(" "));
+         stats_left.push(ratatui::text::Span::styled("Inflow: ", Style::new()));
+         stats_left.push(ratatui::text::Span::styled(
+             format!("{:.2}", total_inflow),
+             Style::new().fg(Color::Green),
+         ));
+         // Show overbudget rollover from previous months if any
+-        if overbudget_rollover > Decimal::ZERO {
++        if overbudget_rollover == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             stats_left.push(ratatui::text::Span::styled("  Overbudget: ", Style::new()));
+             stats_left.push(ratatui::text::Span::styled(
+                 format!("-{:.2}", overbudget_rollover),
+                 Style::new().fg(Color::Red),
+             ));
+         }
+         // Show "To Budget" (available to assign this month)
+         stats_left.push(ratatui::text::Span::styled("  To Budget: ", Style::new()));

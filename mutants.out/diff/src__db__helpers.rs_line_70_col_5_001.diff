@@ -1,0 +1,26 @@
+--- src/db/helpers.rs
++++ replace load_order -> Result<Vec<String>> with Ok(vec![String::new()])
+@@ -62,22 +62,17 @@
+         balance: decimal_from_db(row.get(7)?),
+         currency: row.get(8)?,
+         cleared: row.get::<_, i32>(9)? != 0,
+         next_month: row.get::<_, i32>(10)? != 0,
+     })
+ }
+ 
+ pub(super) fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+-    let sql = format!("SELECT {} FROM {} ORDER BY position", column, table);
+-    let mut stmt = conn.prepare(&sql)?;
+-    let order = stmt
+-        .query_map([], |row| row.get(0))?
+-        .collect::<Result<Vec<String>, _>>()?;
+-    Ok(order)
++    Ok(vec![String::new()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn save_order(
+     conn: &Connection,
+     table: &str,
+     column: &str,
+     items: &[String],
+ ) -> Result<()> {

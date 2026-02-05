@@ -1,0 +1,40 @@
+--- src/app/handlers/category.rs
++++ replace App::toggle_next_month_for_index -> Result<()> with Ok(())
+@@ -393,36 +393,17 @@
+         } else {
+             "Next month on"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 
+     fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
+-        let was_next_month = self.all_transactions.get(idx).map(|t| t.next_month);
+-        if let Some((id, old_next_month)) = self
+-            .all_transactions
+-            .get(idx)
+-            .map(|t| (t.id.clone(), t.next_month))
+-        {
+-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+-        }
+-        if let Some(transaction) = self.all_transactions.get_mut(idx) {
+-            transaction.next_month = !transaction.next_month;
+-        }
+-        self.sync_similar_transactions_modal(idx);
+-        self.refresh_budget_view();
+-        let msg = if was_next_month == Some(true) {
+-            "Next month off"
+-        } else {
+-            "Next month on"
+-        };
+-        self.set_status(StatusMessage::success(msg));
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn sync_similar_transactions_modal(&mut self, idx: usize) {
+         if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal
+             && let Some(t) = self.all_transactions.get(idx).cloned()
+         {
+             modal.update_transaction(idx, t);
+         }

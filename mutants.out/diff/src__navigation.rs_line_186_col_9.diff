@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ delete match arm KeyCode::PageUp in handle_list_navigation_key
+@@ -178,20 +178,17 @@
+         KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+             nav.page_up(10);
+             NavKeyResult::handled()
+         }
+         KeyCode::PageDown => {
+             nav.page_down(10);
+             NavKeyResult::handled()
+         }
+-        KeyCode::PageUp => {
+-            nav.page_up(10);
+-            NavKeyResult::handled()
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         KeyCode::Char('g') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+             NavKeyResult::pending('g')
+         }
+         KeyCode::Home => {
+             nav.home();
+             NavKeyResult::handled()
+         }
+         KeyCode::Char('G') => {

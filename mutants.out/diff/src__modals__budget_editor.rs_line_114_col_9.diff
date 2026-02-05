@@ -1,0 +1,50 @@
+--- src/modals/budget_editor.rs
++++ replace <impl Modal for BudgetEditorModal>::handle_key -> ModalResult with Default::default()
+@@ -106,46 +106,17 @@
+ 
+     fn is_manual_selected(&self) -> bool {
+         matches!(self.options[self.selected], BudgetOption::Manual)
+     }
+ }
+ 
+ impl Modal for BudgetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Down | KeyCode::Char('j') => {
+-                self.next();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Up | KeyCode::Char('k') => {
+-                self.previous();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Enter => {
+-                if matches!(self.options[self.selected], BudgetOption::Clear) {
+-                    ModalResult::Action(Action::ClearBudget(self.category.clone()))
+-                } else if let Some(amount) = self.selected_value() {
+-                    ModalResult::Action(Action::SetBudget(self.category.clone(), amount))
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
+-            KeyCode::Backspace if self.is_manual_selected() => {
+-                self.manual_input.pop();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
+-                self.selected = self.options.len() - 2;
+-                self.manual_input.push(c);
+-                ModalResult::Continue
+-            }
+-            _ => ModalResult::Continue,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let popup_height = (self.options.len() as u16 + 3).min(area.height.saturating_sub(4));
+         let display_name = if self.category.is_empty() {
+             "Uncategorized"
+         } else {
+             &self.category

@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete match arm Action::ApplyCategory(category) in App::handle_category_action
+@@ -104,17 +104,17 @@
+                     self.selected_transaction()
+                 };
+                 self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new_bulk(
+                     categories,
+                     first_tx,
+                     &self.all_transactions,
+                 ));
+             }
+-            Action::ApplyCategory(category) => self.apply_category(&category)?,
++             /* ~ changed by cargo-mutants ~ */
+             Action::ApplyCategoryBulk(category) => {
+                 let selected_indices = self.get_selected_all_indices();
+                 let count = selected_indices.len();
+                 if !selected_indices.is_empty() {
+                     let undo_actions: Vec<UndoAction> = selected_indices
+                         .iter()
+                         .map(|&idx| UndoAction::SetCategory {
+                             transaction_id: self.all_transactions[idx].id.clone(),

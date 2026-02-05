@@ -1,0 +1,29 @@
+--- src/modals/budget_editor.rs
++++ replace BudgetOption::value -> Option<Decimal> with Some(Default::default())
+@@ -32,25 +32,17 @@
+             BudgetOption::Avg3Mo(_) => "Avg (3mo)",
+             BudgetOption::Avg6Mo(_) => "Avg (6mo)",
+             BudgetOption::Avg12Mo(_) => "Avg (12mo)",
+             BudgetOption::Manual => "Manual",
+         }
+     }
+ 
+     fn value(&self) -> Option<Decimal> {
+-        match self {
+-            BudgetOption::Clear => Some(Decimal::ZERO),
+-            BudgetOption::Needed(v) => Some(*v),
+-            BudgetOption::LastMonth(v) => Some(*v),
+-            BudgetOption::Avg3Mo(v) => Some(*v),
+-            BudgetOption::Avg6Mo(v) => Some(*v),
+-            BudgetOption::Avg12Mo(v) => Some(*v),
+-            BudgetOption::Manual => None,
+-        }
++        Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub struct BudgetEditorModal {
+     pub category: String,
+     pub options: Vec<BudgetOption>,
+     pub selected: usize,
+     pub manual_input: String,

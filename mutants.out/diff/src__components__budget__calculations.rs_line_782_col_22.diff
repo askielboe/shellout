@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace != with == in format_avg_amount
+@@ -774,17 +774,17 @@
+         all_sums,
+         rollover_result.total_overspent,
+         rollover_result.overbudget_rollover,
+     )
+ }
+ 
+ fn format_avg_amount(avg: Option<Decimal>) -> String {
+     match avg {
+-        Some(a) if a != Decimal::ZERO => format_amount(a.abs().ceil()),
++        Some(a) if a == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO => format_amount(a.abs().ceil()),
+         _ => EMPTY_AMOUNT.to_string(),
+     }
+ }
+ 
+ /// Creates a status indicator span based on the obligation status.
+ /// This is extracted for testability - the color must match the ObligationStatus.
+ fn status_indicator_span(status: ObligationStatus) -> Span<'static> {
+     match status {

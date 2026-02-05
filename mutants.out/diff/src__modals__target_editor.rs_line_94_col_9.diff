@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace TargetEditorModal::parsed_amount -> Option<Decimal> with None
+@@ -86,17 +86,17 @@
+         match self.field {
+             Field::Amount => Some(&mut self.amount_input),
+             Field::Date => Some(&mut self.date_input),
+             Field::Recurrence => None,
+         }
+     }
+ 
+     fn parsed_amount(&self) -> Option<Decimal> {
+-        self.amount_input.parse().ok()
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn cycle_recurrence(&mut self, forward: bool) {
+         let options = recurrence_options();
+         let current_idx = options
+             .iter()
+             .position(|r| *r == self.recurrence)
+             .unwrap_or(0);

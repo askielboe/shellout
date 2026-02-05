@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace == with != in <impl super::Component for ScheduleView>::render
+@@ -491,17 +491,17 @@
+         } else {
+             Layout::vertical([Constraint::Min(5)]).split(area)
+         };
+ 
+         let schedule_area = layout[0];
+         let viewport_height = schedule_area.height.saturating_sub(3) as usize;
+         self.nav.set_viewport_height(viewport_height);
+ 
+-        let (border_style, border_type) = if focused && self.section == ScheduleSection::Schedules {
++        let (border_style, border_type) = if focused && self.section != /* ~ changed by cargo-mutants ~ */ ScheduleSection::Schedules {
+             (Style::new().fg(Color::Cyan), BorderType::Double)
+         } else {
+             (Style::new().fg(Color::DarkGray), BorderType::Plain)
+         };
+ 
+         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+ 
+         let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };

@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace > with >= in BudgetView::get_bulk_budget_assignments
+@@ -1148,17 +1148,17 @@
+                     .collect()
+             }
+             BulkBudgetOption::Needed => self
+                 .items
+                 .iter()
+                 .filter_map(|item| {
+                     if let BudgetItem::Category(cs) = item {
+                         let needed = cs.needed();
+-                        if needed > Decimal::ZERO {
++                        if needed >= /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                             Some((cs.category.clone(), needed))
+                         } else {
+                             None
+                         }
+                     } else {
+                         None
+                     }
+                 })

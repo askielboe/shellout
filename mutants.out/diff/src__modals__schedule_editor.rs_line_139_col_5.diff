@@ -1,0 +1,24 @@
+--- src/modals/schedule_editor.rs
++++ replace recurrence_from_display -> Recurrence with Default::default()
+@@ -131,20 +131,17 @@
+             height: suggestions_area.height.saturating_sub(2),
+         };
+ 
+         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut picker.scroll_state.clone());
+     }
+ }
+ 
+ fn recurrence_from_display(display: &str) -> Recurrence {
+-    Recurrence::all_options()
+-        .into_iter()
+-        .find(|r| r.display() == display)
+-        .unwrap_or(Recurrence::Once)
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn init_recurrence_picker(recurrence: Recurrence) -> StringPicker {
+     let mut picker = StringPicker::new(recurrence_display_names());
+     picker.update_filter();
+     picker.input.text = recurrence.display();
+     let display = recurrence.display();
+     if let Some(idx) = picker.filtered.iter().position(|r| r == &display) {

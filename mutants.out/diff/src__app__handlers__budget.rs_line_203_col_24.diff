@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ delete ! in App::handle_budget_action
+@@ -195,17 +195,17 @@
+                     let undo_actions: Vec<_> = old_values
+                         .into_iter()
+                         .map(|(category, old_amount)| UndoAction::SetBudget {
+                             category,
+                             month: month.clone(),
+                             old_amount,
+                         })
+                         .collect();
+-                    if !undo_actions.is_empty() {
++                    if  /* ~ changed by cargo-mutants ~ */undo_actions.is_empty() {
+                         self.push_undo(UndoAction::Batch(undo_actions));
+                     }
+                     if count > 0 {
+                         self.set_status(StatusMessage::success(format!(
+                             "{} budgets updated",
+                             count
+                         )));
+                     }

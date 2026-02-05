@@ -1,0 +1,31 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::GoToCurrentMonth in App::handle_budget_action
+@@ -299,27 +299,17 @@
+                     .as_ref()
+                     .and_then(|b| b.selected_category())
+                     .is_some()
+                 {
+                     self.category_panel_open = !self.category_panel_open;
+                     self.reset_category_panel();
+                 }
+             }
+-            Action::GoToCurrentMonth => {
+-                if let ViewMode::Budget = self.view_mode
+-                    && let Some(ref mut budget) = self.budget_view
+-                {
+-                    budget
+-                        .go_to_current_month(&self.all_transactions, &self.archived_account_names);
+-                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+-                    self.reload_budgets();
+-                    self.reset_category_panel();
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ToggleFold => {
+                 if let Some(ref mut budget) = self.budget_view
+                     && let Some(header) = budget.selected_header().map(|s| s.to_string())
+                 {
+                     let is_now_folded = budget.toggle_fold(
+                         &header,
+                         &self.all_transactions,
+                         &self.archived_account_names,

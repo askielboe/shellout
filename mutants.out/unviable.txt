@@ -1,0 +1,193 @@
+src/app/mod.rs:340:9: replace App::load_targets -> Vec<CategoryTarget> with vec![Default::default()]
+src/app/mod.rs:387:9: replace App::selected_transaction -> Option<&Transaction> with Some(Box::leak(Box::new(Default::default())))
+src/app/mod.rs:395:9: replace App::selected_transaction_mut -> Option<&mut Transaction> with Some(Box::leak(Box::new(Default::default())))
+src/app/mod.rs:481:9: replace App::category_panel_transactions -> Vec<&Transaction> with vec![Box::leak(Box::new(Default::default()))]
+src/app/mod.rs:488:9: replace App::category_panel_selected_transaction -> Option<&Transaction> with Some(Box::leak(Box::new(Default::default())))
+src/app/mod.rs:493:9: replace App::category_panel_selected_transaction_mut -> Option<&mut Transaction> with Some(Box::leak(Box::new(Default::default())))
+src/app/mod.rs:629:13: replace && with || in App::restore_navigation_snapshot
+src/app/mod.rs:879:5: replace dummy_state -> crate::state::AppState with Default::default()
+src/app/mod.rs:886:5: replace create_temp_state -> crate::state::AppState with Default::default()
+src/logging.rs:18:5: replace init -> Option<WorkerGuard> with Some(Default::default())
+src/modals/mod.rs:124:9: replace <impl Modal for OptionPickerModal<F>>::handle_key -> ModalResult with Default::default()
+src/models.rs:95:9: replace Recurrence::from_db_string -> Option<Self> with Some(Default::default())
+src/models.rs:139:33: replace + with * in Recurrence::calculate_next_date
+src/models.rs:143:33: replace + with * in Recurrence::calculate_next_date
+src/models.rs:193:33: replace - with / in Recurrence::calculate_previous_date
+src/models.rs:197:33: replace - with / in Recurrence::calculate_previous_date
+src/models.rs:240:9: replace Recurrence::all_options -> Vec<Recurrence> with vec![Default::default()]
+src/models.rs:356:9: replace Recurrence::target_options -> Vec<Recurrence> with vec![Default::default()]
+src/models.rs:380:17: replace && with || in Transaction::effective_month
+src/models.rs:414:9: replace JsonTransaction::into_transaction -> Transaction with Default::default()
+src/navigation.rs:122:9: replace NavKeyResult::handled -> Self with Default::default()
+src/navigation.rs:129:9: replace NavKeyResult::not_handled -> Self with Default::default()
+src/navigation.rs:136:9: replace NavKeyResult::pending -> Self with Default::default()
+src/navigation.rs:148:5: replace handle_list_navigation_key -> NavKeyResult with Default::default()
+src/notification.rs:50:9: replace Notification::warning -> Self with Default::default()
+src/notification.rs:55:9: replace Notification::error -> Self with Default::default()
+src/notification.rs:60:9: replace Notification::error_with_context -> Self with Default::default()
+src/notification.rs:97:9: replace NotificationQueue::visible -> impl Iterator<Item =&Notification> with ::std::iter::once(Box::leak(Box::new(Default::default())))
+src/picker.rs:151:9: replace FuzzyPicker<T>::selected_item -> Option<&T> with Some(Box::leak(Box::new(Default::default())))
+src/recurring.rs:57:9: replace IntervalPattern::to_recurrence -> Recurrence with Default::default()
+src/recurring.rs:113:9: replace RecurringDetector<'a>::detect -> (Vec<RecurringSuggestion>, Vec<RecurringSuggestion>) with (vec![], vec![Default::default()])
+src/recurring.rs:113:9: replace RecurringDetector<'a>::detect -> (Vec<RecurringSuggestion>, Vec<RecurringSuggestion>) with (vec![Default::default()], vec![])
+src/recurring.rs:113:9: replace RecurringDetector<'a>::detect -> (Vec<RecurringSuggestion>, Vec<RecurringSuggestion>) with (vec![Default::default()], vec![Default::default()])
+src/recurring.rs:140:9: replace RecurringDetector<'a>::group_by_payee -> HashMap<String, Vec<&'a Transaction>> with HashMap::from_iter([(String::new(), vec![Box::leak(Box::new(Default::default()))])])
+src/recurring.rs:140:9: replace RecurringDetector<'a>::group_by_payee -> HashMap<String, Vec<&'a Transaction>> with HashMap::from_iter([("xyzzy".into(), vec![Box::leak(Box::new(Default::default()))])])
+src/recurring.rs:167:9: replace RecurringDetector<'a>::merge_similar_groups -> HashMap<String, Vec<&'a Transaction>> with HashMap::from_iter([(String::new(), vec![Box::leak(Box::new(Default::default()))])])
+src/recurring.rs:167:9: replace RecurringDetector<'a>::merge_similar_groups -> HashMap<String, Vec<&'a Transaction>> with HashMap::from_iter([("xyzzy".into(), vec![Box::leak(Box::new(Default::default()))])])
+src/recurring.rs:200:9: replace RecurringDetector<'a>::analyze_group -> Option<RecurringSuggestion> with Some(Default::default())
+src/recurring.rs:209:66: replace - with + in RecurringDetector<'a>::analyze_group
+src/recurring.rs:209:66: replace - with / in RecurringDetector<'a>::analyze_group
+src/recurring.rs:249:9: replace RecurringDetector<'a>::build_suggestion -> Option<RecurringSuggestion> with Some(Default::default())
+src/recurring.rs:271:9: replace RecurringDetector<'a>::detect_pattern -> Option<(IntervalPattern, u32)> with Some((Default::default(), 0))
+src/recurring.rs:271:9: replace RecurringDetector<'a>::detect_pattern -> Option<(IntervalPattern, u32)> with Some((Default::default(), 1))
+src/recurring.rs:327:31: replace - with + in RecurringDetector<'a>::calculate_recency_confidence
+src/recurring.rs:327:31: replace - with / in RecurringDetector<'a>::calculate_recency_confidence
+src/recurring.rs:354:51: replace + with * in RecurringDetector<'a>::calculate_next_date
+src/recurring.rs:355:53: replace + with * in RecurringDetector<'a>::calculate_next_date
+src/state.rs:18:9: replace AppState::visible_transactions -> impl Iterator<Item =&Transaction> with ::std::iter::once(Box::leak(Box::new(Default::default())))
+src/suggestion.rs:32:9: replace CategorySuggester::empty -> Self with Default::default()
+src/suggestion.rs:41:9: replace CategorySuggester::compute_suggestions -> Vec<CategorySuggestion> with vec![Default::default()]
+src/sync.rs:99:9: replace SyncState::poll_events -> Vec<SyncEvent> with vec![Default::default()]
+src/tui.rs:10:5: replace init -> Result<DefaultTerminal> with Ok(Default::default())
+src/utils.rs:91:5: replace calculate_category_stats -> CategoryStats with Default::default()
+src/utils.rs:103:5: replace calculate_header_stats -> CategoryStats with Default::default()
+src/utils.rs:117:5: replace calculate_stats_impl -> CategoryStats with Default::default()
+src/app/handlers/mod.rs:169:9: replace App::apply_undo_action -> Result<UndoAction> with Ok(Default::default())
+src/app/handlers/mod.rs:265:25: replace && with || in App::apply_undo_action
+src/app/keys.rs:40:21: replace && with || in App::process_modal_result
+src/app/keys.rs:76:9: replace App::map_key_to_action -> Action with Default::default()
+src/app/keys.rs:78:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:77:13: replace && with || in App::map_key_to_action
+src/app/keys.rs:152:9: replace App::handle_account_panel_key -> Action with Default::default()
+src/app/keys.rs:182:9: replace App::handle_transactions_key -> Action with Default::default()
+src/app/keys.rs:278:9: replace App::handle_budget_key -> Action with Default::default()
+src/app/keys.rs:279:13: replace && with || in App::handle_budget_key
+src/app/keys.rs:295:13: replace && with || in App::handle_budget_key
+src/app/keys.rs:294:13: replace && with || in App::handle_budget_key
+src/app/keys.rs:376:9: replace App::handle_category_panel_key -> Action with Default::default()
+src/app/keys.rs:430:9: replace App::handle_schedule_key -> Action with Default::default()
+src/app/keys.rs:434:13: replace && with || in App::handle_schedule_key
+src/app/keys.rs:450:13: replace && with || in App::handle_schedule_key
+src/app/keys.rs:449:13: replace && with || in App::handle_schedule_key
+src/app/keys.rs:499:21: replace && with || in App::handle_schedule_key
+src/app/keys.rs:498:21: replace && with || in App::handle_schedule_key
+src/app/keys.rs:508:21: replace && with || in App::handle_schedule_key
+src/app/keys.rs:507:21: replace && with || in App::handle_schedule_key
+src/app/keys.rs:534:9: replace App::handle_settings_key -> Action with Default::default()
+src/app/keys.rs:588:9: replace App::setting_key_to_action -> Action with Default::default()
+src/app/mouse.rs:81:13: replace && with || in App::handle_mouse_scroll
+src/app/mouse.rs:88:13: replace && with || in App::handle_mouse_scroll
+src/app/mouse.rs:95:13: replace && with || in App::handle_mouse_scroll
+src/app/mouse.rs:122:13: replace && with || in App::handle_mouse_click
+src/app/mouse.rs:132:13: replace && with || in App::handle_mouse_click
+src/app/mouse.rs:147:13: replace && with || in App::handle_mouse_click
+src/app/mouse.rs:190:25: replace && with || in App::handle_mouse_click
+src/app/mouse.rs:163:25: replace && with || in App::handle_mouse_click
+src/app/mouse.rs:197:25: replace && with || in App::handle_mouse_click
+src/app/render.rs:57:5: replace advance_schedule_to_month -> Option<ScheduledTransaction> with Some(Default::default())
+src/components/account_panel.rs:113:9: replace AccountPanel::selected_row -> Option<&AccountRow> with Some(Box::leak(Box::new(Default::default())))
+src/components/budget/mod.rs:43:9: replace ObligationStatus::worst -> Self with Default::default()
+src/components/budget/mod.rs:117:9: replace CategorySum::obligation_status -> ObligationStatus with Default::default()
+src/components/budget/mod.rs:143:5: replace aggregate_category_sums -> CategorySum with Default::default()
+src/components/budget/mod.rs:526:31: replace && with || in BudgetView::update_filter
+src/components/budget/mod.rs:712:13: replace && with || in BudgetView::move_down
+src/components/budget/mod.rs:751:13: replace && with || in BudgetView::move_up
+src/components/budget/mod.rs:892:17: replace && with || in BudgetView::rename_header
+src/components/budget/mod.rs:920:9: replace BudgetView::selected_category_sum -> Option<&CategorySum> with Some(Box::leak(Box::new(Default::default())))
+src/components/budget/mod.rs:959:9: replace BudgetView::selected_header_sum -> Option<CategorySum> with Some(Default::default())
+src/components/budget/mod.rs:1187:13: replace && with || in BudgetView::center
+src/components/budget/mod.rs:1235:9: replace BudgetView::handle_mouse_click -> Option<BudgetClickAction> with Some(Default::default())
+src/components/schedule.rs:153:9: replace ScheduleView::suggestion_at_index -> Option<(&RecurringSuggestion, bool)> with Some((Box::leak(Box::new(Default::default())), true))
+src/components/schedule.rs:153:9: replace ScheduleView::suggestion_at_index -> Option<(&RecurringSuggestion, bool)> with Some((Box::leak(Box::new(Default::default())), false))
+src/components/schedule.rs:210:9: replace ScheduleView::selected -> Option<&ScheduledTransaction> with Some(Box::leak(Box::new(Default::default())))
+src/components/schedule.rs:218:9: replace ScheduleView::selected_suggestion -> Option<&RecurringSuggestion> with Some(Box::leak(Box::new(Default::default())))
+src/components/schedule.rs:309:31: replace && with || in ScheduleView::update_filter
+src/components/settings.rs:20:9: replace SettingKey::all -> &'static[SettingKey] with Vec::leak(vec![Default::default()])
+src/components/settings.rs:81:9: replace SettingsView::selected_key -> Option<SettingKey> with Some(Default::default())
+src/components/settings.rs:119:9: replace SettingsView::confirm_editing -> Option<(SettingKey, String)> with Some((Default::default(), String::new()))
+src/components/settings.rs:119:9: replace SettingsView::confirm_editing -> Option<(SettingKey, String)> with Some((Default::default(), "xyzzy".into()))
+src/components/settings.rs:154:9: replace SettingsView::clear_value -> Option<(SettingKey, String)> with Some((Default::default(), String::new()))
+src/components/settings.rs:154:9: replace SettingsView::clear_value -> Option<(SettingKey, String)> with Some((Default::default(), "xyzzy".into()))
+src/components/settings.rs:163:13: replace && with || in SettingsView::move_up
+src/components/transactions.rs:117:9: replace TransactionsView::with_columns -> Self with Default::default()
+src/db/helpers.rs:54:5: replace row_to_transaction -> rusqlite::Result<Transaction> with Ok(Default::default())
+src/db/accounts.rs:9:5: replace load_accounts -> Result<Vec<Account>> with Ok(vec![Default::default()])
+src/db/budgets.rs:92:5: replace load_category_targets -> Result<Vec<CategoryTarget>> with Ok(vec![Default::default()])
+src/db/schedules.rs:9:5: replace load_scheduled_transactions -> Result<Vec<ScheduledTransaction>> with Ok(vec![Default::default()])
+src/db/schedules.rs:109:5: replace get_candidate_transactions -> Result<Vec<Transaction>> with Ok(vec![Default::default()])
+src/db/schedules.rs:139:5: replace load_matched_transaction_ids -> Result<std::collections::HashSet<String>> with Ok(HashSet::new())
+src/db/schedules.rs:139:5: replace load_matched_transaction_ids -> Result<std::collections::HashSet<String>> with Ok(HashSet::from_iter([String::new()]))
+src/db/schedules.rs:139:5: replace load_matched_transaction_ids -> Result<std::collections::HashSet<String>> with Ok(HashSet::from_iter(["xyzzy".into()]))
+src/db/schedules.rs:149:5: replace load_ignored_recurring_suggestions -> Result<std::collections::HashSet<String>> with Ok(HashSet::new())
+src/db/schedules.rs:149:5: replace load_ignored_recurring_suggestions -> Result<std::collections::HashSet<String>> with Ok(HashSet::from_iter([String::new()]))
+src/db/schedules.rs:149:5: replace load_ignored_recurring_suggestions -> Result<std::collections::HashSet<String>> with Ok(HashSet::from_iter(["xyzzy".into()]))
+src/db/settings.rs:114:5: replace load_last_sync -> Result<Option<chrono::DateTime<chrono::Local>>> with Ok(Some(DateTime::new()))
+src/db/settings.rs:114:5: replace load_last_sync -> Result<Option<chrono::DateTime<chrono::Local>>> with Ok(Some(DateTime::from_iter([Default::default()])))
+src/db/settings.rs:114:5: replace load_last_sync -> Result<Option<chrono::DateTime<chrono::Local>>> with Ok(Some(DateTime::new(Default::default())))
+src/db/settings.rs:114:5: replace load_last_sync -> Result<Option<chrono::DateTime<chrono::Local>>> with Ok(Some(DateTime::from(Default::default())))
+src/db/transactions.rs:38:5: replace load_transactions -> Result<Vec<Transaction>> with Ok(vec![Default::default()])
+src/modals/budget_editor.rs:114:9: replace <impl Modal for BudgetEditorModal>::handle_key -> ModalResult with Default::default()
+src/modals/bulk_budget_picker.rs:19:5: replace new -> BulkBudgetPickerModal with Default::default()
+src/modals/category_delete_picker.rs:15:5: replace new -> CategoryDeletePickerModal with Default::default()
+src/modals/category_picker.rs:62:9: replace CategoryPickerModal::new_for_reassign -> Self with Default::default()
+src/modals/category_picker.rs:87:9: replace CategoryPickerModal::new_bulk -> Self with Default::default()
+src/modals/category_picker.rs:214:9: replace <impl Modal for CategoryPickerModal>::handle_key -> ModalResult with Default::default()
+src/modals/confirm.rs:34:9: replace <impl Modal for ConfirmModal>::handle_key -> ModalResult with Default::default()
+src/modals/help.rs:9:5: replace keybindings_help -> ScrollableTextModal with Default::default()
+src/modals/help.rs:19:5: replace budget_help -> ScrollableTextModal with Default::default()
+src/modals/schedule_editor.rs:139:5: replace recurrence_from_display -> Recurrence with Default::default()
+src/modals/schedule_editor.rs:182:9: replace ScheduleEditorModal::from_schedule -> Self with Default::default()
+src/modals/schedule_editor.rs:212:9: replace ScheduleEditorModal::from_suggestion -> Self with Default::default()
+src/modals/schedule_editor.rs:242:9: replace ScheduleEditorModal::from_transaction -> Self with Default::default()
+src/modals/schedule_editor.rs:350:9: replace ScheduleEditorModal::to_scheduled_transaction -> Option<ScheduledTransaction> with Some(Default::default())
+src/modals/schedule_editor.rs:387:9: replace ScheduleEditorModal::handle_field_key -> ModalResult with Default::default()
+src/modals/schedule_editor.rs:540:9: replace ScheduleEditorModal::handle_enter -> ModalResult with Default::default()
+src/modals/schedule_editor.rs:609:27: replace && with || in ScheduleEditorModal::render_fields
+src/modals/schedule_editor.rs:620:9: replace <impl Modal for ScheduleEditorModal>::handle_key -> ModalResult with Default::default()
+src/modals/scrollable_text.rs:58:9: replace <impl Modal for ScrollableTextModal>::handle_key -> ModalResult with Default::default()
+src/modals/similar_transactions.rs:69:9: replace SimilarTransactionsModal::selected_transaction -> Option<&Transaction> with Some(Box::leak(Box::new(Default::default())))
+src/modals/similar_transactions.rs:84:9: replace <impl Modal for SimilarTransactionsModal>::handle_key -> ModalResult with Default::default()
+src/modals/target_editor.rs:34:5: replace recurrence_options -> Vec<Option<Recurrence>> with vec![Some(Default::default())]
+src/modals/target_editor.rs:133:9: replace <impl Modal for TargetEditorModal>::handle_key -> ModalResult with Default::default()
+src/modals/text_editor.rs:70:9: replace <impl Modal for TextEditorModal>::handle_key -> ModalResult with Default::default()
+src/modals/transaction_matcher.rs:39:9: replace <impl Modal for TransactionMatcherModal>::handle_key -> ModalResult with Default::default()
+src/modals/transaction_matcher.rs:54:21: replace && with || in <impl Modal for TransactionMatcherModal>::handle_key
+src/repository/sqlite.rs:30:9: replace SqliteRepository::with_connection -> Result<T> with Ok(Default::default())
+src/repository/sqlite.rs:38:9: replace SqliteRepository::with_connection_mut -> Result<T> with Ok(Default::default())
+src/repository/sqlite.rs:45:9: replace <impl TransactionRepository for SqliteRepository>::load_transactions -> Result<Vec<Transaction>> with Ok(vec![Default::default()])
+src/repository/sqlite.rs:84:9: replace <impl TransactionRepository for SqliteRepository>::get_candidate_transactions -> Result<Vec<Transaction>> with Ok(vec![Default::default()])
+src/repository/sqlite.rs:174:9: replace <impl BudgetRepository for SqliteRepository>::load_targets -> Result<Vec<CategoryTarget>> with Ok(vec![Default::default()])
+src/repository/sqlite.rs:202:9: replace <impl ScheduleRepository for SqliteRepository>::load_schedules -> Result<Vec<ScheduledTransaction>> with Ok(vec![Default::default()])
+src/repository/sqlite.rs:240:9: replace <impl AccountRepository for SqliteRepository>::load_accounts -> Result<Vec<Account>> with Ok(vec![Default::default()])
+src/repository/sqlite.rs:300:9: replace <impl SettingsRepository for SqliteRepository>::load_last_sync -> Result<Option<DateTime<Local>>> with Ok(Some(DateTime::new()))
+src/repository/sqlite.rs:300:9: replace <impl SettingsRepository for SqliteRepository>::load_last_sync -> Result<Option<DateTime<Local>>> with Ok(Some(DateTime::from_iter([Default::default()])))
+src/repository/sqlite.rs:300:9: replace <impl SettingsRepository for SqliteRepository>::load_last_sync -> Result<Option<DateTime<Local>>> with Ok(Some(DateTime::new(Default::default())))
+src/repository/sqlite.rs:300:9: replace <impl SettingsRepository for SqliteRepository>::load_last_sync -> Result<Option<DateTime<Local>>> with Ok(Some(DateTime::from(Default::default())))
+src/app/handlers/budget.rs:27:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:38:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:49:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:88:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:216:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:254:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:267:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:285:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:309:21: replace && with || in App::handle_budget_action
+src/app/handlers/budget.rs:320:21: replace && with || in App::handle_budget_action
+src/app/handlers/category.rs:425:13: replace && with || in App::sync_similar_transactions_modal
+src/app/handlers/navigation.rs:33:21: replace && with || in App::handle_navigation_action
+src/app/handlers/navigation.rs:43:21: replace && with || in App::handle_navigation_action
+src/app/handlers/schedule.rs:37:21: replace && with || in App::handle_schedule_action
+src/app/handlers/schedule.rs:48:21: replace && with || in App::handle_schedule_action
+src/app/handlers/schedule.rs:56:21: replace && with || in App::handle_schedule_action
+src/app/handlers/schedule.rs:131:13: replace && with || in App::match_transaction
+src/components/budget/calculations.rs:205:5: replace calculate_month_stats -> MonthStats with Default::default()
+src/components/budget/calculations.rs:248:5: replace calculate_complete_stats -> MonthStats with Default::default()
+src/components/budget/calculations.rs:293:5: replace calculate_scheduled_savings_needed -> ScheduledSavingsResult with Default::default()
+src/components/budget/calculations.rs:486:5: replace create_category_sums -> Vec<CategorySum> with vec![Default::default()]
+src/components/budget/calculations.rs:555:5: replace get_category_placement -> CategoryPlacement with Default::default()
+src/components/budget/calculations.rs:616:5: replace build_items_from_sums -> Vec<BudgetItem> with vec![Default::default()]
+src/components/budget/calculations.rs:652:25: replace && with || in build_items_from_sums
+src/components/budget/calculations.rs:733:5: replace build_budget_items -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) with (vec![], vec![Default::default()], Default::default(), Default::default())
+src/components/budget/calculations.rs:733:5: replace build_budget_items -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) with (vec![Default::default()], vec![], Default::default(), Default::default())
+src/components/budget/calculations.rs:733:5: replace build_budget_items -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) with (vec![Default::default()], vec![Default::default()], Default::default(), Default::default())

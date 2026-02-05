@@ -1,0 +1,104 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::refresh_data with ()
+@@ -359,100 +359,17 @@
+         all_budgets: HashMap<String, HashMap<String, Decimal>>,
+         hidden_categories: Vec<String>,
+         ignored_categories: Vec<String>,
+         inflow_categories: Vec<String>,
+         schedules: Vec<ScheduledTransaction>,
+         targets: Vec<CategoryTarget>,
+         budget_start_date: Option<String>,
+     ) {
+-        let category_order: Vec<String> = category_order
+-            .into_iter()
+-            .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
+-            .collect();
+-        let cur_month = current_month();
+-        let months = build_months_list(transactions, archived, budget_start_date.as_deref());
+-
+-        let prev_selected_month = self.selected_month().to_string();
+-        let selected_month_idx = months
+-            .iter()
+-            .position(|m| m == &prev_selected_month)
+-            .or_else(|| months.iter().position(|m| m == &cur_month))
+-            .unwrap_or(0);
+-
+-        let selected_month = months.get(selected_month_idx).cloned().unwrap_or_default();
+-
+-        self.months = months;
+-        self.current_month = cur_month;
+-        self.selected_month_idx = selected_month_idx;
+-        self.category_order = category_order;
+-        self.hidden_categories = hidden_categories;
+-        self.ignored_categories = ignored_categories;
+-        self.inflow_categories = inflow_categories;
+-        self.all_budgets = all_budgets;
+-        self.schedules = schedules;
+-        self.targets = targets;
+-        self.budget_start_date = budget_start_date;
+-
+-        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
+-            transactions,
+-            &selected_month,
+-            archived,
+-            &self.category_order,
+-            &self.all_budgets,
+-            &self.hidden_categories,
+-            &self.ignored_categories,
+-            &self.folded_headers,
+-            &self.schedules,
+-            &self.targets,
+-            &self.inflow_categories,
+-            self.budget_start_date.as_deref(),
+-            &self.current_month,
+-        );
+-
+-        self.items = items;
+-        self.all_category_sums = all_category_sums;
+-
+-        let rollover_result = calculate_rollover_for_month(
+-            transactions,
+-            archived,
+-            &self.all_budgets,
+-            self.budget_start_date.as_deref(),
+-            &self.inflow_categories,
+-            &self.schedules,
+-            &selected_month,
+-        );
+-        let total_rollover = rollover_result.total_rollover;
+-        self.stats = calculate_complete_stats(
+-            transactions,
+-            &selected_month,
+-            archived,
+-            &self.ignored_categories,
+-            &self.inflow_categories,
+-            &self.items,
+-            total_overspent,
+-            total_rollover,
+-            overbudget_rollover,
+-            self.budget_start_date.as_deref(),
+-        );
+-        self.cleared_months = calculate_cleared_months(
+-            transactions,
+-            &self.months,
+-            archived,
+-            self.budget_start_date.as_deref(),
+-        );
+-
+-        self.scroll_state = ScrollbarState::new(self.items.len());
+-        let selected = self.table_state.selected().unwrap_or(0);
+-        if !self.items.is_empty() {
+-            self.table_state
+-                .select(Some(selected.min(self.items.len() - 1)));
+-        } else {
+-            self.table_state.select(None);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn next_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+         if self.selected_month_idx + 1 < self.months.len() {
+             self.selected_month_idx += 1;
+             self.update_items(transactions, archived);
+         }
+     }

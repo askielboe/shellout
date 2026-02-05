@@ -1,0 +1,26 @@
+--- src/input.rs
++++ delete match arm KeyCode::Char(c) in TextInput::handle_key
+@@ -72,22 +72,17 @@
+             KeyCode::Home => {
+                 self.cursor_pos = 0;
+                 true
+             }
+             KeyCode::End => {
+                 self.cursor_pos = self.char_count();
+                 true
+             }
+-            KeyCode::Char(c) => {
+-                let byte_idx = self.byte_index(self.cursor_pos);
+-                self.text.insert(byte_idx, c);
+-                self.cursor_pos += 1;
+-                true
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => false,
+         }
+     }
+ 
+     pub fn with_text(text: String) -> Self {
+         let cursor_pos = text.chars().count();
+         Self { text, cursor_pos }
+     }

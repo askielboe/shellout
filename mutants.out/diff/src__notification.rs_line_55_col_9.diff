@@ -1,0 +1,21 @@
+--- src/notification.rs
++++ replace Notification::error -> Self with Default::default()
+@@ -47,17 +47,17 @@
+ 
+     /// Creates a warning notification.
+     pub fn warning(message: impl Into<String>) -> Self {
+         Self::new(NotificationLevel::Warning, message)
+     }
+ 
+     /// Creates an error notification.
+     pub fn error(message: impl Into<String>) -> Self {
+-        Self::new(NotificationLevel::Error, message)
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Creates an error notification with context.
+     pub fn error_with_context(context: &str, error: impl Display) -> Self {
+         Self::error(format!("{}: {}", context, error))
+     }
+ 
+     /// Returns true if this notification has expired.

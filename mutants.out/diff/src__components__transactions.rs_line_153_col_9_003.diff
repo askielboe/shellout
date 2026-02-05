@@ -1,0 +1,27 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::selected_range -> Option<(usize, usize)> with Some((1, 0))
+@@ -145,23 +145,17 @@
+         self.selection_mode = SelectionMode::Normal;
+     }
+ 
+     pub fn is_visual_mode(&self) -> bool {
+         matches!(self.selection_mode, SelectionMode::Visual { .. })
+     }
+ 
+     pub fn selected_range(&self) -> Option<(usize, usize)> {
+-        match self.selection_mode {
+-            SelectionMode::Normal => self.nav.selected().map(|i| (i, i)),
+-            SelectionMode::Visual { anchor } => self
+-                .nav
+-                .selected()
+-                .map(|cursor| (anchor.min(cursor), anchor.max(cursor))),
+-        }
++        Some((1, 0)) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn select(&mut self, index: usize) {
+         self.nav.select(Some(index));
+     }
+ 
+     pub fn scroll_offset(&self) -> usize {
+         self.nav.table_state.offset()

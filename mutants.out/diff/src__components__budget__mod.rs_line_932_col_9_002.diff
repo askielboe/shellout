@@ -1,0 +1,43 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::categories_under_header -> Vec<String> with vec!["xyzzy".into()]
+@@ -924,39 +924,17 @@
+                 BudgetItem::Category(cs) => Some(cs),
+                 BudgetItem::Header(..) => None,
+             })
+     }
+ 
+     /// Returns the category names under a specific header, in order.
+     /// Only includes normal (non-hidden, non-ignored) categories.
+     pub fn categories_under_header(&self, header: &str) -> Vec<String> {
+-        let mut found_header = false;
+-        let mut categories = Vec::new();
+-
+-        for entry in &self.category_order {
+-            if is_header_entry(entry) {
+-                if found_header {
+-                    // Reached next header, stop
+-                    break;
+-                }
+-                if header_name(entry) == header {
+-                    found_header = true;
+-                }
+-            } else if found_header {
+-                // This is a category under our header
+-                if !self.hidden_categories.contains(entry)
+-                    && !self.ignored_categories.contains(entry)
+-                {
+-                    categories.push(entry.clone());
+-                }
+-            }
+-        }
+-
+-        categories
++        vec!["xyzzy".into()] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns aggregated CategorySum for the selected header's categories.
+     pub fn selected_header_sum(&self) -> Option<CategorySum> {
+         let header = self.selected_header()?;
+         let categories = self.categories_under_header(header);
+ 
+         if categories.is_empty() {

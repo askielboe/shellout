@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace -= with /= in Recurrence::calculate_previous_date
+@@ -214,17 +214,17 @@
+                 )
+             }
+             Recurrence::MonthlyLast => {
+                 let (mut year, mut month) = (date.year(), date.month());
+                 if month <= 1 {
+                     month = 12;
+                     year -= 1;
+                 } else {
+-                    month -= 1;
++                    month /= /* ~ changed by cargo-mutants ~ */ 1;
+                 }
+                 let last_day = days_in_month(year, month);
+                 Some(
+                     NaiveDate::from_ymd_opt(year, month, last_day)?
+                         .format("%Y-%m-%d")
+                         .to_string(),
+                 )
+             }

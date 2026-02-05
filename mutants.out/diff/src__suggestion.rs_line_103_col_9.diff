@@ -1,0 +1,38 @@
+--- src/suggestion.rs
++++ replace CategorySuggester::amount_score -> u32 with 0
+@@ -95,34 +95,17 @@
+         if current == historical {
+             MAX_SIMILARITY_SCORE
+         } else {
+             0
+         }
+     }
+ 
+     fn amount_score(current: Decimal, historical: Decimal) -> u32 {
+-        let c = current.abs();
+-        let h = historical.abs();
+-
+-        if c.is_zero() && h.is_zero() {
+-            return MAX_SIMILARITY_SCORE;
+-        }
+-
+-        let max_val = c.max(h);
+-        if max_val.is_zero() {
+-            return MAX_SIMILARITY_SCORE;
+-        }
+-
+-        let diff = (c - h).abs();
+-        let ratio = diff / max_val;
+-
+-        let ratio_f64: f64 = ratio.try_into().unwrap_or(1.0);
+-        let score = (1.0 - ratio_f64.min(1.0)) * MAX_SIMILARITY_SCORE as f64;
+-        score as u32
++        0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn recency_score(historical_date: &str, current_days: i64) -> u32 {
+         let historical_days = Self::parse_date_to_days(historical_date);
+         let days_diff = (current_days - historical_days).abs();
+ 
+         if days_diff <= 7 {
+             MAX_SIMILARITY_SCORE

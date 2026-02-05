@@ -1,0 +1,23 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::OpenBulkBudgetPicker in App::handle_budget_action
+@@ -153,19 +153,17 @@
+                             category,
+                             month,
+                             old_amount,
+                         });
+                         self.set_status(StatusMessage::success("Budget cleared"));
+                     }
+                 }
+             }
+-            Action::OpenBulkBudgetPicker => {
+-                self.active_modal = ActiveModal::BulkBudgetPicker(bulk_budget_picker::new());
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ApplyBulkBudget(option) => {
+                 let assignments_and_month = if let Some(ref budget) = self.budget_view {
+                     let month = budget.selected_month().to_string();
+                     let assignments = budget.get_bulk_budget_assignments(option);
+                     let old_values: Vec<_> = assignments
+                         .iter()
+                         .map(|(cat, _)| {
+                             let old = budget

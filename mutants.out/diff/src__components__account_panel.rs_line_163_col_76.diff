@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace == with != in AccountPanel::select_account_by_name
+@@ -155,17 +155,17 @@
+             Some(AccountRow::Archived(i)) => Some(&self.archived_accounts[*i].name),
+             _ => None,
+         }
+     }
+ 
+     pub fn select_account_by_name(&mut self, name: &str) -> bool {
+         for (i, row) in self.rows.iter().enumerate() {
+             match row {
+-                AccountRow::Active(idx) if self.active_accounts[*idx].name == name => {
++                AccountRow::Active(idx) if self.active_accounts[*idx].name != /* ~ changed by cargo-mutants ~ */ name => {
+                     self.list_state.select(Some(i));
+                     return true;
+                 }
+                 AccountRow::Archived(idx) if self.archived_accounts[*idx].name == name => {
+                     self.list_state.select(Some(i));
+                     return true;
+                 }
+                 _ => {}

@@ -1,0 +1,21 @@
+--- src/picker.rs
++++ replace || with && in payee_similarity
+@@ -30,17 +30,17 @@
+                 AtomKind::Fuzzy,
+             );
+             pattern.score(haystack, &mut matcher)
+         })
+     })
+ }
+ 
+ pub fn payee_similarity(payee1: &str, payee2: &str) -> u32 {
+-    if payee1.is_empty() || payee2.is_empty() {
++    if payee1.is_empty() && /* ~ changed by cargo-mutants ~ */ payee2.is_empty() {
+         return 0;
+     }
+ 
+     let p1_lower = payee1.to_lowercase();
+     let p2_lower = payee2.to_lowercase();
+ 
+     if p1_lower == p2_lower {
+         return MAX_SIMILARITY_SCORE;

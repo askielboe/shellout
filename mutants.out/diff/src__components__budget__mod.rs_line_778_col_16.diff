@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ delete ! in BudgetView::ensure_order_complete
+@@ -770,17 +770,17 @@
+                 BudgetItem::Header(name, ..) => {
+                     if is_auto_generated_header(name) {
+                         continue;
+                     }
+                     make_header_entry(name)
+                 }
+                 BudgetItem::Category(sum) => sum.category.clone(),
+             };
+-            if !self.category_order.contains(&key) {
++            if  /* ~ changed by cargo-mutants ~ */self.category_order.contains(&key) {
+                 self.category_order.push(key);
+             }
+         }
+     }
+ 
+     pub fn add_header(&mut self, name: String, transactions: &[Transaction], archived: &[String]) {
+         self.add_item(make_header_entry(&name), transactions, archived);
+     }

@@ -1,0 +1,44 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::update_filter with ()
+@@ -98,40 +98,17 @@
+             if !result.contains(cat) {
+                 result.push(cat.clone());
+             }
+         }
+         result
+     }
+ 
+     fn update_filter(&mut self) {
+-        let query = &self.input.text;
+-
+-        if query.is_empty() {
+-            self.filtered =
+-                Self::merge_categories(self.suggester.sorted_categories(), &self.all_categories);
+-        } else {
+-            self.filtered = self.suggester.rerank_with_query(query);
+-            if self.filtered.is_empty() {
+-                let mut scored: Vec<_> = self
+-                    .all_categories
+-                    .iter()
+-                    .filter_map(|cat| fuzzy_score(query, cat).map(|s| (cat.clone(), s)))
+-                    .collect();
+-                scored.sort_by(|a, b| b.1.cmp(&a.1));
+-                self.filtered = scored.into_iter().map(|(c, _)| c).collect();
+-            }
+-        }
+-
+-        self.create_new_selected = false;
+-        if self.filtered.is_empty() {
+-            self.list_state.select(None);
+-        } else {
+-            self.list_state.select(Some(0));
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn has_create_new_option(&self) -> bool {
+         !self.input.text.is_empty() && !self.input.text.trim().is_empty()
+     }
+ 
+     fn next(&mut self) {
+         if self.create_new_selected {

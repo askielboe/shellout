@@ -1,0 +1,41 @@
+--- src/modals/schedule_editor.rs
++++ delete match arm KeyCode::Left | KeyCode::Right | KeyCode::Backspace | KeyCode::Home | KeyCode::End in ScheduleEditorModal::handle_field_key
+@@ -478,37 +478,17 @@
+                 ModalResult::Continue
+             }
+             KeyCode::Up if self.field_focus == ScheduleField::Recurrence => {
+                 self.recurrence_picker.previous();
+                 let selected = self.recurrence_picker.input_or_selected();
+                 self.recurrence = recurrence_from_display(selected);
+                 ModalResult::Continue
+             }
+-            KeyCode::Left | KeyCode::Right | KeyCode::Backspace | KeyCode::Home | KeyCode::End => {
+-                if let Some(input) = self.current_input_mut() {
+-                    input.handle_key(key.code);
+-                }
+-                if self.field_focus == ScheduleField::Description {
+-                    self.payee_create_selected = false;
+-                    self.payee_picker.update_filter();
+-                    self.description = self.payee_picker.input_or_selected().to_string();
+-                }
+-                if self.field_focus == ScheduleField::Category {
+-                    self.category_create_selected = false;
+-                    self.category_picker.update_filter();
+-                    self.category = self.category_picker.input_or_selected().to_string();
+-                }
+-                if self.field_focus == ScheduleField::Recurrence {
+-                    self.recurrence_picker.update_filter();
+-                    let selected = self.recurrence_picker.input_or_selected();
+-                    self.recurrence = recurrence_from_display(selected);
+-                }
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char(c) => {
+                 let allowed = match self.field_focus {
+                     ScheduleField::Amount => c.is_ascii_digit() || c == '.' || c == '-',
+                     ScheduleField::NextDate => c.is_ascii_digit() || c == '-',
+                     _ => true,
+                 };
+                 if allowed {
+                     if let Some(input) = self.current_input_mut() {

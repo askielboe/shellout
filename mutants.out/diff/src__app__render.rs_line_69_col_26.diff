@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace >= with < in advance_schedule_to_month
+@@ -61,17 +61,17 @@
+ 
+     if schedule.recurrence == Recurrence::Once {
+         return None;
+     }
+ 
+     let mut advanced = schedule.clone();
+     loop {
+         let current_month = advanced.next_date.get(0..7)?;
+-        if current_month >= target_month {
++        if current_month < /* ~ changed by cargo-mutants ~ */ target_month {
+             return Some(advanced);
+         }
+         advanced.next_date = advanced
+             .recurrence
+             .calculate_next_date(&advanced.next_date)?;
+     }
+ }
+ 

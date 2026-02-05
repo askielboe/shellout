@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace - with + in ScheduleView::refresh
+@@ -280,17 +280,17 @@
+     pub fn refresh(&mut self, schedules: Vec<ScheduledTransaction>) {
+         let selected = self.nav.selected().unwrap_or(0);
+         self.schedules = schedules;
+         self.apply_sort();
+         let len = self.schedules.len();
+         self.nav.update_len(len);
+ 
+         if !self.schedules.is_empty() {
+-            let new_selection = selected.min(len - 1);
++            let new_selection = selected.min(len + /* ~ changed by cargo-mutants ~ */ 1);
+             self.nav.select(Some(new_selection));
+         }
+     }
+ 
+     /// Updates the filtered indices based on the current filter query.
+     pub fn update_filter(&mut self) {
+         // Remember current selection before updating
+         let current_selection = self.nav.selected();

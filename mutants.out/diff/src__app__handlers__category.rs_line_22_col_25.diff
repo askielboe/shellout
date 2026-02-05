@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete ! in App::toggle_field_db_and_undo
+@@ -14,17 +14,17 @@
+ 
+ impl App {
+     fn toggle_field_db_and_undo(
+         &mut self,
+         id: &str,
+         old_value: bool,
+         field: ToggleField,
+     ) -> Result<()> {
+-        let new_value = !old_value;
++        let new_value =  /* ~ changed by cargo-mutants ~ */old_value;
+         match field {
+             ToggleField::Cleared => {
+                 self.push_undo(UndoAction::SetCleared {
+                     transaction_id: id.to_string(),
+                     old_cleared: old_value,
+                 });
+                 self.repo.set_cleared(id, new_value)?;
+             }

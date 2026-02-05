@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace < with <= in <impl super::Component for BudgetView>::render
+@@ -1338,17 +1338,17 @@
+         let right_arrow_width = 3; // " → " if needed
+ 
+         // First pass: calculate how many months fit assuming no right arrow
+         let available_without_right = inner_width.saturating_sub(left_arrow_width);
+         let max_months_without_right = available_without_right / month_width;
+         let tentative_end = (start_idx + max_months_without_right).min(total_months);
+ 
+         // If there are more months beyond what fits, we need the right arrow
+-        let show_right_arrow = tentative_end < total_months;
++        let show_right_arrow = tentative_end <= /* ~ changed by cargo-mutants ~ */ total_months;
+         let available_width = if show_right_arrow {
+             available_without_right.saturating_sub(right_arrow_width)
+         } else {
+             available_without_right
+         };
+         let max_visible_months = available_width / month_width;
+         let end_idx = (start_idx + max_visible_months).min(total_months);
+ 

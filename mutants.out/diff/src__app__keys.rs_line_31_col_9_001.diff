@@ -1,0 +1,62 @@
+--- src/app/keys.rs
++++ replace App::process_modal_result -> Result<bool> with Ok(false)
+@@ -23,58 +23,17 @@
+             ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key, &dummy_state()),
+             ActiveModal::None => ModalResult::Continue,
+         };
+ 
+         self.process_modal_result(result)
+     }
+ 
+     pub(crate) fn process_modal_result(&mut self, result: ModalResult) -> Result<bool> {
+-        match result {
+-            ModalResult::Close => {
+-                self.active_modal = ActiveModal::None;
+-                Ok(false)
+-            }
+-            ModalResult::Action(Action::ApplyCategory(ref name))
+-                if matches!(self.active_modal, ActiveModal::TextEditor(_)) =>
+-            {
+-                if let ActiveModal::TextEditor(ref editor) = self.active_modal
+-                    && let Some(ref mut budget) = self.budget_view
+-                {
+-                    match &editor.kind {
+-                        TextEditorKind::Header => budget.add_header(
+-                            name.clone(),
+-                            &self.all_transactions,
+-                            &self.archived_account_names,
+-                        ),
+-                        TextEditorKind::Category => budget.add_category(
+-                            name.clone(),
+-                            &self.all_transactions,
+-                            &self.archived_account_names,
+-                        ),
+-                        TextEditorKind::RenameHeader(_)
+-                        | TextEditorKind::RenameCategory(_)
+-                        | TextEditorKind::RenamePayee(_)
+-                        | TextEditorKind::RenameSchedulePayee(_) => {}
+-                    }
+-                    self.category_order = budget.category_order.clone();
+-                    if let Err(e) = self.save_category_order() {
+-                        self.notify_error("Failed to save category order", e);
+-                    }
+-                }
+-                self.active_modal = ActiveModal::None;
+-                Ok(false)
+-            }
+-            ModalResult::Action(action) => {
+-                let result = self.handle_action(action);
+-                self.active_modal = ActiveModal::None;
+-                result
+-            }
+-            ModalResult::Continue => Ok(false),
+-        }
++        Ok(false) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
+         if self.view_mode == ViewMode::Settings
+             && let Some(ref settings) = self.settings_view
+             && settings.editing
+         {
+             return self.handle_settings_key(key);

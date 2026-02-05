@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace / with % in TableNavigator::center
+@@ -427,17 +427,17 @@
+         if self.len > 0 {
+             self.select(Some(self.len - 1));
+             *self.table_state.offset_mut() = self.len.saturating_sub(self.viewport_height);
+         }
+     }
+ 
+     pub fn center(&mut self, viewport_height: usize) {
+         if let Some(selected) = self.table_state.selected() {
+-            let half = viewport_height / 2;
++            let half = viewport_height % /* ~ changed by cargo-mutants ~ */ 2;
+             let offset = selected.saturating_sub(half);
+             *self.table_state.offset_mut() = offset;
+         }
+     }
+ 
+     pub fn set_viewport_height(&mut self, height: usize) {
+         self.viewport_height = height;
+     }

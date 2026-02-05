@@ -1,0 +1,21 @@
+--- src/filter.rs
++++ replace FilterState::is_editing -> bool with false
+@@ -45,17 +45,17 @@
+ 
+     /// Returns the current filter query.
+     pub fn query(&self) -> &str {
+         &self.input.text
+     }
+ 
+     /// Returns true if in editing mode (cursor in filter input).
+     pub fn is_editing(&self) -> bool {
+-        self.active
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns true if there's filter text applied (regardless of editing mode).
+     pub fn has_filter(&self) -> bool {
+         !self.input.text.is_empty()
+     }
+ 
+     /// Returns true if the filter box should be shown.

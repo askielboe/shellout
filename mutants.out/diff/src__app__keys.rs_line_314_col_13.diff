@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('l') in App::handle_budget_key
+@@ -306,17 +306,17 @@
+             if result.action.is_some() {
+                 self.reset_category_panel();
+                 return Action::Noop;
+             }
+         }
+ 
+         match key.code {
+             KeyCode::Char('h') => Action::FocusLeft,
+-            KeyCode::Char('l') => Action::FocusRight,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('J') => Action::MoveDown,
+             KeyCode::Char('K') => Action::MoveUp,
+             KeyCode::Char('n') => Action::OpenCategoryEditor,
+             KeyCode::Char('N') => Action::OpenHeaderEditor,
+             KeyCode::Char('x') => {
+                 if let Some(ref budget) = self.budget_view {
+                     if budget.selected_header().is_some() {
+                         Action::ConfirmDeleteHeader

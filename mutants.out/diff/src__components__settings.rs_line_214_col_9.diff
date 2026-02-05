@@ -1,0 +1,23 @@
+--- src/components/settings.rs
++++ delete match arm (Ok(y), Ok(m), Ok(d)) in is_valid_date
+@@ -206,19 +206,17 @@
+     if parts.len() != 3 {
+         return false;
+     }
+     let year = parts[0].parse::<u32>();
+     let month = parts[1].parse::<u32>();
+     let day = parts[2].parse::<u32>();
+ 
+     match (year, month, day) {
+-        (Ok(y), Ok(m), Ok(d)) => {
+-            (1900..=2100).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d)
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         _ => false,
+     }
+ }
+ 
+ fn mask_password(s: &str) -> String {
+     "•".repeat(s.len().min(20))
+ }
+ 

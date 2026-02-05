@@ -1,0 +1,31 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Enter in App::handle_budget_key
+@@ -352,27 +352,17 @@
+                         Action::OpenRenameCategory(category.to_string())
+                     } else {
+                         Action::Noop
+                     }
+                 } else {
+                     Action::Noop
+                 }
+             }
+-            KeyCode::Enter => {
+-                if let Some(ref budget) = self.budget_view {
+-                    if budget.selected_header().is_some() {
+-                        Action::ToggleFold
+-                    } else {
+-                        Action::ToggleCategoryPanel
+-                    }
+-                } else {
+-                    Action::Noop
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_category_panel_key(&mut self, key: event::KeyEvent) -> Action {
+         let is_visual = self.category_panel_view.is_visual_mode();
+ 
+         let result =

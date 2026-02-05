@@ -1,0 +1,51 @@
+--- src/app/render.rs
++++ replace App::render_category_obligations with ()
+@@ -407,47 +407,17 @@
+ 
+     fn render_category_obligations(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         category_sum: Option<&CategorySum>,
+         focused: bool,
+     ) {
+-        let border_type = if focused {
+-            BorderType::Double
+-        } else {
+-            BorderType::Plain
+-        };
+-
+-        let block = Block::default()
+-            .borders(Borders::ALL)
+-            .border_type(border_type)
+-            .border_style(Style::new().fg(Color::Cyan))
+-            .title(" Obligations Breakdown ")
+-            .title_style(Style::new().bold());
+-
+-        let text = if let Some(cs) = category_sum {
+-            vec![
+-                Line::from(format!(" Balance:       {:>10.2}", cs.balance())),
+-                Line::from(format!(" Sched. Due:    {:>10.2}", cs.scheduled_due)),
+-                Line::from(format!(
+-                    " Sched. Saving: {:>10.2}",
+-                    cs.scheduled_savings_needed
+-                )),
+-                Line::from(format!(" Target:        {:>10.2}", cs.target_needed)),
+-                Line::from(format!(" Obligations:   {:>10.2}", cs.obligations())),
+-                Line::from(format!(" Needed:        {:>10.2}", cs.needed())),
+-                Line::from(format!(" Available:     {:>10.2}", cs.available())),
+-            ]
+-        } else {
+-            vec![Line::from(" No data".fg(Color::DarkGray))]
+-        };
+-
+-        frame.render_widget(Paragraph::new(text).block(block), area);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_category_schedules(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         schedules: &[ScheduledTransaction],
+         selected_month: &str,

@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace > with == in App::render_category_schedules
+@@ -470,17 +470,17 @@
+ 
+         let text: Vec<Line> = if schedules.is_empty() {
+             vec![Line::from(" No scheduled transactions".fg(Color::DarkGray))]
+         } else {
+             schedules
+                 .iter()
+                 .map(|s| {
+                     let schedule_month = s.next_date.get(0..7).unwrap_or("");
+-                    let is_future = schedule_month > selected_month;
++                    let is_future = schedule_month == /* ~ changed by cargo-mutants ~ */ selected_month;
+ 
+                     let date_style = if is_future {
+                         Style::new().fg(Color::Rgb(140, 110, 170))
+                     } else {
+                         Style::new()
+                     };
+                     let amount_style = if s.amount < Decimal::ZERO {
+                         Style::new().fg(Color::Red)

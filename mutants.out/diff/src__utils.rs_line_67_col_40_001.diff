@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace / with * in calculate_average
+@@ -59,17 +59,17 @@
+         format!("{}{}", s, " ".repeat(width - current_width))
+     }
+ }
+ 
+ pub fn calculate_average(values: &[Decimal]) -> Decimal {
+     if values.is_empty() {
+         Decimal::ZERO
+     } else {
+-        values.iter().sum::<Decimal>() / Decimal::from(values.len())
++        values.iter().sum::<Decimal>() * /* ~ changed by cargo-mutants ~ */ Decimal::from(values.len())
+     }
+ }
+ 
+ pub fn last_n_average(values: &[Decimal], n: usize) -> Decimal {
+     let last_n: Vec<Decimal> = values.iter().rev().take(n).copied().collect();
+     calculate_average(&last_n)
+ }
+ 

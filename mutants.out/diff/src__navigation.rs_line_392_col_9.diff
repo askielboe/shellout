@@ -1,0 +1,31 @@
+--- src/navigation.rs
++++ replace TableNavigator::page_down with ()
+@@ -384,27 +384,17 @@
+             Some(i) => i.saturating_sub(1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     pub fn page_down(&mut self, page_size: usize) {
+-        if self.len == 0 {
+-            return;
+-        }
+-        let current_offset = self.table_state.offset();
+-        let i = match self.table_state.selected() {
+-            Some(i) => (i + page_size).min(self.len - 1),
+-            None => 0,
+-        };
+-        self.select(Some(i));
+-        let new_offset = (current_offset + page_size).min(self.len.saturating_sub(1));
+-        *self.table_state.offset_mut() = new_offset;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn page_up(&mut self, page_size: usize) {
+         if self.len == 0 {
+             return;
+         }
+         let current_offset = self.table_state.offset();
+         let i = match self.table_state.selected() {

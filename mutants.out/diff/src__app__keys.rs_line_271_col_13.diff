@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('O') in App::handle_transactions_key
+@@ -263,17 +263,17 @@
+                 } else {
+                     Action::Noop
+                 }
+             }
+             KeyCode::Char('o') => {
+                 let next_col = self.transactions_view.sort_column.next();
+                 Action::CycleTransactionSort(next_col)
+             }
+-            KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
++             /* ~ changed by cargo-mutants ~ */
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+         if let Some(ref mut budget) = self.budget_view
+             && budget.filter.is_editing()

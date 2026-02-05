@@ -1,0 +1,21 @@
+--- src/app/handlers/search.rs
++++ replace == with != in App::handle_search_action
+@@ -14,17 +14,17 @@
+                     if !modal.is_empty() {
+                         self.active_modal = ActiveModal::SimilarTransactions(Box::new(modal));
+                     }
+                 }
+             }
+             Action::NavigateToTransaction(id) => {
+                 self.push_navigation_state();
+                 self.active_modal = ActiveModal::None;
+-                if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
++                if let Some(t) = self.all_transactions.iter().find(|t| t.id != /* ~ changed by cargo-mutants ~ */ id) {
+                     let account_name = t.account_name.clone();
+                     self.account_panel.select_account_by_name(&account_name);
+                     self.update_filter();
+                     if let Some(idx) = self
+                         .filtered_indices
+                         .iter()
+                         .position(|&i| self.all_transactions.get(i).is_some_and(|t| t.id == id))
+                     {

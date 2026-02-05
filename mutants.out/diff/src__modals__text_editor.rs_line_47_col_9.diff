@@ -1,0 +1,28 @@
+--- src/modals/text_editor.rs
++++ replace TextEditorModal::title -> &'static str with ""
+@@ -39,24 +39,17 @@
+                 input.cursor_pos = old.chars().count();
+             }
+             _ => {}
+         }
+         Self { input, kind }
+     }
+ 
+     fn title(&self) -> &'static str {
+-        match self.kind {
+-            TextEditorKind::Header => " New Header ",
+-            TextEditorKind::Category => " New Category ",
+-            TextEditorKind::RenameHeader(_) => " Rename Header ",
+-            TextEditorKind::RenameCategory(_) => " Rename Category ",
+-            TextEditorKind::RenamePayee(_) => " Rename Payee ",
+-            TextEditorKind::RenameSchedulePayee(_) => " Rename Payee ",
+-        }
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn cursor_offset(&self) -> u16 {
+         match self.kind {
+             TextEditorKind::Header | TextEditorKind::RenameHeader(_) => 2,
+             TextEditorKind::Category
+             | TextEditorKind::RenameCategory(_)
+             | TextEditorKind::RenamePayee(_)

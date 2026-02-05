@@ -1,0 +1,32 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::ToggleFold in App::handle_budget_action
+@@ -310,28 +310,17 @@
+                 {
+                     budget
+                         .go_to_current_month(&self.all_transactions, &self.archived_account_names);
+                     budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                     self.reload_budgets();
+                     self.reset_category_panel();
+                 }
+             }
+-            Action::ToggleFold => {
+-                if let Some(ref mut budget) = self.budget_view
+-                    && let Some(header) = budget.selected_header().map(|s| s.to_string())
+-                {
+-                    let is_now_folded = budget.toggle_fold(
+-                        &header,
+-                        &self.all_transactions,
+-                        &self.archived_account_names,
+-                    );
+-                    self.save_folded_header(&header, is_now_folded)?;
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ApproveCategoryTransactions => {
+                 let indices = self.category_panel_transaction_indices();
+ 
+                 if indices.is_empty() {
+                     return Ok(());
+                 }
+ 
+                 let any_uncleared = indices

@@ -1,0 +1,24 @@
+--- src/modals/target_editor.rs
++++ delete match arm KeyCode::Tab in <impl Modal for TargetEditorModal>::handle_key
+@@ -127,20 +127,17 @@
+         }
+     }
+ }
+ 
+ impl Modal for TargetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Tab => {
+-                self.next_field();
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::BackTab => {
+                 self.previous_field();
+                 ModalResult::Continue
+             }
+             KeyCode::Down | KeyCode::Char('j') if self.field == Field::Recurrence => {
+                 self.cycle_recurrence(true);
+                 ModalResult::Continue
+             }

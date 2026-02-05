@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in ScheduleEditorModal::handle_field_key
+@@ -472,17 +472,17 @@
+                 ModalResult::Continue
+             }
+             KeyCode::Down if self.field_focus == ScheduleField::Recurrence => {
+                 self.recurrence_picker.next();
+                 let selected = self.recurrence_picker.input_or_selected();
+                 self.recurrence = recurrence_from_display(selected);
+                 ModalResult::Continue
+             }
+-            KeyCode::Up if self.field_focus == ScheduleField::Recurrence => {
++            KeyCode::Up if self.field_focus != /* ~ changed by cargo-mutants ~ */ ScheduleField::Recurrence => {
+                 self.recurrence_picker.previous();
+                 let selected = self.recurrence_picker.input_or_selected();
+                 self.recurrence = recurrence_from_display(selected);
+                 ModalResult::Continue
+             }
+             KeyCode::Left | KeyCode::Right | KeyCode::Backspace | KeyCode::Home | KeyCode::End => {
+                 if let Some(input) = self.current_input_mut() {
+                     input.handle_key(key.code);

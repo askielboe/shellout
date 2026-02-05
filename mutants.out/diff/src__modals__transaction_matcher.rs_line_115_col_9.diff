@@ -1,0 +1,21 @@
+--- src/modals/transaction_matcher.rs
++++ replace <impl Modal for TransactionMatcherModal>::help_text -> &'static str with ""
+@@ -107,17 +107,17 @@
+             &mut self.list_state,
+             delta,
+             self.candidates.len(),
+             12,
+         );
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " Enter: match | Esc: cancel"
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{TestTransaction, key, test_state};
+     use rust_decimal::Decimal;

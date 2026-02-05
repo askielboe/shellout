@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace match guard key.is_password() with false in <impl super::Component for SettingsView>::render
+@@ -281,17 +281,17 @@
+             ]);
+             frame.render_widget(Paragraph::new(cursor_line), input_area);
+         } else {
+             let items: Vec<ListItem> = SettingKey::all()
+                 .iter()
+                 .map(|key| {
+                     let value = self.get_value(*key);
+                     let display_value = match value {
+-                        Some(v) if key.is_password() => mask_password(v),
++                        Some(v) if false /* ~ changed by cargo-mutants ~ */ => mask_password(v),
+                         Some(v) => v.clone(),
+                         None => "Not set".to_string(),
+                     };
+                     let value_style = if value.is_some() {
+                         Style::new().fg(Color::Green)
+                     } else {
+                         Style::new().fg(Color::DarkGray)
+                     };

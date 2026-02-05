@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace > with < in App::poll_sync_events
+@@ -737,17 +737,17 @@
+             if let Some(json_path) = self.sync_state.handle_event(event) {
+                 let (imported, _) = self.repo.import_transactions(&json_path)?;
+                 self.sync_state.update_import_stats(imported);
+ 
+                 if let Some(ts) = self.sync_state.last_sync {
+                     let _ = self.repo.save_last_sync(ts);
+                 }
+ 
+-                if imported > 0 {
++                if imported < /* ~ changed by cargo-mutants ~ */ 0 {
+                     self.all_transactions = self.repo.load_transactions()?;
+                     let len = self.all_transactions.len();
+                     self.filtered_indices = (0..len).collect();
+                     self.transactions_view = TransactionsView::new(len);
+                     self.update_filter();
+                     self.reload_budgets();
+                     self.detect_recurring_suggestions();
+                 }

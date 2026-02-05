@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete ! in App::handle_category_action
+@@ -108,17 +108,17 @@
+                     first_tx,
+                     &self.all_transactions,
+                 ));
+             }
+             Action::ApplyCategory(category) => self.apply_category(&category)?,
+             Action::ApplyCategoryBulk(category) => {
+                 let selected_indices = self.get_selected_all_indices();
+                 let count = selected_indices.len();
+-                if !selected_indices.is_empty() {
++                if  /* ~ changed by cargo-mutants ~ */selected_indices.is_empty() {
+                     let undo_actions: Vec<UndoAction> = selected_indices
+                         .iter()
+                         .map(|&idx| UndoAction::SetCategory {
+                             transaction_id: self.all_transactions[idx].id.clone(),
+                             old_category: self.all_transactions[idx].user_category.clone(),
+                         })
+                         .collect();
+                     self.push_undo(UndoAction::Batch(undo_actions));

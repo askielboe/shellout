@@ -1,0 +1,27 @@
+--- src/repository/sqlite.rs
++++ replace <impl CategoryRepository for SqliteRepository>::set_hidden -> Result<()> with Ok(())
+@@ -114,23 +114,17 @@
+         self.with_connection_mut(|conn| db::save_category_order(conn, categories))
+     }
+ 
+     fn load_hidden_categories(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_hidden_categories)
+     }
+ 
+     fn set_hidden(&self, category: &str, hidden: bool) -> Result<()> {
+-        self.with_connection(|conn| {
+-            if hidden {
+-                db::hide_category(conn, category)
+-            } else {
+-                db::unhide_category(conn, category)
+-            }
+-        })
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn load_ignored_categories(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_ignored_categories)
+     }
+ 
+     fn set_ignored(&self, category: &str, ignored: bool) -> Result<()> {
+         self.with_connection(|conn| {

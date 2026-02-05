@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace is_auto_generated_header -> bool with false
+@@ -557,17 +557,17 @@
+     } else if ignored_categories.contains(&category.to_string()) {
+         CategoryPlacement::Ignored
+     } else {
+         CategoryPlacement::Normal
+     }
+ }
+ 
+ pub fn is_auto_generated_header(name: &str) -> bool {
+-    name == "Hidden" || name == "Ignored"
++    false /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn append_special_header(
+     name: &str,
+     special_items: Vec<BudgetItem>,
+     folded_headers: &[String],
+     items: &mut Vec<BudgetItem>,
+ ) {

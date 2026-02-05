@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::sorted_index -> Option<usize> with Some(1)
+@@ -228,17 +228,17 @@
+                 cmp.reverse()
+             }
+         });
+ 
+         self.sorted_indices = indices;
+     }
+ 
+     pub fn sorted_index(&self, display_row: usize) -> Option<usize> {
+-        self.sorted_indices.get(display_row).copied()
++        Some(1) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns the display row that shows the transaction at the given filtered position.
+     /// This is the reverse of `sorted_index`.
+     pub fn find_display_row_for_filtered_pos(&self, filtered_pos: usize) -> Option<usize> {
+         self.sorted_indices
+             .iter()
+             .position(|&idx| idx == filtered_pos)

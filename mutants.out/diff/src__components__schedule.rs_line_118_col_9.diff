@@ -1,0 +1,24 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::monthly_sum -> Decimal with Default::default()
+@@ -110,20 +110,17 @@
+                 }
+             };
+ 
+             if sort_ascending { cmp } else { cmp.reverse() }
+         });
+     }
+ 
+     pub fn monthly_sum(&self) -> Decimal {
+-        self.schedules
+-            .iter()
+-            .map(|s| s.amount * s.recurrence.occurrences_per_month())
+-            .sum()
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn set_suggestions(
+         &mut self,
+         suggestions: Vec<RecurringSuggestion>,
+         ignored: Vec<RecurringSuggestion>,
+     ) {
+         self.suggestions = suggestions;

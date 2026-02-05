@@ -1,0 +1,34 @@
+--- src/db/budgets.rs
++++ replace load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))]))
+@@ -15,30 +15,17 @@
+     load_order(conn, "category_order", "category_name")
+ }
+ 
+ pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
+     save_order(conn, "category_order", "category_name", categories)
+ }
+ 
+ pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<String, Decimal>>> {
+-    let mut stmt = conn.prepare("SELECT month, category_name, amount FROM budget_allowances")?;
+-    let mut result: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+-    let rows = stmt.query_map([], |row| {
+-        Ok((
+-            row.get::<_, String>(0)?,
+-            row.get::<_, String>(1)?,
+-            decimal_from_db(row.get(2)?),
+-        ))
+-    })?;
+-    for row in rows {
+-        let (month, category, amount) = row?;
+-        result.entry(month).or_default().insert(category, amount);
+-    }
+-    Ok(result)
++    Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))])) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_budget(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
+     conn.execute(
+         "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
+         params![category, month, decimal_to_db(amount)],
+     )?;
+     Ok(())

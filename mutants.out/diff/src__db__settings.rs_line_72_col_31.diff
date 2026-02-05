@@ -1,0 +1,21 @@
+--- src/db/settings.rs
++++ replace match guard !u.is_empty() && !p.is_empty() with true in load_sync_config
+@@ -64,17 +64,17 @@
+ pub fn load_sync_config(conn: &Connection) -> Result<Option<(String, String)>> {
+     let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_username'")?;
+     let username: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+ 
+     let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_password'")?;
+     let password: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+ 
+     match (username, password) {
+-        (Some(u), Some(p)) if !u.is_empty() && !p.is_empty() => Ok(Some((u, p))),
++        (Some(u), Some(p)) if true /* ~ changed by cargo-mutants ~ */ => Ok(Some((u, p))),
+         _ => Ok(None),
+     }
+ }
+ 
+ pub fn save_sync_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
+     let full_key = format!("sync_{}", key);
+     match value {
+         Some(v) if !v.is_empty() => {

@@ -1,0 +1,21 @@
+--- src/components/budget/rollover.rs
++++ replace + with * in calculate_rollover_for_month
+@@ -91,17 +91,17 @@
+                     .filter(|(cat, _)| !inflow_categories.contains(cat))
+                     .map(|(_, amount)| *amount)
+                     .sum()
+             })
+             .unwrap_or(Decimal::ZERO);
+ 
+         // Update cumulative overbudget: previous + (budget - inflow), but never negative
+         overbudget_rollover =
+-            (overbudget_rollover + month_budget - month_inflow).max(Decimal::ZERO);
++            (overbudget_rollover * /* ~ changed by cargo-mutants ~ */ month_budget - month_inflow).max(Decimal::ZERO);
+ 
+         process_month_rollovers(
+             &all_categories,
+             &mut rollovers,
+             &mut total_overspent,
+             &month_totals,
+             all_budgets.get(month),
+             &scheduled_dues,

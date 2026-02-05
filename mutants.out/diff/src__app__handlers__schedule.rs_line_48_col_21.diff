@@ -1,0 +1,21 @@
+--- src/app/handlers/schedule.rs
++++ replace && with || in App::handle_schedule_action
+@@ -40,17 +40,17 @@
+                         "Delete Schedule".into(),
+                         format!("Delete \"{}\"?", schedule.description),
+                         Action::DeleteSchedule,
+                     ));
+                 }
+             }
+             Action::DeleteSchedule => {
+                 if let Some(ref mut schedule_view) = self.schedule_view
+-                    && let Some(id) = schedule_view.delete_selected()
++                    || /* ~ changed by cargo-mutants ~ */ let Some(id) = schedule_view.delete_selected()
+                 {
+                     self.repo.delete_schedule(&id)?;
+                     self.set_status(StatusMessage::success("Schedule deleted"));
+                 }
+             }
+             Action::OpenTransactionMatcher => {
+                 if let Some(ref schedule_view) = self.schedule_view
+                     && let Some(schedule) = schedule_view.selected()

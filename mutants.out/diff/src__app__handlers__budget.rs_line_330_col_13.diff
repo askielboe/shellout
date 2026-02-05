@@ -1,0 +1,69 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::ApproveCategoryTransactions in App::handle_budget_action
+@@ -322,65 +322,17 @@
+                     let is_now_folded = budget.toggle_fold(
+                         &header,
+                         &self.all_transactions,
+                         &self.archived_account_names,
+                     );
+                     self.save_folded_header(&header, is_now_folded)?;
+                 }
+             }
+-            Action::ApproveCategoryTransactions => {
+-                let indices = self.category_panel_transaction_indices();
+-
+-                if indices.is_empty() {
+-                    return Ok(());
+-                }
+-
+-                let any_uncleared = indices
+-                    .iter()
+-                    .any(|&idx| !self.all_transactions[idx].cleared);
+-                let new_cleared = any_uncleared;
+-
+-                let undo_actions: Vec<UndoAction> = indices
+-                    .iter()
+-                    .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+-                    .map(|&idx| UndoAction::SetCleared {
+-                        transaction_id: self.all_transactions[idx].id.clone(),
+-                        old_cleared: self.all_transactions[idx].cleared,
+-                    })
+-                    .collect();
+-                if !undo_actions.is_empty() {
+-                    self.push_undo(UndoAction::Batch(undo_actions));
+-                }
+-
+-                let ids: Vec<String> = indices
+-                    .iter()
+-                    .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+-                    .map(|&idx| self.all_transactions[idx].id.clone())
+-                    .collect();
+-
+-                if !ids.is_empty() {
+-                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+-                    self.repo.set_cleared_bulk(&id_refs, new_cleared)?;
+-                    for &idx in &indices {
+-                        self.all_transactions[idx].cleared = new_cleared;
+-                    }
+-                    let msg = if new_cleared {
+-                        format!("{} approved", ids.len())
+-                    } else {
+-                        format!("{} unapproved", ids.len())
+-                    };
+-                    self.set_status(StatusMessage::success(msg));
+-                }
+-
+-                if let Some(ref mut budget) = self.budget_view {
+-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+-                }
+-                self.reset_category_panel();
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     fn finalize_category_deletion(&mut self, category: &str) -> Result<()> {
+         if let Some(ref mut budget) = self.budget_view {
+             budget.delete_category(

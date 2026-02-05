@@ -1,0 +1,33 @@
+--- src/db/helpers.rs
++++ replace row_to_transaction -> rusqlite::Result<Transaction> with Ok(Default::default())
+@@ -46,29 +46,17 @@
+     value: &str,
+ ) -> Result<()> {
+     let sql = format!("DELETE FROM {} WHERE {} = ?1", table, column);
+     conn.execute(&sql, params![value])?;
+     Ok(())
+ }
+ 
+ pub(super) fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
+-    Ok(Transaction {
+-        id: row.get(0)?,
+-        account_name: row.get(1)?,
+-        date: row.get(2)?,
+-        description: row.get(3)?,
+-        category_name: row.get(4)?,
+-        user_category: row.get(5)?,
+-        amount: decimal_from_db(row.get(6)?),
+-        balance: decimal_from_db(row.get(7)?),
+-        currency: row.get(8)?,
+-        cleared: row.get::<_, i32>(9)? != 0,
+-        next_month: row.get::<_, i32>(10)? != 0,
+-    })
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+     let sql = format!("SELECT {} FROM {} ORDER BY position", column, table);
+     let mut stmt = conn.prepare(&sql)?;
+     let order = stmt
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<Vec<String>, _>>()?;

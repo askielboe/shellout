@@ -1,0 +1,25 @@
+--- src/app/mod.rs
++++ replace App::selected_transaction -> Option<&Transaction> with Some(Box::leak(Box::new(Default::default())))
+@@ -379,21 +379,17 @@
+         self.repo.set_folded(header, folded)
+     }
+ 
+     pub(crate) fn save_inflow_category(&self, category: &str, is_inflow: bool) -> Result<()> {
+         self.repo.set_inflow(category, is_inflow)
+     }
+ 
+     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
+-        self.transactions_view
+-            .selected_index()
+-            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+-            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx))
+-            .map(|&idx| &self.all_transactions[idx])
++        Some(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
+         let actual_idx = self
+             .transactions_view
+             .selected_index()
+             .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+             .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied());

@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingKey::label -> &'static str with "xyzzy"
+@@ -20,21 +20,17 @@
+         &[
+             SettingKey::BudgetStartDate,
+             SettingKey::SyncUsername,
+             SettingKey::SyncPassword,
+         ]
+     }
+ 
+     fn label(&self) -> &'static str {
+-        match self {
+-            SettingKey::BudgetStartDate => "Budget Start Date",
+-            SettingKey::SyncUsername => "Spiir Username",
+-            SettingKey::SyncPassword => "Spiir Password",
+-        }
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn input_hint(&self) -> &'static str {
+         match self {
+             SettingKey::BudgetStartDate => "YYYY-MM-DD",
+             SettingKey::SyncUsername => "Email address",
+             SettingKey::SyncPassword => "Password (stored in plain text)",
+         }

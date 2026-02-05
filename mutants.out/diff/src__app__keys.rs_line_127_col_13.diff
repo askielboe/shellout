@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('?') in App::map_key_to_action
+@@ -119,17 +119,17 @@
+             KeyCode::Left => Action::NavigateLeft,
+             KeyCode::Right => Action::NavigateRight,
+             KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusLeft
+             }
+             KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusRight
+             }
+-            KeyCode::Char('?') => Action::OpenHelp,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
+             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
+             KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpBack,
+             KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::JumpForward
+             }
+             _ => {
+                 if self.focus == Focus::Accounts {

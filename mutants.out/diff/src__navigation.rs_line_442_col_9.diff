@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace TableNavigator::set_viewport_height with ()
+@@ -434,17 +434,17 @@
+         if let Some(selected) = self.table_state.selected() {
+             let half = viewport_height / 2;
+             let offset = selected.saturating_sub(half);
+             *self.table_state.offset_mut() = offset;
+         }
+     }
+ 
+     pub fn set_viewport_height(&mut self, height: usize) {
+-        self.viewport_height = height;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn scroll_viewport(&mut self, delta: i16) {
+         if self.len == 0 {
+             return;
+         }
+ 
+         let offset = self.table_state.offset();

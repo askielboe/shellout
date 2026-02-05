@@ -1,0 +1,24 @@
+--- src/modals/similar_transactions.rs
++++ delete match arm KeyCode::Char('j') | KeyCode::Down in <impl Modal for SimilarTransactionsModal>::handle_key
+@@ -78,20 +78,17 @@
+         }
+     }
+ }
+ 
+ impl Modal for SimilarTransactionsModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Char('j') | KeyCode::Down => {
+-                self.nav.next();
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('k') | KeyCode::Up => {
+                 self.nav.previous();
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => {
+                 if let Some(t) = self.selected_transaction() {
+                     ModalResult::Action(Action::NavigateToTransaction(t.id.clone()))
+                 } else {

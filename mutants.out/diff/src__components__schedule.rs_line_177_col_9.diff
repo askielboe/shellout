@@ -1,0 +1,28 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::previous with ()
+@@ -169,24 +169,17 @@
+             }
+             ScheduleSection::Suggestions => {
+                 self.suggestions_nav.next();
+             }
+         }
+     }
+ 
+     pub fn previous(&mut self) {
+-        match self.section {
+-            ScheduleSection::Schedules => {
+-                self.nav.previous();
+-            }
+-            ScheduleSection::Suggestions => {
+-                self.suggestions_nav.previous();
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn toggle_section(&mut self) {
+         let has_suggestions = self.total_suggestion_rows() > 0;
+         match self.section {
+             ScheduleSection::Schedules => {
+                 if has_suggestions {
+                     self.section = ScheduleSection::Suggestions;

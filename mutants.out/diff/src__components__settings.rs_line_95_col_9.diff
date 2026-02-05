@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingsView::set_value with ()
+@@ -87,21 +87,17 @@
+         match key {
+             SettingKey::BudgetStartDate => self.budget_start_date.as_ref(),
+             SettingKey::SyncUsername => self.sync_username.as_ref(),
+             SettingKey::SyncPassword => self.sync_password.as_ref(),
+         }
+     }
+ 
+     fn set_value(&mut self, key: SettingKey, value: Option<String>) {
+-        match key {
+-            SettingKey::BudgetStartDate => self.budget_start_date = value,
+-            SettingKey::SyncUsername => self.sync_username = value,
+-            SettingKey::SyncPassword => self.sync_password = value,
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn start_editing(&mut self) {
+         if let Some(key) = self.selected_key() {
+             self.editing = true;
+             self.editing_key = Some(key);
+             self.input = self.get_value(key).cloned().unwrap_or_default();
+             self.error_message = None;

@@ -1,0 +1,21 @@
+--- src/bin/spiir_probe.rs
++++ replace || with && in main
+@@ -95,17 +95,17 @@
+                         let cookie_str = value.to_str().unwrap_or("");
+                         let cookie_name = cookie_str.split('=').next().unwrap_or("");
+                         println!("    {}", cookie_name);
+                     }
+                 }
+ 
+                 let body = resp.text()?;
+ 
+-                if body.contains("Forkert") || body.contains("ugyldig") {
++                if body.contains("Forkert") && /* ~ changed by cargo-mutants ~ */ body.contains("ugyldig") {
+                     println!("\n  ❌ Login FAILED (found error message)");
+                     let error_selector =
+                         Selector::parse(".validation-summary-errors li, .field-validation-error")
+                             .unwrap();
+                     let doc = Html::parse_document(&body);
+                     for err in doc.select(&error_selector) {
+                         println!("    Error: {}", err.text().collect::<String>().trim());
+                     }

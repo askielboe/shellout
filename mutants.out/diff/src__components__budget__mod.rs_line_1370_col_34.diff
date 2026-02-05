@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in <impl super::Component for BudgetView>::render
+@@ -1362,17 +1362,17 @@
+         } else {
+             spans.push(ratatui::text::Span::raw("   "));
+         }
+ 
+         for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
+             let is_future = is_future_month(month, &self.current_month);
+             let is_current = month == &self.current_month;
+             let is_cleared = self.cleared_months.contains(month);
+-            let style = if month == selected_month {
++            let style = if month != /* ~ changed by cargo-mutants ~ */ selected_month {
+                 if is_future {
+                     Style::new()
+                         .fg(Color::Magenta)
+                         .add_modifier(Modifier::REVERSED)
+                 } else {
+                     Style::new()
+                         .fg(Color::Cyan)
+                         .add_modifier(Modifier::REVERSED)

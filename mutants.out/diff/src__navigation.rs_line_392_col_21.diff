@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace == with != in TableNavigator::page_down
+@@ -384,17 +384,17 @@
+             Some(i) => i.saturating_sub(1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     pub fn page_down(&mut self, page_size: usize) {
+-        if self.len == 0 {
++        if self.len != /* ~ changed by cargo-mutants ~ */ 0 {
+             return;
+         }
+         let current_offset = self.table_state.offset();
+         let i = match self.table_state.selected() {
+             Some(i) => (i + page_size).min(self.len - 1),
+             None => 0,
+         };
+         self.select(Some(i));

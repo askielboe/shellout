@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in BudgetView::handle_mouse_click
+@@ -1248,17 +1248,17 @@
+             let month_idx = self.month_scroll_offset + clicked_month_offset;
+             if month_idx < self.months.len() {
+                 return Some(BudgetClickAction::SelectMonth(month_idx));
+             }
+             return None;
+         }
+ 
+         let header_offset = 6;
+-        let content_start = area.y + header_offset;
++        let content_start = area.y - /* ~ changed by cargo-mutants ~ */ header_offset;
+         if row < content_start {
+             return None;
+         }
+         let relative_row = (row - content_start) as usize;
+         let scroll_offset = self.table_state.offset();
+         let clicked_pos = scroll_offset + relative_row;
+ 
+         if clicked_pos < self.filtered_indices.len() {

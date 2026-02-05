@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_schedule_key
+@@ -429,17 +429,17 @@
+     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
+         use crate::components::schedule::ScheduleSection;
+ 
+         // Handle filter editing mode first
+         if let Some(ref mut schedule) = self.schedule_view
+             && schedule.filter.is_editing()
+         {
+             // Esc clears filter, so center view after to keep selection visible
+-            let is_esc = key.code == KeyCode::Esc;
++            let is_esc = key.code != /* ~ changed by cargo-mutants ~ */ KeyCode::Esc;
+             if schedule.filter.handle_key(key.code) {
+                 schedule.update_filter();
+                 if is_esc {
+                     schedule.center();
+                 }
+                 return Action::Noop;
+             }
+         }

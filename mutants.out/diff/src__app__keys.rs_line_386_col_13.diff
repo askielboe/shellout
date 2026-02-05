@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('h') in App::handle_category_panel_key
+@@ -378,17 +378,17 @@
+         let result =
+             handle_list_navigation_key(&mut self.category_panel_view, key, self.pending_nav_key);
+         self.pending_nav_key = result.pending;
+         if let Some(action) = result.action {
+             return action;
+         }
+ 
+         match key.code {
+-            KeyCode::Char('h') => Action::FocusLeft,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('l') => Action::FocusRight,
+             KeyCode::Char('v') => {
+                 if is_visual {
+                     self.category_panel_view.exit_visual_mode();
+                 } else {
+                     self.category_panel_view.enter_visual_mode();
+                 }
+                 Action::Noop

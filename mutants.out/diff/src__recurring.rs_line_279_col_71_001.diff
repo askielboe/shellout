@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace / with * in RecurringDetector<'a>::detect_pattern
+@@ -271,17 +271,17 @@
+         let patterns = [
+             IntervalPattern::Weekly,
+             IntervalPattern::Biweekly,
+             IntervalPattern::Monthly,
+             IntervalPattern::Quarterly,
+             IntervalPattern::Yearly,
+         ];
+ 
+-        let mean_interval: f64 = intervals.iter().sum::<i64>() as f64 / intervals.len() as f64;
++        let mean_interval: f64 = intervals.iter().sum::<i64>() as f64 * /* ~ changed by cargo-mutants ~ */ intervals.len() as f64;
+         let variance: f64 = intervals
+             .iter()
+             .map(|&i| (i as f64 - mean_interval).powi(2))
+             .sum::<f64>()
+             / intervals.len() as f64;
+         let std_dev = variance.sqrt();
+ 
+         let mut best_match: Option<(IntervalPattern, u32)> = None;

@@ -1,0 +1,23 @@
+--- src/db/helpers.rs
++++ replace save_order -> Result<()> with Ok(())
+@@ -76,19 +76,10 @@
+ }
+ 
+ pub(super) fn save_order(
+     conn: &Connection,
+     table: &str,
+     column: &str,
+     items: &[String],
+ ) -> Result<()> {
+-    conn.execute(&format!("DELETE FROM {}", table), [])?;
+-    let sql = format!(
+-        "INSERT INTO {} ({}, position) VALUES (?1, ?2)",
+-        table, column
+-    );
+-    let mut stmt = conn.prepare(&sql)?;
+-    for (i, name) in items.iter().enumerate() {
+-        stmt.execute(params![name, i as i64])?;
+-    }
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }

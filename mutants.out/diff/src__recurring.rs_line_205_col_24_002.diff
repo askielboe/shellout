@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace < with <= in RecurringDetector<'a>::analyze_group
+@@ -197,17 +197,17 @@
+     }
+ 
+     fn analyze_group(&self, txns: &[&Transaction]) -> Option<RecurringSuggestion> {
+         let mut sorted: Vec<_> = txns.to_vec();
+         sorted.sort_by(|a, b| a.date.cmp(&b.date));
+ 
+         let dates: Vec<NaiveDate> = sorted.iter().filter_map(|t| parse_date(&t.date)).collect();
+ 
+-        if dates.len() < 3 {
++        if dates.len() <= /* ~ changed by cargo-mutants ~ */ 3 {
+             return None;
+         }
+ 
+         let intervals: Vec<i64> = dates.windows(2).map(|w| (w[1] - w[0]).num_days()).collect();
+ 
+         let (pattern, interval_confidence) = self.detect_pattern(&intervals)?;
+         let confidence = self.calculate_confidence(&sorted, &dates, interval_confidence);
+ 

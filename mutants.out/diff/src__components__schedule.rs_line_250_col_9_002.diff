@@ -1,0 +1,48 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::ignore_selected_suggestion -> Option<String> with Some("xyzzy".into())
+@@ -242,44 +242,17 @@
+             let new_selection = selected.min(len - 1);
+             self.nav.select(Some(new_selection));
+         }
+ 
+         Some(removed.id)
+     }
+ 
+     pub fn ignore_selected_suggestion(&mut self) -> Option<String> {
+-        if self.section != ScheduleSection::Suggestions {
+-            return None;
+-        }
+-
+-        let selected = self.suggestions_nav.selected()?;
+-        if selected >= self.suggestions.len() {
+-            return None;
+-        }
+-
+-        let removed = self.suggestions.remove(selected);
+-        let id = removed.id.clone();
+-        self.ignored_suggestions.push(removed);
+-
+-        let total = self.total_suggestion_rows();
+-        self.suggestions_nav.update_len(total);
+-
+-        if self.suggestions.is_empty() && self.ignored_suggestions.is_empty() {
+-            self.section = ScheduleSection::Schedules;
+-            if !self.schedules.is_empty() {
+-                self.nav
+-                    .select(Some(self.schedules.len().saturating_sub(1)));
+-            }
+-        } else {
+-            let new_selection = selected.min(total.saturating_sub(1));
+-            self.suggestions_nav.select(Some(new_selection));
+-        }
+-
+-        Some(id)
++        Some("xyzzy".into()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn refresh(&mut self, schedules: Vec<ScheduledTransaction>) {
+         let selected = self.nav.selected().unwrap_or(0);
+         self.schedules = schedules;
+         self.apply_sort();
+         let len = self.schedules.len();
+         self.nav.update_len(len);

@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace > with == in ScheduleView::end
+@@ -347,17 +347,17 @@
+     }
+ 
+     pub fn home(&mut self) {
+         self.section = ScheduleSection::Schedules;
+         self.nav.home();
+     }
+ 
+     pub fn end(&mut self) {
+-        if self.total_suggestion_rows() > 0 {
++        if self.total_suggestion_rows() == /* ~ changed by cargo-mutants ~ */ 0 {
+             self.section = ScheduleSection::Suggestions;
+             self.suggestions_nav.end();
+         } else {
+             self.section = ScheduleSection::Schedules;
+             self.nav.end();
+         }
+     }
+ 

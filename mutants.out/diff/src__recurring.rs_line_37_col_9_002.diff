@@ -1,0 +1,27 @@
+--- src/recurring.rs
++++ replace IntervalPattern::target_days -> f64 with -1.0
+@@ -29,23 +29,17 @@
+     Biweekly,
+     Monthly,
+     Quarterly,
+     Yearly,
+ }
+ 
+ impl IntervalPattern {
+     fn target_days(&self) -> f64 {
+-        match self {
+-            IntervalPattern::Weekly => 7.0,
+-            IntervalPattern::Biweekly => 14.0,
+-            IntervalPattern::Monthly => 30.0,
+-            IntervalPattern::Quarterly => 91.0,
+-            IntervalPattern::Yearly => 365.0,
+-        }
++        -1.0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn tolerance(&self) -> f64 {
+         match self {
+             IntervalPattern::Weekly => 2.0,
+             IntervalPattern::Biweekly => 3.0,
+             IntervalPattern::Monthly => 5.0,
+             IntervalPattern::Quarterly => 10.0,

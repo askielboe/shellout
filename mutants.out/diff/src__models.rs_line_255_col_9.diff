@@ -1,0 +1,33 @@
+--- src/models.rs
++++ replace Recurrence::occurrences_per_month -> rust_decimal::Decimal with Default::default()
+@@ -247,29 +247,17 @@
+             Recurrence::Quarterly,
+             Recurrence::Semiannual,
+             Recurrence::Yearly,
+         ]
+     }
+ 
+     /// Returns average monthly frequency for budget calculations.
+     pub fn occurrences_per_month(&self) -> rust_decimal::Decimal {
+-        use rust_decimal::Decimal;
+-        use rust_decimal_macros::dec;
+-
+-        match self {
+-            Recurrence::Once => dec!(0),
+-            Recurrence::Weekly => Decimal::from(52) / Decimal::from(12),
+-            Recurrence::Biweekly => Decimal::from(26) / Decimal::from(12),
+-            Recurrence::Monthly(_) | Recurrence::MonthlyLast => dec!(1),
+-            Recurrence::Bimonthly => Decimal::from(1) / Decimal::from(2),
+-            Recurrence::Quarterly => Decimal::from(1) / Decimal::from(3),
+-            Recurrence::Semiannual => Decimal::from(1) / Decimal::from(6),
+-            Recurrence::Yearly => Decimal::from(1) / Decimal::from(12),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ fn days_in_month(year: i32, month: u32) -> u32 {
+     use chrono::{Datelike, NaiveDate};
+     let (next_year, next_month) = if month == 12 {
+         (year + 1, 1)
+     } else {

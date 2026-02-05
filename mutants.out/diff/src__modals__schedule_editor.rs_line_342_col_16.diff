@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ delete ! in ScheduleEditorModal::has_category_create_option
+@@ -334,17 +334,17 @@
+                 .filtered
+                 .iter()
+                 .any(|f| f.eq_ignore_ascii_case(input_text))
+     }
+ 
+     fn has_category_create_option(&self) -> bool {
+         let input_text = self.category_picker.input.text.trim();
+         !input_text.is_empty()
+-            && !self
++            &&  /* ~ changed by cargo-mutants ~ */self
+                 .category_picker
+                 .filtered
+                 .iter()
+                 .any(|f| f.eq_ignore_ascii_case(input_text))
+     }
+ 
+     pub fn to_scheduled_transaction(&self) -> Option<ScheduledTransaction> {
+         use chrono::Datelike;

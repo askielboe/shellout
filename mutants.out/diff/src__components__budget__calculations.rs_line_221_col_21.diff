@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace > with == in calculate_month_stats
+@@ -213,17 +213,17 @@
+         }
+         if t.effective_month() != month {
+             continue;
+         }
+         let category = t.display_category();
+         if ignored_categories.contains(&category.to_string()) {
+             continue;
+         }
+-        if t.amount > Decimal::ZERO && inflow_categories.contains(&category.to_string()) {
++        if t.amount == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO && inflow_categories.contains(&category.to_string()) {
+             total_inflow += t.amount;
+         }
+     }
+ 
+     MonthStats {
+         total_inflow,
+         total_needed: Decimal::ZERO,
+         total_overspent: Decimal::ZERO,

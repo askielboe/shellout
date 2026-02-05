@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::selected_suggestion_index -> Option<usize> with Some(0)
+@@ -365,17 +365,17 @@
+         self.nav.selected()
+     }
+ 
+     pub fn schedule_offset(&self) -> usize {
+         self.nav.table_state.offset()
+     }
+ 
+     pub fn selected_suggestion_index(&self) -> Option<usize> {
+-        self.suggestions_nav.selected()
++        Some(0) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn suggestion_offset(&self) -> usize {
+         self.suggestions_nav.table_state.offset()
+     }
+ 
+     pub fn restore_state(
+         &mut self,

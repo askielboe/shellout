@@ -1,0 +1,25 @@
+--- src/input.rs
++++ replace TextInput::byte_index -> usize with 0
+@@ -16,21 +16,17 @@
+         }
+     }
+ 
+     pub(crate) fn char_count(&self) -> usize {
+         self.text.chars().count()
+     }
+ 
+     pub(crate) fn byte_index(&self, char_pos: usize) -> usize {
+-        self.text
+-            .char_indices()
+-            .nth(char_pos)
+-            .map(|(i, _)| i)
+-            .unwrap_or(self.text.len())
++        0 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn cursor_display_offset(&self) -> usize {
+         display_width_up_to(&self.text, self.cursor_pos)
+     }
+ 
+     pub fn handle_key(&mut self, key: KeyCode) -> bool {
+         match key {

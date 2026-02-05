@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ delete ! in AccountPanel::rebuild_rows
+@@ -93,17 +93,17 @@
+         self.rows.push(AccountRow::Budget);
+         self.rows.push(AccountRow::Transactions);
+         self.rows.push(AccountRow::Schedule);
+         self.rows.push(AccountRow::Settings);
+         self.rows.push(AccountRow::Separator);
+         for i in 0..self.active_accounts.len() {
+             self.rows.push(AccountRow::Active(i));
+         }
+-        if !self.archived_accounts.is_empty() {
++        if  /* ~ changed by cargo-mutants ~ */self.archived_accounts.is_empty() {
+             self.rows.push(AccountRow::Separator);
+             self.rows.push(AccountRow::ArchivedHeader);
+             if !self.archived_folded {
+                 for i in 0..self.archived_accounts.len() {
+                     self.rows.push(AccountRow::Archived(i));
+                 }
+             }
+         }

@@ -1,0 +1,21 @@
+--- src/input.rs
++++ replace < with == in TextInput::handle_key
+@@ -38,17 +38,17 @@
+                 if self.cursor_pos > 0 {
+                     self.cursor_pos -= 1;
+                     true
+                 } else {
+                     false
+                 }
+             }
+             KeyCode::Right => {
+-                if self.cursor_pos < self.char_count() {
++                if self.cursor_pos == /* ~ changed by cargo-mutants ~ */ self.char_count() {
+                     self.cursor_pos += 1;
+                     true
+                 } else {
+                     false
+                 }
+             }
+             KeyCode::Backspace => {
+                 if self.cursor_pos > 0 {

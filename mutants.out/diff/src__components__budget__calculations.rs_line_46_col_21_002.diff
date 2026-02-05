@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace < with <= in activity_style
+@@ -38,17 +38,17 @@
+         value
+     };
+     format!("{:>10.2}", normalized)
+ }
+ 
+ pub fn activity_style(value: Decimal) -> Style {
+     if value == Decimal::ZERO {
+         Style::new()
+-    } else if value < Decimal::ZERO {
++    } else if value <= /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+         Style::new().fg(Color::Red)
+     } else {
+         Style::new().fg(Color::Green)
+     }
+ }
+ 
+ pub fn extract_month(date: &str) -> String {
+     date.get(0..7).unwrap_or("").to_string()

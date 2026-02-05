@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingKey::all -> &'static[SettingKey] with Vec::leak(Vec::new())
+@@ -12,21 +12,17 @@
+ pub enum SettingKey {
+     BudgetStartDate,
+     SyncUsername,
+     SyncPassword,
+ }
+ 
+ impl SettingKey {
+     fn all() -> &'static [SettingKey] {
+-        &[
+-            SettingKey::BudgetStartDate,
+-            SettingKey::SyncUsername,
+-            SettingKey::SyncPassword,
+-        ]
++        Vec::leak(Vec::new()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn label(&self) -> &'static str {
+         match self {
+             SettingKey::BudgetStartDate => "Budget Start Date",
+             SettingKey::SyncUsername => "Spiir Username",
+             SettingKey::SyncPassword => "Spiir Password",
+         }

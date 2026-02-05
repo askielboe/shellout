@@ -1,0 +1,21 @@
+--- src/modals/confirm.rs
++++ replace + with * in <impl Modal for ConfirmModal>::render
+@@ -66,17 +66,17 @@
+         let message_area = Rect {
+             x: inner.x,
+             y: inner.y,
+             width: inner.width,
+             height: 2,
+         };
+         frame.render_widget(Paragraph::new(self.message.as_str()), message_area);
+ 
+-        let button_y = inner.y + 3;
++        let button_y = inner.y * /* ~ changed by cargo-mutants ~ */ 3;
+         let yes_style = if self.selected == 0 {
+             Style::new()
+                 .fg(Color::Black)
+                 .bg(Color::Green)
+                 .add_modifier(Modifier::BOLD)
+         } else {
+             Style::new().fg(Color::Green)
+         };

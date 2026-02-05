@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl TransactionRepository for SqliteRepository>::get_candidate_transactions -> Result<Vec<Transaction>> with Ok(vec![])
+@@ -76,17 +76,17 @@
+     fn rename_payee(&self, old: &str, new: &str) -> Result<Vec<String>> {
+         self.with_connection(|conn| db::rename_payee(conn, old, new))
+     }
+ 
+     fn get_candidate_transactions(
+         &self,
+         schedule: &ScheduledTransaction,
+     ) -> Result<Vec<Transaction>> {
+-        self.with_connection(|conn| db::get_candidate_transactions(conn, schedule))
++        Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl CategoryRepository for SqliteRepository {
+     fn load_categories(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_categories)
+     }
+ 

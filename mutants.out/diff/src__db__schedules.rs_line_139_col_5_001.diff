@@ -1,0 +1,25 @@
+--- src/db/schedules.rs
++++ replace load_matched_transaction_ids -> Result<std::collections::HashSet<String>> with Ok(HashSet::from_iter([String::new()]))
+@@ -131,21 +131,17 @@
+         .collect::<Result<Vec<_>, _>>()?;
+ 
+     Ok(transactions)
+ }
+ 
+ pub fn load_matched_transaction_ids(
+     conn: &Connection,
+ ) -> Result<std::collections::HashSet<String>> {
+-    let mut stmt = conn.prepare("SELECT transaction_id FROM schedule_matches")?;
+-    let ids = stmt
+-        .query_map([], |row| row.get(0))?
+-        .collect::<Result<std::collections::HashSet<String>, _>>()?;
+-    Ok(ids)
++    Ok(HashSet::from_iter([String::new()])) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_ignored_recurring_suggestions(
+     conn: &Connection,
+ ) -> Result<std::collections::HashSet<String>> {
+     let mut stmt = conn.prepare("SELECT suggestion_id FROM ignored_recurring_suggestions")?;
+     let ids = stmt
+         .query_map([], |row| row.get(0))?

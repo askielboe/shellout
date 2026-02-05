@@ -1,0 +1,30 @@
+--- src/db/transactions.rs
++++ replace load_transactions -> Result<Vec<Transaction>> with Ok(vec![Default::default()])
+@@ -30,26 +30,17 @@
+             skipped += 1;
+         }
+     }
+ 
+     Ok((imported, skipped))
+ }
+ 
+ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
+-    let mut stmt = conn.prepare(
+-        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month
+-         FROM transactions ORDER BY date DESC, id DESC"
+-    )?;
+-
+-    let transactions = stmt
+-        .query_map([], row_to_transaction)?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    Ok(transactions)
++    Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
+     let mut stmt = conn.prepare(
+         "SELECT DISTINCT category FROM (
+             SELECT category_name AS category FROM transactions WHERE category_name != ''
+             UNION
+             SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''

@@ -1,0 +1,20 @@
+--- src/models.rs
++++ replace deserialize_nullable_decimal -> Result<Decimal, D::Error> with Ok(Default::default())
+@@ -1,16 +1,16 @@
+ use rust_decimal::Decimal;
+ use serde::{Deserialize, Deserializer};
+ 
+ fn deserialize_nullable_decimal<'de, D>(deserializer: D) -> Result<Decimal, D::Error>
+ where
+     D: Deserializer<'de>,
+ {
+-    Option::<Decimal>::deserialize(deserializer).map(|opt| opt.unwrap_or(Decimal::ZERO))
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Raw transaction data as imported from JSON files.
+ ///
+ /// Fields use PascalCase to match the import format. Optional fields
+ /// default to sensible values during conversion to [`Transaction`].
+ 
+ #[derive(Deserialize)]

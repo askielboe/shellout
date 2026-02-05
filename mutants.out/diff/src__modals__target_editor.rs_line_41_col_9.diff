@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ delete match arm None in recurrence_display
+@@ -33,17 +33,17 @@
+ fn recurrence_options() -> Vec<Option<Recurrence>> {
+     let mut options = vec![None];
+     options.extend(Recurrence::target_options().into_iter().map(Some));
+     options
+ }
+ 
+ fn recurrence_display(recurrence: Option<Recurrence>) -> &'static str {
+     match recurrence {
+-        None => "One-time",
++         /* ~ changed by cargo-mutants ~ */
+         Some(Recurrence::Monthly(_)) => "Monthly",
+         Some(Recurrence::Bimonthly) => "Every 2 months",
+         Some(Recurrence::Quarterly) => "Quarterly",
+         Some(Recurrence::Semiannual) => "Every 6 months",
+         Some(Recurrence::Yearly) => "Yearly",
+         _ => "One-time",
+     }
+ }

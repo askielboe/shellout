@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace != with == in App::handle_budget_action
+@@ -348,17 +348,17 @@
+                     })
+                     .collect();
+                 if !undo_actions.is_empty() {
+                     self.push_undo(UndoAction::Batch(undo_actions));
+                 }
+ 
+                 let ids: Vec<String> = indices
+                     .iter()
+-                    .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
++                    .filter(|&&idx| self.all_transactions[idx].cleared == /* ~ changed by cargo-mutants ~ */ new_cleared)
+                     .map(|&idx| self.all_transactions[idx].id.clone())
+                     .collect();
+ 
+                 if !ids.is_empty() {
+                     let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+                     self.repo.set_cleared_bulk(&id_refs, new_cleared)?;
+                     for &idx in &indices {
+                         self.all_transactions[idx].cleared = new_cleared;

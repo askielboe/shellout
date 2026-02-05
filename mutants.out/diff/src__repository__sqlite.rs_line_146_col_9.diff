@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl CategoryRepository for SqliteRepository>::load_inflow_categories -> Result<Vec<String>> with Ok(vec![])
+@@ -138,17 +138,17 @@
+                 db::ignore_category(conn, category)
+             } else {
+                 db::unignore_category(conn, category)
+             }
+         })
+     }
+ 
+     fn load_inflow_categories(&self) -> Result<Vec<String>> {
+-        self.with_connection(db::load_inflow_categories)
++        Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn set_inflow(&self, category: &str, is_inflow: bool) -> Result<()> {
+         self.with_connection(|conn| {
+             if is_inflow {
+                 db::add_inflow_category(conn, category)
+             } else {
+                 db::remove_inflow_category(conn, category)

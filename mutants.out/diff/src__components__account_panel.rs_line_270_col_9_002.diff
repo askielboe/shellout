@@ -1,0 +1,25 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::get_order -> Vec<String> with vec!["xyzzy".into()]
+@@ -262,21 +262,17 @@
+                 self.previous();
+                 true
+             }
+             _ => false,
+         }
+     }
+ 
+     pub fn get_order(&self) -> Vec<String> {
+-        self.active_accounts
+-            .iter()
+-            .chain(self.archived_accounts.iter())
+-            .map(|a| a.name.clone())
+-            .collect()
++        vec!["xyzzy".into()] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+         if self.rows.is_empty() {
+             return;
+         }
+ 
+         let offset = self.list_state.offset();

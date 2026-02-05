@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace < with == in CategorySum::obligation_status
+@@ -116,17 +116,17 @@
+     pub fn obligation_status(&self) -> ObligationStatus {
+         let obligations = self.obligations();
+         if obligations == Decimal::ZERO {
+             return ObligationStatus::Hidden;
+         }
+ 
+         // Red: can't cover immediate payments with total balance
+         let balance = self.balance();
+-        if balance < self.scheduled_due {
++        if balance == /* ~ changed by cargo-mutants ~ */ self.scheduled_due {
+             return ObligationStatus::Red;
+         }
+ 
+         // For savings obligations, check if this month's contribution covers the need
+         // scheduled_savings_needed already accounts for accumulated savings,
+         // so we compare against budget + net (this month's contribution), not total balance
+         let savings_contribution = self.budget.unwrap_or(Decimal::ZERO) + self.net();
+         let savings_need = self.scheduled_savings_needed + self.target_needed;

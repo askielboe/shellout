@@ -1,0 +1,112 @@
+--- src/components/budget/rollover.rs
++++ replace calculate_rollover_for_month -> RolloverResult with Default::default()
+@@ -19,108 +19,17 @@
+     transactions: &[Transaction],
+     archived: &[String],
+     all_budgets: &HashMap<String, HashMap<String, Decimal>>,
+     budget_start_date: Option<&str>,
+     inflow_categories: &[String],
+     schedules: &[ScheduledTransaction],
+     target_month: &str,
+ ) -> RolloverResult {
+-    let mut all_categories: HashSet<String> = transactions
+-        .iter()
+-        .filter(|t| !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date))
+-        .map(|t| t.display_category().to_string())
+-        .collect();
+-
+-    for month_budgets in all_budgets.values() {
+-        for category in month_budgets.keys() {
+-            all_categories.insert(category.clone());
+-        }
+-    }
+-    for schedule in schedules {
+-        all_categories.insert(schedule.category.clone());
+-    }
+-
+-    let mut all_months: Vec<String> = transactions
+-        .iter()
+-        .filter(|t| !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date))
+-        .map(|t| extract_month(&t.date))
+-        .collect();
+-
+-    for budget_month in all_budgets.keys() {
+-        all_months.push(budget_month.clone());
+-    }
+-    for schedule in schedules {
+-        if let Some(month) = schedule.next_date.get(0..7) {
+-            all_months.push(month.to_string());
+-        }
+-    }
+-    all_months.sort();
+-    all_months.dedup();
+-
+-    let months_to_process: Vec<String> = all_months
+-        .into_iter()
+-        .filter(|m| m.as_str() < target_month)
+-        .collect();
+-
+-    let mut rollovers: HashMap<String, Decimal> = HashMap::new();
+-    let mut total_overspent = Decimal::ZERO;
+-    let mut total_rollover = Decimal::ZERO;
+-    let mut overbudget_rollover = Decimal::ZERO;
+-
+-    for category in &all_categories {
+-        rollovers.insert(category.clone(), Decimal::ZERO);
+-    }
+-
+-    for month in &months_to_process {
+-        let month_totals =
+-            calculate_monthly_totals(transactions, month, archived, budget_start_date);
+-        let scheduled_dues = calculate_scheduled_dues_for_month(schedules, month);
+-
+-        // Calculate inflow for this month (positive amounts in inflow categories)
+-        let month_inflow: Decimal = month_totals
+-            .iter()
+-            .filter(|(cat, _)| inflow_categories.contains(cat))
+-            .map(|(_, totals)| totals.inflow)
+-            .sum();
+-
+-        // Calculate total budget for this month (non-inflow categories only)
+-        let month_budget: Decimal = all_budgets
+-            .get(month)
+-            .map(|budgets| {
+-                budgets
+-                    .iter()
+-                    .filter(|(cat, _)| !inflow_categories.contains(cat))
+-                    .map(|(_, amount)| *amount)
+-                    .sum()
+-            })
+-            .unwrap_or(Decimal::ZERO);
+-
+-        // Update cumulative overbudget: previous + (budget - inflow), but never negative
+-        overbudget_rollover =
+-            (overbudget_rollover + month_budget - month_inflow).max(Decimal::ZERO);
+-
+-        process_month_rollovers(
+-            &all_categories,
+-            &mut rollovers,
+-            &mut total_overspent,
+-            &month_totals,
+-            all_budgets.get(month),
+-            &scheduled_dues,
+-        );
+-
+-        total_rollover = apply_inflow_categories(&mut rollovers, inflow_categories);
+-    }
+-
+-    RolloverResult {
+-        rollovers,
+-        total_overspent,
+-        total_rollover,
+-        overbudget_rollover,
+-    }
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn process_month_rollovers<S: std::hash::BuildHasher>(
+     categories: &HashSet<String, S>,
+     rollovers: &mut HashMap<String, Decimal>,
+     total_overspent: &mut Decimal,
+     month_totals: &HashMap<String, CategoryTotals>,
+     month_budgets: Option<&HashMap<String, Decimal>>,

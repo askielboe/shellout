@@ -1,0 +1,32 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::prev_field with ()
+@@ -307,28 +307,17 @@
+             ScheduleField::NextDate => ScheduleField::Description,
+         };
+         if let Some(input) = self.current_input_mut() {
+             input.cursor_pos = input.char_count();
+         }
+     }
+ 
+     fn prev_field(&mut self) {
+-        self.payee_create_selected = false;
+-        self.category_create_selected = false;
+-        self.field_focus = match self.field_focus {
+-            ScheduleField::Description => ScheduleField::NextDate,
+-            ScheduleField::Category => ScheduleField::Description,
+-            ScheduleField::Amount => ScheduleField::Category,
+-            ScheduleField::Recurrence => ScheduleField::Amount,
+-            ScheduleField::NextDate => ScheduleField::Recurrence,
+-        };
+-        if let Some(input) = self.current_input_mut() {
+-            input.cursor_pos = input.char_count();
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn has_payee_create_option(&self) -> bool {
+         let input_text = self.payee_picker.input.text.trim();
+         !input_text.is_empty()
+             && !self
+                 .payee_picker
+                 .filtered

@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in build_budget_items
+@@ -728,17 +728,17 @@
+     targets: &[CategoryTarget],
+     inflow_categories: &[String],
+     budget_start_date: Option<&str>,
+     today_month: &str,
+ ) -> (Vec<BudgetItem>, Vec<CategorySum>, Decimal, Decimal) {
+     let mut category_map =
+         calculate_monthly_totals(transactions, month, archived, budget_start_date);
+     for entry in category_order {
+-        if !is_header_entry(entry) && !category_map.contains_key(entry) {
++        if !is_header_entry(entry) &&  /* ~ changed by cargo-mutants ~ */category_map.contains_key(entry) {
+             category_map.insert(entry.clone(), CategoryTotals::new());
+         }
+     }
+     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
+     let rollover_result = super::rollover::calculate_rollover_for_month(
+         transactions,
+         archived,
+         all_budgets,

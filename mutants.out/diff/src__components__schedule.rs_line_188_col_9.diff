@@ -1,0 +1,39 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::toggle_section with ()
+@@ -180,35 +180,17 @@
+             }
+             ScheduleSection::Suggestions => {
+                 self.suggestions_nav.previous();
+             }
+         }
+     }
+ 
+     pub fn toggle_section(&mut self) {
+-        let has_suggestions = self.total_suggestion_rows() > 0;
+-        match self.section {
+-            ScheduleSection::Schedules => {
+-                if has_suggestions {
+-                    self.section = ScheduleSection::Suggestions;
+-                    if self.suggestions_nav.selected().is_none() {
+-                        self.suggestions_nav.select(Some(0));
+-                    }
+-                }
+-            }
+-            ScheduleSection::Suggestions => {
+-                if !self.schedules.is_empty() {
+-                    self.section = ScheduleSection::Schedules;
+-                    if self.nav.selected().is_none() {
+-                        self.nav.select(Some(0));
+-                    }
+-                }
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected(&self) -> Option<&ScheduledTransaction> {
+         if self.section == ScheduleSection::Schedules {
+             self.nav.selected().and_then(|i| self.schedules.get(i))
+         } else {
+             None
+         }

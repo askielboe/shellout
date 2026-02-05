@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace <impl Modal for ScheduleEditorModal>::help_text -> &'static str with ""
+@@ -687,17 +687,17 @@
+                 field_layout[3],
+                 false,
+                 false,
+             );
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " Tab: next field | Enter: save | Esc: cancel"
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{key, test_state};
+ 

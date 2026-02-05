@@ -1,0 +1,27 @@
+--- src/sync.rs
++++ replace SyncState::poll_events -> Vec<SyncEvent> with vec![]
+@@ -91,23 +91,17 @@
+         thread::spawn(move || {
+             run_sync_process(config, output_path, sender);
+         });
+ 
+         true
+     }
+ 
+     pub fn poll_events(&mut self) -> Vec<SyncEvent> {
+-        let mut events = Vec::new();
+-        if let Some(ref receiver) = self.receiver {
+-            while let Ok(event) = receiver.try_recv() {
+-                events.push(event);
+-            }
+-        }
+-        events
++        vec![] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_event(&mut self, event: SyncEvent) -> Option<PathBuf> {
+         match event {
+             SyncEvent::Started => {
+                 self.status = SyncStatus::Syncing {
+                     started: Instant::now(),
+                 };

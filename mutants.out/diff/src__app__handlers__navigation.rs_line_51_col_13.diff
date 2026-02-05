@@ -1,0 +1,30 @@
+--- src/app/handlers/navigation.rs
++++ delete match arm Action::FocusLeft in App::handle_navigation_action
+@@ -43,26 +43,17 @@
+                     && let Some(ref mut budget) = self.budget_view
+                 {
+                     budget.next_month(&self.all_transactions, &self.archived_account_names);
+                     budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                     self.reload_budgets();
+                     self.reset_category_panel();
+                 }
+             }
+-            Action::FocusLeft => {
+-                if self.focus == Focus::CategoryPanel {
+-                    self.focus = Focus::Main;
+-                } else if self.focus == Focus::Main {
+-                    if !self.panel_open {
+-                        self.panel_open = true;
+-                    }
+-                    self.focus = Focus::Accounts;
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::FocusRight => {
+                 if self.focus == Focus::Accounts {
+                     self.focus = Focus::Main;
+                 } else if self.focus == Focus::Main
+                     && self.view_mode == ViewMode::Budget
+                     && self.category_panel_open
+                 {
+                     self.focus = Focus::CategoryPanel;

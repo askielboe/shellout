@@ -1,0 +1,18 @@
+--- src/db/settings.rs
++++ replace fold_header -> Result<()> with Ok(())
+@@ -126,14 +126,14 @@
+     }
+ }
+ 
+ pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {
+     load_string_set(conn, "folded_headers", "header_name")
+ }
+ 
+ pub fn fold_header(conn: &Connection, header: &str) -> Result<()> {
+-    add_to_string_set(conn, "folded_headers", "header_name", header)
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
+     remove_from_string_set(conn, "folded_headers", "header_name", header)
+ }

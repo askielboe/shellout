@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace >= with < in parse_month
+@@ -73,17 +73,17 @@
+ pub fn previous_month(month: &str) -> Option<String> {
+     let (year, m) = parse_month(month)?;
+     let (prev_year, prev_month) = decrement_month(year, m);
+     Some(format!("{}-{:02}", prev_year, prev_month))
+ }
+ 
+ pub fn parse_month(m: &str) -> Option<(i32, u32)> {
+     let parts: Vec<&str> = m.split('-').collect();
+-    if parts.len() >= 2 {
++    if parts.len() < /* ~ changed by cargo-mutants ~ */ 2 {
+         Some((parts[0].parse().ok()?, parts[1].parse().ok()?))
+     } else {
+         None
+     }
+ }
+ 
+ pub fn current_month() -> String {
+     let now = chrono::Local::now();

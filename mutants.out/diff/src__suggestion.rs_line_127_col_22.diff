@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace <= with > in CategorySuggester::recency_score
+@@ -119,17 +119,17 @@
+         let score = (1.0 - ratio_f64.min(1.0)) * MAX_SIMILARITY_SCORE as f64;
+         score as u32
+     }
+ 
+     fn recency_score(historical_date: &str, current_days: i64) -> u32 {
+         let historical_days = Self::parse_date_to_days(historical_date);
+         let days_diff = (current_days - historical_days).abs();
+ 
+-        if days_diff <= 7 {
++        if days_diff > /* ~ changed by cargo-mutants ~ */ 7 {
+             MAX_SIMILARITY_SCORE
+         } else if days_diff <= 30 {
+             800
+         } else if days_diff <= 90 {
+             600
+         } else if days_diff <= 365 {
+             400
+         } else {

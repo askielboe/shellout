@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace CategorySum::needed -> Decimal with Default::default()
+@@ -99,23 +99,17 @@
+         } else {
+             (balance - self.obligations()).max(Decimal::ZERO)
+         }
+     }
+ 
+     pub fn needed(&self) -> Decimal {
+         // scheduled_due can be covered by existing funds (rollover + net)
+         // Note: net can be negative (overspending), which increases the uncovered amount
+-        let available_for_due = self.rollover + self.net();
+-        let uncovered_due = (self.scheduled_due - available_for_due).max(Decimal::ZERO);
+-
+-        // scheduled_savings_needed and target_needed should NOT be reduced by rollover
+-        // because they already account for accumulated savings in their calculation
+-        // (see calculate_scheduled_savings_needed which subtracts accumulated_savings from remaining)
+-        (uncovered_due + self.scheduled_savings_needed + self.target_needed).max(Decimal::ZERO)
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn obligation_status(&self) -> ObligationStatus {
+         let obligations = self.obligations();
+         if obligations == Decimal::ZERO {
+             return ObligationStatus::Hidden;
+         }
+ 

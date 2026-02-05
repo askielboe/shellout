@@ -1,0 +1,25 @@
+--- src/db/mod.rs
++++ replace get_db_path -> Result<PathBuf> with Ok(Default::default())
+@@ -14,21 +14,17 @@
+ 
+ use std::path::PathBuf;
+ 
+ use color_eyre::Result;
+ use directories::ProjectDirs;
+ use rusqlite::{Connection, params};
+ 
+ pub fn get_db_path() -> Result<PathBuf> {
+-    let proj_dirs = ProjectDirs::from("", "", "shellout")
+-        .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
+-    let data_dir = proj_dirs.data_dir();
+-    std::fs::create_dir_all(data_dir)?;
+-    Ok(data_dir.join("transactions.db"))
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn init_db(conn: &Connection) -> Result<()> {
+     conn.execute(
+         "CREATE TABLE IF NOT EXISTS transactions (
+             id TEXT PRIMARY KEY,
+             account_name TEXT NOT NULL,
+             date TEXT NOT NULL,

@@ -1,0 +1,51 @@
+--- src/app/handlers/search.rs
++++ replace App::handle_search_action -> Result<()> with Ok(())
+@@ -2,47 +2,17 @@
+ 
+ use crate::action::Action;
+ use crate::modals::SimilarTransactionsModal;
+ 
+ use super::super::{ActiveModal, App, Focus, ViewMode};
+ 
+ impl App {
+     pub(crate) fn handle_search_action(&mut self, action: Action) -> Result<()> {
+-        match action {
+-            Action::OpenSimilarTransactions => {
+-                if let Some(transaction) = self.selected_transaction() {
+-                    let modal = SimilarTransactionsModal::new(transaction, &self.all_transactions);
+-                    if !modal.is_empty() {
+-                        self.active_modal = ActiveModal::SimilarTransactions(Box::new(modal));
+-                    }
+-                }
+-            }
+-            Action::NavigateToTransaction(id) => {
+-                self.push_navigation_state();
+-                self.active_modal = ActiveModal::None;
+-                if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
+-                    let account_name = t.account_name.clone();
+-                    self.account_panel.select_account_by_name(&account_name);
+-                    self.update_filter();
+-                    if let Some(idx) = self
+-                        .filtered_indices
+-                        .iter()
+-                        .position(|&i| self.all_transactions.get(i).is_some_and(|t| t.id == id))
+-                    {
+-                        self.transactions_view.select(idx);
+-                    }
+-                    self.category_panel_open = false;
+-                    self.focus = Focus::Main;
+-                    self.view_mode = ViewMode::Transactions;
+-                }
+-            }
+-            _ => {}
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn handle_save_budget_start_date(&mut self, date: Option<String>) -> Result<()> {
+         self.repo.save_budget_start_date(date.as_deref())?;
+         self.budget_start_date = date.clone();
+         if let Some(ref mut settings) = self.settings_view {
+             settings.budget_start_date = date;
+         }

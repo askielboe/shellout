@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::toggle_ignored
+@@ -1081,17 +1081,17 @@
+         archived: &[String],
+     ) -> bool {
+         let category = category.to_string();
+         if let Some(pos) = self.ignored_categories.iter().position(|c| c == &category) {
+             self.ignored_categories.remove(pos);
+             self.update_items(transactions, archived);
+             false
+         } else {
+-            if let Some(pos) = self.hidden_categories.iter().position(|c| c == &category) {
++            if let Some(pos) = self.hidden_categories.iter().position(|c| c != /* ~ changed by cargo-mutants ~ */ &category) {
+                 self.hidden_categories.remove(pos);
+             }
+             self.ignored_categories.push(category);
+             self.update_items(transactions, archived);
+             true
+         }
+     }
+ 

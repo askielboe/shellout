@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace ListNavigator::scroll_viewport with ()
+@@ -301,17 +301,17 @@
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     /// Scrolls the viewport by the given delta (positive = down, negative = up).
+     /// Adjusts selection to stay visible.
+     pub fn scroll_viewport(&mut self, delta: i16) {
+-        scroll_list_viewport(&mut self.list_state, delta, self.len, self.viewport_height);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub struct TableNavigator {
+     pub table_state: TableState,
+     pub scroll_state: ScrollbarState,
+     len: usize,
+     viewport_height: usize,

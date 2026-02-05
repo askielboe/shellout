@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace > with == in BudgetEditorModal::previous
+@@ -87,17 +87,17 @@
+ 
+     fn next(&mut self) {
+         if self.selected + 1 < self.options.len() {
+             self.selected += 1;
+         }
+     }
+ 
+     fn previous(&mut self) {
+-        if self.selected > 0 {
++        if self.selected == /* ~ changed by cargo-mutants ~ */ 0 {
+             self.selected -= 1;
+         }
+     }
+ 
+     fn selected_value(&self) -> Option<Decimal> {
+         match &self.options[self.selected] {
+             BudgetOption::Manual => self.manual_input.parse().ok(),
+             opt => opt.value(),

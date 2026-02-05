@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::handle_mouse_scroll with ()
+@@ -171,17 +171,17 @@
+         *self.nav.table_state.offset_mut() = offset;
+     }
+ 
+     pub fn item_count(&self) -> usize {
+         self.nav.len()
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+-        self.nav.scroll_viewport(delta);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_mouse_click(&mut self, index: usize) {
+         self.nav.select(Some(index));
+     }
+ 
+     pub fn cycle_sort(&mut self, column: TransactionSortColumn) {
+         if self.sort_column == column {

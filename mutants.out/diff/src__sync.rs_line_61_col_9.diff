@@ -1,0 +1,32 @@
+--- src/sync.rs
++++ replace SyncState::with_last_sync -> Self with Default::default()
+@@ -53,28 +53,17 @@
+             last_sync: None,
+             receiver: None,
+         }
+     }
+ }
+ 
+ impl SyncState {
+     pub fn with_last_sync(last_sync: Option<DateTime<Local>>) -> Self {
+-        let status = match last_sync {
+-            Some(timestamp) => SyncStatus::Success {
+-                timestamp,
+-                imported: 0,
+-            },
+-            None => SyncStatus::Idle,
+-        };
+-        Self {
+-            status,
+-            last_sync,
+-            receiver: None,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn is_syncing(&self) -> bool {
+         matches!(self.status, SyncStatus::Syncing { .. })
+     }
+ 
+     pub fn start_sync(&mut self, config: &SyncConfig, output_path: PathBuf) -> bool {
+         if self.is_syncing() {

@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ delete ! in SettingsView::confirm_editing
+@@ -123,17 +123,17 @@
+             self.editing = false;
+             self.editing_key = None;
+             self.set_value(key, None);
+             self.input.clear();
+             self.error_message = None;
+             return Some((key, String::new()));
+         }
+ 
+-        if key == SettingKey::BudgetStartDate && !is_valid_date(trimmed) {
++        if key == SettingKey::BudgetStartDate &&  /* ~ changed by cargo-mutants ~ */is_valid_date(trimmed) {
+             self.error_message = Some("Invalid date format. Use YYYY-MM-DD".to_string());
+             return None;
+         }
+ 
+         self.editing = false;
+         self.editing_key = None;
+         let value = trimmed.to_string();
+         self.set_value(key, Some(value.clone()));

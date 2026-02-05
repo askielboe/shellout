@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace App::set_status with ()
+@@ -535,17 +535,17 @@
+             Focus::Accounts
+         } else {
+             Focus::Main
+         };
+     }
+ 
+     /// Set a status message to display in the footer.
+     pub(crate) fn set_status(&mut self, message: StatusMessage) {
+-        self.status_message = message;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Clear the status message if it has expired.
+     pub(crate) fn clear_expired_status(&mut self) {
+         if self.status_message.is_expired(STATUS_MESSAGE_TIMEOUT_SECS) {
+             self.status_message = StatusMessage::None;
+         }
+     }

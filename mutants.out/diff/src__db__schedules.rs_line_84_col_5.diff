@@ -1,0 +1,25 @@
+--- src/db/schedules.rs
++++ replace update_schedule_next_date -> Result<()> with Ok(())
+@@ -76,21 +76,17 @@
+         "UPDATE scheduled_transactions SET description = ?1 WHERE description = ?2",
+         params![new_payee, old_payee],
+     )?;
+ 
+     Ok(ids)
+ }
+ 
+ pub fn update_schedule_next_date(conn: &Connection, id: &str, next_date: &str) -> Result<()> {
+-    conn.execute(
+-        "UPDATE scheduled_transactions SET next_date = ?1 WHERE id = ?2",
+-        params![next_date, id],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_schedule_match(
+     conn: &Connection,
+     schedule_id: &str,
+     transaction_id: &str,
+ ) -> Result<()> {
+     let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();

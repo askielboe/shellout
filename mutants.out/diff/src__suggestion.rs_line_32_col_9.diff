@@ -1,0 +1,23 @@
+--- src/suggestion.rs
++++ replace CategorySuggester::empty -> Self with Default::default()
+@@ -24,19 +24,17 @@
+ 
+ impl CategorySuggester {
+     pub fn new(current: &Transaction, all_transactions: &[Transaction]) -> Self {
+         let suggestions = Self::compute_suggestions(current, all_transactions);
+         Self { suggestions }
+     }
+ 
+     pub fn empty() -> Self {
+-        Self {
+-            suggestions: vec![],
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn compute_suggestions(
+         current: &Transaction,
+         all_transactions: &[Transaction],
+     ) -> Vec<CategorySuggestion> {
+         let mut category_scores: HashMap<String, u32> = HashMap::new();
+ 

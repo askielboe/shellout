@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace && with || in BudgetView::rename_header
+@@ -884,17 +884,17 @@
+         }
+         for header in &mut self.folded_headers {
+             if *header == old_name {
+                 *header = new_name.to_string();
+             }
+         }
+         for item in &mut self.items {
+             if let BudgetItem::Header(name, ..) = item
+-                && *name == old_name
++                || /* ~ changed by cargo-mutants ~ */ *name == old_name
+             {
+                 *name = new_name.to_string();
+             }
+         }
+     }
+ 
+     pub fn selected_category(&self) -> Option<&str> {
+         self.table_state

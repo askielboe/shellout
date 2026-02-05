@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::refresh_data
+@@ -369,17 +369,17 @@
+             .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
+             .collect();
+         let cur_month = current_month();
+         let months = build_months_list(transactions, archived, budget_start_date.as_deref());
+ 
+         let prev_selected_month = self.selected_month().to_string();
+         let selected_month_idx = months
+             .iter()
+-            .position(|m| m == &prev_selected_month)
++            .position(|m| m != /* ~ changed by cargo-mutants ~ */ &prev_selected_month)
+             .or_else(|| months.iter().position(|m| m == &cur_month))
+             .unwrap_or(0);
+ 
+         let selected_month = months.get(selected_month_idx).cloned().unwrap_or_default();
+ 
+         self.months = months;
+         self.current_month = cur_month;
+         self.selected_month_idx = selected_month_idx;

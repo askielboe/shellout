@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingKey::input_hint -> &'static str with "xyzzy"
+@@ -28,21 +28,17 @@
+         match self {
+             SettingKey::BudgetStartDate => "Budget Start Date",
+             SettingKey::SyncUsername => "Spiir Username",
+             SettingKey::SyncPassword => "Spiir Password",
+         }
+     }
+ 
+     fn input_hint(&self) -> &'static str {
+-        match self {
+-            SettingKey::BudgetStartDate => "YYYY-MM-DD",
+-            SettingKey::SyncUsername => "Email address",
+-            SettingKey::SyncPassword => "Password (stored in plain text)",
+-        }
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn is_password(&self) -> bool {
+         matches!(self, SettingKey::SyncPassword)
+     }
+ }
+ 
+ pub struct SettingsView {

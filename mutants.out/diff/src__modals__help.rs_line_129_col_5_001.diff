@@ -1,0 +1,133 @@
+--- src/modals/help.rs
++++ replace build_budget_help_lines -> Vec<Line<'static>> with vec![Default::default()]
+@@ -121,129 +121,10 @@
+     add_key(&mut lines, "I", "Ignore suggestion");
+ 
+     lines.push(Line::from(""));
+ 
+     lines
+ }
+ 
+ fn build_budget_help_lines() -> Vec<Line<'static>> {
+-    let mut lines = Vec::new();
+-    let header_style = Style::new().bold().fg(Color::Cyan);
+-    let column_style = Style::new().bold().fg(Color::Yellow);
+-    let desc_style = Style::new().fg(Color::White);
+-    let dim_style = Style::new().fg(Color::DarkGray);
+-
+-    let add_header = |lines: &mut Vec<Line<'static>>, text: &'static str| {
+-        lines.push(Line::from(""));
+-        lines.push(Line::from(Span::styled(text, header_style)));
+-        lines.push(Line::from(Span::styled("─".repeat(text.len()), dim_style)));
+-    };
+-
+-    let add_column = |lines: &mut Vec<Line<'static>>, name: &'static str, desc: &'static str| {
+-        lines.push(Line::from(vec![
+-            Span::styled(format!("{:>12}", name), column_style),
+-            Span::styled("  ", desc_style),
+-            Span::styled(desc, desc_style),
+-        ]));
+-    };
+-
+-    let add_text = |lines: &mut Vec<Line<'static>>, text: &'static str| {
+-        lines.push(Line::from(Span::styled(format!("  {}", text), desc_style)));
+-    };
+-
+-    add_header(&mut lines, "Budget Columns");
+-
+-    add_column(
+-        &mut lines,
+-        "Rollover",
+-        "Balance carried forward from prior months",
+-    );
+-    add_text(
+-        &mut lines,
+-        "Accumulates each month's balance (Net + Budget)",
+-    );
+-    add_text(
+-        &mut lines,
+-        "Negative balances reset to zero and move to Overspent",
+-    );
+-
+-    lines.push(Line::from(""));
+-    add_column(
+-        &mut lines,
+-        "Inflow",
+-        "Sum of all income for the month (green)",
+-    );
+-
+-    lines.push(Line::from(""));
+-    add_column(
+-        &mut lines,
+-        "Outflow",
+-        "Sum of all expenses for the month (red)",
+-    );
+-
+-    lines.push(Line::from(""));
+-    add_column(&mut lines, "Net", "Inflow minus Outflow");
+-
+-    lines.push(Line::from(""));
+-    add_column(
+-        &mut lines,
+-        "Obligations",
+-        "Amount reserved for scheduled payments/targets",
+-    );
+-    add_text(
+-        &mut lines,
+-        "Red: immediate shortfall (payment due this month)",
+-    );
+-    add_text(&mut lines, "Yellow: future shortfall (scheduled/targets)");
+-    add_text(&mut lines, "Green: fully covered");
+-
+-    lines.push(Line::from(""));
+-    add_column(
+-        &mut lines,
+-        "Budget",
+-        "Amount budgeted for this category this month",
+-    );
+-    add_text(&mut lines, "Red: budget < Obligations");
+-    add_text(&mut lines, "White: budget = Obligations");
+-    add_text(&mut lines, "Green: budget > Obligations");
+-
+-    lines.push(Line::from(""));
+-    add_column(&mut lines, "Balance", "Rollover + Net + Budget");
+-    add_text(
+-        &mut lines,
+-        "Red: negative or insufficient for scheduled payments",
+-    );
+-    add_text(&mut lines, "Yellow: insufficient for full Obligations");
+-    add_text(&mut lines, "Green: fully funded (balance >= Obligations)");
+-
+-    add_header(&mut lines, "Stats Line");
+-    add_column(&mut lines, "Inflow", "Total income for the month");
+-    add_column(
+-        &mut lines,
+-        "Rollover",
+-        "Sum from categories with rollover disabled",
+-    );
+-    add_column(
+-        &mut lines,
+-        "Available",
+-        "Rollover + Inflow (funds to budget)",
+-    );
+-    add_column(
+-        &mut lines,
+-        "Budgeted",
+-        "Total budgeted across all categories",
+-    );
+-    add_column(
+-        &mut lines,
+-        "Overspent",
+-        "Cumulative historical overspending",
+-    );
+-    add_column(&mut lines, "Diff", "Inflow - Budgeted - Overspent");
+-
+-    add_header(&mut lines, "Indicators");
+-    add_column(&mut lines, "✓", "All transactions approved");
+-    add_column(&mut lines, "Ø", "Rollover disabled for category");
+-
+-    lines.push(Line::from(""));
+-
+-    lines
++    vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+ }

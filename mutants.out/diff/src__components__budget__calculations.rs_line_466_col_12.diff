@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in calculate_monthly_totals
+@@ -458,17 +458,17 @@
+         let category = t.display_category().to_string();
+         let totals = category_map.entry(category).or_default();
+         if t.amount >= Decimal::ZERO {
+             totals.inflow += t.amount;
+         } else {
+             totals.outflow += t.amount.abs();
+         }
+         totals.has_transactions = true;
+-        if !t.cleared {
++        if  /* ~ changed by cargo-mutants ~ */t.cleared {
+             totals.all_cleared = false;
+         }
+     }
+ 
+     category_map
+ }
+ 
+ fn create_category_sums(

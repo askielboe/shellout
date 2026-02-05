@@ -1,0 +1,21 @@
+--- src/suggestion.rs
++++ replace * with / in CategorySuggester::score_transaction
+@@ -75,17 +75,17 @@
+         current_days: i64,
+     ) -> u32 {
+         let payee_score = Self::payee_score(&current.description, &historical.description);
+         let account_score = Self::account_score(&current.account_name, &historical.account_name);
+         let amount_score = Self::amount_score(current.amount, historical.amount);
+         let recency_score = Self::recency_score(&historical.date, current_days);
+ 
+         let weighted = (payee_score as f64 * WEIGHT_PAYEE)
+-            + (account_score as f64 * WEIGHT_ACCOUNT)
++            + (account_score as f64 / /* ~ changed by cargo-mutants ~ */ WEIGHT_ACCOUNT)
+             + (amount_score as f64 * WEIGHT_AMOUNT)
+             + (recency_score as f64 * WEIGHT_RECENCY);
+ 
+         weighted as u32
+     }
+ 
+     fn payee_score(current: &str, historical: &str) -> u32 {
+         payee_similarity(current, historical)

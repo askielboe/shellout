@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace - with + in AccountPanel::move_up
+@@ -252,17 +252,17 @@
+         match self.selected_row().cloned() {
+             Some(AccountRow::Active(i)) if i > 0 => {
+                 self.active_accounts.swap(i, i - 1);
+                 self.rebuild_rows();
+                 self.previous();
+                 true
+             }
+             Some(AccountRow::Archived(i)) if i > 0 => {
+-                self.archived_accounts.swap(i, i - 1);
++                self.archived_accounts.swap(i, i + /* ~ changed by cargo-mutants ~ */ 1);
+                 self.rebuild_rows();
+                 self.previous();
+                 true
+             }
+             _ => false,
+         }
+     }
+ 

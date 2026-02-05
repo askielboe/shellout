@@ -1,0 +1,18 @@
+--- src/db/accounts.rs
++++ replace load_account_order -> Result<Vec<String>> with Ok(vec![])
+@@ -52,14 +52,14 @@
+     conn.execute(
+         "DELETE FROM archived_accounts WHERE account_name = ?1",
+         params![account_name],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn load_account_order(conn: &Connection) -> Result<Vec<String>> {
+-    load_order(conn, "account_order", "account_name")
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_account_order(conn: &Connection, accounts: &[String]) -> Result<()> {
+     save_order(conn, "account_order", "account_name", accounts)
+ }

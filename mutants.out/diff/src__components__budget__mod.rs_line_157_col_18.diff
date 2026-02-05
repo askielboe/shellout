@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace += with -= in aggregate_category_sums
+@@ -149,17 +149,17 @@
+     let mut has_avg_budget = false;
+     let mut scheduled_due = Decimal::ZERO;
+     let mut scheduled_savings_needed = Decimal::ZERO;
+     let mut scheduled_savings_accumulated = Decimal::ZERO;
+     let mut target_needed = Decimal::ZERO;
+     let mut all_cleared = true;
+ 
+     for sum in sums {
+-        rollover += sum.rollover;
++        rollover -= /* ~ changed by cargo-mutants ~ */ sum.rollover;
+         inflow += sum.inflow;
+         outflow += sum.outflow;
+         if let Some(b) = sum.budget {
+             budget += b;
+             has_budget = true;
+         }
+         if let Some(avg) = sum.avg_12m_spending {
+             avg_12m_spending += avg;

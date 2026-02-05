@@ -1,0 +1,24 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::order_key_for_item -> String with "xyzzy".into()
+@@ -668,20 +668,17 @@
+         *self.table_state.offset_mut() = new_offset;
+     }
+ 
+     fn adjust_scroll(&mut self, new_selection: usize) {
+         adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
+     }
+ 
+     fn order_key_for_item(&self, item: &BudgetItem) -> String {
+-        match item {
+-            BudgetItem::Header(name, ..) => make_header_entry(name),
+-            BudgetItem::Category(sum) => sum.category.clone(),
+-        }
++        "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn find_header_section_end(&self, header_pos: usize) -> usize {
+         for (i, entry) in self.category_order.iter().enumerate().skip(header_pos + 1) {
+             if is_header_entry(entry) {
+                 return i;
+             }
+         }

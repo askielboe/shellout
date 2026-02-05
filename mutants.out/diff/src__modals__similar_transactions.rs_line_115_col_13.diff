@@ -1,0 +1,27 @@
+--- src/modals/similar_transactions.rs
++++ delete match arm KeyCode::Char('m') in <impl Modal for SimilarTransactionsModal>::handle_key
+@@ -107,23 +107,17 @@
+             }
+             KeyCode::Char(' ') => {
+                 if let Some(idx) = self.selected_index() {
+                     ModalResult::Action(Action::ToggleClearedForTransaction(idx))
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+-            KeyCode::Char('m') => {
+-                if let Some(idx) = self.selected_index() {
+-                    ModalResult::Action(Action::ToggleNextMonthForTransaction(idx))
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let title = format!(" Similar to: {} ", truncate(&self.reference_payee, 40));
+         let inner = render_popup_frame(frame, area, 80, 25, &title, Color::Cyan);
+ 

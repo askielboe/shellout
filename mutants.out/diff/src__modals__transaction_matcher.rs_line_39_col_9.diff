@@ -1,0 +1,46 @@
+--- src/modals/transaction_matcher.rs
++++ replace <impl Modal for TransactionMatcherModal>::handle_key -> ModalResult with Default::default()
+@@ -31,42 +31,17 @@
+             candidates,
+             list_state,
+         }
+     }
+ }
+ 
+ impl Modal for TransactionMatcherModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Down | KeyCode::Char('j') => {
+-                let current = self.list_state.selected().unwrap_or(0);
+-                let next = (current + 1).min(self.candidates.len().saturating_sub(1));
+-                self.list_state.select(Some(next));
+-                ModalResult::Continue
+-            }
+-            KeyCode::Up | KeyCode::Char('k') => {
+-                let current = self.list_state.selected().unwrap_or(0);
+-                self.list_state.select(Some(current.saturating_sub(1)));
+-                ModalResult::Continue
+-            }
+-            KeyCode::Enter => {
+-                if let Some(selected) = self.list_state.selected()
+-                    && let Some(transaction) = self.candidates.get(selected)
+-                {
+-                    return ModalResult::Action(Action::MatchTransaction(
+-                        self.schedule_id.clone(),
+-                        transaction.id.clone(),
+-                    ));
+-                }
+-                ModalResult::Continue
+-            }
+-            _ => ModalResult::Continue,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let inner = render_popup_frame(frame, area, 80, 20, " Match Transaction ", Color::Cyan);
+ 
+         if self.candidates.is_empty() {
+             let text = Paragraph::new("No matching transactions found.\nPress Esc to cancel.")
+                 .style(Style::new().fg(Color::DarkGray));

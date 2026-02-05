@@ -1,0 +1,25 @@
+--- src/db/accounts.rs
++++ replace archive_account -> Result<()> with Ok(())
+@@ -36,21 +36,17 @@
+         conn.prepare("SELECT account_name FROM archived_accounts ORDER BY account_name")?;
+     let archived = stmt
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<Vec<String>, _>>()?;
+     Ok(archived)
+ }
+ 
+ pub fn archive_account(conn: &Connection, account_name: &str) -> Result<()> {
+-    conn.execute(
+-        "INSERT OR IGNORE INTO archived_accounts (account_name) VALUES (?1)",
+-        params![account_name],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn unarchive_account(conn: &Connection, account_name: &str) -> Result<()> {
+     conn.execute(
+         "DELETE FROM archived_accounts WHERE account_name = ?1",
+         params![account_name],
+     )?;
+     Ok(())

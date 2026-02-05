@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ delete ! in App::handle_budget_action
+@@ -331,17 +331,17 @@
+                 let indices = self.category_panel_transaction_indices();
+ 
+                 if indices.is_empty() {
+                     return Ok(());
+                 }
+ 
+                 let any_uncleared = indices
+                     .iter()
+-                    .any(|&idx| !self.all_transactions[idx].cleared);
++                    .any(|&idx|  /* ~ changed by cargo-mutants ~ */self.all_transactions[idx].cleared);
+                 let new_cleared = any_uncleared;
+ 
+                 let undo_actions: Vec<UndoAction> = indices
+                     .iter()
+                     .filter(|&&idx| self.all_transactions[idx].cleared != new_cleared)
+                     .map(|&idx| UndoAction::SetCleared {
+                         transaction_id: self.all_transactions[idx].id.clone(),
+                         old_cleared: self.all_transactions[idx].cleared,

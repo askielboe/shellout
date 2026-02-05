@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace -= with += in Recurrence::calculate_previous_date
+@@ -196,17 +196,17 @@
+             Recurrence::Biweekly => {
+                 let prev = date - chrono::Duration::days(14);
+                 Some(prev.format("%Y-%m-%d").to_string())
+             }
+             Recurrence::Monthly(day) => {
+                 let (mut year, mut month) = (date.year(), date.month());
+                 if month <= 1 {
+                     month = 12;
+-                    year -= 1;
++                    year += /* ~ changed by cargo-mutants ~ */ 1;
+                 } else {
+                     month -= 1;
+                 }
+                 let days_in_prev = days_in_month(year, month);
+                 let actual_day = (*day as u32).min(days_in_prev);
+                 Some(
+                     NaiveDate::from_ymd_opt(year, month, actual_day)?
+                         .format("%Y-%m-%d")

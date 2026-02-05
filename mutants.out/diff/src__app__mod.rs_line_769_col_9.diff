@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace App::notify_warning with ()
+@@ -761,17 +761,17 @@
+     /// Adds an error notification with context.
+     pub fn notify_error(&mut self, context: &str, error: impl std::fmt::Display) {
+         self.notification_queue
+             .push(Notification::error_with_context(context, error));
+     }
+ 
+     /// Adds a warning notification.
+     pub fn notify_warning(&mut self, message: impl Into<String>) {
+-        self.notification_queue.push(Notification::warning(message));
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn trigger_sync(&mut self) {
+         use crate::sync::get_sync_data_dir;
+ 
+         if self.sync_state.is_syncing() {
+             return;
+         }

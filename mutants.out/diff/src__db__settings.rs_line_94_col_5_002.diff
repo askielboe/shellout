@@ -1,0 +1,28 @@
+--- src/db/settings.rs
++++ replace load_sync_setting -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+@@ -86,24 +86,17 @@
+         _ => {
+             conn.execute("DELETE FROM settings WHERE key = ?1", params![full_key])?;
+         }
+     }
+     Ok(())
+ }
+ 
+ pub fn load_sync_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
+-    let full_key = format!("sync_{}", key);
+-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = ?1")?;
+-    let result = stmt.query_row(params![full_key], |row| row.get::<_, Option<String>>(0));
+-    match result {
+-        Ok(value) => Ok(value),
+-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+-        Err(e) => Err(e.into()),
+-    }
++    Ok(Some("xyzzy".into())) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_last_sync(conn: &Connection, timestamp: chrono::DateTime<chrono::Local>) -> Result<()> {
+     let ts_str = timestamp.to_rfc3339();
+     conn.execute(
+         "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('last_sync', 0, ?1)",
+         params![ts_str],
+     )?;

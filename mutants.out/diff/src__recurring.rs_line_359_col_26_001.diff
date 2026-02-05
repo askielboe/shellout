@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace > with < in RecurringDetector<'a>::calculate_next_date
+@@ -351,17 +351,17 @@
+         avg_day: u8,
+     ) -> Option<String> {
+         let next = match pattern {
+             IntervalPattern::Weekly => *last_date + chrono::Duration::days(7),
+             IntervalPattern::Biweekly => *last_date + chrono::Duration::days(14),
+             IntervalPattern::Monthly => {
+                 let (mut year, mut month) = (last_date.year(), last_date.month());
+                 month += 1;
+-                if month > 12 {
++                if month < /* ~ changed by cargo-mutants ~ */ 12 {
+                     month = 1;
+                     year += 1;
+                 }
+                 let day = (avg_day as u32).min(28);
+                 NaiveDate::from_ymd_opt(year, month, day)?
+             }
+             IntervalPattern::Quarterly => {
+                 let (mut year, mut month) = (last_date.year(), last_date.month());

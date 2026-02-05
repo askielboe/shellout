@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace != with == in is_valid_date
+@@ -198,17 +198,17 @@
+     }
+ }
+ 
+ fn is_valid_date(s: &str) -> bool {
+     if s.len() != 10 {
+         return false;
+     }
+     let parts: Vec<&str> = s.split('-').collect();
+-    if parts.len() != 3 {
++    if parts.len() == /* ~ changed by cargo-mutants ~ */ 3 {
+         return false;
+     }
+     let year = parts[0].parse::<u32>();
+     let month = parts[1].parse::<u32>();
+     let day = parts[2].parse::<u32>();
+ 
+     match (year, month, day) {
+         (Ok(y), Ok(m), Ok(d)) => {

@@ -1,0 +1,31 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::toggle_inflow_category -> bool with true
+@@ -1096,27 +1096,17 @@
+     }
+ 
+     pub fn toggle_inflow_category(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {
+-        let category = category.to_string();
+-        let is_now_inflow =
+-            if let Some(pos) = self.inflow_categories.iter().position(|c| c == &category) {
+-                self.inflow_categories.remove(pos);
+-                false
+-            } else {
+-                self.inflow_categories.push(category);
+-                true
+-            };
+-        self.update_items(transactions, archived);
+-        is_now_inflow
++        true /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn get_bulk_budget_assignments(&self, option: BulkBudgetOption) -> Vec<(String, Decimal)> {
+         match option {
+             BulkBudgetOption::AssignedLastMonth => {
+                 let Some(prev_month) = previous_month(self.selected_month()) else {
+                     return vec![];
+                 };

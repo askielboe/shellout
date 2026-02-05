@@ -1,0 +1,30 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::merge_categories -> Vec<String> with vec![]
+@@ -85,26 +85,17 @@
+         all_transactions: &[Transaction],
+     ) -> Self {
+         let mut modal = Self::new(categories, first_transaction, all_transactions);
+         modal.bulk = true;
+         modal
+     }
+ 
+     fn merge_categories(sorted: Vec<String>, all: &[String]) -> Vec<String> {
+-        if sorted.is_empty() {
+-            return all.to_vec();
+-        }
+-        let mut result = sorted;
+-        for cat in all {
+-            if !result.contains(cat) {
+-                result.push(cat.clone());
+-            }
+-        }
+-        result
++        vec![] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn update_filter(&mut self) {
+         let query = &self.input.text;
+ 
+         if query.is_empty() {
+             self.filtered =
+                 Self::merge_categories(self.suggester.sorted_categories(), &self.all_categories);

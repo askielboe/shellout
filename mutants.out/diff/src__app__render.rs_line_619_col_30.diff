@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace == with != in App::render_footer
+@@ -611,17 +611,17 @@
+                 ActiveModal::TargetEditor(m) => m.help_text(),
+                 ActiveModal::SimilarTransactions(m) => m.help_text(),
+                 ActiveModal::ScrollableText(m) => m.help_text(),
+                 ActiveModal::Confirm(m) => m.help_text(),
+                 ActiveModal::BulkBudgetPicker(m) => m.help_text(),
+                 ActiveModal::CategoryDeletePicker(m) => m.help_text(),
+                 ActiveModal::None => "",
+             }
+-        } else if self.focus == Focus::Accounts {
++        } else if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::Accounts {
+             " j/k: navigate | J/K: reorder | A: archive | Enter: select | ^Q: quit"
+         } else {
+             match self.view_mode {
+                 ViewMode::Transactions => {
+                     " /: filter | s: similar | S: schedule | Space: approve | m: next | c: category | r: rename | ^Q: quit"
+                 }
+                 ViewMode::Budget => {
+                     " F1: help | /: filter | Enter: details | Space: approve | b: budget | B: bulk | t: target | ^Q: quit"

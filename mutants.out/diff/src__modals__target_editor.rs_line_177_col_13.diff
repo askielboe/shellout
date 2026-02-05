@@ -1,0 +1,33 @@
+--- src/modals/target_editor.rs
++++ delete match arm KeyCode::Char(c) in <impl Modal for TargetEditorModal>::handle_key
+@@ -169,29 +169,17 @@
+                 }
+             }
+             KeyCode::Backspace => {
+                 if let Some(input) = self.current_input() {
+                     input.pop();
+                 }
+                 ModalResult::Continue
+             }
+-            KeyCode::Char(c) => {
+-                let valid = match self.field {
+-                    Field::Amount => c.is_ascii_digit() || c == '.' || c == '-',
+-                    Field::Date => c.is_ascii_digit() || c == '-',
+-                    Field::Recurrence => false,
+-                };
+-                if valid {
+-                    if let Some(input) = self.current_input() {
+-                        input.push(c);
+-                    }
+-                }
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let display_name = if self.category.is_empty() {
+             "Uncategorized"
+         } else {

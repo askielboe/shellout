@@ -1,0 +1,36 @@
+--- src/app/keys.rs
++++ replace App::handle_modal_key -> Result<bool> with Ok(true)
+@@ -4,32 +4,17 @@
+ use crate::action::Action;
+ use crate::modals::{Modal, ModalResult, TextEditorKind};
+ use crate::navigation::handle_list_navigation_key;
+ 
+ use super::{ActiveModal, App, Focus, ViewMode, dummy_state};
+ 
+ impl App {
+     pub(crate) fn handle_modal_key(&mut self, key: event::KeyEvent) -> Result<bool> {
+-        let result = match &mut self.active_modal {
+-            ActiveModal::CategoryPicker(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::TextEditor(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::BudgetEditor(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::SimilarTransactions(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::ScrollableText(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key, &dummy_state()),
+-            ActiveModal::None => ModalResult::Continue,
+-        };
+-
+-        self.process_modal_result(result)
++        Ok(true) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn process_modal_result(&mut self, result: ModalResult) -> Result<bool> {
+         match result {
+             ModalResult::Close => {
+                 self.active_modal = ActiveModal::None;
+                 Ok(false)
+             }

@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ replace + with - in <impl Modal for OptionPickerModal<F>>::render
+@@ -166,17 +166,17 @@
+                 Style::new().fg(Color::White)
+             };
+ 
+             let text = format!(" {}. {} ", i + 1, label);
+             frame.render_widget(
+                 Paragraph::new(text).style(style),
+                 Rect {
+                     x: inner.x,
+-                    y: inner.y + i as u16,
++                    y: inner.y - /* ~ changed by cargo-mutants ~ */ i as u16,
+                     width: inner.width,
+                     height: 1,
+                 },
+             );
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {

@@ -1,0 +1,21 @@
+--- src/utils.rs
++++ replace || with && in calculate_stats_impl
+@@ -113,17 +113,17 @@
+ ) -> CategoryStats
+ where
+     F: Fn(&Transaction) -> bool,
+ {
+     let mut monthly_data: HashMap<String, (Decimal, Decimal)> = HashMap::new();
+ 
+     for t in transactions {
+         if archived.contains(&t.account_name)
+-            || !t.is_on_or_after(budget_start_date)
++            && /* ~ changed by cargo-mutants ~ */ !t.is_on_or_after(budget_start_date)
+             || !category_filter(t)
+         {
+             continue;
+         }
+         let month = t.date.get(0..7).unwrap_or("").to_string();
+         let (income, spending) = monthly_data
+             .entry(month)
+             .or_insert((Decimal::ZERO, Decimal::ZERO));

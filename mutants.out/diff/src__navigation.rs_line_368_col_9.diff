@@ -1,0 +1,29 @@
+--- src/navigation.rs
++++ replace TableNavigator::next with ()
+@@ -360,25 +360,17 @@
+         if len == 0 {
+             self.table_state.select(None);
+         } else if self.table_state.selected().is_none_or(|i| i >= len) {
+             self.select(Some(0));
+         }
+     }
+ 
+     pub fn next(&mut self) {
+-        if self.len == 0 {
+-            return;
+-        }
+-        let i = match self.table_state.selected() {
+-            Some(i) => (i + 1).min(self.len - 1),
+-            None => 0,
+-        };
+-        self.select(Some(i));
+-        self.adjust_scroll(i);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn previous(&mut self) {
+         if self.len == 0 {
+             return;
+         }
+         let i = match self.table_state.selected() {
+             Some(i) => i.saturating_sub(1),

@@ -1,0 +1,19 @@
+--- src/tui.rs
++++ replace restore with ()
+@@ -30,15 +30,10 @@
+             PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
+         )?;
+     }
+ 
+     Ok(terminal)
+ }
+ 
+ pub fn restore() {
+-    let _ = execute!(
+-        std::io::stdout(),
+-        DisableMouseCapture,
+-        PopKeyboardEnhancementFlags
+-    );
+-    ratatui::restore();
++    () /* ~ changed by cargo-mutants ~ */
+ }

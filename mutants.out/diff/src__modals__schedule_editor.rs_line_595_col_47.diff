@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in ScheduleEditorModal::render_fields
+@@ -587,17 +587,17 @@
+                 "Recurrence",
+                 &self.recurrence_picker.input.text,
+                 ScheduleField::Recurrence,
+             ),
+             ("Next Date", &self.next_date.text, ScheduleField::NextDate),
+         ];
+ 
+         for (i, (label, value, field)) in fields.iter().enumerate() {
+-            let is_focused = self.field_focus == *field;
++            let is_focused = self.field_focus != /* ~ changed by cargo-mutants ~ */ *field;
+             let border_style = if is_focused {
+                 Style::new().fg(Color::Yellow)
+             } else {
+                 Style::new().fg(Color::DarkGray)
+             };
+             let field_block = Block::default()
+                 .borders(Borders::ALL)
+                 .border_style(border_style)

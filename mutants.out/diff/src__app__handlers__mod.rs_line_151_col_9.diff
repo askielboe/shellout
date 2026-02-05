@@ -1,0 +1,26 @@
+--- src/app/handlers/mod.rs
++++ replace App::execute_undo -> Result<()> with Ok(())
+@@ -143,22 +143,17 @@
+                     schedule.cycle_sort(column);
+                 }
+             }
+         }
+         Ok(false)
+     }
+ 
+     fn execute_undo(&mut self) -> Result<()> {
+-        let Some(undo_action) = self.undo_stack.pop() else {
+-            return Ok(());
+-        };
+-        let redo_action = self.apply_undo_action(&undo_action)?;
+-        self.redo_stack.push(redo_action);
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn execute_redo(&mut self) -> Result<()> {
+         let Some(redo_action) = self.redo_stack.pop() else {
+             return Ok(());
+         };
+         let undo_action = self.apply_undo_action(&redo_action)?;
+         self.undo_stack.push(undo_action);

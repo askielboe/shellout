@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ delete match arm KeyCode::Esc in ScheduleEditorModal::handle_field_key
+@@ -380,17 +380,17 @@
+             recurrence,
+             next_date,
+             created_at: chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+         })
+     }
+ 
+     fn handle_field_key(&mut self, key: KeyEvent) -> ModalResult {
+         match key.code {
+-            KeyCode::Esc => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Tab => {
+                 self.next_field();
+                 ModalResult::Continue
+             }
+             KeyCode::BackTab => {
+                 self.prev_field();
+                 ModalResult::Continue
+             }

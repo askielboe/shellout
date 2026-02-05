@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::toggle_hidden
+@@ -1058,17 +1058,17 @@
+ 
+     pub fn toggle_hidden(
+         &mut self,
+         category: &str,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) -> bool {
+         let category = category.to_string();
+-        if let Some(pos) = self.hidden_categories.iter().position(|c| c == &category) {
++        if let Some(pos) = self.hidden_categories.iter().position(|c| c != /* ~ changed by cargo-mutants ~ */ &category) {
+             self.hidden_categories.remove(pos);
+             self.update_items(transactions, archived);
+             false
+         } else {
+             self.hidden_categories.push(category);
+             self.update_items(transactions, archived);
+             true
+         }

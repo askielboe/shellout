@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace > with == in Recurrence::calculate_next_date
+@@ -141,17 +141,17 @@
+             }
+             Recurrence::Biweekly => {
+                 let next = date + chrono::Duration::days(14);
+                 Some(next.format("%Y-%m-%d").to_string())
+             }
+             Recurrence::Monthly(day) => {
+                 let (mut year, mut month) = (date.year(), date.month());
+                 month += 1;
+-                if month > 12 {
++                if month == /* ~ changed by cargo-mutants ~ */ 12 {
+                     month = 1;
+                     year += 1;
+                 }
+                 let days_in_month = days_in_month(year, month);
+                 let actual_day = (*day as u32).min(days_in_month);
+                 Some(
+                     NaiveDate::from_ymd_opt(year, month, actual_day)?
+                         .format("%Y-%m-%d")

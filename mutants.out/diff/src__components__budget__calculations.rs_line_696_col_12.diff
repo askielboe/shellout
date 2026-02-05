@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ delete ! in build_items_from_sums
+@@ -688,17 +688,17 @@
+                 &mut items,
+                 &mut ignored_items,
+                 &mut hidden_items,
+             );
+         }
+     }
+ 
+     for sum in sums {
+-        if !used_categories.contains(&sum.category) {
++        if  /* ~ changed by cargo-mutants ~ */used_categories.contains(&sum.category) {
+             if current_header_folded {
+                 continue;
+             }
+             let category = sum.category.clone();
+             place_item(
+                 BudgetItem::Category(sum),
+                 &category,
+                 &mut items,

@@ -1,0 +1,58 @@
+--- src/components/footer.rs
++++ replace Footer::render_with_sync with ()
+@@ -16,54 +16,17 @@
+     pub fn render_with_sync<'a>(
+         frame: &mut Frame,
+         area: Rect,
+         help_text: &str,
+         sync_status: Option<&SyncStatus>,
+         notifications: impl Iterator<Item = &'a Notification>,
+         status_message: Option<&StatusMessage>,
+     ) {
+-        let sync_width = if sync_status.is_some() { 20 } else { 0 };
+-        let status_width = Self::status_message_width(status_message);
+-
+-        let chunks = Layout::horizontal([
+-            Constraint::Min(0),
+-            Constraint::Length(status_width),
+-            Constraint::Length(sync_width),
+-        ])
+-        .split(area);
+-
+-        // Format notifications if any, otherwise show help text
+-        let notification_spans: Vec<Span> = notifications
+-            .map(|n| {
+-                let color = match n.level {
+-                    NotificationLevel::Warning => Color::Yellow,
+-                    NotificationLevel::Error => Color::Red,
+-                };
+-                Span::styled(format!("{} ", n.message), Style::new().fg(color))
+-            })
+-            .collect();
+-
+-        let left_line = if notification_spans.is_empty() {
+-            Line::from(help_text).style(Style::new().fg(Color::Gray))
+-        } else {
+-            Line::from(notification_spans)
+-        };
+-
+-        frame.render_widget(left_line, chunks[0]);
+-
+-        if let Some(msg) = status_message {
+-            let status_line = Self::format_status_message(msg);
+-            frame.render_widget(status_line, chunks[1]);
+-        }
+-
+-        if let Some(status) = sync_status {
+-            let sync_line = Self::format_sync_status(status);
+-            frame.render_widget(sync_line, chunks[2]);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn status_message_width(status_message: Option<&StatusMessage>) -> u16 {
+         match status_message {
+             Some(StatusMessage::Success { message, .. })
+             | Some(StatusMessage::Error { message, .. }) => {
+                 // Message length + 3 for icon and spaces (e.g., "msg ✓ ")
+                 (message.len() + 3) as u16

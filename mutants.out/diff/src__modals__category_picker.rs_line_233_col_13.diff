@@ -1,0 +1,24 @@
+--- src/modals/category_picker.rs
++++ delete match arm KeyCode::Up | KeyCode::BackTab in <impl Modal for CategoryPickerModal>::handle_key
+@@ -225,20 +225,17 @@
+                 } else {
+                     ModalResult::Action(Action::ApplyCategory(category))
+                 }
+             }
+             KeyCode::Down | KeyCode::Tab => {
+                 self.next();
+                 ModalResult::Continue
+             }
+-            KeyCode::Up | KeyCode::BackTab => {
+-                self.previous();
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {
+                 if self.input.handle_key(key.code) {
+                     self.update_filter();
+                 }
+                 ModalResult::Continue
+             }
+         }
+     }

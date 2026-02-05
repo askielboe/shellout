@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_schedule_key
+@@ -490,17 +490,17 @@
+                         Action::Noop
+                     }
+                 } else {
+                     Action::Noop
+                 }
+             }
+             KeyCode::Char('I') => {
+                 if let Some(ref schedule) = self.schedule_view
+-                    && schedule.section == ScheduleSection::Suggestions
++                    && schedule.section != /* ~ changed by cargo-mutants ~ */ ScheduleSection::Suggestions
+                     && let Some(suggestion) = schedule.selected_suggestion()
+                 {
+                     return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
+                 }
+                 Action::Noop
+             }
+             KeyCode::Char('r') => {
+                 if let Some(ref schedule) = self.schedule_view

@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::map_key_to_action
+@@ -77,17 +77,17 @@
+             && let Some(ref settings) = self.settings_view
+             && settings.editing
+         {
+             return self.handle_settings_key(key);
+         }
+ 
+         if key.code == KeyCode::Esc
+             && self.view_mode == ViewMode::Transactions
+-            && self.focus == Focus::Main
++            && self.focus != /* ~ changed by cargo-mutants ~ */ Focus::Main
+             && self.transactions_view.is_visual_mode()
+         {
+             self.transactions_view.exit_visual_mode();
+             return Action::Noop;
+         }
+ 
+         if key.code == KeyCode::Esc
+             && self.focus == Focus::CategoryPanel

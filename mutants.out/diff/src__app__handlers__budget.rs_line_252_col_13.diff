@@ -1,0 +1,33 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::ToggleHidden in App::handle_budget_action
+@@ -244,29 +244,17 @@
+                 self.set_status(StatusMessage::success(msg));
+             }
+             Action::DeleteTarget(category) => {
+                 let id = format!("target-{}", category);
+                 self.repo.delete_target(&id)?;
+                 self.reload_targets();
+                 self.set_status(StatusMessage::success("Target deleted"));
+             }
+-            Action::ToggleHidden => {
+-                if let Some(ref mut budget) = self.budget_view
+-                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
+-                {
+-                    let is_now_hidden = budget.toggle_hidden(
+-                        &category,
+-                        &self.all_transactions,
+-                        &self.archived_account_names,
+-                    );
+-                    self.hidden_categories = budget.hidden_categories.clone();
+-                    self.save_hidden_category(&category, is_now_hidden)?;
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ToggleIgnored => {
+                 if let Some(ref mut budget) = self.budget_view
+                     && let Some(category) = budget.selected_category().map(|s| s.to_string())
+                 {
+                     let was_hidden = self.hidden_categories.contains(&category);
+                     let is_now_ignored = budget.toggle_ignored(
+                         &category,
+                         &self.all_transactions,

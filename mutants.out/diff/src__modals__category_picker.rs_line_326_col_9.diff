@@ -1,0 +1,26 @@
+--- src/modals/category_picker.rs
++++ replace <impl Modal for CategoryPickerModal>::handle_mouse_scroll with ()
+@@ -318,22 +318,17 @@
+                     .fg(Color::Cyan),
+             )
+             .highlight_symbol("> ");
+ 
+         frame.render_stateful_widget(list, layout[1], &mut render_state);
+     }
+ 
+     fn handle_mouse_scroll(&mut self, delta: i16) {
+-        crate::navigation::scroll_list_viewport(
+-            &mut self.list_state,
+-            delta,
+-            self.filtered.len(),
+-            14,
+-        );
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         " Type to search | ↓ to create new | Enter: apply | Esc: cancel"
+     }
+ }
+ 
+ #[cfg(test)]

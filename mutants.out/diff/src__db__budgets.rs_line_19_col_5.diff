@@ -1,0 +1,21 @@
+--- src/db/budgets.rs
++++ replace save_category_order -> Result<()> with Ok(())
+@@ -11,17 +11,17 @@
+     remove_from_string_set, save_order,
+ };
+ 
+ pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
+     load_order(conn, "category_order", "category_name")
+ }
+ 
+ pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
+-    save_order(conn, "category_order", "category_name", categories)
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<String, Decimal>>> {
+     let mut stmt = conn.prepare("SELECT month, category_name, amount FROM budget_allowances")?;
+     let mut result: HashMap<String, HashMap<String, Decimal>> = HashMap::new();
+     let rows = stmt.query_map([], |row| {
+         Ok((
+             row.get::<_, String>(0)?,

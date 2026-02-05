@@ -1,0 +1,21 @@
+--- src/modals/transaction_matcher.rs
++++ delete field payee_width from struct TransactionDisplayConfig expression in <impl Modal for TransactionMatcherModal>::render
+@@ -73,17 +73,17 @@
+             frame.render_widget(text, inner);
+             return;
+         }
+ 
+         let config = TransactionDisplayConfig {
+             show_status: false,
+             show_category: false,
+             show_account: true,
+-            payee_width: 35,
++             /* ~ changed by cargo-mutants ~ */
+             ..Default::default()
+         };
+ 
+         let items: Vec<ListItem> = self
+             .candidates
+             .iter()
+             .map(|t| {
+                 let spans = transaction_to_spans(t, &config);

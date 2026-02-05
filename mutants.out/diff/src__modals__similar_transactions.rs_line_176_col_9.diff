@@ -1,0 +1,21 @@
+--- src/modals/similar_transactions.rs
++++ replace <impl Modal for SimilarTransactionsModal>::help_text -> &'static str with ""
+@@ -168,17 +168,17 @@
+         frame.render_stateful_widget(list, layout[1], &mut self.nav.list_state.clone());
+     }
+ 
+     fn handle_mouse_scroll(&mut self, delta: i16) {
+         self.nav.scroll_viewport(delta);
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        " j/k: navigate | c: category | Space: clear | m: next month | Enter: go to | Esc: close"
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::TestTransaction;
+     use rust_decimal::Decimal;

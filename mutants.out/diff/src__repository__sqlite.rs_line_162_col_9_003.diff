@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl BudgetRepository for SqliteRepository>::load_all_budgets -> Result<HashMap<String, HashMap<String, Decimal>>> with Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))]))
+@@ -154,17 +154,17 @@
+                 db::remove_inflow_category(conn, category)
+             }
+         })
+     }
+ }
+ 
+ impl BudgetRepository for SqliteRepository {
+     fn load_all_budgets(&self) -> Result<HashMap<String, HashMap<String, Decimal>>> {
+-        self.with_connection(db::load_all_budgets)
++        Ok(HashMap::from_iter([(String::new(), HashMap::from_iter([("xyzzy".into(), Default::default())]))])) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn save_budget(&self, category: &str, month: &str, amount: Decimal) -> Result<()> {
+         self.with_connection(|conn| db::save_budget(conn, category, month, amount))
+     }
+ 
+     fn delete_budget(&self, category: &str, month: &str) -> Result<()> {
+         self.with_connection(|conn| db::delete_budget(conn, category, month))

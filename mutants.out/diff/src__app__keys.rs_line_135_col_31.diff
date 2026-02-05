@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::map_key_to_action
+@@ -127,17 +127,17 @@
+             KeyCode::Char('?') => Action::OpenHelp,
+             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
+             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
+             KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpBack,
+             KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::JumpForward
+             }
+             _ => {
+-                if self.focus == Focus::Accounts {
++                if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::Accounts {
+                     self.handle_account_panel_key(key)
+                 } else if self.focus == Focus::CategoryPanel {
+                     self.handle_category_panel_key(key)
+                 } else {
+                     match self.view_mode {
+                         ViewMode::Transactions => self.handle_transactions_key(key),
+                         ViewMode::Budget => self.handle_budget_key(key),
+                         ViewMode::Schedule => self.handle_schedule_key(key),

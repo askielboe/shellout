@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace != with == in is_valid_date
+@@ -194,17 +194,17 @@
+             self.list_state.select(Some(relative_row));
+             return true;
+         }
+         false
+     }
+ }
+ 
+ fn is_valid_date(s: &str) -> bool {
+-    if s.len() != 10 {
++    if s.len() == /* ~ changed by cargo-mutants ~ */ 10 {
+         return false;
+     }
+     let parts: Vec<&str> = s.split('-').collect();
+     if parts.len() != 3 {
+         return false;
+     }
+     let year = parts[0].parse::<u32>();
+     let month = parts[1].parse::<u32>();

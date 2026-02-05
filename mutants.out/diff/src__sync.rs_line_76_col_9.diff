@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ replace SyncState::is_syncing -> bool with true
+@@ -68,17 +68,17 @@
+         Self {
+             status,
+             last_sync,
+             receiver: None,
+         }
+     }
+ 
+     pub fn is_syncing(&self) -> bool {
+-        matches!(self.status, SyncStatus::Syncing { .. })
++        true /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn start_sync(&mut self, config: &SyncConfig, output_path: PathBuf) -> bool {
+         if self.is_syncing() {
+             return false;
+         }
+ 
+         let (sender, receiver) = mpsc::channel();

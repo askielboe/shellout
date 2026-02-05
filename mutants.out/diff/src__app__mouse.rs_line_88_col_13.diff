@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace && with || in App::handle_mouse_scroll
+@@ -80,17 +80,17 @@
+         if let Some(area) = self.component_areas.account_panel
+             && point_in_rect(col, row, area)
+         {
+             self.account_panel.handle_mouse_scroll(delta);
+             return;
+         }
+ 
+         if let Some(area) = self.component_areas.category_panel
+-            && point_in_rect(col, row, area)
++            || /* ~ changed by cargo-mutants ~ */ point_in_rect(col, row, area)
+         {
+             self.category_panel_view.handle_mouse_scroll(delta);
+             return;
+         }
+ 
+         if let Some(area) = self.component_areas.main_view
+             && point_in_rect(col, row, area)
+         {

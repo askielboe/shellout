@@ -1,0 +1,107 @@
+--- src/components/budget/calculations.rs
++++ replace render_category_row -> Row<'static> with Default::default()
+@@ -791,103 +791,17 @@
+         ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
+         ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
+         ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
+         ObligationStatus::Hidden => Span::raw("  "),
+     }
+ }
+ 
+ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) -> Row<'static> {
+-    let grey_style = Style::new().fg(Color::DarkGray);
+-
+-    let activity = cs.net();
+-    let activity_style_val = if is_ignored {
+-        grey_style
+-    } else {
+-        activity_style(activity)
+-    };
+-
+-    let obligations = cs.obligations();
+-    let available = cs.available();
+-
+-    let budget_cell = if is_inflow {
+-        Cell::from(DASH_CELL)
+-    } else {
+-        let budget_text = cs
+-            .budget
+-            .map(format_amount)
+-            .unwrap_or_else(|| EMPTY_AMOUNT.to_string());
+-        let budget_style = if is_ignored { grey_style } else { Style::new() };
+-        Cell::from(budget_text).style(budget_style)
+-    };
+-
+-    let avg_cell = {
+-        let style = if is_inflow || is_ignored {
+-            grey_style
+-        } else {
+-            Style::new()
+-        };
+-        Cell::from(format_avg_amount(cs.avg_12m_spending)).style(style)
+-    };
+-
+-    let activity_cell = if is_ignored {
+-        Cell::from(format_amount(activity)).style(grey_style)
+-    } else {
+-        Cell::from(format_amount(activity)).style(activity_style_val)
+-    };
+-
+-    let obligations_cell = if is_inflow {
+-        Cell::from(DASH_CELL)
+-    } else {
+-        let number_style = if is_ignored { grey_style } else { Style::new() };
+-        let status_indicator = if is_ignored {
+-            Span::styled(" ●", grey_style)
+-        } else {
+-            status_indicator_span(cs.obligation_status())
+-        };
+-        Cell::from(Line::from(vec![
+-            Span::styled(format_amount(obligations), number_style),
+-            status_indicator,
+-        ]))
+-    };
+-
+-    let available_cell = if is_inflow {
+-        Cell::from(DASH_CELL)
+-    } else if is_ignored {
+-        Cell::from(format_amount(available)).style(grey_style)
+-    } else {
+-        Cell::from(format_amount(available)).style(activity_style(available))
+-    };
+-
+-    let (category_name, category_style) = if is_ignored {
+-        (cs.category.as_str(), grey_style)
+-    } else if cs.category.is_empty() {
+-        ("Uncategorized", Style::new().fg(Color::Red))
+-    } else {
+-        (cs.category.as_str(), Style::new())
+-    };
+-
+-    let cleared_indicator = if cs.all_cleared { "✓" } else { " " };
+-    let inflow_indicator = if is_inflow { "↓" } else { " " };
+-
+-    let status_cell = Cell::from("");
+-
+-    Row::new(vec![
+-        Cell::from(format!(
+-            "{}{} {}",
+-            cleared_indicator, inflow_indicator, category_name
+-        ))
+-        .style(category_style),
+-        budget_cell,
+-        avg_cell,
+-        activity_cell,
+-        obligations_cell,
+-        available_cell,
+-        status_cell,
+-    ])
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn render_header_row(
+     name: &str,
+     aggregate: &Option<CategorySum>,
+     worst_status: ObligationStatus,
+ ) -> Row<'static> {
+     let indicator = if aggregate.is_some() { "▶" } else { "▼" };

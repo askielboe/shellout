@@ -1,0 +1,21 @@
+--- src/picker.rs
++++ replace FuzzyPicker<T>::selected_display -> Option<&str> with Some("")
+@@ -149,17 +149,17 @@
+ 
+     pub fn selected_item(&self) -> Option<&T> {
+         self.list_state
+             .selected()
+             .and_then(|i| self.filtered.get(i))
+     }
+ 
+     pub fn selected_display(&self) -> Option<&str> {
+-        self.selected_item().map(|item| (self.display_fn)(item))
++        Some("") /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub type StringPicker = FuzzyPicker<String>;
+ 
+ impl StringPicker {
+     pub fn new(items: Vec<String>) -> Self {
+         FuzzyPicker::with_display_fn(items, |s| s.as_str())

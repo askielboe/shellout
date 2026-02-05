@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace == with != in <impl super::Component for ScheduleView>::render
+@@ -501,17 +501,17 @@
+         } else {
+             (Style::new().fg(Color::DarkGray), BorderType::Plain)
+         };
+ 
+         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+ 
+         let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };
+         let header_with_sort = |name: &str, col: ScheduleSortColumn| -> String {
+-            if self.sort_column == col {
++            if self.sort_column != /* ~ changed by cargo-mutants ~ */ col {
+                 format!("{}{}", name, sort_indicator)
+             } else {
+                 name.to_string()
+             }
+         };
+ 
+         let header = Row::new(vec![
+             Cell::from(header_with_sort("Next Date", ScheduleSortColumn::NextDate)),

@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ replace || with && in sync_spiir
+@@ -203,17 +203,17 @@
+         .send()
+         .map_err(|e| format!("Login request failed: {}", e))?;
+ 
+     let final_url = login_resp.url().to_string();
+     let body = login_resp
+         .text()
+         .map_err(|e| format!("Failed to read login response: {}", e))?;
+ 
+-    if body.contains("Forkert") || body.contains("ugyldig") {
++    if body.contains("Forkert") && /* ~ changed by cargo-mutants ~ */ body.contains("ugyldig") {
+         return Err("Login failed: invalid credentials".to_string());
+     }
+ 
+     if !final_url.contains("overblik") && !body.contains("Log ud") && !body.contains("Overblik") {
+         return Err("Login failed: unexpected response".to_string());
+     }
+ 
+     let _ = sender.send(SyncEvent::Progress(

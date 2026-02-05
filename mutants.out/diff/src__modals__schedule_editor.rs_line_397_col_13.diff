@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ delete match arm KeyCode::Enter in ScheduleEditorModal::handle_field_key
+@@ -389,17 +389,17 @@
+             KeyCode::Tab => {
+                 self.next_field();
+                 ModalResult::Continue
+             }
+             KeyCode::BackTab => {
+                 self.prev_field();
+                 ModalResult::Continue
+             }
+-            KeyCode::Enter => self.handle_enter(),
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Down if self.field_focus == ScheduleField::Description => {
+                 if self.payee_create_selected {
+                 } else if self.payee_picker.filtered.is_empty() {
+                     if self.has_payee_create_option() {
+                         self.payee_create_selected = true;
+                     }
+                 } else {
+                     let current = self.payee_picker.list_state.selected().unwrap_or(0);

@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl AccountRepository for SqliteRepository>::load_archived -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+@@ -236,17 +236,17 @@
+ }
+ 
+ impl AccountRepository for SqliteRepository {
+     fn load_accounts(&self) -> Result<Vec<Account>> {
+         self.with_connection(db::load_accounts)
+     }
+ 
+     fn load_archived(&self) -> Result<Vec<String>> {
+-        self.with_connection(db::load_archived_accounts)
++        Ok(vec!["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn set_archived(&self, account: &str, archived: bool) -> Result<()> {
+         self.with_connection(|conn| {
+             if archived {
+                 db::archive_account(conn, account)
+             } else {
+                 db::unarchive_account(conn, account)

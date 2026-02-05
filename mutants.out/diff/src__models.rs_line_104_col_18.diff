@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace match guard s.starts_with("monthly_") with true in Recurrence::from_db_string
+@@ -96,17 +96,17 @@
+             "once" => Some(Recurrence::Once),
+             "weekly" => Some(Recurrence::Weekly),
+             "biweekly" => Some(Recurrence::Biweekly),
+             "monthly_last" => Some(Recurrence::MonthlyLast),
+             "bimonthly" => Some(Recurrence::Bimonthly),
+             "quarterly" => Some(Recurrence::Quarterly),
+             "semiannual" => Some(Recurrence::Semiannual),
+             "yearly" => Some(Recurrence::Yearly),
+-            s if s.starts_with("monthly_") => s
++            s if true /* ~ changed by cargo-mutants ~ */ => s
+                 .strip_prefix("monthly_")?
+                 .parse::<u8>()
+                 .ok()
+                 .map(Recurrence::Monthly),
+             _ => None,
+         }
+     }
+ 

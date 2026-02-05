@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace > with == in App::render_header_categories
+@@ -564,17 +564,17 @@
+         } else {
+             let name_width = area.width.saturating_sub(25) as usize;
+             category_sums
+                 .iter()
+                 .map(|(name, cs)| {
+                     let activity = cs.net();
+                     let activity_style = if activity < Decimal::ZERO {
+                         Style::new().fg(Color::Red)
+-                    } else if activity > Decimal::ZERO {
++                    } else if activity == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                         Style::new().fg(Color::Green)
+                     } else {
+                         Style::new()
+                     };
+                     let available = cs.available();
+                     let available_style = if available < Decimal::ZERO {
+                         Style::new().fg(Color::Red)
+                     } else if available > Decimal::ZERO {

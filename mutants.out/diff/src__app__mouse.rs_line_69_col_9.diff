@@ -1,0 +1,69 @@
+--- src/app/mouse.rs
++++ replace App::handle_mouse_scroll with ()
+@@ -61,65 +61,17 @@
+                 }
+                 self.drag_state = DragState::None;
+             }
+             _ => {}
+         }
+     }
+ 
+     fn handle_mouse_scroll(&mut self, col: u16, row: u16, delta: i16) {
+-        if !matches!(self.active_modal, ActiveModal::None) {
+-            match &mut self.active_modal {
+-                ActiveModal::CategoryPicker(m) => m.handle_mouse_scroll(delta),
+-                ActiveModal::SimilarTransactions(m) => m.handle_mouse_scroll(delta),
+-                ActiveModal::ScrollableText(m) => m.handle_mouse_scroll(delta),
+-                ActiveModal::TransactionMatcher(m) => m.handle_mouse_scroll(delta),
+-                _ => {}
+-            }
+-            return;
+-        }
+-
+-        if let Some(area) = self.component_areas.account_panel
+-            && point_in_rect(col, row, area)
+-        {
+-            self.account_panel.handle_mouse_scroll(delta);
+-            return;
+-        }
+-
+-        if let Some(area) = self.component_areas.category_panel
+-            && point_in_rect(col, row, area)
+-        {
+-            self.category_panel_view.handle_mouse_scroll(delta);
+-            return;
+-        }
+-
+-        if let Some(area) = self.component_areas.main_view
+-            && point_in_rect(col, row, area)
+-        {
+-            match self.view_mode {
+-                ViewMode::Transactions => {
+-                    self.transactions_view.handle_mouse_scroll(delta);
+-                }
+-                ViewMode::Budget => {
+-                    if let Some(ref mut budget) = self.budget_view {
+-                        budget.handle_mouse_scroll(delta);
+-                    }
+-                }
+-                ViewMode::Schedule => {
+-                    if let Some(ref mut schedule) = self.schedule_view {
+-                        schedule.handle_mouse_scroll(delta);
+-                    }
+-                }
+-                ViewMode::Settings => {
+-                    if let Some(ref mut settings) = self.settings_view {
+-                        settings.handle_mouse_scroll(delta);
+-                    }
+-                }
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_mouse_click(&mut self, col: u16, row: u16) {
+         if let Some(area) = self.component_areas.account_panel
+             && point_in_rect(col, row, area)
+         {
+             if self.account_panel.handle_mouse_click(row, area) {
+                 self.focus = Focus::Accounts;

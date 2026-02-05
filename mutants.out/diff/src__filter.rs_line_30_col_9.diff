@@ -1,0 +1,21 @@
+--- src/filter.rs
++++ replace FilterState::activate with ()
+@@ -22,17 +22,17 @@
+ impl FilterState {
+     /// Creates a new inactive filter state.
+     pub fn new() -> Self {
+         Self::default()
+     }
+ 
+     /// Activates editing mode.
+     pub fn activate(&mut self) {
+-        self.active = true;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Deactivates editing mode and clears the input.
+     /// This completely removes the filter.
+     pub fn deactivate(&mut self) {
+         self.active = false;
+         self.input = TextInput::default();
+     }

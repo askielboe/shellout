@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete match arm Action::OpenCategoryPicker in App::handle_category_action
+@@ -87,17 +87,17 @@
+         for &idx in &selected_indices {
+             set_field(&mut self.all_transactions[idx], new_value);
+         }
+         Ok(())
+     }
+ 
+     pub(crate) fn handle_category_action(&mut self, action: Action) -> Result<()> {
+         match action {
+-            Action::OpenCategoryPicker => self.open_category_picker(None)?,
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenCategoryPickerForTransaction(idx) => {
+                 self.open_category_picker(Some(idx))?
+             }
+             Action::OpenCategoryPickerBulk => {
+                 let categories = self.repo.load_categories()?;
+                 let first_tx = if self.focus == Focus::CategoryPanel {
+                     self.category_panel_selected_transaction()
+                 } else {

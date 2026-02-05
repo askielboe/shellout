@@ -1,0 +1,30 @@
+--- src/sync.rs
++++ replace extract_csrf_token -> Result<String, String> with Ok("xyzzy".into())
+@@ -245,26 +245,17 @@
+     )));
+ 
+     fs::write(output_path, &json_data).map_err(|e| format!("Failed to save export: {}", e))?;
+ 
+     Ok(())
+ }
+ 
+ fn extract_csrf_token(html: &str) -> Result<String, String> {
+-    let document = Html::parse_document(html);
+-    let selector = Selector::parse("input[name='__RequestVerificationToken']")
+-        .map_err(|_| "Invalid selector")?;
+-
+-    document
+-        .select(&selector)
+-        .next()
+-        .and_then(|el| el.value().attr("value"))
+-        .map(|s| s.to_string())
+-        .ok_or_else(|| "CSRF token not found".to_string())
++    Ok("xyzzy".into()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn format_relative_time(timestamp: DateTime<Local>) -> String {
+     let now = Local::now();
+     let duration = now.signed_duration_since(timestamp);
+ 
+     if duration.num_seconds() < 60 {
+         "just now".to_string()

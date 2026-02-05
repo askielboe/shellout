@@ -1,0 +1,21 @@
+--- src/input.rs
++++ replace - with + in TextInput::handle_key
+@@ -47,17 +47,17 @@
+                     self.cursor_pos += 1;
+                     true
+                 } else {
+                     false
+                 }
+             }
+             KeyCode::Backspace => {
+                 if self.cursor_pos > 0 {
+-                    let byte_idx = self.byte_index(self.cursor_pos - 1);
++                    let byte_idx = self.byte_index(self.cursor_pos + /* ~ changed by cargo-mutants ~ */ 1);
+                     self.text.remove(byte_idx);
+                     self.cursor_pos -= 1;
+                     true
+                 } else {
+                     false
+                 }
+             }
+             KeyCode::Delete => {

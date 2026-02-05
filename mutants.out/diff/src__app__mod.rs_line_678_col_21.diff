@@ -1,0 +1,69 @@
+--- src/app/mod.rs
++++ delete match arm Event::Key(key) in App::run
+@@ -670,65 +670,17 @@
+             self.clear_expired_status();
+ 
+             if event::poll(Duration::from_millis(100))? {
+                 let term_size = terminal.size()?;
+                 match event::read()? {
+                     Event::Mouse(mouse) => {
+                         self.handle_mouse(mouse, term_size.width);
+                     }
+-                    Event::Key(key) => {
+-                        if key.kind != KeyEventKind::Press {
+-                            continue;
+-                        }
+-
+-                        if !matches!(self.active_modal, ActiveModal::None) {
+-                            if self.handle_modal_key(key)? {
+-                                break;
+-                            }
+-                            continue;
+-                        }
+-
+-                        if key.code == KeyCode::Char('e')
+-                            && key.modifiers.contains(KeyModifiers::CONTROL)
+-                        {
+-                            self.toggle_panel();
+-                            continue;
+-                        }
+-
+-                        if key.code == KeyCode::Char('s')
+-                            && key.modifiers.contains(KeyModifiers::CONTROL)
+-                        {
+-                            self.trigger_sync();
+-                            continue;
+-                        }
+-
+-                        let in_input_field = self.view_mode == ViewMode::Settings
+-                            && self.settings_view.as_ref().is_some_and(|s| s.editing);
+-                        if !in_input_field {
+-                            let view = match key.code {
+-                                KeyCode::Char('1') => Some(ViewSelection::Budget),
+-                                KeyCode::Char('2') => Some(ViewSelection::Transactions),
+-                                KeyCode::Char('3') => Some(ViewSelection::Schedule),
+-                                KeyCode::Char('4') => Some(ViewSelection::Settings),
+-                                _ => None,
+-                            };
+-                            if let Some(v) = view {
+-                                self.account_panel.select_view(v);
+-                                self.update_filter();
+-                                self.focus = Focus::Main;
+-                                continue;
+-                            }
+-                        }
+-
+-                        let action = self.map_key_to_action(key);
+-                        if self.handle_action(action)? {
+-                            break;
+-                        }
+-                    }
++                     /* ~ changed by cargo-mutants ~ */
+                     _ => {}
+                 }
+             }
+         }
+         Ok(())
+     }
+ 
+     fn poll_sync_events(&mut self) -> Result<()> {

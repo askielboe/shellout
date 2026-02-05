@@ -1,0 +1,24 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::handle_mouse_scroll with ()
+@@ -388,20 +388,17 @@
+         self.section = section;
+         self.nav.select(schedule_selected);
+         *self.nav.table_state.offset_mut() = schedule_offset;
+         self.suggestions_nav.select(suggestions_selected);
+         *self.suggestions_nav.table_state.offset_mut() = suggestions_offset;
+     }
+ 
+     pub fn handle_mouse_scroll(&mut self, delta: i16) {
+-        match self.section {
+-            ScheduleSection::Schedules => self.nav.scroll_viewport(delta),
+-            ScheduleSection::Suggestions => self.suggestions_nav.scroll_viewport(delta),
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+         let total_rows = self.total_suggestion_rows();
+         let has_suggestions = total_rows > 0;
+         let suggestions_height = if has_suggestions {
+             (total_rows as u16 + 3).min(area.height / 3).max(5)
+         } else {

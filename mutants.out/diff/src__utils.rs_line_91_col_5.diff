@@ -1,0 +1,23 @@
+--- src/utils.rs
++++ replace calculate_category_stats -> CategoryStats with Default::default()
+@@ -83,19 +83,17 @@
+ 
+ /// Calculates spending statistics for a single category.
+ pub fn calculate_category_stats(
+     transactions: &[Transaction],
+     category: &str,
+     archived: &[String],
+     budget_start_date: Option<&str>,
+ ) -> CategoryStats {
+-    calculate_stats_impl(transactions, archived, budget_start_date, |t| {
+-        t.display_category() == category
+-    })
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Calculates aggregated statistics for multiple categories (used for header summaries).
+ pub fn calculate_header_stats(
+     transactions: &[Transaction],
+     categories: &[String],
+     archived: &[String],
+     budget_start_date: Option<&str>,

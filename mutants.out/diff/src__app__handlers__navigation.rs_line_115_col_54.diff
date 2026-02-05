@@ -1,0 +1,21 @@
+--- src/app/handlers/navigation.rs
++++ replace != with == in App::handle_archive_action
+@@ -107,17 +107,17 @@
+             return Ok(());
+         }
+         let Some(account_name) = self.account_panel.selected_account().map(|s| s.to_string())
+         else {
+             return Ok(());
+         };
+         if self.archived_account_names.contains(&account_name) {
+             self.repo.set_archived(&account_name, false)?;
+-            self.archived_account_names.retain(|n| n != &account_name);
++            self.archived_account_names.retain(|n| n == /* ~ changed by cargo-mutants ~ */ &account_name);
+             self.account_panel.unarchive_selected();
+         } else {
+             self.repo.set_archived(&account_name, true)?;
+             self.archived_account_names.push(account_name);
+             self.account_panel.archive_selected();
+         }
+         Ok(())
+     }

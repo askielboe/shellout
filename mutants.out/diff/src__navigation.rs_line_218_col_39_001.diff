@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace + with * in adjust_table_offset
+@@ -210,17 +210,17 @@
+ pub fn adjust_table_offset(
+     table_state: &mut TableState,
+     new_selection: usize,
+     viewport_height: usize,
+ ) {
+     let offset = table_state.offset();
+     if new_selection < offset + SCROLLOFF {
+         *table_state.offset_mut() = new_selection.saturating_sub(SCROLLOFF);
+-    } else if new_selection >= offset + viewport_height - SCROLLOFF {
++    } else if new_selection >= offset * /* ~ changed by cargo-mutants ~ */ viewport_height - SCROLLOFF {
+         *table_state.offset_mut() = (new_selection + SCROLLOFF + 1).saturating_sub(viewport_height);
+     }
+ }
+ 
+ /// Adjusts the list offset to maintain scrolloff distance from edges.
+ pub fn adjust_list_offset(
+     list_state: &mut ListState,
+     new_selection: usize,

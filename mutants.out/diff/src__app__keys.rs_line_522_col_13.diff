@@ -1,0 +1,27 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('O') in App::handle_schedule_key
+@@ -514,23 +514,17 @@
+             KeyCode::Char('o') => {
+                 if let Some(ref schedule) = self.schedule_view {
+                     let next_col = schedule.sort_column.next();
+                     Action::CycleScheduleSort(next_col)
+                 } else {
+                     Action::Noop
+                 }
+             }
+-            KeyCode::Char('O') => {
+-                if let Some(ref schedule) = self.schedule_view {
+-                    Action::CycleScheduleSort(schedule.sort_column)
+-                } else {
+-                    Action::Noop
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_settings_key(&mut self, key: event::KeyEvent) -> Action {
+         if let Some(ref mut settings) = self.settings_view {
+             if settings.editing {
+                 match key.code {

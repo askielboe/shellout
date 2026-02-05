@@ -1,0 +1,28 @@
+--- src/db/settings.rs
++++ replace load_budget_start_date -> Result<Option<String>> with Ok(Some("xyzzy".into()))
+@@ -31,24 +31,17 @@
+     conn.execute(
+         "INSERT OR REPLACE INTO settings (key, value) VALUES ('right_panel_width', ?1)",
+         params![right as i64],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
+-    let mut stmt =
+-        conn.prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")?;
+-    let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
+-    match result {
+-        Ok(value) => Ok(value),
+-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+-        Err(e) => Err(e.into()),
+-    }
++    Ok(Some("xyzzy".into())) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<()> {
+     match date {
+         Some(d) if !d.is_empty() => {
+             conn.execute(
+                 "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('budget_start_date', 0, ?1)",
+                 params![d],

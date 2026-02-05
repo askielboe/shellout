@@ -1,0 +1,38 @@
+--- src/app/handlers/schedule.rs
++++ replace App::save_schedule -> Result<()> with Ok(())
+@@ -99,34 +99,17 @@
+                 self.set_status(StatusMessage::success("Suggestion ignored"));
+             }
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     fn save_schedule(&mut self) -> Result<()> {
+-        let ActiveModal::ScheduleEditor(ref editor) = self.active_modal else {
+-            return Ok(());
+-        };
+-        let Some(schedule) = editor.to_scheduled_transaction() else {
+-            return Ok(());
+-        };
+-        self.repo.save_schedule(&schedule)?;
+-        if let Some(ref mut schedule_view) = self.schedule_view {
+-            if editor.id.is_some() {
+-                let schedules = self.repo.load_schedules()?;
+-                schedule_view.refresh(schedules);
+-            } else {
+-                schedule_view.add(schedule);
+-            }
+-        }
+-        self.detect_recurring_suggestions();
+-        self.set_status(StatusMessage::success("Schedule saved"));
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn match_transaction(&mut self, schedule_id: &str, transaction_id: &str) -> Result<()> {
+         self.repo.save_match(schedule_id, transaction_id)?;
+ 
+         if let Some(ref schedule_view) = self.schedule_view
+             && let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id)
+         {

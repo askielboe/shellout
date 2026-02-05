@@ -1,0 +1,34 @@
+--- src/modals/target_editor.rs
++++ replace TargetEditorModal::is_valid -> bool with false
+@@ -106,30 +106,17 @@
+         } else {
+             (current_idx + options.len() - 1) % options.len()
+         };
+ 
+         self.recurrence = options[new_idx];
+     }
+ 
+     fn is_valid(&self) -> bool {
+-        if let Some(amount) = self.parsed_amount() {
+-            if amount == Decimal::ZERO {
+-                return false;
+-            }
+-            // For one-time targets, date is required
+-            // For recurring targets, date is optional (acts as end date)
+-            if self.recurrence.is_none() {
+-                return is_valid_month(&self.date_input);
+-            }
+-            // For recurring targets, date can be empty or valid
+-            self.date_input.is_empty() || is_valid_month(&self.date_input)
+-        } else {
+-            false
+-        }
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl Modal for TargetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Tab => {

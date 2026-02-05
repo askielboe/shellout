@@ -1,0 +1,22 @@
+--- src/app/mod.rs
++++ replace App::notify_error with ()
+@@ -755,18 +755,17 @@
+                 let _ = std::fs::remove_file(&json_path);
+             }
+         }
+         Ok(())
+     }
+ 
+     /// Adds an error notification with context.
+     pub fn notify_error(&mut self, context: &str, error: impl std::fmt::Display) {
+-        self.notification_queue
+-            .push(Notification::error_with_context(context, error));
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Adds a warning notification.
+     pub fn notify_warning(&mut self, message: impl Into<String>) {
+         self.notification_queue.push(Notification::warning(message));
+     }
+ 
+     fn trigger_sync(&mut self) {

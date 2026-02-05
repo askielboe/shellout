@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl SettingsRepository for SqliteRepository>::save_sync_setting -> Result<()> with Ok(())
+@@ -280,17 +280,17 @@
+         self.with_connection(|conn| db::save_budget_start_date(conn, date))
+     }
+ 
+     fn load_sync_config(&self) -> Result<Option<(String, String)>> {
+         self.with_connection(db::load_sync_config)
+     }
+ 
+     fn save_sync_setting(&self, key: &str, value: Option<&str>) -> Result<()> {
+-        self.with_connection(|conn| db::save_sync_setting(conn, key, value))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn load_sync_setting(&self, key: &str) -> Result<Option<String>> {
+         self.with_connection(|conn| db::load_sync_setting(conn, key))
+     }
+ 
+     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
+         self.with_connection(|conn| db::save_last_sync(conn, ts))

@@ -1,0 +1,17 @@
+--- src/repository/sqlite.rs
++++ replace <impl SettingsRepository for SqliteRepository>::load_last_sync -> Result<Option<DateTime<Local>>> with Ok(None)
+@@ -292,13 +292,13 @@
+         self.with_connection(|conn| db::load_sync_setting(conn, key))
+     }
+ 
+     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
+         self.with_connection(|conn| db::save_last_sync(conn, ts))
+     }
+ 
+     fn load_last_sync(&self) -> Result<Option<DateTime<Local>>> {
+-        self.with_connection(db::load_last_sync)
++        Ok(None) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl Repository for SqliteRepository {}

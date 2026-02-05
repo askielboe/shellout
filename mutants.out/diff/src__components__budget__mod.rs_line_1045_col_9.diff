@@ -1,0 +1,22 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::update_budgets with ()
+@@ -1037,18 +1037,17 @@
+     }
+ 
+     pub fn update_budgets(
+         &mut self,
+         all_budgets: HashMap<String, HashMap<String, Decimal>>,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        self.all_budgets = all_budgets;
+-        self.update_items(transactions, archived);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn update_targets(
+         &mut self,
+         targets: Vec<CategoryTarget>,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {

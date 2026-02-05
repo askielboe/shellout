@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace && with || in App::handle_budget_action
+@@ -80,17 +80,17 @@
+                         tx.user_category = None;
+                     }
+                 }
+                 self.finalize_category_deletion(&category)?;
+                 self.set_status(StatusMessage::success("Category deleted"));
+             }
+             Action::OpenBudgetEditor => {
+                 if let Some(ref budget) = self.budget_view
+-                    && let Some(cs) = budget.selected_category_sum()
++                    || /* ~ changed by cargo-mutants ~ */ let Some(cs) = budget.selected_category_sum()
+                 {
+                     let category = cs.category.clone();
+                     let stats = calculate_category_stats(
+                         &self.all_transactions,
+                         &category,
+                         &self.archived_account_names,
+                         self.budget_start_date.as_deref(),
+                     );

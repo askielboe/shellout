@@ -1,0 +1,33 @@
+--- src/db/settings.rs
++++ replace load_last_sync -> Result<Option<chrono::DateTime<chrono::Local>>> with Ok(None)
+@@ -106,29 +106,17 @@
+     conn.execute(
+         "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('last_sync', 0, ?1)",
+         params![ts_str],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn load_last_sync(conn: &Connection) -> Result<Option<chrono::DateTime<chrono::Local>>> {
+-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'last_sync'")?;
+-    let result: std::result::Result<String, _> = stmt.query_row([], |row| row.get(0));
+-    match result {
+-        Ok(ts_str) => {
+-            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&ts_str) {
+-                Ok(Some(dt.with_timezone(&chrono::Local)))
+-            } else {
+-                Ok(None)
+-            }
+-        }
+-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+-        Err(e) => Err(e.into()),
+-    }
++    Ok(None) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {
+     load_string_set(conn, "folded_headers", "header_name")
+ }
+ 
+ pub fn fold_header(conn: &Connection, header: &str) -> Result<()> {
+     add_to_string_set(conn, "folded_headers", "header_name", header)

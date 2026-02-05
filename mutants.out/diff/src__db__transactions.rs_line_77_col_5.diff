@@ -1,0 +1,25 @@
+--- src/db/transactions.rs
++++ replace update_user_category -> Result<()> with Ok(())
+@@ -69,21 +69,17 @@
+     )?;
+     let payees = stmt
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<Vec<String>, _>>()?;
+     Ok(payees)
+ }
+ 
+ pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
+-    conn.execute(
+-        "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
+-        params![category, transaction_id],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn update_user_category_bulk(conn: &Connection, ids: &[&str], category: &str) -> Result<()> {
+     if ids.is_empty() {
+         return Ok(());
+     }
+     let sql = format!(
+         "UPDATE transactions SET user_category = ?1 WHERE id IN ({})",

@@ -1,0 +1,21 @@
+--- src/db/helpers.rs
++++ replace != with == in row_to_transaction
+@@ -56,17 +56,17 @@
+         account_name: row.get(1)?,
+         date: row.get(2)?,
+         description: row.get(3)?,
+         category_name: row.get(4)?,
+         user_category: row.get(5)?,
+         amount: decimal_from_db(row.get(6)?),
+         balance: decimal_from_db(row.get(7)?),
+         currency: row.get(8)?,
+-        cleared: row.get::<_, i32>(9)? != 0,
++        cleared: row.get::<_, i32>(9)? == /* ~ changed by cargo-mutants ~ */ 0,
+         next_month: row.get::<_, i32>(10)? != 0,
+     })
+ }
+ 
+ pub(super) fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
+     let sql = format!("SELECT {} FROM {} ORDER BY position", column, table);
+     let mut stmt = conn.prepare(&sql)?;
+     let order = stmt

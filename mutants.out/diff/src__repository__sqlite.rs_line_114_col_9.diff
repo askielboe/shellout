@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl CategoryRepository for SqliteRepository>::save_category_order -> Result<()> with Ok(())
+@@ -106,17 +106,17 @@
+         self.with_connection_mut(|conn| db::rename_category(conn, old, new))
+     }
+ 
+     fn load_category_order(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_category_order)
+     }
+ 
+     fn save_category_order(&self, categories: &[String]) -> Result<()> {
+-        self.with_connection_mut(|conn| db::save_category_order(conn, categories))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn load_hidden_categories(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_hidden_categories)
+     }
+ 
+     fn set_hidden(&self, category: &str, hidden: bool) -> Result<()> {
+         self.with_connection(|conn| {

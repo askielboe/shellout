@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace + with * in Transaction::effective_month
+@@ -376,17 +376,17 @@
+         let base_month = self.date.get(0..7).unwrap_or("").to_string();
+         if self.next_month {
+             let parts: Vec<&str> = base_month.split('-').collect();
+             if parts.len() >= 2
+                 && let (Some(year), Some(month)) =
+                     (parts[0].parse::<i32>().ok(), parts[1].parse::<u32>().ok())
+             {
+                 let (new_year, new_month) = if month >= 12 {
+-                    (year + 1, 1)
++                    (year * /* ~ changed by cargo-mutants ~ */ 1, 1)
+                 } else {
+                     (year, month + 1)
+                 };
+                 return format!("{}-{:02}", new_year, new_month);
+             }
+             base_month
+         } else {
+             base_month

@@ -1,0 +1,25 @@
+--- src/modals/target_editor.rs
++++ replace TargetEditorModal::next_field with ()
+@@ -62,21 +62,17 @@
+                 .unwrap_or_default(),
+             date_input: existing_date.unwrap_or("").to_string(),
+             recurrence: existing_recurrence,
+             field: Field::Amount,
+         }
+     }
+ 
+     fn next_field(&mut self) {
+-        self.field = match self.field {
+-            Field::Amount => Field::Date,
+-            Field::Date => Field::Recurrence,
+-            Field::Recurrence => Field::Amount,
+-        };
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn previous_field(&mut self) {
+         self.field = match self.field {
+             Field::Amount => Field::Recurrence,
+             Field::Date => Field::Amount,
+             Field::Recurrence => Field::Date,
+         };

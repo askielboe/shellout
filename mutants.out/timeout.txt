@@ -1,0 +1,7 @@
+src/components/account_panel.rs:92:9: replace AccountPanel::rebuild_rows with ()
+src/components/account_panel.rs:101:12: delete ! in AccountPanel::rebuild_rows
+src/components/account_panel.rs:113:9: replace AccountPanel::selected_row -> Option<&AccountRow> with None
+src/components/account_panel.rs:117:9: replace AccountPanel::is_selectable -> bool with false
+src/components/account_panel.rs:132:9: replace AccountPanel::next with ()
+src/components/account_panel.rs:133:27: replace + with * in AccountPanel::next
+src/components/account_panel.rs:190:9: replace AccountPanel::is_archived_header_selected -> bool with false

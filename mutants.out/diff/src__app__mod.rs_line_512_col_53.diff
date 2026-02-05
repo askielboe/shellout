@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace == with != in App::category_panel_selected_transaction_mut
+@@ -504,17 +504,17 @@
+                 if t.display_category() != category {
+                     return false;
+                 }
+                 // Show transactions that count toward this month's budget
+                 if t.effective_month() == month {
+                     return true;
+                 }
+                 // Also show transactions dated in this month but moved to next month
+-                if t.next_month && t.date.get(0..7) == Some(month) {
++                if t.next_month && t.date.get(0..7) != /* ~ changed by cargo-mutants ~ */ Some(month) {
+                     return true;
+                 }
+                 false
+             })
+             .nth(selected)
+     }
+ 
+     pub(crate) fn reset_category_panel(&mut self) {

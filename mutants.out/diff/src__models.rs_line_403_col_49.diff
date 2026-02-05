@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace >= with < in Transaction::is_on_or_after
+@@ -395,17 +395,17 @@
+ 
+     /// Returns true if this transaction is on or after the budget start date.
+     ///
+     /// For `next_month` transactions, compares the effective month instead.
+     pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
+         budget_start_date.is_none_or(|start| {
+             if self.next_month {
+                 let start_month = start.get(0..7).unwrap_or("");
+-                self.effective_month().as_str() >= start_month
++                self.effective_month().as_str() < /* ~ changed by cargo-mutants ~ */ start_month
+             } else {
+                 self.date.as_str() >= start
+             }
+         })
+     }
+ }
+ 
+ impl JsonTransaction {

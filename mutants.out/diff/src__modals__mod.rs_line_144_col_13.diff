@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ delete match arm KeyCode::Enter in <impl Modal for OptionPickerModal<F>>::handle_key
+@@ -136,17 +136,17 @@
+                     .to_digit(10)
+                     .expect("is_ascii_digit guard ensures valid digit")
+                     as usize;
+                 if idx >= 1 && idx <= self.options.len() {
+                     return ModalResult::Action((self.make_action)(idx - 1));
+                 }
+                 ModalResult::Continue
+             }
+-            KeyCode::Enter => ModalResult::Action((self.make_action)(self.selected)),
++             /* ~ changed by cargo-mutants ~ */
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let inner = render_popup_frame(
+             frame,
+             area,

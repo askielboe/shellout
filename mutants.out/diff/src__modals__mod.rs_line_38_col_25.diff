@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ replace - with + in render_popup_frame
+@@ -30,17 +30,17 @@
+     title: &str,
+     border_color: Color,
+ ) -> Rect {
+     let popup_width = width.min(area.width.saturating_sub(4));
+     let popup_height = height.min(area.height.saturating_sub(4));
+ 
+     let popup_area = Rect {
+         x: (area.width - popup_width) / 2,
+-        y: (area.height - popup_height) / 2,
++        y: (area.height + /* ~ changed by cargo-mutants ~ */ popup_height) / 2,
+         width: popup_width,
+         height: popup_height,
+     };
+ 
+     frame.render_widget(Clear, popup_area);
+ 
+     let block = Block::default()
+         .borders(Borders::ALL)

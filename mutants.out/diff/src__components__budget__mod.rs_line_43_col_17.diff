@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in ObligationStatus::worst
+@@ -35,17 +35,17 @@
+     Green,
+     Yellow,
+     Red,
+     Hidden,
+ }
+ 
+ impl ObligationStatus {
+     pub fn worst(self, other: Self) -> Self {
+-        if self == Self::Hidden {
++        if self != /* ~ changed by cargo-mutants ~ */ Self::Hidden {
+             other
+         } else if other == Self::Hidden {
+             self
+         } else {
+             self.max(other)
+         }
+     }
+ }

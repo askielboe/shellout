@@ -1,0 +1,31 @@
+--- src/app/mouse.rs
++++ delete match arm MouseEventKind::Drag(MouseButton::Left) in App::handle_mouse
+@@ -37,27 +37,17 @@
+                 } else if self.category_panel_open
+                     && (mouse.column == right_border || mouse.column == right_border + 1)
+                 {
+                     self.drag_state = DragState::RightPanel;
+                 } else if self.drag_state == DragState::None {
+                     self.handle_mouse_click(mouse.column, mouse.row);
+                 }
+             }
+-            MouseEventKind::Drag(MouseButton::Left) => match self.drag_state {
+-                DragState::LeftPanel => {
+-                    self.left_panel_width = mouse.column.clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
+-                }
+-                DragState::RightPanel => {
+-                    self.right_panel_width = term_width
+-                        .saturating_sub(mouse.column)
+-                        .clamp(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
+-                }
+-                DragState::None => {}
+-            },
++             /* ~ changed by cargo-mutants ~ */
+             MouseEventKind::Up(MouseButton::Left) => {
+                 if self.drag_state != DragState::None {
+                     let _ = self
+                         .repo
+                         .save_panel_sizes(self.left_panel_width, self.right_panel_width);
+                 }
+                 self.drag_state = DragState::None;
+             }

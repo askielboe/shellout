@@ -1,0 +1,21 @@
+--- src/picker.rs
++++ replace || with && in StringPicker::input_or_selected
+@@ -162,17 +162,17 @@
+ 
+ impl StringPicker {
+     pub fn new(items: Vec<String>) -> Self {
+         FuzzyPicker::with_display_fn(items, |s| s.as_str())
+     }
+ 
+     pub fn input_or_selected(&self) -> &str {
+         if !self.input.text.is_empty()
+-            && (self.filtered.is_empty() || self.list_state.selected().is_none())
++            && (self.filtered.is_empty() && /* ~ changed by cargo-mutants ~ */ self.list_state.selected().is_none())
+         {
+             &self.input.text
+         } else {
+             self.selected_display().unwrap_or(&self.input.text)
+         }
+     }
+ }
+ 

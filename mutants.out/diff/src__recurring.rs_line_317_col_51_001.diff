@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace / with * in RecurringDetector<'a>::calculate_amount_stats
+@@ -309,17 +309,17 @@
+         let mean = sum / Decimal::from(amounts.len());
+ 
+         let min = amounts.iter().copied().min().unwrap_or(Decimal::ZERO);
+         let max = amounts.iter().copied().max().unwrap_or(Decimal::ZERO);
+ 
+         let mean_f64 = mean.to_f64().unwrap_or(0.0);
+         let variance_pct = if mean_f64.abs() > 0.01 {
+             let max_deviation = (max - mean).abs().max((mean - min).abs());
+-            max_deviation.to_f64().unwrap_or(0.0) / mean_f64.abs()
++            max_deviation.to_f64().unwrap_or(0.0) * /* ~ changed by cargo-mutants ~ */ mean_f64.abs()
+         } else {
+             0.0
+         };
+ 
+         (mean, variance_pct.min(1.0))
+     }
+ 
+     fn calculate_recency_confidence(&self, last_date: &NaiveDate) -> u32 {

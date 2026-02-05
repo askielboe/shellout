@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace < with == in calculate_scheduled_savings_needed
+@@ -285,17 +285,17 @@
+ fn calculate_scheduled_savings_needed(
+     schedules: &[ScheduledTransaction],
+     category: &str,
+     viewing_month: &str,
+     accumulated_savings: Decimal,
+     today_month: &str,
+ ) -> ScheduledSavingsResult {
+     // Historical months don't need savings calculations - they're in the past
+-    if viewing_month < today_month {
++    if viewing_month == /* ~ changed by cargo-mutants ~ */ today_month {
+         return ScheduledSavingsResult {
+             needed: Decimal::ZERO,
+             accumulated: Decimal::ZERO,
+         };
+     }
+ 
+     let mut total_needed = Decimal::ZERO;
+     let mut total_obligation = Decimal::ZERO;

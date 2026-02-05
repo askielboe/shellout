@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace > with == in create_category_sums
+@@ -484,17 +484,17 @@
+     today_month: &str,
+ ) -> Vec<CategorySum> {
+     category_map
+         .into_iter()
+         .map(|(category, totals)| {
+             let budget = budgets.get(&category).copied();
+             let stats =
+                 calculate_category_stats(transactions, &category, archived, budget_start_date);
+-            let avg_12m_spending = if stats.avg_12_months > Decimal::ZERO {
++            let avg_12m_spending = if stats.avg_12_months == /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                 Some(stats.avg_12_months)
+             } else {
+                 None
+             };
+             let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
+             let scheduled_due = calculate_scheduled_due(schedules, &category, month);
+             let net = totals.inflow - totals.outflow;
+             let accumulated_savings = (rollover + net).max(Decimal::ZERO);

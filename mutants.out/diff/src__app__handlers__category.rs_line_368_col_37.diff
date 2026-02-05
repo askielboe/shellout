@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ replace == with != in App::toggle_next_month_selected
+@@ -360,17 +360,17 @@
+             .map(|t| (t.id.clone(), t.next_month))
+         {
+             self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+         }
+         if let Some(transaction) = self.selected_transaction_mut() {
+             transaction.next_month = !transaction.next_month;
+         }
+         self.refresh_budget_view();
+-        let msg = if was_next_month == Some(true) {
++        let msg = if was_next_month != /* ~ changed by cargo-mutants ~ */ Some(true) {
+             "Next month off"
+         } else {
+             "Next month on"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 

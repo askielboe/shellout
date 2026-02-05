@@ -1,0 +1,52 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::update_sorted_indices with ()
+@@ -193,48 +193,17 @@
+                 TransactionSortColumn::Payee
+                     | TransactionSortColumn::Category
+                     | TransactionSortColumn::Account
+             );
+         }
+     }
+ 
+     pub fn update_sorted_indices(&mut self, transactions: &[&Transaction]) {
+-        let mut indices: Vec<usize> = (0..transactions.len()).collect();
+-
+-        indices.sort_by(|&a, &b| {
+-            let ta = &transactions[a];
+-            let tb = &transactions[b];
+-
+-            let cmp = match self.sort_column {
+-                TransactionSortColumn::Date => ta.date.cmp(&tb.date),
+-                TransactionSortColumn::Payee => ta
+-                    .description
+-                    .to_lowercase()
+-                    .cmp(&tb.description.to_lowercase()),
+-                TransactionSortColumn::Category => ta
+-                    .display_category()
+-                    .to_lowercase()
+-                    .cmp(&tb.display_category().to_lowercase()),
+-                TransactionSortColumn::Amount => ta.amount.cmp(&tb.amount),
+-                TransactionSortColumn::Balance => ta.balance.cmp(&tb.balance),
+-                TransactionSortColumn::Account => ta
+-                    .account_name
+-                    .to_lowercase()
+-                    .cmp(&tb.account_name.to_lowercase()),
+-            };
+-
+-            if self.sort_ascending {
+-                cmp
+-            } else {
+-                cmp.reverse()
+-            }
+-        });
+-
+-        self.sorted_indices = indices;
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn sorted_index(&self, display_row: usize) -> Option<usize> {
+         self.sorted_indices.get(display_row).copied()
+     }
+ 
+     /// Returns the display row that shows the transaction at the given filtered position.
+     /// This is the reverse of `sorted_index`.

@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace += with -= in <impl super::Component for BudgetView>::render
+@@ -1430,17 +1430,17 @@
+         let mut total_obligations = Decimal::ZERO;
+         let mut total_available = Decimal::ZERO;
+         let mut total_overspent = Decimal::ZERO;
+ 
+         for cs in &category_sums {
+             let is_inflow = self.inflow_categories.contains(&cs.category);
+             if !is_inflow {
+                 if let Some(b) = cs.budget {
+-                    total_budget += b;
++                    total_budget -= /* ~ changed by cargo-mutants ~ */ b;
+                     has_budget = true;
+                 }
+                 total_obligations += cs.obligations();
+                 let available = cs.available();
+                 total_available += available;
+                 if available < Decimal::ZERO {
+                     total_overspent += available;
+                 }

@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace - with / in <impl Modal for TargetEditorModal>::render
+@@ -270,17 +270,17 @@
+                         // Show hint for picker navigation
+                         if y + 2 < inner.y + inner.height {
+                             frame.render_widget(
+                                 Paragraph::new(" ↑/↓ or j/k to change")
+                                     .style(Style::new().fg(Color::DarkGray)),
+                                 Rect {
+                                     x: inner.x + 1,
+                                     y: y + 2,
+-                                    width: inner.width - 2,
++                                    width: inner.width / /* ~ changed by cargo-mutants ~ */ 2,
+                                     height: 1,
+                                 },
+                             );
+                         }
+                     } else {
+                         let cursor_x = inner.x + 2 + display_width(value) as u16;
+                         frame.set_cursor_position((cursor_x, y + 1));
+                     }

@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace && with || in App::handle_mouse_scroll
+@@ -87,17 +87,17 @@
+         if let Some(area) = self.component_areas.category_panel
+             && point_in_rect(col, row, area)
+         {
+             self.category_panel_view.handle_mouse_scroll(delta);
+             return;
+         }
+ 
+         if let Some(area) = self.component_areas.main_view
+-            && point_in_rect(col, row, area)
++            || /* ~ changed by cargo-mutants ~ */ point_in_rect(col, row, area)
+         {
+             match self.view_mode {
+                 ViewMode::Transactions => {
+                     self.transactions_view.handle_mouse_scroll(delta);
+                 }
+                 ViewMode::Budget => {
+                     if let Some(ref mut budget) = self.budget_view {
+                         budget.handle_mouse_scroll(delta);

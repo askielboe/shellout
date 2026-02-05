@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::go_to_month
+@@ -472,17 +472,17 @@
+     }
+ 
+     pub fn go_to_current_month(&mut self, transactions: &[Transaction], archived: &[String]) {
+         let month = self.current_month.clone();
+         self.go_to_month(&month, transactions, archived);
+     }
+ 
+     pub fn go_to_month(&mut self, month: &str, transactions: &[Transaction], archived: &[String]) {
+-        if let Some(idx) = self.months.iter().position(|m| m == month) {
++        if let Some(idx) = self.months.iter().position(|m| m != /* ~ changed by cargo-mutants ~ */ month) {
+             self.selected_month_idx = idx;
+             self.month_scroll_offset = idx.saturating_sub(DEFAULT_VISIBLE_MONTHS / 2);
+             self.update_items(transactions, archived);
+         }
+     }
+ 
+     pub fn select_month_by_index(
+         &mut self,

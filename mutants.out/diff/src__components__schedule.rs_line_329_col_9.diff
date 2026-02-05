@@ -1,0 +1,24 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::center with ()
+@@ -321,20 +321,17 @@
+             .iter()
+             .position(|s| s.id == new_id)
+             .unwrap_or(0);
+         self.nav.select(Some(insert_pos));
+         self.section = ScheduleSection::Schedules;
+     }
+ 
+     pub fn center(&mut self) {
+-        match self.section {
+-            ScheduleSection::Schedules => self.nav.center(20),
+-            ScheduleSection::Suggestions => self.suggestions_nav.center(20),
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn page_down(&mut self, page_size: usize) {
+         match self.section {
+             ScheduleSection::Schedules => self.nav.page_down(page_size),
+             ScheduleSection::Suggestions => self.suggestions_nav.page_down(page_size),
+         }
+     }

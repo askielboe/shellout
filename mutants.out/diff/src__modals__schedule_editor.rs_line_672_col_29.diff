@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace == with != in <impl Modal for ScheduleEditorModal>::render
+@@ -664,17 +664,17 @@
+                 frame,
+                 &self.payee_picker,
+                 inner,
+                 field_layout[0],
+                 true,
+                 self.payee_create_selected,
+             );
+         }
+-        if self.field_focus == ScheduleField::Category {
++        if self.field_focus != /* ~ changed by cargo-mutants ~ */ ScheduleField::Category {
+             render_picker_suggestions(
+                 frame,
+                 &self.category_picker,
+                 inner,
+                 field_layout[1],
+                 true,
+                 self.category_create_selected,
+             );

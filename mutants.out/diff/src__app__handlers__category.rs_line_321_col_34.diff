@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ replace == with != in App::toggle_cleared_category_panel
+@@ -313,17 +313,17 @@
+             .map(|t| (t.id.clone(), t.cleared))
+         {
+             self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
+         }
+         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+             transaction.cleared = !transaction.cleared;
+         }
+         self.refresh_budget_view();
+-        let msg = if was_cleared == Some(true) {
++        let msg = if was_cleared != /* ~ changed by cargo-mutants ~ */ Some(true) {
+             "Unapproved"
+         } else {
+             "Approved"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 

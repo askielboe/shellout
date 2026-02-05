@@ -1,0 +1,24 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('/') | KeyCode::Char('-') in App::handle_transactions_key
+@@ -245,20 +245,17 @@
+             }
+             KeyCode::Char('m') => {
+                 if is_visual {
+                     Action::ToggleNextMonthBulk
+                 } else {
+                     Action::ToggleNextMonth
+                 }
+             }
+-            KeyCode::Char('/') | KeyCode::Char('-') => {
+-                self.transaction_filter.activate();
+-                Action::Noop
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('H') => Action::ToggleHideCleared,
+             KeyCode::Char('s') => Action::OpenSimilarTransactions,
+             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+             KeyCode::Char('r') => {
+                 if let Some(t) = self.selected_transaction() {
+                     Action::OpenRenamePayee(t.description.clone())
+                 } else {
+                     Action::Noop

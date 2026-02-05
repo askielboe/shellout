@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace == with != in calculate_target_needed
+@@ -375,17 +375,17 @@
+     (to_year - from_year) * 12 + (to_month as i32 - from_month as i32)
+ }
+ 
+ fn calculate_target_needed(
+     targets: &[CategoryTarget],
+     category: &str,
+     current_month: &str,
+ ) -> Decimal {
+-    let Some(target) = targets.iter().find(|t| t.category_name == category) else {
++    let Some(target) = targets.iter().find(|t| t.category_name != /* ~ changed by cargo-mutants ~ */ category) else {
+         return Decimal::ZERO;
+     };
+ 
+     // Handle recurring targets
+     if let Some(recurrence) = target.recurrence {
+         // Check if we're past the end date (if set)
+         let target_month = target.target_date.get(0..7).unwrap_or("");
+         if !target_month.is_empty() && months_between(current_month, target_month) < 0 {

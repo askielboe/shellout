@@ -1,0 +1,21 @@
+--- src/components/footer.rs
++++ replace % with + in Footer::format_sync_status
+@@ -96,17 +96,17 @@
+             SyncStatus::Idle => Line::from(vec![
+                 Span::styled("Not synced ", Style::new().fg(Color::DarkGray)),
+                 Span::styled("○ ", Style::new().fg(Color::DarkGray)),
+             ])
+             .alignment(Alignment::Right),
+             SyncStatus::Syncing { started } => {
+                 let spinners = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+                 let elapsed_ms = started.elapsed().as_millis();
+-                let idx = (elapsed_ms / 80) as usize % spinners.len();
++                let idx = (elapsed_ms / 80) as usize + /* ~ changed by cargo-mutants ~ */ spinners.len();
+                 Line::from(vec![
+                     Span::styled("Syncing... ", Style::new().fg(Color::Yellow)),
+                     Span::styled(
+                         format!("{} ", spinners[idx]),
+                         Style::new().fg(Color::Yellow),
+                     ),
+                 ])
+                 .alignment(Alignment::Right)

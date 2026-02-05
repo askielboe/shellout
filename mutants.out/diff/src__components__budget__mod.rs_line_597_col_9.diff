@@ -1,0 +1,28 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::ensure_selected_visible with ()
+@@ -589,24 +589,17 @@
+         } else if let Some(&first_idx) = self.filtered_indices.first() {
+             self.table_state.select(Some(first_idx));
+         } else {
+             self.table_state.select(None);
+         }
+     }
+ 
+     pub fn ensure_selected_visible(&mut self, max_visible: usize) {
+-        if max_visible == 0 {
+-            return;
+-        }
+-        if self.selected_month_idx < self.month_scroll_offset {
+-            self.month_scroll_offset = self.selected_month_idx;
+-        } else if self.selected_month_idx >= self.month_scroll_offset + max_visible {
+-            self.month_scroll_offset = self.selected_month_idx.saturating_sub(max_visible - 1);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns the position of the given item index in filtered_indices, if present.
+     fn position_in_filtered(&self, item_idx: usize) -> Option<usize> {
+         self.filtered_indices.iter().position(|&i| i == item_idx)
+     }
+ 
+     /// Returns the current selection position in filtered_indices.

@@ -1,0 +1,21 @@
+--- src/sync.rs
++++ replace get_sync_data_dir -> Option<PathBuf> with Some(Default::default())
+@@ -276,17 +276,17 @@
+         format!("{}h ago", hours)
+     } else {
+         let days = duration.num_days();
+         format!("{}d ago", days)
+     }
+ }
+ 
+ pub fn get_sync_data_dir() -> Option<PathBuf> {
+-    directories::ProjectDirs::from("", "", "shellout").map(|dirs| dirs.data_dir().to_path_buf())
++    Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     #[test]
+     fn test_extract_csrf_token_valid() {

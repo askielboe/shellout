@@ -1,0 +1,44 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::ClearBudget(category) in App::handle_budget_action
+@@ -129,40 +129,17 @@
+                     self.push_undo(UndoAction::SetBudget {
+                         category,
+                         month,
+                         old_amount,
+                     });
+                     self.set_status(StatusMessage::success("Budget saved"));
+                 }
+             }
+-            Action::ClearBudget(category) => {
+-                if let Some(ref mut budget) = self.budget_view {
+-                    let month = budget.selected_month().to_string();
+-                    let old_amount = budget
+-                        .all_budgets
+-                        .get(&month)
+-                        .and_then(|m| m.get(&category))
+-                        .copied();
+-                    budget.clear_budget(
+-                        &category,
+-                        &self.all_transactions,
+-                        &self.archived_account_names,
+-                    );
+-                    self.repo.delete_budget(&category, &month)?;
+-                    if old_amount.is_some() {
+-                        self.push_undo(UndoAction::SetBudget {
+-                            category,
+-                            month,
+-                            old_amount,
+-                        });
+-                        self.set_status(StatusMessage::success("Budget cleared"));
+-                    }
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenBulkBudgetPicker => {
+                 self.active_modal = ActiveModal::BulkBudgetPicker(bulk_budget_picker::new());
+             }
+             Action::ApplyBulkBudget(option) => {
+                 let assignments_and_month = if let Some(ref budget) = self.budget_view {
+                     let month = budget.selected_month().to_string();
+                     let assignments = budget.get_bulk_budget_assignments(option);
+                     let old_values: Vec<_> = assignments

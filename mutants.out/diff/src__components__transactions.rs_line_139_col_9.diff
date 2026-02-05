@@ -1,0 +1,23 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::enter_visual_mode with ()
+@@ -131,19 +131,17 @@
+         self.nav.update_len(count);
+         if count != old_count {
+             self.selection_mode = SelectionMode::Normal;
+             self.sorted_indices = (0..count).collect();
+         }
+     }
+ 
+     pub fn enter_visual_mode(&mut self) {
+-        if let Some(idx) = self.nav.selected() {
+-            self.selection_mode = SelectionMode::Visual { anchor: idx };
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn exit_visual_mode(&mut self) {
+         self.selection_mode = SelectionMode::Normal;
+     }
+ 
+     pub fn is_visual_mode(&self) -> bool {
+         matches!(self.selection_mode, SelectionMode::Visual { .. })

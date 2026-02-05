@@ -1,0 +1,29 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::ConfirmDeleteCategory in App::handle_budget_action
+@@ -39,25 +39,17 @@
+                         budget.delete_header(&self.all_transactions, &self.archived_account_names)
+                 {
+                     self.category_order = budget.category_order.clone();
+                     self.save_category_order()?;
+                     self.save_folded_header(&deleted_header, false)?;
+                     self.set_status(StatusMessage::success("Header deleted"));
+                 }
+             }
+-            Action::ConfirmDeleteCategory => {
+-                if let Some(ref budget) = self.budget_view
+-                    && let Some(category) = budget.selected_category()
+-                {
+-                    self.active_modal = ActiveModal::CategoryDeletePicker(
+-                        category_delete_picker::new(category.to_string()),
+-                    );
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenCategoryPickerForReassign(old_category) => {
+                 let categories = self.load_categories_or_empty();
+                 let categories_filtered: Vec<String> = categories
+                     .into_iter()
+                     .filter(|c| c != &old_category)
+                     .collect();
+                 self.active_modal = ActiveModal::CategoryPicker(
+                     CategoryPickerModal::new_for_reassign(categories_filtered, old_category),

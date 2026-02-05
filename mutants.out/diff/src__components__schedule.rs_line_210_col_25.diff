@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace == with != in ScheduleView::selected
+@@ -202,17 +202,17 @@
+                         self.nav.select(Some(0));
+                     }
+                 }
+             }
+         }
+     }
+ 
+     pub fn selected(&self) -> Option<&ScheduledTransaction> {
+-        if self.section == ScheduleSection::Schedules {
++        if self.section != /* ~ changed by cargo-mutants ~ */ ScheduleSection::Schedules {
+             self.nav.selected().and_then(|i| self.schedules.get(i))
+         } else {
+             None
+         }
+     }
+ 
+     pub fn selected_suggestion(&self) -> Option<&RecurringSuggestion> {
+         if self.section == ScheduleSection::Suggestions {

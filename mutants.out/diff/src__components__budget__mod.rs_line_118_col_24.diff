@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in CategorySum::obligation_status
+@@ -110,17 +110,17 @@
+         // scheduled_savings_needed and target_needed should NOT be reduced by rollover
+         // because they already account for accumulated savings in their calculation
+         // (see calculate_scheduled_savings_needed which subtracts accumulated_savings from remaining)
+         (uncovered_due + self.scheduled_savings_needed + self.target_needed).max(Decimal::ZERO)
+     }
+ 
+     pub fn obligation_status(&self) -> ObligationStatus {
+         let obligations = self.obligations();
+-        if obligations == Decimal::ZERO {
++        if obligations != /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+             return ObligationStatus::Hidden;
+         }
+ 
+         // Red: can't cover immediate payments with total balance
+         let balance = self.balance();
+         if balance < self.scheduled_due {
+             return ObligationStatus::Red;
+         }

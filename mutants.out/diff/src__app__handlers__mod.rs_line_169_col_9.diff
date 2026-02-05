@@ -1,0 +1,139 @@
+--- src/app/handlers/mod.rs
++++ replace App::apply_undo_action -> Result<UndoAction> with Ok(Default::default())
+@@ -161,135 +161,17 @@
+             return Ok(());
+         };
+         let undo_action = self.apply_undo_action(&redo_action)?;
+         self.undo_stack.push(undo_action);
+         Ok(())
+     }
+ 
+     fn apply_undo_action(&mut self, undo_action: &UndoAction) -> Result<UndoAction> {
+-        match undo_action {
+-            UndoAction::SetCategory {
+-                transaction_id,
+-                old_category,
+-            } => {
+-                let current = self
+-                    .all_transactions
+-                    .iter()
+-                    .find(|t| t.id == *transaction_id)
+-                    .map(|t| t.user_category.clone());
+-                let cat = old_category.as_deref().unwrap_or("");
+-                self.repo.update_user_category(transaction_id, cat)?;
+-                if let Some(tx) = self
+-                    .all_transactions
+-                    .iter_mut()
+-                    .find(|t| t.id == *transaction_id)
+-                {
+-                    tx.user_category = old_category.clone();
+-                }
+-                if let Some(ref mut budget) = self.budget_view {
+-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+-                }
+-                Ok(UndoAction::SetCategory {
+-                    transaction_id: transaction_id.clone(),
+-                    old_category: current.flatten(),
+-                })
+-            }
+-            UndoAction::SetCleared {
+-                transaction_id,
+-                old_cleared,
+-            } => {
+-                let current = self
+-                    .all_transactions
+-                    .iter()
+-                    .find(|t| t.id == *transaction_id)
+-                    .map(|t| t.cleared)
+-                    .unwrap_or(false);
+-                self.repo.set_cleared(transaction_id, *old_cleared)?;
+-                if let Some(tx) = self
+-                    .all_transactions
+-                    .iter_mut()
+-                    .find(|t| t.id == *transaction_id)
+-                {
+-                    tx.cleared = *old_cleared;
+-                }
+-                Ok(UndoAction::SetCleared {
+-                    transaction_id: transaction_id.clone(),
+-                    old_cleared: current,
+-                })
+-            }
+-            UndoAction::SetNextMonth {
+-                transaction_id,
+-                old_next_month,
+-            } => {
+-                let current = self
+-                    .all_transactions
+-                    .iter()
+-                    .find(|t| t.id == *transaction_id)
+-                    .map(|t| t.next_month)
+-                    .unwrap_or(false);
+-                self.repo.set_next_month(transaction_id, *old_next_month)?;
+-                if let Some(tx) = self
+-                    .all_transactions
+-                    .iter_mut()
+-                    .find(|t| t.id == *transaction_id)
+-                {
+-                    tx.next_month = *old_next_month;
+-                }
+-                Ok(UndoAction::SetNextMonth {
+-                    transaction_id: transaction_id.clone(),
+-                    old_next_month: current,
+-                })
+-            }
+-            UndoAction::SetBudget {
+-                category,
+-                month,
+-                old_amount,
+-            } => {
+-                let current = self
+-                    .budget_view
+-                    .as_ref()
+-                    .and_then(|b| b.all_budgets.get(month))
+-                    .and_then(|m| m.get(category))
+-                    .copied();
+-                if let Some(amount) = old_amount {
+-                    self.repo.save_budget(category, month, *amount)?;
+-                    if let Some(ref mut budget) = self.budget_view {
+-                        budget
+-                            .all_budgets
+-                            .entry(month.clone())
+-                            .or_default()
+-                            .insert(category.clone(), *amount);
+-                    }
+-                } else {
+-                    self.repo.delete_budget(category, month)?;
+-                    if let Some(ref mut budget) = self.budget_view
+-                        && let Some(m) = budget.all_budgets.get_mut(month)
+-                    {
+-                        m.remove(category);
+-                    }
+-                }
+-                if let Some(ref mut budget) = self.budget_view {
+-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+-                }
+-                Ok(UndoAction::SetBudget {
+-                    category: category.clone(),
+-                    month: month.clone(),
+-                    old_amount: current,
+-                })
+-            }
+-            UndoAction::Batch(actions) => {
+-                let mut inverse_actions = Vec::new();
+-                for action in actions.iter().rev() {
+-                    inverse_actions.push(self.apply_undo_action(action)?);
+-                }
+-                inverse_actions.reverse();
+-                Ok(UndoAction::Batch(inverse_actions))
+-            }
+-        }
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn push_undo(&mut self, action: UndoAction) {
+         self.redo_stack.clear();
+         self.undo_stack.push(action);
+     }
+ 
+     fn handle_jump_back(&mut self) {

@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::is_archived_header_selected -> bool with false
+@@ -182,17 +182,17 @@
+         matches!(self.selected_row(), Some(AccountRow::Schedule))
+     }
+ 
+     pub fn is_settings_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::Settings))
+     }
+ 
+     pub fn is_archived_header_selected(&self) -> bool {
+-        matches!(self.selected_row(), Some(AccountRow::ArchivedHeader))
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn toggle_archived_fold(&mut self) {
+         self.archived_folded = !self.archived_folded;
+         self.rebuild_rows();
+     }
+ 
+     pub fn select_view(&mut self, view: ViewSelection) {

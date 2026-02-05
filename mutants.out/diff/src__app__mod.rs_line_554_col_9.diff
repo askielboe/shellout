@@ -1,0 +1,67 @@
+--- src/app/mod.rs
++++ replace App::capture_navigation_snapshot -> NavigationSnapshot with Default::default()
+@@ -546,63 +546,17 @@
+     /// Clear the status message if it has expired.
+     pub(crate) fn clear_expired_status(&mut self) {
+         if self.status_message.is_expired(STATUS_MESSAGE_TIMEOUT_SECS) {
+             self.status_message = StatusMessage::None;
+         }
+     }
+ 
+     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
+-        let (
+-            schedule_section,
+-            schedule_selected,
+-            schedule_offset,
+-            schedule_suggestions_selected,
+-            schedule_suggestions_offset,
+-        ) = if let Some(ref sv) = self.schedule_view {
+-            (
+-                sv.section,
+-                sv.selected_schedule_index(),
+-                sv.schedule_offset(),
+-                sv.selected_suggestion_index(),
+-                sv.suggestion_offset(),
+-            )
+-        } else {
+-            (ScheduleSection::Schedules, None, 0, None, 0)
+-        };
+-
+-        let (budget_month, budget_category_idx, budget_category_offset) =
+-            if let Some(ref bv) = self.budget_view {
+-                (
+-                    Some(bv.selected_month().to_string()),
+-                    bv.table_state.selected(),
+-                    bv.table_state.offset(),
+-                )
+-            } else {
+-                (None, None, 0)
+-            };
+-
+-        NavigationSnapshot {
+-            view_mode: self.view_mode,
+-            focus: self.focus,
+-            category_panel_open: self.category_panel_open,
+-            selected_account: self.account_panel.selected_account().map(|s| s.to_string()),
+-            transaction_selected: self.transactions_view.selected_index(),
+-            transaction_offset: self.transactions_view.scroll_offset(),
+-            budget_month,
+-            budget_category_idx,
+-            budget_category_offset,
+-            budget_detail_selected: self.category_panel_view.selected_index(),
+-            budget_detail_scroll: self.category_panel_view.scroll_offset(),
+-            schedule_section,
+-            schedule_selected,
+-            schedule_offset,
+-            schedule_suggestions_selected,
+-            schedule_suggestions_offset,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn restore_navigation_snapshot(&mut self, snapshot: &NavigationSnapshot) {
+         if let Some(ref account) = snapshot.selected_account {
+             self.account_panel.select_account_by_name(account);
+         } else {
+             let view = match snapshot.view_mode {
+                 ViewMode::Transactions => ViewSelection::Transactions,

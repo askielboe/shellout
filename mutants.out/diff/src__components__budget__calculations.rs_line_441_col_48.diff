@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace && with || in calculate_monthly_totals
+@@ -433,17 +433,17 @@
+ pub fn calculate_monthly_totals(
+     transactions: &[Transaction],
+     month: &str,
+     archived: &[String],
+     budget_start_date: Option<&str>,
+ ) -> HashMap<String, CategoryTotals> {
+     let mut all_categories: HashSet<String> = HashSet::new();
+     for t in transactions {
+-        if !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date) {
++        if !archived.contains(&t.account_name) || /* ~ changed by cargo-mutants ~ */ t.is_on_or_after(budget_start_date) {
+             all_categories.insert(t.display_category().to_string());
+         }
+     }
+ 
+     let mut category_map: HashMap<String, CategoryTotals> = HashMap::new();
+     for category in &all_categories {
+         category_map.insert(category.clone(), CategoryTotals::new());
+     }

@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('A') in App::handle_account_panel_key
+@@ -167,17 +167,17 @@
+             KeyCode::Enter => {
+                 if self.account_panel.is_archived_header_selected() {
+                     self.account_panel.toggle_archived_fold();
+                     Action::Noop
+                 } else {
+                     Action::SelectItem
+                 }
+             }
+-            KeyCode::Char('A') => Action::ToggleArchive,
++             /* ~ changed by cargo-mutants ~ */
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+         if self.transaction_filter.is_editing() {
+             // Capture selection before Esc clears the filter

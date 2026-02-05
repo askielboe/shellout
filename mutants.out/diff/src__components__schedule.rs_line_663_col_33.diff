@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace / with % in ScheduleView::render_suggestion_row
+@@ -655,17 +655,17 @@
+         let amount_style = if is_ignored {
+             grey_style
+         } else if s.mean_amount < Decimal::ZERO {
+             Style::new().fg(Color::Red)
+         } else {
+             Style::new().fg(Color::Green)
+         };
+ 
+-        let conf = s.confidence / 10;
++        let conf = s.confidence % /* ~ changed by cargo-mutants ~ */ 10;
+         let conf_style = if is_ignored {
+             grey_style
+         } else if conf >= 80 {
+             Style::new().fg(Color::Green)
+         } else if conf >= 50 {
+             Style::new().fg(Color::Yellow)
+         } else {
+             Style::new().fg(Color::Red)

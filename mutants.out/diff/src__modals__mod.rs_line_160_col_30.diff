@@ -1,0 +1,21 @@
+--- src/modals/mod.rs
++++ replace == with != in <impl Modal for OptionPickerModal<F>>::render
+@@ -152,17 +152,17 @@
+             area,
+             self.width,
+             self.height,
+             &self.title,
+             self.color,
+         );
+ 
+         for (i, label) in self.options.iter().enumerate() {
+-            let style = if i == self.selected {
++            let style = if i != /* ~ changed by cargo-mutants ~ */ self.selected {
+                 Style::new()
+                     .fg(Color::Black)
+                     .bg(self.color)
+                     .add_modifier(Modifier::BOLD)
+             } else {
+                 Style::new().fg(Color::White)
+             };
+ 

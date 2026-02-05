@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace == with != in App::run
+@@ -696,17 +696,17 @@
+ 
+                         if key.code == KeyCode::Char('s')
+                             && key.modifiers.contains(KeyModifiers::CONTROL)
+                         {
+                             self.trigger_sync();
+                             continue;
+                         }
+ 
+-                        let in_input_field = self.view_mode == ViewMode::Settings
++                        let in_input_field = self.view_mode != /* ~ changed by cargo-mutants ~ */ ViewMode::Settings
+                             && self.settings_view.as_ref().is_some_and(|s| s.editing);
+                         if !in_input_field {
+                             let view = match key.code {
+                                 KeyCode::Char('1') => Some(ViewSelection::Budget),
+                                 KeyCode::Char('2') => Some(ViewSelection::Transactions),
+                                 KeyCode::Char('3') => Some(ViewSelection::Schedule),
+                                 KeyCode::Char('4') => Some(ViewSelection::Settings),
+                                 _ => None,

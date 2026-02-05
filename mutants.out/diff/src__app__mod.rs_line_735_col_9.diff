@@ -1,0 +1,44 @@
+--- src/app/mod.rs
++++ replace App::poll_sync_events -> Result<()> with Ok(())
+@@ -727,40 +727,17 @@
+                     _ => {}
+                 }
+             }
+         }
+         Ok(())
+     }
+ 
+     fn poll_sync_events(&mut self) -> Result<()> {
+-        let events = self.sync_state.poll_events();
+-        for event in events {
+-            if let Some(json_path) = self.sync_state.handle_event(event) {
+-                let (imported, _) = self.repo.import_transactions(&json_path)?;
+-                self.sync_state.update_import_stats(imported);
+-
+-                if let Some(ts) = self.sync_state.last_sync {
+-                    let _ = self.repo.save_last_sync(ts);
+-                }
+-
+-                if imported > 0 {
+-                    self.all_transactions = self.repo.load_transactions()?;
+-                    let len = self.all_transactions.len();
+-                    self.filtered_indices = (0..len).collect();
+-                    self.transactions_view = TransactionsView::new(len);
+-                    self.update_filter();
+-                    self.reload_budgets();
+-                    self.detect_recurring_suggestions();
+-                }
+-
+-                let _ = std::fs::remove_file(&json_path);
+-            }
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Adds an error notification with context.
+     pub fn notify_error(&mut self, context: &str, error: impl std::fmt::Display) {
+         self.notification_queue
+             .push(Notification::error_with_context(context, error));
+     }
+ 

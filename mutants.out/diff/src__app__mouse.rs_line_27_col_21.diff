@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ delete - in App::handle_mouse
+@@ -19,17 +19,17 @@
+             term_width
+         };
+ 
+         match mouse.kind {
+             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                 let delta = if matches!(mouse.kind, MouseEventKind::ScrollDown) {
+                     MOUSE_SCROLL_LINES as i16
+                 } else {
+-                    -(MOUSE_SCROLL_LINES as i16)
++                     /* ~ changed by cargo-mutants ~ */(MOUSE_SCROLL_LINES as i16)
+                 };
+                 self.handle_mouse_scroll(mouse.column, mouse.row, delta);
+             }
+             MouseEventKind::Down(MouseButton::Left) => {
+                 if self.panel_open
+                     && (mouse.column == left_border
+                         || mouse.column == left_border.saturating_sub(1))
+                 {

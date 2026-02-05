@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace + with - in RecurringDetector<'a>::calculate_next_date
+@@ -369,17 +369,17 @@
+                 if month > 12 {
+                     month -= 12;
+                     year += 1;
+                 }
+                 let day = last_date.day().min(28);
+                 NaiveDate::from_ymd_opt(year, month, day)?
+             }
+             IntervalPattern::Yearly => {
+-                let year = last_date.year() + 1;
++                let year = last_date.year() - /* ~ changed by cargo-mutants ~ */ 1;
+                 NaiveDate::from_ymd_opt(year, last_date.month(), last_date.day().min(28))?
+             }
+         };
+ 
+         Some(next.format("%Y-%m-%d").to_string())
+     }
+ 
+     fn matches_existing_schedule(&self, description: &str) -> bool {

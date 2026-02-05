@@ -1,0 +1,28 @@
+--- src/models.rs
++++ replace Transaction::is_on_or_after -> bool with false
+@@ -392,24 +392,17 @@
+             base_month
+         }
+     }
+ 
+     /// Returns true if this transaction is on or after the budget start date.
+     ///
+     /// For `next_month` transactions, compares the effective month instead.
+     pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
+-        budget_start_date.is_none_or(|start| {
+-            if self.next_month {
+-                let start_month = start.get(0..7).unwrap_or("");
+-                self.effective_month().as_str() >= start_month
+-            } else {
+-                self.date.as_str() >= start
+-            }
+-        })
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl JsonTransaction {
+     /// Converts to a [`Transaction`], generating an ID if missing.
+     pub fn into_transaction(self) -> Transaction {
+         use std::collections::hash_map::DefaultHasher;
+         use std::hash::{Hash, Hasher};

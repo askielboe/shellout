@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace < with > in RecurringDetector<'a>::merge_similar_groups
+@@ -179,17 +179,17 @@
+                 if key == other_key || merged.contains_key(other_key) {
+                     continue;
+                 }
+ 
+                 if payee_similarity(key, other_key) >= PAYEE_SIMILARITY_THRESHOLD {
+                     if let Some(other_txns) = groups.get(other_key) {
+                         combined.extend(other_txns.iter().copied());
+                     }
+-                    if other_key.len() < merged_key.len() {
++                    if other_key.len() > /* ~ changed by cargo-mutants ~ */ merged_key.len() {
+                         merged_key = other_key.clone();
+                     }
+                 }
+             }
+ 
+             merged.insert(merged_key, combined);
+         }
+ 

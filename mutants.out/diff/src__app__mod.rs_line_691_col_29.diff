@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ replace && with || in App::run
+@@ -683,17 +683,17 @@
+                         if !matches!(self.active_modal, ActiveModal::None) {
+                             if self.handle_modal_key(key)? {
+                                 break;
+                             }
+                             continue;
+                         }
+ 
+                         if key.code == KeyCode::Char('e')
+-                            && key.modifiers.contains(KeyModifiers::CONTROL)
++                            || /* ~ changed by cargo-mutants ~ */ key.modifiers.contains(KeyModifiers::CONTROL)
+                         {
+                             self.toggle_panel();
+                             continue;
+                         }
+ 
+                         if key.code == KeyCode::Char('s')
+                             && key.modifiers.contains(KeyModifiers::CONTROL)
+                         {

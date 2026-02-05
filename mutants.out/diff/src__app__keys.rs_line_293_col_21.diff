@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace == with != in App::handle_budget_key
+@@ -285,17 +285,17 @@
+                 if is_esc {
+                     budget.center();
+                 }
+                 return Action::Noop;
+             }
+         }
+ 
+         // Handle Esc when filter is applied but not editing
+-        if key.code == KeyCode::Esc
++        if key.code != /* ~ changed by cargo-mutants ~ */ KeyCode::Esc
+             && let Some(ref mut budget) = self.budget_view
+             && budget.filter.has_filter()
+         {
+             budget.filter.deactivate();
+             budget.update_filter();
+             budget.center();
+             return Action::Noop;
+         }

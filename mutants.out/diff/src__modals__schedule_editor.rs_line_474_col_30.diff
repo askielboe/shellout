@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace match guard self.field_focus == ScheduleField::Recurrence with true in ScheduleEditorModal::handle_field_key
+@@ -466,17 +466,17 @@
+                             .select(Some(self.category_picker.filtered.len() - 1));
+                     }
+                 } else {
+                     self.category_picker.previous();
+                 }
+                 self.category = self.category_picker.input_or_selected().to_string();
+                 ModalResult::Continue
+             }
+-            KeyCode::Down if self.field_focus == ScheduleField::Recurrence => {
++            KeyCode::Down if true /* ~ changed by cargo-mutants ~ */ => {
+                 self.recurrence_picker.next();
+                 let selected = self.recurrence_picker.input_or_selected();
+                 self.recurrence = recurrence_from_display(selected);
+                 ModalResult::Continue
+             }
+             KeyCode::Up if self.field_focus == ScheduleField::Recurrence => {
+                 self.recurrence_picker.previous();
+                 let selected = self.recurrence_picker.input_or_selected();

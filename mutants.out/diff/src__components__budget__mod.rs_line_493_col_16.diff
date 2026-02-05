@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace < with == in BudgetView::select_month_by_index
+@@ -485,17 +485,17 @@
+     }
+ 
+     pub fn select_month_by_index(
+         &mut self,
+         idx: usize,
+         transactions: &[Transaction],
+         archived: &[String],
+     ) {
+-        if idx < self.months.len() {
++        if idx == /* ~ changed by cargo-mutants ~ */ self.months.len() {
+             self.selected_month_idx = idx;
+             self.update_items(transactions, archived);
+         }
+     }
+ 
+     pub fn refresh(&mut self, transactions: &[Transaction], archived: &[String]) {
+         self.cleared_months = calculate_cleared_months(
+             transactions,

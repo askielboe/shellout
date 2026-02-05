@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::selected_category -> Option<&str> with Some("")
+@@ -892,23 +892,17 @@
+                 && *name == old_name
+             {
+                 *name = new_name.to_string();
+             }
+         }
+     }
+ 
+     pub fn selected_category(&self) -> Option<&str> {
+-        self.table_state
+-            .selected()
+-            .and_then(|i| self.items.get(i))
+-            .and_then(|item| match item {
+-                BudgetItem::Category(cs) => Some(cs.category.as_str()),
+-                BudgetItem::Header(..) => None,
+-            })
++        Some("") /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_header(&self) -> Option<&str> {
+         self.table_state
+             .selected()
+             .and_then(|i| self.items.get(i))
+             .and_then(|item| match item {
+                 BudgetItem::Header(name, ..) => Some(name.as_str()),

@@ -1,0 +1,27 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char(' ') in App::handle_transactions_key
+@@ -231,23 +231,17 @@
+             }
+             KeyCode::Char('c') => {
+                 if is_visual {
+                     Action::OpenCategoryPickerBulk
+                 } else {
+                     Action::OpenCategoryPicker
+                 }
+             }
+-            KeyCode::Char(' ') => {
+-                if is_visual {
+-                    Action::ToggleClearedBulk
+-                } else {
+-                    Action::ToggleCleared
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('m') => {
+                 if is_visual {
+                     Action::ToggleNextMonthBulk
+                 } else {
+                     Action::ToggleNextMonth
+                 }
+             }
+             KeyCode::Char('/') | KeyCode::Char('-') => {

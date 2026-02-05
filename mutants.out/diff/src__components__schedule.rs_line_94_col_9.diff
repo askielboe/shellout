@@ -1,0 +1,41 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::apply_sort with ()
+@@ -86,37 +86,17 @@
+                     | ScheduleSortColumn::Payee
+                     | ScheduleSortColumn::Category
+             );
+         }
+         self.apply_sort();
+     }
+ 
+     fn apply_sort(&mut self) {
+-        let sort_ascending = self.sort_ascending;
+-        let sort_column = self.sort_column;
+-
+-        self.schedules.sort_by(|a, b| {
+-            let cmp = match sort_column {
+-                ScheduleSortColumn::NextDate => a.next_date.cmp(&b.next_date),
+-                ScheduleSortColumn::Payee => a
+-                    .description
+-                    .to_lowercase()
+-                    .cmp(&b.description.to_lowercase()),
+-                ScheduleSortColumn::Category => {
+-                    a.category.to_lowercase().cmp(&b.category.to_lowercase())
+-                }
+-                ScheduleSortColumn::Amount => a.amount.cmp(&b.amount),
+-                ScheduleSortColumn::Recurrence => {
+-                    a.recurrence.display().cmp(&b.recurrence.display())
+-                }
+-            };
+-
+-            if sort_ascending { cmp } else { cmp.reverse() }
+-        });
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn monthly_sum(&self) -> Decimal {
+         self.schedules
+             .iter()
+             .map(|s| s.amount * s.recurrence.occurrences_per_month())
+             .sum()
+     }

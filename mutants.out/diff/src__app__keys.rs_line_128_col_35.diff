@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace match guard !key.modifiers.contains(KeyModifiers::CONTROL) with true in App::map_key_to_action
+@@ -120,17 +120,17 @@
+             KeyCode::Right => Action::NavigateRight,
+             KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusLeft
+             }
+             KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusRight
+             }
+             KeyCode::Char('?') => Action::OpenHelp,
+-            KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,
++            KeyCode::Char('u') if true /* ~ changed by cargo-mutants ~ */ => Action::Undo,
+             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Redo,
+             KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::JumpBack,
+             KeyCode::Char('i') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::JumpForward
+             }
+             _ => {
+                 if self.focus == Focus::Accounts {
+                     self.handle_account_panel_key(key)

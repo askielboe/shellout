@@ -1,0 +1,22 @@
+--- src/recurring.rs
++++ replace RecurringDetector<'a>::calculate_average_day_of_month -> u8 with 1
+@@ -335,18 +335,17 @@
+         } else if days_ago <= 180 {
+             400
+         } else {
+             200
+         }
+     }
+ 
+     fn calculate_average_day_of_month(&self, dates: &[NaiveDate]) -> u8 {
+-        let sum: u32 = dates.iter().map(|d| d.day()).sum();
+-        (sum / dates.len() as u32).min(28) as u8
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn calculate_next_date(
+         &self,
+         last_date: &NaiveDate,
+         pattern: &IntervalPattern,
+         avg_day: u8,
+     ) -> Option<String> {

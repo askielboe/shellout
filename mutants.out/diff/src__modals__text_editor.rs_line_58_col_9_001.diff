@@ -1,0 +1,27 @@
+--- src/modals/text_editor.rs
++++ replace TextEditorModal::cursor_offset -> u16 with 1
+@@ -50,23 +50,17 @@
+             TextEditorKind::RenameHeader(_) => " Rename Header ",
+             TextEditorKind::RenameCategory(_) => " Rename Category ",
+             TextEditorKind::RenamePayee(_) => " Rename Payee ",
+             TextEditorKind::RenameSchedulePayee(_) => " Rename Payee ",
+         }
+     }
+ 
+     fn cursor_offset(&self) -> u16 {
+-        match self.kind {
+-            TextEditorKind::Header | TextEditorKind::RenameHeader(_) => 2,
+-            TextEditorKind::Category
+-            | TextEditorKind::RenameCategory(_)
+-            | TextEditorKind::RenamePayee(_)
+-            | TextEditorKind::RenameSchedulePayee(_) => 0,
+-        }
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl Modal for TextEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Enter => {

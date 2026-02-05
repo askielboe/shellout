@@ -1,0 +1,23 @@
+--- src/modals/budget_editor.rs
++++ delete match arm BudgetOption::Clear in <impl Modal for BudgetEditorModal>::render
+@@ -153,19 +153,17 @@
+         let title = format!(" {} ", truncate(display_name, 24));
+         let inner = render_popup_frame(frame, area, 36, popup_height, &title, Color::Cyan);
+ 
+         for (i, opt) in self.options.iter().enumerate() {
+             let is_selected = i == self.selected;
+             let prefix = if is_selected { "▶ " } else { "  " };
+ 
+             let line = match opt {
+-                BudgetOption::Clear => {
+-                    format!("{}{}", prefix, opt.label())
+-                }
++                 /* ~ changed by cargo-mutants ~ */
+                 BudgetOption::Manual => {
+                     let input_display = if self.manual_input.is_empty() {
+                         "".to_string()
+                     } else {
+                         self.manual_input.clone()
+                     };
+                     format!("{}{:<12} {}", prefix, opt.label(), input_display)
+                 }

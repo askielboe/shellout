@@ -1,0 +1,26 @@
+--- src/app/handlers/search.rs
++++ replace App::handle_save_budget_start_date -> Result<()> with Ok(())
+@@ -36,22 +36,17 @@
+                 }
+             }
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     pub(crate) fn handle_save_budget_start_date(&mut self, date: Option<String>) -> Result<()> {
+-        self.repo.save_budget_start_date(date.as_deref())?;
+-        self.budget_start_date = date.clone();
+-        if let Some(ref mut settings) = self.settings_view {
+-            settings.budget_start_date = date;
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn handle_save_sync_setting(
+         &mut self,
+         key: String,
+         value: Option<String>,
+     ) -> Result<()> {
+         self.repo.save_sync_setting(&key, value.as_deref())?;

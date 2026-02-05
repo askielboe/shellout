@@ -1,0 +1,33 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::previous with ()
+@@ -150,29 +150,17 @@
+                 self.create_new_selected = true;
+             }
+         } else {
+             self.list_state.select(Some(current + 1));
+         }
+     }
+ 
+     fn previous(&mut self) {
+-        if self.create_new_selected {
+-            self.create_new_selected = false;
+-            if !self.filtered.is_empty() {
+-                self.list_state.select(Some(self.filtered.len() - 1));
+-            }
+-            return;
+-        }
+-        if self.filtered.is_empty() {
+-            return;
+-        }
+-        let current = self.list_state.selected().unwrap_or(0);
+-        let prev = current.saturating_sub(1);
+-        self.list_state.select(Some(prev));
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn selected(&self) -> Option<&str> {
+         self.list_state
+             .selected()
+             .and_then(|i| self.filtered.get(i))
+             .map(|s| s.as_str())
+     }

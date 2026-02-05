@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace <impl ListNavigable for ScheduleView>::page_down with ()
+@@ -450,17 +450,17 @@
+         self.next();
+     }
+ 
+     fn navigate_up(&mut self) {
+         self.previous();
+     }
+ 
+     fn page_down(&mut self, page_size: usize) {
+-        self.page_down(page_size);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn page_up(&mut self, page_size: usize) {
+         self.page_up(page_size);
+     }
+ 
+     fn home(&mut self) {
+         self.home();

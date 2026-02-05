@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ delete ! in BudgetView::refresh_data
+@@ -361,17 +361,17 @@
+         ignored_categories: Vec<String>,
+         inflow_categories: Vec<String>,
+         schedules: Vec<ScheduledTransaction>,
+         targets: Vec<CategoryTarget>,
+         budget_start_date: Option<String>,
+     ) {
+         let category_order: Vec<String> = category_order
+             .into_iter()
+-            .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
++            .filter(|e|  /* ~ changed by cargo-mutants ~ */is_header_entry(e) || !is_auto_generated_header(header_name(e)))
+             .collect();
+         let cur_month = current_month();
+         let months = build_months_list(transactions, archived, budget_start_date.as_deref());
+ 
+         let prev_selected_month = self.selected_month().to_string();
+         let selected_month_idx = months
+             .iter()
+             .position(|m| m == &prev_selected_month)

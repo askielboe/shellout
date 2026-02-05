@@ -1,0 +1,24 @@
+--- src/modals/budget_editor.rs
++++ delete match arm KeyCode::Up | KeyCode::Char('k') in <impl Modal for BudgetEditorModal>::handle_key
+@@ -112,20 +112,17 @@
+ impl Modal for BudgetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+             KeyCode::Down | KeyCode::Char('j') => {
+                 self.next();
+                 ModalResult::Continue
+             }
+-            KeyCode::Up | KeyCode::Char('k') => {
+-                self.previous();
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Enter => {
+                 if matches!(self.options[self.selected], BudgetOption::Clear) {
+                     ModalResult::Action(Action::ClearBudget(self.category.clone()))
+                 } else if let Some(amount) = self.selected_value() {
+                     ModalResult::Action(Action::SetBudget(self.category.clone(), amount))
+                 } else {
+                     ModalResult::Continue
+                 }

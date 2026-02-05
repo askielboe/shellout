@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ delete ! in render_filter_box
+@@ -14,17 +14,17 @@
+ use crate::models::{Recurrence, ScheduledTransaction, Transaction};
+ use crate::utils::{calculate_category_stats, calculate_header_stats, truncate};
+ 
+ use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
+ 
+ /// Renders a filter input box at the bottom and returns the remaining area for content.
+ /// Returns the original area if filter should not be shown.
+ fn render_filter_box(frame: &mut Frame, filter: &FilterState, area: Rect) -> Rect {
+-    if !filter.should_show() {
++    if  /* ~ changed by cargo-mutants ~ */filter.should_show() {
+         return area;
+     }
+     // Content first, filter box at bottom
+     let layout = Layout::vertical([Constraint::Min(0), Constraint::Length(3)]).split(area);
+     let filter_text = filter.query();
+     let border_style = if filter.is_editing() {
+         Style::new().fg(Color::Yellow)
+     } else {

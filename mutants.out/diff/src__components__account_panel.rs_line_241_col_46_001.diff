@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace match guard i + 1 < self.archived_accounts.len() with false in AccountPanel::move_down
+@@ -233,17 +233,17 @@
+     pub fn move_down(&mut self) -> bool {
+         match self.selected_row().cloned() {
+             Some(AccountRow::Active(i)) if i + 1 < self.active_accounts.len() => {
+                 self.active_accounts.swap(i, i + 1);
+                 self.rebuild_rows();
+                 self.next();
+                 true
+             }
+-            Some(AccountRow::Archived(i)) if i + 1 < self.archived_accounts.len() => {
++            Some(AccountRow::Archived(i)) if false /* ~ changed by cargo-mutants ~ */ => {
+                 self.archived_accounts.swap(i, i + 1);
+                 self.rebuild_rows();
+                 self.next();
+                 true
+             }
+             _ => false,
+         }
+     }

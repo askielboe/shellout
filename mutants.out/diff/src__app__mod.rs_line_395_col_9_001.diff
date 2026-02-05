@@ -1,0 +1,26 @@
+--- src/app/mod.rs
++++ replace App::selected_transaction_mut -> Option<&mut Transaction> with Some(Box::leak(Box::new(Default::default())))
+@@ -387,22 +387,17 @@
+         self.transactions_view
+             .selected_index()
+             .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+             .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx))
+             .map(|&idx| &self.all_transactions[idx])
+     }
+ 
+     pub(crate) fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
+-        let actual_idx = self
+-            .transactions_view
+-            .selected_index()
+-            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+-            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied());
+-        actual_idx.map(|idx| &mut self.all_transactions[idx])
++        Some(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns the index in `all_transactions` of the currently selected transaction.
+     pub(crate) fn selected_transaction_all_idx(&self) -> Option<usize> {
+         self.transactions_view
+             .selected_index()
+             .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
+             .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())

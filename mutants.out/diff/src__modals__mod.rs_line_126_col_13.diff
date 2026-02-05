@@ -1,0 +1,24 @@
+--- src/modals/mod.rs
++++ delete match arm KeyCode::Up | KeyCode::Char('k') in <impl Modal for OptionPickerModal<F>>::handle_key
+@@ -118,20 +118,17 @@
+ 
+ impl<F> Modal for OptionPickerModal<F>
+ where
+     F: Fn(usize) -> Action,
+ {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Up | KeyCode::Char('k') => {
+-                self.previous();
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Down | KeyCode::Char('j') => {
+                 self.next();
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) if c.is_ascii_digit() => {
+                 let idx = c
+                     .to_digit(10)
+                     .expect("is_ascii_digit guard ensures valid digit")

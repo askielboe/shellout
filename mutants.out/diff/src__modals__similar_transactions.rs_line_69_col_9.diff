@@ -1,0 +1,24 @@
+--- src/modals/similar_transactions.rs
++++ replace SimilarTransactionsModal::selected_transaction -> Option<&Transaction> with None
+@@ -61,20 +61,17 @@
+     fn selected_index(&self) -> Option<usize> {
+         self.nav
+             .selected()
+             .and_then(|i| self.transactions.get(i))
+             .map(|(idx, _, _)| *idx)
+     }
+ 
+     fn selected_transaction(&self) -> Option<&Transaction> {
+-        self.nav
+-            .selected()
+-            .and_then(|i| self.transactions.get(i))
+-            .map(|(_, t, _)| t)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn update_transaction(&mut self, idx: usize, transaction: Transaction) {
+         if let Some(entry) = self.transactions.iter_mut().find(|(i, _, _)| *i == idx) {
+             entry.1 = transaction;
+         }
+     }
+ }

@@ -1,0 +1,25 @@
+--- src/db/transactions.rs
++++ replace set_transaction_cleared -> Result<()> with Ok(())
+@@ -141,21 +141,17 @@
+     Ok(ids)
+ }
+ 
+ pub fn set_transaction_cleared(
+     conn: &Connection,
+     transaction_id: &str,
+     cleared: bool,
+ ) -> Result<()> {
+-    conn.execute(
+-        "UPDATE transactions SET cleared = ?1 WHERE id = ?2",
+-        params![cleared as i32, transaction_id],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn set_transactions_cleared_bulk(conn: &Connection, ids: &[&str], cleared: bool) -> Result<()> {
+     if ids.is_empty() {
+         return Ok(());
+     }
+     let sql = format!(
+         "UPDATE transactions SET cleared = ?1 WHERE id IN ({})",

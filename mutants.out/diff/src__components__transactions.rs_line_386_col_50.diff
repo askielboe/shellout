@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace < with == in <impl super::Component for TransactionsView>::render
+@@ -378,17 +378,17 @@
+             .filter_map(|(display_idx, &filtered_idx)| {
+                 visible.get(filtered_idx).map(|t| (display_idx, *t))
+             })
+             .map(|(idx, t)| {
+                 let date = t.date.split('T').next().unwrap_or(&t.date);
+                 let is_before_cutoff = self
+                     .budget_start_date
+                     .as_ref()
+-                    .map(|start| t.date.as_str() < start.as_str())
++                    .map(|start| t.date.as_str() == /* ~ changed by cargo-mutants ~ */ start.as_str())
+                     .unwrap_or(false);
+ 
+                 // Grey out transactions dated in current month that are moved to next month
+                 let is_moved_to_next_month = self
+                     .current_month
+                     .as_ref()
+                     .map(|month| t.next_month && t.date.get(0..7) == Some(month.as_str()))
+                     .unwrap_or(false);

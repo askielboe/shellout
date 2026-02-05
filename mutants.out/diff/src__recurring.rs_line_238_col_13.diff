@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace + with - in RecurringDetector<'a>::calculate_confidence
+@@ -230,17 +230,17 @@
+         let recency_confidence = dates
+             .last()
+             .map(|d| self.calculate_recency_confidence(d))
+             .unwrap_or(0);
+ 
+         (interval_confidence as f64 * 0.40
+             + amount_confidence as f64 * 0.30
+             + occurrence_confidence as f64 * 0.20
+-            + recency_confidence as f64 * 0.10) as u32
++            - /* ~ changed by cargo-mutants ~ */ recency_confidence as f64 * 0.10) as u32
+     }
+ 
+     fn build_suggestion(
+         &self,
+         sorted: &[&Transaction],
+         pattern: IntervalPattern,
+         next_date: String,
+         confidence: u32,

@@ -1,0 +1,24 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::select_filtered_pos with ()
+@@ -614,20 +614,17 @@
+         self.table_state
+             .selected()
+             .and_then(|idx| self.position_in_filtered(idx))
+             .unwrap_or(0)
+     }
+ 
+     /// Selects an item by its position in filtered_indices.
+     fn select_filtered_pos(&mut self, pos: usize) {
+-        if let Some(&item_idx) = self.filtered_indices.get(pos) {
+-            self.table_state.select(Some(item_idx));
+-            self.scroll_state = self.scroll_state.position(pos);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn next(&mut self) {
+         if self.filtered_indices.is_empty() {
+             return;
+         }
+         let current_pos = self.current_filtered_pos();
+         let new_pos = (current_pos + 1).min(self.filtered_indices.len() - 1);

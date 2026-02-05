@@ -1,0 +1,24 @@
+--- src/modals/confirm.rs
++++ delete match arm KeyCode::Tab in <impl Modal for ConfirmModal>::handle_key
+@@ -36,20 +36,17 @@
+             KeyCode::Left | KeyCode::Char('h') => {
+                 self.selected = 0;
+                 ModalResult::Continue
+             }
+             KeyCode::Right | KeyCode::Char('l') => {
+                 self.selected = 1;
+                 ModalResult::Continue
+             }
+-            KeyCode::Tab => {
+-                self.selected = 1 - self.selected;
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Enter => {
+                 if self.selected == 0 {
+                     ModalResult::Action(self.confirm_action.clone())
+                 } else {
+                     ModalResult::Close
+                 }
+             }
+             KeyCode::Char('y') | KeyCode::Char('Y') => {

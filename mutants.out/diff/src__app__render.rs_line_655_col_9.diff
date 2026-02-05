@@ -1,0 +1,28 @@
+--- src/app/render.rs
++++ replace App::render_modal with ()
+@@ -647,24 +647,11 @@
+             help_text,
+             sync_status,
+             self.notification_queue.visible(),
+             status_message,
+         );
+     }
+ 
+     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {
+-        match &mut self.active_modal {
+-            ActiveModal::CategoryPicker(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::TextEditor(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::BudgetEditor(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::TransactionMatcher(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::TargetEditor(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::SimilarTransactions(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::ScrollableText(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::CategoryDeletePicker(modal) => modal.render(frame, area, &dummy_state()),
+-            ActiveModal::None => {}
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }

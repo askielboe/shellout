@@ -1,0 +1,124 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::render_suggestions with ()
+@@ -679,120 +679,17 @@
+             Cell::from(s.variance_display()).style(amount_style),
+             Cell::from(s.recurrence_display()).style(base_style),
+             Cell::from(truncate(&s.next_date, 10)).style(base_style),
+             Cell::from(s.confidence_display()).style(conf_style),
+         ])
+     }
+ 
+     fn render_suggestions(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
+-        let viewport_height = area.height.saturating_sub(3) as usize;
+-        self.suggestions_nav.set_viewport_height(viewport_height);
+-
+-        let (border_style, border_type) = if focused && self.section == ScheduleSection::Suggestions
+-        {
+-            (Style::new().fg(Color::Cyan), BorderType::Double)
+-        } else {
+-            (Style::new().fg(Color::DarkGray), BorderType::Plain)
+-        };
+-
+-        let header = Row::new(vec![
+-            Cell::from("Payee"),
+-            Cell::from("Category"),
+-            Cell::from("Amount"),
+-            Cell::from("Recurrence"),
+-            Cell::from("Next"),
+-            Cell::from("Conf"),
+-        ])
+-        .style(Style::new().bold().fg(Color::Yellow))
+-        .height(1);
+-
+-        let (max_payee, max_category, max_recurrence) = {
+-            let all_suggestions = self
+-                .suggestions
+-                .iter()
+-                .chain(self.ignored_suggestions.iter());
+-            let mut max_p = 5_u16;
+-            let mut max_c = 8_u16;
+-            let mut max_r = 10_u16;
+-            for s in all_suggestions {
+-                max_p = max_p.max(s.description.width() as u16);
+-                max_c = max_c.max(s.category.width() as u16);
+-                max_r = max_r.max(s.recurrence_display().width() as u16);
+-            }
+-            (max_p, max_c, max_r)
+-        };
+-
+-        let mut rows: Vec<Row> = self
+-            .suggestions
+-            .iter()
+-            .map(|s| Self::render_suggestion_row(s, false))
+-            .collect();
+-
+-        if !self.ignored_suggestions.is_empty() {
+-            rows.push(Row::new(vec![
+-                Cell::from("Ignored").style(Style::new().fg(Color::DarkGray).bold()),
+-                Cell::from(""),
+-                Cell::from(""),
+-                Cell::from(""),
+-                Cell::from(""),
+-                Cell::from(""),
+-            ]));
+-
+-            for s in &self.ignored_suggestions {
+-                rows.push(Self::render_suggestion_row(s, true));
+-            }
+-        }
+-
+-        let widths = [
+-            Constraint::Fill(max_payee),
+-            Constraint::Fill(max_category),
+-            Constraint::Length(15),
+-            Constraint::Fill(max_recurrence),
+-            Constraint::Length(12),
+-            Constraint::Length(6),
+-        ];
+-
+-        let count = self.suggestions.len();
+-        let title = format!(" Suggested Recurring ({}) ", count);
+-
+-        let table = Table::new(rows, widths)
+-            .header(header)
+-            .row_highlight_style(
+-                Style::new()
+-                    .add_modifier(Modifier::REVERSED)
+-                    .fg(Color::Cyan),
+-            )
+-            .block(
+-                Block::default()
+-                    .borders(Borders::ALL)
+-                    .border_type(border_type)
+-                    .border_style(border_style)
+-                    .title(title)
+-                    .title_style(Style::new().bold()),
+-            );
+-
+-        frame.render_stateful_widget(table, area, &mut self.suggestions_nav.table_state);
+-
+-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+-            .begin_symbol(Some("↑"))
+-            .end_symbol(Some("↓"));
+-
+-        let scrollbar_area = Rect {
+-            x: area.right().saturating_sub(1),
+-            y: area.y + 1,
+-            width: 1,
+-            height: area.height.saturating_sub(2),
+-        };
+-
+-        frame.render_stateful_widget(
+-            scrollbar,
+-            scrollbar_area,
+-            &mut self.suggestions_nav.scroll_state,
+-        );
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::models::Recurrence;
+     use rust_decimal_macros::dec;

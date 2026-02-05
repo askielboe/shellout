@@ -1,0 +1,39 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::rename_header with ()
+@@ -870,35 +870,17 @@
+         for month_budgets in self.all_budgets.values_mut() {
+             if let Some(amount) = month_budgets.remove(old_name) {
+                 month_budgets.insert(new_name.to_string(), amount);
+             }
+         }
+     }
+ 
+     pub fn rename_header(&mut self, old_name: &str, new_name: &str) {
+-        let old_key = make_header_entry(old_name);
+-        let new_key = make_header_entry(new_name);
+-        for item in &mut self.category_order {
+-            if *item == old_key {
+-                *item = new_key.clone();
+-            }
+-        }
+-        for header in &mut self.folded_headers {
+-            if *header == old_name {
+-                *header = new_name.to_string();
+-            }
+-        }
+-        for item in &mut self.items {
+-            if let BudgetItem::Header(name, ..) = item
+-                && *name == old_name
+-            {
+-                *name = new_name.to_string();
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_category(&self) -> Option<&str> {
+         self.table_state
+             .selected()
+             .and_then(|i| self.items.get(i))
+             .and_then(|item| match item {
+                 BudgetItem::Category(cs) => Some(cs.category.as_str()),

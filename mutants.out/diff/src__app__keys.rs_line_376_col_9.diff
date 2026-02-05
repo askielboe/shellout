@@ -1,0 +1,71 @@
+--- src/app/keys.rs
++++ replace App::handle_category_panel_key -> Action with Default::default()
+@@ -368,67 +368,17 @@
+                     Action::Noop
+                 }
+             }
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_category_panel_key(&mut self, key: event::KeyEvent) -> Action {
+-        let is_visual = self.category_panel_view.is_visual_mode();
+-
+-        let result =
+-            handle_list_navigation_key(&mut self.category_panel_view, key, self.pending_nav_key);
+-        self.pending_nav_key = result.pending;
+-        if let Some(action) = result.action {
+-            return action;
+-        }
+-
+-        match key.code {
+-            KeyCode::Char('h') => Action::FocusLeft,
+-            KeyCode::Char('l') => Action::FocusRight,
+-            KeyCode::Char('v') => {
+-                if is_visual {
+-                    self.category_panel_view.exit_visual_mode();
+-                } else {
+-                    self.category_panel_view.enter_visual_mode();
+-                }
+-                Action::Noop
+-            }
+-            KeyCode::Char(' ') => {
+-                if is_visual {
+-                    Action::ToggleClearedBulk
+-                } else {
+-                    Action::ToggleCleared
+-                }
+-            }
+-            KeyCode::Char('m') => {
+-                if is_visual {
+-                    Action::ToggleNextMonthBulk
+-                } else {
+-                    Action::ToggleNextMonth
+-                }
+-            }
+-            KeyCode::Char('c') => {
+-                if is_visual {
+-                    Action::OpenCategoryPickerBulk
+-                } else {
+-                    Action::OpenCategoryPicker
+-                }
+-            }
+-            KeyCode::Enter => {
+-                if let Some(t) = self.category_panel_selected_transaction() {
+-                    Action::NavigateToTransaction(t.id.clone())
+-                } else {
+-                    Action::Noop
+-                }
+-            }
+-            KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+-            _ => Action::Noop,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_schedule_key(&mut self, key: event::KeyEvent) -> Action {
+         use crate::components::schedule::ScheduleSection;
+ 
+         // Handle filter editing mode first
+         if let Some(ref mut schedule) = self.schedule_view
+             && schedule.filter.is_editing()

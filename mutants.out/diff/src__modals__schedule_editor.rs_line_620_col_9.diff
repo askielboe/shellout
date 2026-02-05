@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace <impl Modal for ScheduleEditorModal>::handle_key -> ModalResult with Default::default()
+@@ -612,17 +612,17 @@
+                 frame.set_cursor_position((cursor_x, cursor_y));
+             }
+         }
+     }
+ }
+ 
+ impl Modal for ScheduleEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        self.handle_field_key(key)
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let popup_width = 60.min(area.width.saturating_sub(4));
+         let popup_height = 24.min(area.height.saturating_sub(4));
+ 
+         let popup_area = Rect {
+             x: (area.width - popup_width) / 2,

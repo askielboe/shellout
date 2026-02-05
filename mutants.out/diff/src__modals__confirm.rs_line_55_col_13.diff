@@ -1,0 +1,23 @@
+--- src/modals/confirm.rs
++++ delete match arm KeyCode::Char('y') | KeyCode::Char('Y') in <impl Modal for ConfirmModal>::handle_key
+@@ -47,19 +47,17 @@
+             }
+             KeyCode::Enter => {
+                 if self.selected == 0 {
+                     ModalResult::Action(self.confirm_action.clone())
+                 } else {
+                     ModalResult::Close
+                 }
+             }
+-            KeyCode::Char('y') | KeyCode::Char('Y') => {
+-                ModalResult::Action(self.confirm_action.clone())
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let title = format!(" {} ", self.title);
+         let inner = render_popup_frame(frame, area, 40, 7, &title, Color::Yellow);
+ 

@@ -1,0 +1,27 @@
+--- src/modals/similar_transactions.rs
++++ delete match arm KeyCode::Char(' ') in <impl Modal for SimilarTransactionsModal>::handle_key
+@@ -100,23 +100,17 @@
+             }
+             KeyCode::Char('c') => {
+                 if let Some(idx) = self.selected_index() {
+                     ModalResult::Action(Action::OpenCategoryPickerForTransaction(idx))
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+-            KeyCode::Char(' ') => {
+-                if let Some(idx) = self.selected_index() {
+-                    ModalResult::Action(Action::ToggleClearedForTransaction(idx))
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('m') => {
+                 if let Some(idx) = self.selected_index() {
+                     ModalResult::Action(Action::ToggleNextMonthForTransaction(idx))
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+             _ => ModalResult::Continue,

@@ -1,0 +1,37 @@
+--- src/app/handlers/category.rs
++++ replace App::open_category_picker -> Result<()> with Ok(())
+@@ -174,33 +174,17 @@
+                 self.update_filter();
+             }
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {
+-        let categories = self.repo.load_categories()?;
+-
+-        let current_tx = match target_idx {
+-            Some(idx) => self.all_transactions.get(idx).cloned(),
+-            None if self.focus == Focus::CategoryPanel => {
+-                self.category_panel_selected_transaction().cloned()
+-            }
+-            None => self.selected_transaction().cloned(),
+-        };
+-
+-        self.category_picker_target_index = target_idx;
+-        self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(
+-            categories,
+-            current_tx.as_ref(),
+-            &self.all_transactions,
+-        ));
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn apply_category(&mut self, category: &str) -> Result<()> {
+         if let Some(idx) = self.category_picker_target_index.take() {
+             self.apply_category_to_index(idx, category)?;
+             self.sync_similar_transactions_modal(idx);
+         } else if self.focus == Focus::CategoryPanel {
+             self.apply_category_to_category_panel(category)?;

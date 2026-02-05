@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace <impl ListNavigable for BudgetView>::navigate_down with ()
+@@ -1276,17 +1276,17 @@
+             return Some(BudgetClickAction::SelectRow);
+         }
+         None
+     }
+ }
+ 
+ impl ListNavigable for BudgetView {
+     fn navigate_down(&mut self) {
+-        self.next();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn navigate_up(&mut self) {
+         self.previous();
+     }
+ 
+     fn page_down(&mut self, page_size: usize) {
+         self.page_down(page_size);

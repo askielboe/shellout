@@ -1,0 +1,21 @@
+--- src/notification.rs
++++ replace Notification::warning -> Self with Default::default()
+@@ -42,17 +42,17 @@
+             level,
+             message: message.into(),
+             created_at: Instant::now(),
+         }
+     }
+ 
+     /// Creates a warning notification.
+     pub fn warning(message: impl Into<String>) -> Self {
+-        Self::new(NotificationLevel::Warning, message)
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Creates an error notification.
+     pub fn error(message: impl Into<String>) -> Self {
+         Self::new(NotificationLevel::Error, message)
+     }
+ 
+     /// Creates an error notification with context.

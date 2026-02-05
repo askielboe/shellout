@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace + with - in TargetEditorModal::cycle_recurrence
+@@ -97,17 +97,17 @@
+     fn cycle_recurrence(&mut self, forward: bool) {
+         let options = recurrence_options();
+         let current_idx = options
+             .iter()
+             .position(|r| *r == self.recurrence)
+             .unwrap_or(0);
+ 
+         let new_idx = if forward {
+-            (current_idx + 1) % options.len()
++            (current_idx - /* ~ changed by cargo-mutants ~ */ 1) % options.len()
+         } else {
+             (current_idx + options.len() - 1) % options.len()
+         };
+ 
+         self.recurrence = options[new_idx];
+     }
+ 
+     fn is_valid(&self) -> bool {

@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace + with - in render_picker_suggestions
+@@ -121,17 +121,17 @@
+ 
+     if picker.filtered.len() > max_visible {
+         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+             .begin_symbol(Some("↑"))
+             .end_symbol(Some("↓"));
+ 
+         let scrollbar_area = Rect {
+             x: suggestions_area.right().saturating_sub(1),
+-            y: suggestions_area.y + 1,
++            y: suggestions_area.y - /* ~ changed by cargo-mutants ~ */ 1,
+             width: 1,
+             height: suggestions_area.height.saturating_sub(2),
+         };
+ 
+         frame.render_stateful_widget(scrollbar, scrollbar_area, &mut picker.scroll_state.clone());
+     }
+ }
+ 

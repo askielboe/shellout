@@ -1,0 +1,52 @@
+--- src/components/budget/calculations.rs
++++ replace append_special_header with ()
+@@ -566,48 +566,17 @@
+ }
+ 
+ fn append_special_header(
+     name: &str,
+     special_items: Vec<BudgetItem>,
+     folded_headers: &[String],
+     items: &mut Vec<BudgetItem>,
+ ) {
+-    if special_items.is_empty() {
+-        return;
+-    }
+-    let is_folded = folded_headers.contains(&name.to_string());
+-    let (aggregate, worst_status) = if is_folded {
+-        let sums: Vec<&CategorySum> = special_items
+-            .iter()
+-            .filter_map(|item| match item {
+-                BudgetItem::Category(cs) => Some(cs),
+-                _ => None,
+-            })
+-            .collect();
+-        if !sums.is_empty() {
+-            let worst = sums
+-                .iter()
+-                .map(|cs| cs.obligation_status())
+-                .fold(ObligationStatus::Hidden, |acc, s| acc.worst(s));
+-            (Some(aggregate_category_sums(&sums)), worst)
+-        } else {
+-            (None, ObligationStatus::Hidden)
+-        }
+-    } else {
+-        (None, ObligationStatus::Hidden)
+-    };
+-    items.push(BudgetItem::Header(
+-        name.to_string(),
+-        aggregate,
+-        worst_status,
+-    ));
+-    if !is_folded {
+-        items.extend(special_items);
+-    }
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn build_items_from_sums(
+     sums: Vec<CategorySum>,
+     category_order: &[String],
+     hidden_categories: &[String],
+     ignored_categories: &[String],
+     folded_headers: &[String],

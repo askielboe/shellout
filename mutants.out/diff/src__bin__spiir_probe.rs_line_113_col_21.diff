@@ -1,0 +1,21 @@
+--- src/bin/spiir_probe.rs
++++ replace || with && in main
+@@ -105,17 +105,17 @@
+                     let error_selector =
+                         Selector::parse(".validation-summary-errors li, .field-validation-error")
+                             .unwrap();
+                     let doc = Html::parse_document(&body);
+                     for err in doc.select(&error_selector) {
+                         println!("    Error: {}", err.text().collect::<String>().trim());
+                     }
+                 } else if final_url.contains("overblik")
+-                    || body.contains("Log ud")
++                    && /* ~ changed by cargo-mutants ~ */ body.contains("Log ud")
+                     || body.contains("Overblik")
+                 {
+                     println!("\n  ✓ Login SUCCESSFUL!");
+ 
+                     println!("\n\nStep 3: Trying export endpoint...");
+                     let export_resp = client
+                         .get(format!("{}/Profile/ExportAllPostingsToJson", BASE_URL))
+                         .send()?;

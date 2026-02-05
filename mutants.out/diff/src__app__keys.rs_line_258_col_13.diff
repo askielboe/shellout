@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('s') in App::handle_transactions_key
+@@ -250,17 +250,17 @@
+                     Action::ToggleNextMonth
+                 }
+             }
+             KeyCode::Char('/') | KeyCode::Char('-') => {
+                 self.transaction_filter.activate();
+                 Action::Noop
+             }
+             KeyCode::Char('H') => Action::ToggleHideCleared,
+-            KeyCode::Char('s') => Action::OpenSimilarTransactions,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+             KeyCode::Char('r') => {
+                 if let Some(t) = self.selected_transaction() {
+                     Action::OpenRenamePayee(t.description.clone())
+                 } else {
+                     Action::Noop
+                 }
+             }

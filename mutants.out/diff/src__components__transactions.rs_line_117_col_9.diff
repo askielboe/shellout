@@ -1,0 +1,22 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::with_columns -> Self with Default::default()
+@@ -109,18 +109,17 @@
+             title: None,
+             sort_column: TransactionSortColumn::Date,
+             sort_ascending: false,
+             sorted_indices: (0..count).collect(),
+         }
+     }
+ 
+     pub fn with_columns(mut self, columns: ColumnVisibility) -> Self {
+-        self.columns = columns;
+-        self
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn set_title(&mut self, title: String) {
+         self.title = Some(title);
+     }
+ 
+     pub fn selected_index(&self) -> Option<usize> {
+         self.nav.selected()

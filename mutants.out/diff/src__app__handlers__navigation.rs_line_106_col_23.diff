@@ -1,0 +1,21 @@
+--- src/app/handlers/navigation.rs
++++ replace != with == in App::handle_archive_action
+@@ -98,17 +98,17 @@
+                 }
+             }
+             _ => {}
+         }
+         Ok(())
+     }
+ 
+     pub(crate) fn handle_archive_action(&mut self) -> Result<()> {
+-        if self.focus != Focus::Accounts {
++        if self.focus == /* ~ changed by cargo-mutants ~ */ Focus::Accounts {
+             return Ok(());
+         }
+         let Some(account_name) = self.account_panel.selected_account().map(|s| s.to_string())
+         else {
+             return Ok(());
+         };
+         if self.archived_account_names.contains(&account_name) {
+             self.repo.set_archived(&account_name, false)?;

@@ -1,0 +1,31 @@
+--- src/app/handlers/budget.rs
++++ delete match arm Action::DeleteHeader in App::handle_budget_action
+@@ -28,27 +28,17 @@
+                 {
+                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                         "Delete Header".into(),
+                         format!("Delete header \"{}\"?", header),
+                         Action::DeleteHeader,
+                     ));
+                 }
+             }
+-            Action::DeleteHeader => {
+-                if let Some(ref mut budget) = self.budget_view
+-                    && let Some(deleted_header) =
+-                        budget.delete_header(&self.all_transactions, &self.archived_account_names)
+-                {
+-                    self.category_order = budget.category_order.clone();
+-                    self.save_category_order()?;
+-                    self.save_folded_header(&deleted_header, false)?;
+-                    self.set_status(StatusMessage::success("Header deleted"));
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::ConfirmDeleteCategory => {
+                 if let Some(ref budget) = self.budget_view
+                     && let Some(category) = budget.selected_category()
+                 {
+                     self.active_modal = ActiveModal::CategoryDeletePicker(
+                         category_delete_picker::new(category.to_string()),
+                     );
+                 }

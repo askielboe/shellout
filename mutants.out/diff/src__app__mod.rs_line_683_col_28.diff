@@ -1,0 +1,21 @@
+--- src/app/mod.rs
++++ delete ! in App::run
+@@ -675,17 +675,17 @@
+                     Event::Mouse(mouse) => {
+                         self.handle_mouse(mouse, term_size.width);
+                     }
+                     Event::Key(key) => {
+                         if key.kind != KeyEventKind::Press {
+                             continue;
+                         }
+ 
+-                        if !matches!(self.active_modal, ActiveModal::None) {
++                        if  /* ~ changed by cargo-mutants ~ */matches!(self.active_modal, ActiveModal::None) {
+                             if self.handle_modal_key(key)? {
+                                 break;
+                             }
+                             continue;
+                         }
+ 
+                         if key.code == KeyCode::Char('e')
+                             && key.modifiers.contains(KeyModifiers::CONTROL)

@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace < with > in calculate_target_needed
+@@ -383,17 +383,17 @@
+     let Some(target) = targets.iter().find(|t| t.category_name == category) else {
+         return Decimal::ZERO;
+     };
+ 
+     // Handle recurring targets
+     if let Some(recurrence) = target.recurrence {
+         // Check if we're past the end date (if set)
+         let target_month = target.target_date.get(0..7).unwrap_or("");
+-        if !target_month.is_empty() && months_between(current_month, target_month) < 0 {
++        if !target_month.is_empty() && months_between(current_month, target_month) > /* ~ changed by cargo-mutants ~ */ 0 {
+             return Decimal::ZERO;
+         }
+ 
+         // For recurring targets, calculate monthly amount based on frequency
+         let monthly_amount = target.target_amount * recurrence.occurrences_per_month();
+         return monthly_amount.round_dp(2);
+     }
+ 

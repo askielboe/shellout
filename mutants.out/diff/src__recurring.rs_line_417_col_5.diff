@@ -1,0 +1,27 @@
+--- src/recurring.rs
++++ replace generate_suggestion_id -> String with String::new()
+@@ -409,23 +409,17 @@
+     counts
+         .into_iter()
+         .max_by_key(|(_, count)| *count)
+         .map(|(val, _)| val.to_string())
+         .unwrap_or_default()
+ }
+ 
+ fn generate_suggestion_id(description: &str, pattern: &IntervalPattern) -> String {
+-    use std::collections::hash_map::DefaultHasher;
+-    use std::hash::{Hash, Hasher};
+-
+-    let mut hasher = DefaultHasher::new();
+-    normalize_payee(description).hash(&mut hasher);
+-    pattern.display().hash(&mut hasher);
+-    format!("rec_{:016x}", hasher.finish())
++    String::new() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ impl RecurringSuggestion {
+     pub fn variance_display(&self) -> String {
+         if self.amount_variance_pct < 1.0 {
+             format!("{:.0}", self.mean_amount)
+         } else {
+             format!("{:.0} ±{:.0}%", self.mean_amount, self.amount_variance_pct)

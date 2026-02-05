@@ -1,0 +1,48 @@
+--- src/modals/text_editor.rs
++++ replace <impl Modal for TextEditorModal>::render with ()
+@@ -108,44 +108,17 @@
+             _ => {
+                 self.input.handle_key(key.code);
+                 ModalResult::Continue
+             }
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+-        let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
+-
+-        let (text, style) = match &self.kind {
+-            TextEditorKind::Header | TextEditorKind::RenameHeader(_) => (
+-                format!("= {} =", self.input.text),
+-                Style::new().bold().fg(Color::Yellow),
+-            ),
+-            TextEditorKind::Category
+-            | TextEditorKind::RenameCategory(_)
+-            | TextEditorKind::RenamePayee(_)
+-            | TextEditorKind::RenameSchedulePayee(_) => {
+-                (self.input.text.clone(), Style::new().fg(Color::White))
+-            }
+-        };
+-
+-        let input_text = Paragraph::new(text).style(style);
+-        frame.render_widget(
+-            input_text,
+-            Rect {
+-                y: inner.y + 1,
+-                height: 1,
+-                ..inner
+-            },
+-        );
+-
+-        let cursor_x = inner.x + self.cursor_offset() + self.input.cursor_display_offset() as u16;
+-        let cursor_y = inner.y + 1;
+-        frame.set_cursor_position((cursor_x, cursor_y));
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         match self.kind {
+             TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
+             TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",
+             TextEditorKind::RenameHeader(_) => " Edit header name | Enter: rename | Esc: cancel",
+             TextEditorKind::RenameCategory(_) => {

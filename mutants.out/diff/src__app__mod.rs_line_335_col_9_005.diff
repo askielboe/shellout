@@ -1,0 +1,22 @@
+--- src/app/mod.rs
++++ replace App::load_all_budgets -> HashMap<String, HashMap<String, Decimal>> with HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([(String::new(), Default::default())]))])
+@@ -327,18 +327,17 @@
+             Err(e) => {
+                 self.notify_warning(format!("{}: {}", context, e));
+                 T::default()
+             }
+         }
+     }
+ 
+     pub(crate) fn load_all_budgets(&mut self) -> HashMap<String, HashMap<String, Decimal>> {
+-        let result = self.repo.load_all_budgets();
+-        self.unwrap_or_warn(result, "Failed to load budgets")
++        HashMap::from_iter([("xyzzy".into(), HashMap::from_iter([(String::new(), Default::default())]))]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn load_targets(&mut self) -> Vec<CategoryTarget> {
+         let result = self.repo.load_targets();
+         self.unwrap_or_warn(result, "Failed to load targets")
+     }
+ 
+     pub(crate) fn reload_budgets(&mut self) {

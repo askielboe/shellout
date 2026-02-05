@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in BudgetView::move_down
+@@ -687,17 +687,17 @@
+         }
+         self.category_order.len()
+     }
+ 
+     pub fn move_down(&mut self, transactions: &[Transaction], archived: &[String]) {
+         let Some(selected) = self.table_state.selected() else {
+             return;
+         };
+-        if selected + 1 >= self.items.len() {
++        if selected - /* ~ changed by cargo-mutants ~ */ 1 >= self.items.len() {
+             return;
+         }
+ 
+         self.ensure_order_complete();
+         let key = self.order_key_for_item(&self.items[selected]);
+         let next_item = &self.items[selected + 1];
+         let next_key = self.order_key_for_item(next_item);
+ 

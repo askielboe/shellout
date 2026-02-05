@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace + with * in build_items_from_sums
+@@ -636,17 +636,17 @@
+             let name = header_name(entry).to_string();
+             if is_auto_generated_header(&name) {
+                 continue;
+             }
+             let is_folded = folded_headers.contains(&name);
+ 
+             let (aggregate, worst_status) = if is_folded {
+                 let mut folded_sums: Vec<&CategorySum> = Vec::new();
+-                for future_entry in category_order.iter().skip(i + 1) {
++                for future_entry in category_order.iter().skip(i * /* ~ changed by cargo-mutants ~ */ 1) {
+                     if is_header_entry(future_entry) {
+                         break;
+                     }
+                     if inflow_categories.contains(future_entry) {
+                         continue;
+                     }
+                     if let Some(sum) = sums.iter().find(|s| &s.category == future_entry)
+                         && matches!(

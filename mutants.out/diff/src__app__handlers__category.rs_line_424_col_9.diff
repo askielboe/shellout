@@ -1,0 +1,19 @@
+--- src/app/handlers/category.rs
++++ replace App::sync_similar_transactions_modal with ()
+@@ -416,15 +416,11 @@
+         } else {
+             "Next month on"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 
+     pub(crate) fn sync_similar_transactions_modal(&mut self, idx: usize) {
+-        if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal
+-            && let Some(t) = self.all_transactions.get(idx).cloned()
+-        {
+-            modal.update_transaction(idx, t);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }

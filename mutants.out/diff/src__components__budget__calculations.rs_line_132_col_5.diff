@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace is_future_month -> bool with true
+@@ -124,17 +124,17 @@
+     let future_months = generate_future_months(&latest_month, 12);
+     months.extend(future_months);
+     months.dedup();
+ 
+     months
+ }
+ 
+ pub fn is_future_month(month: &str, current: &str) -> bool {
+-    month > current
++    true /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn calculate_cleared_months(
+     transactions: &[Transaction],
+     months: &[String],
+     archived: &[String],
+     budget_start_date: Option<&str>,
+ ) -> HashSet<String> {

@@ -1,0 +1,31 @@
+--- src/db/transactions.rs
++++ replace update_user_category_bulk -> Result<()> with Ok(())
+@@ -77,27 +77,17 @@
+     conn.execute(
+         "UPDATE transactions SET user_category = ?1 WHERE id = ?2",
+         params![category, transaction_id],
+     )?;
+     Ok(())
+ }
+ 
+ pub fn update_user_category_bulk(conn: &Connection, ids: &[&str], category: &str) -> Result<()> {
+-    if ids.is_empty() {
+-        return Ok(());
+-    }
+-    let sql = format!(
+-        "UPDATE transactions SET user_category = ?1 WHERE id IN ({})",
+-        make_placeholders(ids.len())
+-    );
+-    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&category];
+-    params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+-    conn.execute(&sql, rusqlite::params_from_iter(params))?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn unassign_category(conn: &Connection, category: &str) -> Result<Vec<String>> {
+     let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+     let ids: Vec<String> = stmt
+         .query_map(params![category], |row| row.get(0))?
+         .collect::<Result<Vec<_>, _>>()?;
+ 

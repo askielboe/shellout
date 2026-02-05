@@ -1,0 +1,21 @@
+--- src/modals/budget_editor.rs
++++ replace match guard c.is_ascii_digit() || c == '.' || c == '-' with true in <impl Modal for BudgetEditorModal>::handle_key
+@@ -129,17 +129,17 @@
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+             KeyCode::Backspace if self.is_manual_selected() => {
+                 self.manual_input.pop();
+                 ModalResult::Continue
+             }
+-            KeyCode::Char(c) if c.is_ascii_digit() || c == '.' || c == '-' => {
++            KeyCode::Char(c) if true /* ~ changed by cargo-mutants ~ */ => {
+                 self.selected = self.options.len() - 2;
+                 self.manual_input.push(c);
+                 ModalResult::Continue
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 

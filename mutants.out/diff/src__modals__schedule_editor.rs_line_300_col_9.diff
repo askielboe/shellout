@@ -1,0 +1,32 @@
+--- src/modals/schedule_editor.rs
++++ replace ScheduleEditorModal::next_field with ()
+@@ -292,28 +292,17 @@
+             ScheduleField::Category => Some(&mut self.category_picker.input),
+             ScheduleField::Amount => Some(&mut self.amount),
+             ScheduleField::Recurrence => Some(&mut self.recurrence_picker.input),
+             ScheduleField::NextDate => Some(&mut self.next_date),
+         }
+     }
+ 
+     fn next_field(&mut self) {
+-        self.payee_create_selected = false;
+-        self.category_create_selected = false;
+-        self.field_focus = match self.field_focus {
+-            ScheduleField::Description => ScheduleField::Category,
+-            ScheduleField::Category => ScheduleField::Amount,
+-            ScheduleField::Amount => ScheduleField::Recurrence,
+-            ScheduleField::Recurrence => ScheduleField::NextDate,
+-            ScheduleField::NextDate => ScheduleField::Description,
+-        };
+-        if let Some(input) = self.current_input_mut() {
+-            input.cursor_pos = input.char_count();
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn prev_field(&mut self) {
+         self.payee_create_selected = false;
+         self.category_create_selected = false;
+         self.field_focus = match self.field_focus {
+             ScheduleField::Description => ScheduleField::NextDate,
+             ScheduleField::Category => ScheduleField::Description,

@@ -1,0 +1,30 @@
+--- src/db/settings.rs
++++ replace load_sync_config -> Result<Option<(String, String)>> with Ok(None)
+@@ -57,26 +57,17 @@
+         _ => {
+             conn.execute("DELETE FROM settings WHERE key = 'budget_start_date'", [])?;
+         }
+     }
+     Ok(())
+ }
+ 
+ pub fn load_sync_config(conn: &Connection) -> Result<Option<(String, String)>> {
+-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_username'")?;
+-    let username: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+-
+-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_password'")?;
+-    let password: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
+-
+-    match (username, password) {
+-        (Some(u), Some(p)) if !u.is_empty() && !p.is_empty() => Ok(Some((u, p))),
+-        _ => Ok(None),
+-    }
++    Ok(None) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn save_sync_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
+     let full_key = format!("sync_{}", key);
+     match value {
+         Some(v) if !v.is_empty() => {
+             conn.execute(
+                 "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES (?1, 0, ?2)",

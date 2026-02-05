@@ -1,0 +1,27 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::selected_header -> Option<&str> with Some("xyzzy")
+@@ -902,23 +902,17 @@
+             .and_then(|i| self.items.get(i))
+             .and_then(|item| match item {
+                 BudgetItem::Category(cs) => Some(cs.category.as_str()),
+                 BudgetItem::Header(..) => None,
+             })
+     }
+ 
+     pub fn selected_header(&self) -> Option<&str> {
+-        self.table_state
+-            .selected()
+-            .and_then(|i| self.items.get(i))
+-            .and_then(|item| match item {
+-                BudgetItem::Header(name, ..) => Some(name.as_str()),
+-                BudgetItem::Category(_) => None,
+-            })
++        Some("xyzzy") /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn selected_category_sum(&self) -> Option<&CategorySum> {
+         self.table_state
+             .selected()
+             .and_then(|i| self.items.get(i))
+             .and_then(|item| match item {
+                 BudgetItem::Category(cs) => Some(cs),

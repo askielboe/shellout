@@ -1,0 +1,21 @@
+--- src/app/handlers/schedule.rs
++++ replace && with || in App::handle_schedule_action
+@@ -29,17 +29,17 @@
+                     ));
+                 }
+             }
+             Action::SaveSchedule => {
+                 self.save_schedule()?;
+             }
+             Action::ConfirmDeleteSchedule => {
+                 if let Some(ref schedule_view) = self.schedule_view
+-                    && let Some(schedule) = schedule_view.selected()
++                    || /* ~ changed by cargo-mutants ~ */ let Some(schedule) = schedule_view.selected()
+                 {
+                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
+                         "Delete Schedule".into(),
+                         format!("Delete \"{}\"?", schedule.description),
+                         Action::DeleteSchedule,
+                     ));
+                 }
+             }

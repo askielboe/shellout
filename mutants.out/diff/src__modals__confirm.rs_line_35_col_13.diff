@@ -1,0 +1,21 @@
+--- src/modals/confirm.rs
++++ delete match arm KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') in <impl Modal for ConfirmModal>::handle_key
+@@ -27,17 +27,17 @@
+             selected: 1,
+         }
+     }
+ }
+ 
+ impl Modal for ConfirmModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+-            KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Left | KeyCode::Char('h') => {
+                 self.selected = 0;
+                 ModalResult::Continue
+             }
+             KeyCode::Right | KeyCode::Char('l') => {
+                 self.selected = 1;
+                 ModalResult::Continue
+             }

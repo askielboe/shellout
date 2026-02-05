@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace * with + in App::render_category_sparkline
+@@ -305,17 +305,17 @@
+             .border_type(border_type)
+             .border_style(Style::new().fg(Color::Cyan))
+             .title(" Spending History ")
+             .title_style(Style::new().bold())
+             .title_bottom(Line::from(range_label).centered());
+ 
+         let data: Vec<u64> = displayed_months
+             .iter()
+-            .map(|(_, _, s)| (*s * Decimal::from(100)).to_u64().unwrap_or(0))
++            .map(|(_, _, s)| (*s + /* ~ changed by cargo-mutants ~ */ Decimal::from(100)).to_u64().unwrap_or(0))
+             .collect();
+ 
+         let sparkline = Sparkline::default()
+             .block(block)
+             .data(&data)
+             .style(Style::default().fg(Color::Red));
+ 
+         frame.render_widget(sparkline, area);

@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Right in App::map_key_to_action
+@@ -112,17 +112,17 @@
+         };
+ 
+         match key.code {
+             KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
+             // Only close panel if no filter is showing; let view-specific handlers clear filters
+             KeyCode::Esc if !filter_showing => Action::ClosePanel,
+             KeyCode::Tab | KeyCode::BackTab if self.panel_open => Action::SwitchFocus,
+             KeyCode::Left => Action::NavigateLeft,
+-            KeyCode::Right => Action::NavigateRight,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusLeft
+             }
+             KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                 Action::FocusRight
+             }
+             KeyCode::Char('?') => Action::OpenHelp,
+             KeyCode::Char('u') if !key.modifiers.contains(KeyModifiers::CONTROL) => Action::Undo,

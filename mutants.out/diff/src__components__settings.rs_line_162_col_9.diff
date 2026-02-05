@@ -1,0 +1,25 @@
+--- src/components/settings.rs
++++ replace SettingsView::move_up with ()
+@@ -154,21 +154,17 @@
+         if let Some(key) = self.selected_key() {
+             self.set_value(key, None);
+             return Some((key, String::new()));
+         }
+         None
+     }
+ 
+     pub fn move_up(&mut self) {
+-        if let Some(selected) = self.list_state.selected()
+-            && selected > 0
+-        {
+-            self.list_state.select(Some(selected - 1));
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn move_down(&mut self) {
+         if let Some(selected) = self.list_state.selected() {
+             let max = SettingKey::all().len().saturating_sub(1);
+             if selected < max {
+                 self.list_state.select(Some(selected + 1));
+             }

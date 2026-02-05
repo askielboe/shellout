@@ -1,0 +1,21 @@
+--- src/app/handlers/budget.rs
++++ replace && with || in App::handle_budget_action
+@@ -270,17 +270,17 @@
+                     let is_now_ignored = budget.toggle_ignored(
+                         &category,
+                         &self.all_transactions,
+                         &self.archived_account_names,
+                     );
+                     self.ignored_categories = budget.ignored_categories.clone();
+                     self.hidden_categories = budget.hidden_categories.clone();
+                     self.save_ignored_category(&category, is_now_ignored)?;
+-                    if was_hidden && is_now_ignored {
++                    if was_hidden || /* ~ changed by cargo-mutants ~ */ is_now_ignored {
+                         self.save_hidden_category(&category, false)?;
+                     }
+                 }
+             }
+             Action::ToggleInflowCategory => {
+                 if let Some(ref mut budget) = self.budget_view
+                     && let Some(category) = budget.selected_category().map(|s| s.to_string())
+                 {

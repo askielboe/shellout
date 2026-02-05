@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl TransactionRepository for SqliteRepository>::rename_payee -> Result<Vec<String>> with Ok(vec![])
+@@ -69,17 +69,17 @@
+         self.with_connection(|conn| db::set_transaction_next_month(conn, id, next_month))
+     }
+ 
+     fn set_next_month_bulk(&self, ids: &[&str], next_month: bool) -> Result<()> {
+         self.with_connection(|conn| db::set_transactions_next_month_bulk(conn, ids, next_month))
+     }
+ 
+     fn rename_payee(&self, old: &str, new: &str) -> Result<Vec<String>> {
+-        self.with_connection(|conn| db::rename_payee(conn, old, new))
++        Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn get_candidate_transactions(
+         &self,
+         schedule: &ScheduledTransaction,
+     ) -> Result<Vec<Transaction>> {
+         self.with_connection(|conn| db::get_candidate_transactions(conn, schedule))
+     }

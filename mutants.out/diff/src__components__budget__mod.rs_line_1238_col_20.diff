@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace < with == in BudgetView::handle_mouse_click
+@@ -1230,17 +1230,17 @@
+         &mut self,
+         col: u16,
+         row: u16,
+         area: Rect,
+     ) -> Option<BudgetClickAction> {
+         let month_tabs_row = area.y + 1;
+         if row == month_tabs_row {
+             let content_x = area.x + 1;
+-            if col < content_x {
++            if col == /* ~ changed by cargo-mutants ~ */ content_x {
+                 return None;
+             }
+             let rel_col = (col - content_x) as usize;
+             let arrow_width = 3;
+             if rel_col < arrow_width {
+                 return None;
+             }
+             let month_area_start = rel_col - arrow_width;

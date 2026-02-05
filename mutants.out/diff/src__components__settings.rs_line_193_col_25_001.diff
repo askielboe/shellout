@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace < with > in SettingsView::handle_mouse_click
+@@ -185,17 +185,17 @@
+ 
+     pub fn handle_mouse_click(&mut self, row: u16, area: Rect) -> bool {
+         let header_offset = 1;
+         let content_start = area.y + header_offset;
+         if row < content_start {
+             return false;
+         }
+         let relative_row = (row - content_start) as usize;
+-        if relative_row < SettingKey::all().len() {
++        if relative_row > /* ~ changed by cargo-mutants ~ */ SettingKey::all().len() {
+             self.list_state.select(Some(relative_row));
+             return true;
+         }
+         false
+     }
+ }
+ 
+ fn is_valid_date(s: &str) -> bool {

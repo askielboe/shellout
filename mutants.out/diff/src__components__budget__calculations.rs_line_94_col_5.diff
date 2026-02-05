@@ -1,0 +1,30 @@
+--- src/components/budget/calculations.rs
++++ replace generate_future_months -> Vec<String> with vec![]
+@@ -86,26 +86,17 @@
+ }
+ 
+ pub fn current_month() -> String {
+     let now = chrono::Local::now();
+     format!("{}-{:02}", now.year(), now.month())
+ }
+ 
+ pub fn generate_future_months(from_month: &str, count: usize) -> Vec<String> {
+-    let Some((mut year, mut month)) = parse_month(from_month) else {
+-        return vec![];
+-    };
+-
+-    let mut result = Vec::with_capacity(count);
+-    for _ in 0..count {
+-        (year, month) = increment_month(year, month);
+-        result.push(format!("{}-{:02}", year, month));
+-    }
+-    result
++    vec![] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn build_months_list(
+     transactions: &[Transaction],
+     archived: &[String],
+     budget_start_date: Option<&str>,
+ ) -> Vec<String> {
+     let cur_month = current_month();

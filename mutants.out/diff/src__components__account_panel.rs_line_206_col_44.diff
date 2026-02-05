@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace == with != in AccountPanel::select_view
+@@ -198,17 +198,17 @@
+     pub fn select_view(&mut self, view: ViewSelection) {
+         let target_row = match view {
+             ViewSelection::Transactions => AccountRow::Transactions,
+             ViewSelection::Budget => AccountRow::Budget,
+             ViewSelection::Schedule => AccountRow::Schedule,
+             ViewSelection::Settings => AccountRow::Settings,
+         };
+         for (i, row) in self.rows.iter().enumerate() {
+-            if std::mem::discriminant(row) == std::mem::discriminant(&target_row) {
++            if std::mem::discriminant(row) != /* ~ changed by cargo-mutants ~ */ std::mem::discriminant(&target_row) {
+                 self.list_state.select(Some(i));
+                 return;
+             }
+         }
+     }
+ 
+     pub fn archive_selected(&mut self) {
+         if let Some(AccountRow::Active(i)) = self.selected_row().cloned() {

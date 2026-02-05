@@ -1,0 +1,37 @@
+--- src/app/mod.rs
++++ replace App::get_selected_all_indices -> Vec<usize> with vec![]
+@@ -420,33 +420,17 @@
+             {
+                 self.transactions_view.select(display_row);
+                 self.transactions_view.center();
+             }
+         }
+     }
+ 
+     pub(crate) fn get_selected_all_indices(&self) -> Vec<usize> {
+-        if self.focus == Focus::CategoryPanel {
+-            if let Some((start, end)) = self.category_panel_view.selected_range() {
+-                let panel_indices = self.category_panel_transaction_indices();
+-                (start..=end)
+-                    .filter_map(|i| panel_indices.get(i).copied())
+-                    .collect()
+-            } else {
+-                vec![]
+-            }
+-        } else if let Some((start, end)) = self.transactions_view.selected_range() {
+-            (start..=end)
+-                .filter_map(|display_idx| self.transactions_view.sorted_index(display_idx))
+-                .filter_map(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())
+-                .collect()
+-        } else {
+-            vec![]
+-        }
++        vec![] /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn category_panel_transaction_indices(&self) -> Vec<usize> {
+         let Some(ref budget) = self.budget_view else {
+             return vec![];
+         };
+         let Some(category) = budget.selected_category() else {
+             return vec![];

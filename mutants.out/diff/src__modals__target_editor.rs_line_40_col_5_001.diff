@@ -1,0 +1,29 @@
+--- src/modals/target_editor.rs
++++ replace recurrence_display -> &'static str with "xyzzy"
+@@ -32,25 +32,17 @@
+ /// Returns display names for target recurrence options (including "None" for one-time targets).
+ fn recurrence_options() -> Vec<Option<Recurrence>> {
+     let mut options = vec![None];
+     options.extend(Recurrence::target_options().into_iter().map(Some));
+     options
+ }
+ 
+ fn recurrence_display(recurrence: Option<Recurrence>) -> &'static str {
+-    match recurrence {
+-        None => "One-time",
+-        Some(Recurrence::Monthly(_)) => "Monthly",
+-        Some(Recurrence::Bimonthly) => "Every 2 months",
+-        Some(Recurrence::Quarterly) => "Quarterly",
+-        Some(Recurrence::Semiannual) => "Every 6 months",
+-        Some(Recurrence::Yearly) => "Yearly",
+-        _ => "One-time",
+-    }
++    "xyzzy" /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ impl TargetEditorModal {
+     pub fn new(
+         category: String,
+         existing_amount: Option<Decimal>,
+         existing_date: Option<&str>,
+         existing_recurrence: Option<Recurrence>,

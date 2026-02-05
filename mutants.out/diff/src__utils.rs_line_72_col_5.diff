@@ -1,0 +1,22 @@
+--- src/utils.rs
++++ replace last_n_average -> Decimal with Default::default()
+@@ -64,18 +64,17 @@
+     if values.is_empty() {
+         Decimal::ZERO
+     } else {
+         values.iter().sum::<Decimal>() / Decimal::from(values.len())
+     }
+ }
+ 
+ pub fn last_n_average(values: &[Decimal], n: usize) -> Decimal {
+-    let last_n: Vec<Decimal> = values.iter().rev().take(n).copied().collect();
+-    calculate_average(&last_n)
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub struct CategoryStats {
+     pub avg_all_time: Decimal,
+     pub avg_12_months: Decimal,
+     pub avg_6_months: Decimal,
+     pub avg_3_months: Decimal,
+     pub monthly_data: Vec<(String, Decimal, Decimal)>,

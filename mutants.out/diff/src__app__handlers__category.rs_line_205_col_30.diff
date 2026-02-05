@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ replace == with != in App::apply_category
+@@ -197,17 +197,17 @@
+         ));
+         Ok(())
+     }
+ 
+     fn apply_category(&mut self, category: &str) -> Result<()> {
+         if let Some(idx) = self.category_picker_target_index.take() {
+             self.apply_category_to_index(idx, category)?;
+             self.sync_similar_transactions_modal(idx);
+-        } else if self.focus == Focus::CategoryPanel {
++        } else if self.focus != /* ~ changed by cargo-mutants ~ */ Focus::CategoryPanel {
+             self.apply_category_to_category_panel(category)?;
+         } else {
+             self.apply_category_to_selected(category)?;
+         }
+         self.active_modal = ActiveModal::None;
+         self.set_status(StatusMessage::success("Category updated"));
+         Ok(())
+     }

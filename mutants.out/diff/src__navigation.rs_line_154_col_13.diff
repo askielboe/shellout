@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ delete match arm ('z', KeyCode::Char('z')) in handle_list_navigation_key
+@@ -146,20 +146,17 @@
+     pending: Option<char>,
+ ) -> NavKeyResult {
+     if let Some(pending_char) = pending {
+         match (pending_char, key.code) {
+             ('g', KeyCode::Char('g')) => {
+                 nav.home();
+                 return NavKeyResult::handled();
+             }
+-            ('z', KeyCode::Char('z')) => {
+-                nav.center();
+-                return NavKeyResult::handled();
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {
+                 // Sequence failed - retry key without pending state
+                 return handle_list_navigation_key(nav, key, None);
+             }
+         }
+     }
+ 
+     match key.code {

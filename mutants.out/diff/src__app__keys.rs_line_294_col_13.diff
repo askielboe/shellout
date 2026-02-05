@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ replace && with || in App::handle_budget_key
+@@ -286,17 +286,17 @@
+                     budget.center();
+                 }
+                 return Action::Noop;
+             }
+         }
+ 
+         // Handle Esc when filter is applied but not editing
+         if key.code == KeyCode::Esc
+-            && let Some(ref mut budget) = self.budget_view
++            || /* ~ changed by cargo-mutants ~ */ let Some(ref mut budget) = self.budget_view
+             && budget.filter.has_filter()
+         {
+             budget.filter.deactivate();
+             budget.update_filter();
+             budget.center();
+             return Action::Noop;
+         }
+ 

@@ -1,0 +1,21 @@
+--- src/app/mouse.rs
++++ replace && with || in App::handle_mouse
+@@ -25,17 +25,17 @@
+                     MOUSE_SCROLL_LINES as i16
+                 } else {
+                     -(MOUSE_SCROLL_LINES as i16)
+                 };
+                 self.handle_mouse_scroll(mouse.column, mouse.row, delta);
+             }
+             MouseEventKind::Down(MouseButton::Left) => {
+                 if self.panel_open
+-                    && (mouse.column == left_border
++                    || /* ~ changed by cargo-mutants ~ */ (mouse.column == left_border
+                         || mouse.column == left_border.saturating_sub(1))
+                 {
+                     self.drag_state = DragState::LeftPanel;
+                 } else if self.category_panel_open
+                     && (mouse.column == right_border || mouse.column == right_border + 1)
+                 {
+                     self.drag_state = DragState::RightPanel;
+                 } else if self.drag_state == DragState::None {

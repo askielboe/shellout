@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl CategoryRepository for SqliteRepository>::load_payees -> Result<Vec<String>> with Ok(vec!["xyzzy".into()])
+@@ -86,17 +86,17 @@
+ }
+ 
+ impl CategoryRepository for SqliteRepository {
+     fn load_categories(&self) -> Result<Vec<String>> {
+         self.with_connection(db::load_categories)
+     }
+ 
+     fn load_payees(&self) -> Result<Vec<String>> {
+-        self.with_connection(db::load_payees)
++        Ok(vec!["xyzzy".into()]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn unassign_category(&self, category: &str) -> Result<Vec<String>> {
+         self.with_connection(|conn| db::unassign_category(conn, category))
+     }
+ 
+     fn reassign_category(&self, old: &str, new: &str) -> Result<Vec<String>> {
+         self.with_connection(|conn| db::reassign_category(conn, old, new))

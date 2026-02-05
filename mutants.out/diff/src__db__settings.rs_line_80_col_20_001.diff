@@ -1,0 +1,21 @@
+--- src/db/settings.rs
++++ replace match guard !v.is_empty() with false in save_sync_setting
+@@ -72,17 +72,17 @@
+         (Some(u), Some(p)) if !u.is_empty() && !p.is_empty() => Ok(Some((u, p))),
+         _ => Ok(None),
+     }
+ }
+ 
+ pub fn save_sync_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
+     let full_key = format!("sync_{}", key);
+     match value {
+-        Some(v) if !v.is_empty() => {
++        Some(v) if false /* ~ changed by cargo-mutants ~ */ => {
+             conn.execute(
+                 "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES (?1, 0, ?2)",
+                 params![full_key, v],
+             )?;
+         }
+         _ => {
+             conn.execute("DELETE FROM settings WHERE key = ?1", params![full_key])?;
+         }

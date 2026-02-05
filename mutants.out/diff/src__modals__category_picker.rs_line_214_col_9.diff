@@ -1,0 +1,50 @@
+--- src/modals/category_picker.rs
++++ replace <impl Modal for CategoryPickerModal>::handle_key -> ModalResult with Default::default()
+@@ -206,46 +206,17 @@
+         } else {
+             None
+         }
+     }
+ }
+ 
+ impl Modal for CategoryPickerModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Enter => {
+-                let category = self.result_category();
+-                if let Some(ref old_category) = self.reassign_from {
+-                    ModalResult::Action(Action::DeleteCategoryReassign(
+-                        old_category.clone(),
+-                        category,
+-                    ))
+-                } else if self.bulk {
+-                    ModalResult::Action(Action::ApplyCategoryBulk(category))
+-                } else {
+-                    ModalResult::Action(Action::ApplyCategory(category))
+-                }
+-            }
+-            KeyCode::Down | KeyCode::Tab => {
+-                self.next();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Up | KeyCode::BackTab => {
+-                self.previous();
+-                ModalResult::Continue
+-            }
+-            _ => {
+-                if self.input.handle_key(key.code) {
+-                    self.update_filter();
+-                }
+-                ModalResult::Continue
+-            }
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let title = if self.reassign_from.is_some() {
+             " Reassign to Category "
+         } else if self.bulk {
+             " Set Category (bulk) "
+         } else {

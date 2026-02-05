@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ delete match arm KeyCode::Char('k') | KeyCode::Up in handle_list_navigation_key
+@@ -162,20 +162,17 @@
+         }
+     }
+ 
+     match key.code {
+         KeyCode::Char('j') | KeyCode::Down => {
+             nav.navigate_down();
+             NavKeyResult::handled()
+         }
+-        KeyCode::Char('k') | KeyCode::Up => {
+-            nav.navigate_up();
+-            NavKeyResult::handled()
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+             nav.page_down(10);
+             NavKeyResult::handled()
+         }
+         KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+             nav.page_up(10);
+             NavKeyResult::handled()
+         }

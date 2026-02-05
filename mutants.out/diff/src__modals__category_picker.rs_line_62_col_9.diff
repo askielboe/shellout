@@ -1,0 +1,38 @@
+--- src/modals/category_picker.rs
++++ replace CategoryPickerModal::new_for_reassign -> Self with Default::default()
+@@ -54,34 +54,17 @@
+             all_categories: categories,
+             bulk: false,
+             reassign_from: None,
+             create_new_selected: false,
+         }
+     }
+ 
+     pub fn new_for_reassign(categories: Vec<String>, old_category: String) -> Self {
+-        let suggester = CategorySuggester::empty();
+-        let filtered = categories.clone();
+-
+-        let mut list_state = ListState::default();
+-        if !filtered.is_empty() {
+-            list_state.select(Some(0));
+-        }
+-
+-        Self {
+-            input: TextInput::new(),
+-            suggester,
+-            filtered,
+-            list_state,
+-            all_categories: categories,
+-            bulk: false,
+-            reassign_from: Some(old_category),
+-            create_new_selected: false,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn new_bulk(
+         categories: Vec<String>,
+         first_transaction: Option<&Transaction>,
+         all_transactions: &[Transaction],
+     ) -> Self {
+         let mut modal = Self::new(categories, first_transaction, all_transactions);

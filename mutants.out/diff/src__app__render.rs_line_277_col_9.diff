@@ -1,0 +1,65 @@
+--- src/app/render.rs
++++ replace App::render_category_sparkline with ()
+@@ -269,61 +269,17 @@
+ 
+     fn render_category_sparkline(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         stats: &crate::utils::CategoryStats,
+         focused: bool,
+     ) {
+-        let inner_width = area.width.saturating_sub(2) as usize;
+-
+-        let displayed_months: Vec<_> = stats
+-            .monthly_data
+-            .iter()
+-            .rev()
+-            .take(inner_width)
+-            .collect::<Vec<_>>()
+-            .into_iter()
+-            .rev()
+-            .collect();
+-
+-        let range_label = if let (Some(first), Some(last)) =
+-            (displayed_months.first(), displayed_months.last())
+-        {
+-            format!(" {} → {} ", first.0, last.0)
+-        } else {
+-            String::new()
+-        };
+-
+-        let border_type = if focused {
+-            BorderType::Double
+-        } else {
+-            BorderType::Plain
+-        };
+-
+-        let block = Block::default()
+-            .borders(Borders::ALL)
+-            .border_type(border_type)
+-            .border_style(Style::new().fg(Color::Cyan))
+-            .title(" Spending History ")
+-            .title_style(Style::new().bold())
+-            .title_bottom(Line::from(range_label).centered());
+-
+-        let data: Vec<u64> = displayed_months
+-            .iter()
+-            .map(|(_, _, s)| (*s * Decimal::from(100)).to_u64().unwrap_or(0))
+-            .collect();
+-
+-        let sparkline = Sparkline::default()
+-            .block(block)
+-            .data(&data)
+-            .style(Style::default().fg(Color::Red));
+-
+-        frame.render_widget(sparkline, area);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render_category_target(
+         &self,
+         frame: &mut Frame,
+         area: Rect,
+         target: Option<&crate::models::CategoryTarget>,
+         focused: bool,

@@ -1,0 +1,29 @@
+--- src/navigation.rs
++++ replace TableNavigator::previous with ()
+@@ -372,25 +372,17 @@
+             Some(i) => (i + 1).min(self.len - 1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     pub fn previous(&mut self) {
+-        if self.len == 0 {
+-            return;
+-        }
+-        let i = match self.table_state.selected() {
+-            Some(i) => i.saturating_sub(1),
+-            None => 0,
+-        };
+-        self.select(Some(i));
+-        self.adjust_scroll(i);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn page_down(&mut self, page_size: usize) {
+         if self.len == 0 {
+             return;
+         }
+         let current_offset = self.table_state.offset();
+         let i = match self.table_state.selected() {

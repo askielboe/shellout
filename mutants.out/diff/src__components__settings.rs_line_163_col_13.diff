@@ -1,0 +1,21 @@
+--- src/components/settings.rs
++++ replace && with || in SettingsView::move_up
+@@ -155,17 +155,17 @@
+             self.set_value(key, None);
+             return Some((key, String::new()));
+         }
+         None
+     }
+ 
+     pub fn move_up(&mut self) {
+         if let Some(selected) = self.list_state.selected()
+-            && selected > 0
++            || /* ~ changed by cargo-mutants ~ */ selected > 0
+         {
+             self.list_state.select(Some(selected - 1));
+         }
+     }
+ 
+     pub fn move_down(&mut self) {
+         if let Some(selected) = self.list_state.selected() {
+             let max = SettingKey::all().len().saturating_sub(1);

@@ -1,0 +1,27 @@
+--- src/app/handlers/navigation.rs
++++ delete match arm Action::SwitchFocus in App::handle_navigation_action
+@@ -13,23 +13,17 @@
+                     self.focus = Focus::Main;
+                 } else if self.category_panel_open {
+                     self.category_panel_open = false;
+                 } else if self.panel_open {
+                     self.panel_open = false;
+                     self.focus = Focus::Main;
+                 }
+             }
+-            Action::SwitchFocus => {
+-                self.focus = match self.focus {
+-                    Focus::Accounts => Focus::Main,
+-                    Focus::Main => Focus::Accounts,
+-                    Focus::CategoryPanel => Focus::Main,
+-                };
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::SelectItem => {
+                 self.focus = Focus::Main;
+             }
+             Action::NavigateLeft => {
+                 if let ViewMode::Budget = self.view_mode
+                     && let Some(ref mut budget) = self.budget_view
+                 {
+                     budget.previous_month(&self.all_transactions, &self.archived_account_names);

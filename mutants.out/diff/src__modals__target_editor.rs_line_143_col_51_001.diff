@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace match guard self.field == Field::Recurrence with false in <impl Modal for TargetEditorModal>::handle_key
+@@ -135,17 +135,17 @@
+             KeyCode::Tab => {
+                 self.next_field();
+                 ModalResult::Continue
+             }
+             KeyCode::BackTab => {
+                 self.previous_field();
+                 ModalResult::Continue
+             }
+-            KeyCode::Down | KeyCode::Char('j') if self.field == Field::Recurrence => {
++            KeyCode::Down | KeyCode::Char('j') if false /* ~ changed by cargo-mutants ~ */ => {
+                 self.cycle_recurrence(true);
+                 ModalResult::Continue
+             }
+             KeyCode::Up | KeyCode::Char('k') if self.field == Field::Recurrence => {
+                 self.cycle_recurrence(false);
+                 ModalResult::Continue
+             }
+             KeyCode::Enter => {

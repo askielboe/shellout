@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl CategoryRepository for SqliteRepository>::load_ignored_categories -> Result<Vec<String>> with Ok(vec![])
+@@ -124,17 +124,17 @@
+                 db::hide_category(conn, category)
+             } else {
+                 db::unhide_category(conn, category)
+             }
+         })
+     }
+ 
+     fn load_ignored_categories(&self) -> Result<Vec<String>> {
+-        self.with_connection(db::load_ignored_categories)
++        Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn set_ignored(&self, category: &str, ignored: bool) -> Result<()> {
+         self.with_connection(|conn| {
+             if ignored {
+                 db::ignore_category(conn, category)
+             } else {
+                 db::unignore_category(conn, category)

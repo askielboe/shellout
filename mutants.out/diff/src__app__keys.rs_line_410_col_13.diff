@@ -1,0 +1,27 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('c') in App::handle_category_panel_key
+@@ -402,23 +402,17 @@
+             }
+             KeyCode::Char('m') => {
+                 if is_visual {
+                     Action::ToggleNextMonthBulk
+                 } else {
+                     Action::ToggleNextMonth
+                 }
+             }
+-            KeyCode::Char('c') => {
+-                if is_visual {
+-                    Action::OpenCategoryPickerBulk
+-                } else {
+-                    Action::OpenCategoryPicker
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Enter => {
+                 if let Some(t) = self.category_panel_selected_transaction() {
+                     Action::NavigateToTransaction(t.id.clone())
+                 } else {
+                     Action::Noop
+                 }
+             }
+             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,

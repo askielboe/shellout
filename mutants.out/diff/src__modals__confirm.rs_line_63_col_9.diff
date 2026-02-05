@@ -1,0 +1,70 @@
+--- src/modals/confirm.rs
++++ replace <impl Modal for ConfirmModal>::render with ()
+@@ -55,66 +55,17 @@
+             KeyCode::Char('y') | KeyCode::Char('Y') => {
+                 ModalResult::Action(self.confirm_action.clone())
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+-        let title = format!(" {} ", self.title);
+-        let inner = render_popup_frame(frame, area, 40, 7, &title, Color::Yellow);
+-
+-        let message_area = Rect {
+-            x: inner.x,
+-            y: inner.y,
+-            width: inner.width,
+-            height: 2,
+-        };
+-        frame.render_widget(Paragraph::new(self.message.as_str()), message_area);
+-
+-        let button_y = inner.y + 3;
+-        let yes_style = if self.selected == 0 {
+-            Style::new()
+-                .fg(Color::Black)
+-                .bg(Color::Green)
+-                .add_modifier(Modifier::BOLD)
+-        } else {
+-            Style::new().fg(Color::Green)
+-        };
+-        let no_style = if self.selected == 1 {
+-            Style::new()
+-                .fg(Color::Black)
+-                .bg(Color::Red)
+-                .add_modifier(Modifier::BOLD)
+-        } else {
+-            Style::new().fg(Color::Red)
+-        };
+-
+-        let yes_x = inner.x + inner.width / 2 - 8;
+-        let no_x = inner.x + inner.width / 2 + 3;
+-
+-        frame.render_widget(
+-            Paragraph::new(" Yes ").style(yes_style),
+-            Rect {
+-                x: yes_x,
+-                y: button_y,
+-                width: 5,
+-                height: 1,
+-            },
+-        );
+-        frame.render_widget(
+-            Paragraph::new(" No ").style(no_style),
+-            Rect {
+-                x: no_x,
+-                y: button_y,
+-                width: 4,
+-                height: 1,
+-            },
+-        );
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         " y: yes | n: no | Tab: switch | Enter: confirm | Esc: cancel"
+     }
+ }
+ 
+ #[cfg(test)]

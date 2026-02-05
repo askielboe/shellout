@@ -1,0 +1,40 @@
+--- src/app/handlers/category.rs
++++ replace App::toggle_cleared_category_panel -> Result<()> with Ok(())
+@@ -300,36 +300,17 @@
+         } else {
+             "Approved"
+         };
+         self.set_status(StatusMessage::success(msg));
+         Ok(())
+     }
+ 
+     fn toggle_cleared_category_panel(&mut self) -> Result<()> {
+-        let was_cleared = self
+-            .category_panel_selected_transaction()
+-            .map(|t| t.cleared);
+-        if let Some((id, old_cleared)) = self
+-            .category_panel_selected_transaction()
+-            .map(|t| (t.id.clone(), t.cleared))
+-        {
+-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
+-        }
+-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
+-            transaction.cleared = !transaction.cleared;
+-        }
+-        self.refresh_budget_view();
+-        let msg = if was_cleared == Some(true) {
+-            "Unapproved"
+-        } else {
+-            "Approved"
+-        };
+-        self.set_status(StatusMessage::success(msg));
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
+         let was_cleared = self.all_transactions.get(idx).map(|t| t.cleared);
+         if let Some((id, old_cleared)) = self
+             .all_transactions
+             .get(idx)
+             .map(|t| (t.id.clone(), t.cleared))

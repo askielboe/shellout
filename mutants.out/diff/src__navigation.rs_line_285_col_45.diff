@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace - with + in ListNavigator::next
+@@ -277,17 +277,17 @@
+ 
+     /// Moves selection to the next item, maintaining scrolloff.
+     /// Clamps at the end of the list.
+     pub fn next(&mut self) {
+         if self.len == 0 {
+             return;
+         }
+         let i = match self.list_state.selected() {
+-            Some(i) => (i + 1).min(self.len - 1),
++            Some(i) => (i + 1).min(self.len + /* ~ changed by cargo-mutants ~ */ 1),
+             None => 0,
+         };
+         self.select(Some(i));
+         self.adjust_scroll(i);
+     }
+ 
+     /// Moves selection to the previous item, maintaining scrolloff.
+     /// Clamps at the beginning of the list.

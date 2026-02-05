@@ -1,0 +1,21 @@
+--- src/modals/scrollable_text.rs
++++ replace <impl Modal for ScrollableTextModal>::help_text -> &'static str with "xyzzy"
+@@ -122,17 +122,17 @@
+                 }
+             } else {
+                 self.scroll = self.scroll.saturating_sub(1);
+             }
+         }
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        self.help
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+     use ratatui::text::Line;

@@ -1,0 +1,41 @@
+--- src/recurring.rs
++++ replace RecurringDetector<'a>::group_by_payee -> HashMap<String, Vec<&'a Transaction>> with HashMap::from_iter([("xyzzy".into(), vec![])])
+@@ -132,37 +132,17 @@
+         }
+ 
+         suggestions.sort_by(|a, b| b.confidence.cmp(&a.confidence));
+         ignored.sort_by(|a, b| b.confidence.cmp(&a.confidence));
+         (suggestions, ignored)
+     }
+ 
+     fn group_by_payee(&self) -> HashMap<String, Vec<&'a Transaction>> {
+-        let mut groups: HashMap<String, Vec<&'a Transaction>> = HashMap::new();
+-
+-        for txn in self.transactions {
+-            if self.matched_transaction_ids.contains(&txn.id) {
+-                continue;
+-            }
+-
+-            let date = match parse_date(&txn.date) {
+-                Some(d) => d,
+-                None => continue,
+-            };
+-
+-            if date < self.cutoff_date {
+-                continue;
+-            }
+-
+-            let normalized = normalize_payee(&txn.description);
+-            groups.entry(normalized).or_default().push(txn);
+-        }
+-
+-        self.merge_similar_groups(groups)
++        HashMap::from_iter([("xyzzy".into(), vec![])]) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn merge_similar_groups(
+         &self,
+         groups: HashMap<String, Vec<&'a Transaction>>,
+     ) -> HashMap<String, Vec<&'a Transaction>> {
+         let mut merged: HashMap<String, Vec<&'a Transaction>> = HashMap::new();
+         let keys: Vec<_> = groups.keys().cloned().collect();

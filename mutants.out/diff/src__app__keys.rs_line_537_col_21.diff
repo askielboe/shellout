@@ -1,0 +1,26 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Enter in App::handle_settings_key
+@@ -529,22 +529,17 @@
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_settings_key(&mut self, key: event::KeyEvent) -> Action {
+         if let Some(ref mut settings) = self.settings_view {
+             if settings.editing {
+                 match key.code {
+-                    KeyCode::Enter => {
+-                        if let Some((setting_key, value)) = settings.confirm_editing() {
+-                            return Self::setting_key_to_action(setting_key, value);
+-                        }
+-                        return Action::Noop;
+-                    }
++                     /* ~ changed by cargo-mutants ~ */
+                     KeyCode::Esc => {
+                         settings.cancel_editing();
+                         return Action::Noop;
+                     }
+                     KeyCode::Backspace => {
+                         settings.pop_char();
+                         return Action::Noop;
+                     }

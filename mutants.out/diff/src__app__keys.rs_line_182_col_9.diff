@@ -1,0 +1,112 @@
+--- src/app/keys.rs
++++ replace App::handle_transactions_key -> Action with Default::default()
+@@ -174,108 +174,17 @@
+             }
+             KeyCode::Char('A') => Action::ToggleArchive,
+             _ => Action::Noop,
+         }
+     }
+ 
+     fn handle_transactions_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+-        if self.transaction_filter.is_editing() {
+-            // Capture selection before Esc clears the filter
+-            let selected_all_idx = if key.code == KeyCode::Esc {
+-                self.selected_transaction_all_idx()
+-            } else {
+-                None
+-            };
+-            if self.transaction_filter.handle_key(key.code) {
+-                self.update_filter();
+-                // Restore selection if Esc was pressed
+-                if let Some(all_idx) = selected_all_idx {
+-                    self.select_transaction_by_all_idx(all_idx);
+-                }
+-                return Action::Noop;
+-            }
+-        }
+-
+-        // Handle Esc when filter is applied but not editing
+-        if key.code == KeyCode::Esc && self.transaction_filter.has_filter() {
+-            // Preserve selection before clearing filter
+-            let selected_all_idx = self.selected_transaction_all_idx();
+-            self.transaction_filter.deactivate();
+-            self.update_filter();
+-            // Restore selection and center view
+-            if let Some(all_idx) = selected_all_idx {
+-                self.select_transaction_by_all_idx(all_idx);
+-            }
+-            return Action::Noop;
+-        }
+-
+-        let is_visual = self.transactions_view.is_visual_mode();
+-
+-        let result =
+-            handle_list_navigation_key(&mut self.transactions_view, key, self.pending_nav_key);
+-        self.pending_nav_key = result.pending;
+-        if let Some(action) = result.action {
+-            return action;
+-        }
+-
+-        match key.code {
+-            KeyCode::Char('h') => Action::FocusLeft,
+-            KeyCode::Char('l') => Action::FocusRight,
+-            KeyCode::Char('v') => {
+-                if is_visual {
+-                    self.transactions_view.exit_visual_mode();
+-                } else {
+-                    self.transactions_view.enter_visual_mode();
+-                }
+-                Action::Noop
+-            }
+-            KeyCode::Char('c') => {
+-                if is_visual {
+-                    Action::OpenCategoryPickerBulk
+-                } else {
+-                    Action::OpenCategoryPicker
+-                }
+-            }
+-            KeyCode::Char(' ') => {
+-                if is_visual {
+-                    Action::ToggleClearedBulk
+-                } else {
+-                    Action::ToggleCleared
+-                }
+-            }
+-            KeyCode::Char('m') => {
+-                if is_visual {
+-                    Action::ToggleNextMonthBulk
+-                } else {
+-                    Action::ToggleNextMonth
+-                }
+-            }
+-            KeyCode::Char('/') | KeyCode::Char('-') => {
+-                self.transaction_filter.activate();
+-                Action::Noop
+-            }
+-            KeyCode::Char('H') => Action::ToggleHideCleared,
+-            KeyCode::Char('s') => Action::OpenSimilarTransactions,
+-            KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+-            KeyCode::Char('r') => {
+-                if let Some(t) = self.selected_transaction() {
+-                    Action::OpenRenamePayee(t.description.clone())
+-                } else {
+-                    Action::Noop
+-                }
+-            }
+-            KeyCode::Char('o') => {
+-                let next_col = self.transactions_view.sort_column.next();
+-                Action::CycleTransactionSort(next_col)
+-            }
+-            KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
+-            _ => Action::Noop,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
+         // Handle filter editing mode first
+         if let Some(ref mut budget) = self.budget_view
+             && budget.filter.is_editing()
+         {
+             // Esc clears filter, so center view after to keep selection visible

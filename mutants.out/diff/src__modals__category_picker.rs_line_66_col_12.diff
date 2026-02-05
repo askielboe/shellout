@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ delete ! in CategoryPickerModal::new_for_reassign
+@@ -58,17 +58,17 @@
+         }
+     }
+ 
+     pub fn new_for_reassign(categories: Vec<String>, old_category: String) -> Self {
+         let suggester = CategorySuggester::empty();
+         let filtered = categories.clone();
+ 
+         let mut list_state = ListState::default();
+-        if !filtered.is_empty() {
++        if  /* ~ changed by cargo-mutants ~ */filtered.is_empty() {
+             list_state.select(Some(0));
+         }
+ 
+         Self {
+             input: TextInput::new(),
+             suggester,
+             filtered,
+             list_state,

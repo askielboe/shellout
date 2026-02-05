@@ -1,0 +1,24 @@
+--- src/modals/scrollable_text.rs
++++ delete match arm KeyCode::Char('k') | KeyCode::Up in <impl Modal for ScrollableTextModal>::handle_key
+@@ -59,20 +59,17 @@
+         match key.code {
+             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') => ModalResult::Close,
+             KeyCode::Char('j') | KeyCode::Down => {
+                 if self.scroll + 1 < content_height {
+                     self.scroll += 1;
+                 }
+                 ModalResult::Continue
+             }
+-            KeyCode::Char('k') | KeyCode::Up => {
+-                self.scroll = self.scroll.saturating_sub(1);
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('g') | KeyCode::Home => {
+                 self.scroll = 0;
+                 ModalResult::Continue
+             }
+             KeyCode::Char('G') | KeyCode::End => {
+                 self.scroll = content_height.saturating_sub(1);
+                 ModalResult::Continue
+             }

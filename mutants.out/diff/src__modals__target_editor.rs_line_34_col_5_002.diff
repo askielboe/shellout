@@ -1,0 +1,23 @@
+--- src/modals/target_editor.rs
++++ replace recurrence_options -> Vec<Option<Recurrence>> with vec![Some(Default::default())]
+@@ -26,19 +26,17 @@
+     pub amount_input: String,
+     pub date_input: String,
+     pub recurrence: Option<Recurrence>,
+     field: Field,
+ }
+ 
+ /// Returns display names for target recurrence options (including "None" for one-time targets).
+ fn recurrence_options() -> Vec<Option<Recurrence>> {
+-    let mut options = vec![None];
+-    options.extend(Recurrence::target_options().into_iter().map(Some));
+-    options
++    vec![Some(Default::default())] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn recurrence_display(recurrence: Option<Recurrence>) -> &'static str {
+     match recurrence {
+         None => "One-time",
+         Some(Recurrence::Monthly(_)) => "Monthly",
+         Some(Recurrence::Bimonthly) => "Every 2 months",
+         Some(Recurrence::Quarterly) => "Quarterly",

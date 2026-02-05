@@ -1,0 +1,66 @@
+--- src/utils.rs
++++ replace transaction_to_spans -> Vec<ratatui::text::Span<'static>> with vec![Default::default()]
+@@ -205,62 +205,17 @@
+         Style::new().fg(Color::Green)
+     }
+ }
+ 
+ pub fn transaction_to_spans(
+     t: &Transaction,
+     config: &TransactionDisplayConfig,
+ ) -> Vec<ratatui::text::Span<'static>> {
+-    use ratatui::style::{Color, Style};
+-    use ratatui::text::Span;
+-
+-    let mut spans = Vec::new();
+-
+-    if config.show_status {
+-        spans.push(Span::styled(
+-            transaction_status_icon(t).to_string(),
+-            Style::new().fg(Color::Green),
+-        ));
+-    }
+-
+-    let date = &t.date[..config.date_width.min(t.date.len())];
+-    spans.push(Span::raw(format!("{} ", date)));
+-
+-    spans.push(Span::styled(
+-        format!("{:>width$.2} ", t.amount, width = config.amount_width),
+-        amount_style(t.amount),
+-    ));
+-
+-    spans.push(Span::raw(format!(
+-        "{:<width$} ",
+-        truncate(&t.description, config.payee_width),
+-        width = config.payee_width
+-    )));
+-
+-    if config.show_category {
+-        let cat = t.display_category();
+-        spans.push(Span::styled(
+-            format!(
+-                "{:<width$} ",
+-                truncate(cat, config.category_width),
+-                width = config.category_width
+-            ),
+-            Style::new().fg(Color::DarkGray),
+-        ));
+-    }
+-
+-    if config.show_account {
+-        spans.push(Span::styled(
+-            truncate(&t.account_name, 15),
+-            Style::new().fg(Color::DarkGray),
+-        ));
+-    }
+-
+-    spans
++    vec![Default::default()] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::TestTransaction;
+     use rust_decimal_macros::dec;
+ 

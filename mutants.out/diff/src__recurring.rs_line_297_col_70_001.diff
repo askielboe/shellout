@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace > with < in RecurringDetector<'a>::detect_pattern
+@@ -289,17 +289,17 @@
+         for pattern in patterns {
+             let target = pattern.target_days();
+             let tolerance = pattern.tolerance();
+ 
+             if (mean_interval - target).abs() <= tolerance && std_dev <= tolerance * 1.5 {
+                 let regularity = (1.0 - (std_dev / target).min(1.0)) * 1000.0;
+                 let confidence = regularity as u32;
+ 
+-                if best_match.is_none_or(|(_, best_conf)| confidence > best_conf) {
++                if best_match.is_none_or(|(_, best_conf)| confidence < /* ~ changed by cargo-mutants ~ */ best_conf) {
+                     best_match = Some((pattern, confidence));
+                 }
+             }
+         }
+ 
+         best_match
+     }
+ 

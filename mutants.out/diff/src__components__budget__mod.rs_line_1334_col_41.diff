@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace > with == in <impl super::Component for BudgetView>::render
+@@ -1326,17 +1326,17 @@
+ 
+         let viewport_height = layout[2].height.saturating_sub(3) as usize;
+         self.set_viewport_height(viewport_height);
+ 
+         let inner_width = layout[0].width.saturating_sub(2) as usize; // subtract borders
+         let month_width = MONTH_TAB_WIDTH;
+         let total_months = self.months.len();
+         let start_idx = self.month_scroll_offset;
+-        let show_left_arrow = start_idx > 0;
++        let show_left_arrow = start_idx == /* ~ changed by cargo-mutants ~ */ 0;
+ 
+         // Calculate available width for months, accounting for arrows
+         let left_arrow_width = 3; // " ← " or "   "
+         let right_arrow_width = 3; // " → " if needed
+ 
+         // First pass: calculate how many months fit assuming no right arrow
+         let available_without_right = inner_width.saturating_sub(left_arrow_width);
+         let max_months_without_right = available_without_right / month_width;

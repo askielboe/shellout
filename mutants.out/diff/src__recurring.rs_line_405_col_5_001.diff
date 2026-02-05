@@ -1,0 +1,29 @@
+--- src/recurring.rs
++++ replace most_common_value -> String with "xyzzy".into()
+@@ -397,25 +397,17 @@
+ }
+ 
+ fn parse_date(date_str: &str) -> Option<NaiveDate> {
+     let date_part = date_str.get(..10)?;
+     NaiveDate::parse_from_str(date_part, "%Y-%m-%d").ok()
+ }
+ 
+ fn most_common_value<'a>(iter: impl Iterator<Item = &'a str>) -> String {
+-    let mut counts: HashMap<&str, usize> = HashMap::new();
+-    for val in iter {
+-        *counts.entry(val).or_default() += 1;
+-    }
+-    counts
+-        .into_iter()
+-        .max_by_key(|(_, count)| *count)
+-        .map(|(val, _)| val.to_string())
+-        .unwrap_or_default()
++    "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn generate_suggestion_id(description: &str, pattern: &IntervalPattern) -> String {
+     use std::collections::hash_map::DefaultHasher;
+     use std::hash::{Hash, Hasher};
+ 
+     let mut hasher = DefaultHasher::new();
+     normalize_payee(description).hash(&mut hasher);

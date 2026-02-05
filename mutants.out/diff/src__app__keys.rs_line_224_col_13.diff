@@ -1,0 +1,28 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('v') in App::handle_transactions_key
+@@ -216,24 +216,17 @@
+         self.pending_nav_key = result.pending;
+         if let Some(action) = result.action {
+             return action;
+         }
+ 
+         match key.code {
+             KeyCode::Char('h') => Action::FocusLeft,
+             KeyCode::Char('l') => Action::FocusRight,
+-            KeyCode::Char('v') => {
+-                if is_visual {
+-                    self.transactions_view.exit_visual_mode();
+-                } else {
+-                    self.transactions_view.enter_visual_mode();
+-                }
+-                Action::Noop
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('c') => {
+                 if is_visual {
+                     Action::OpenCategoryPickerBulk
+                 } else {
+                     Action::OpenCategoryPicker
+                 }
+             }
+             KeyCode::Char(' ') => {

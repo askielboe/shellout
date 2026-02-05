@@ -1,0 +1,45 @@
+--- src/app/mod.rs
++++ replace App::category_panel_selected_transaction_mut -> Option<&mut Transaction> with None
+@@ -485,41 +485,17 @@
+     }
+ 
+     pub(crate) fn category_panel_selected_transaction(&self) -> Option<&Transaction> {
+         let selected = self.category_panel_view.selected_index()?;
+         self.category_panel_transactions().get(selected).copied()
+     }
+ 
+     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
+-        let budget = self.budget_view.as_ref()?;
+-        let category = budget.selected_category()?;
+-        let month = budget.selected_month();
+-        let selected = self.category_panel_view.selected_index()?;
+-
+-        self.all_transactions
+-            .iter_mut()
+-            .filter(|t| {
+-                if self.archived_account_names.contains(&t.account_name) {
+-                    return false;
+-                }
+-                if t.display_category() != category {
+-                    return false;
+-                }
+-                // Show transactions that count toward this month's budget
+-                if t.effective_month() == month {
+-                    return true;
+-                }
+-                // Also show transactions dated in this month but moved to next month
+-                if t.next_month && t.date.get(0..7) == Some(month) {
+-                    return true;
+-                }
+-                false
+-            })
+-            .nth(selected)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn reset_category_panel(&mut self) {
+         let count = self.category_panel_transactions().len();
+         self.category_panel_view.update_count(count);
+     }
+ 
+     pub(crate) fn close_category_panel(&mut self) {

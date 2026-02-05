@@ -1,0 +1,21 @@
+--- src/components/transactions.rs
++++ replace == with != in <impl super::Component for TransactionsView>::render
+@@ -285,17 +285,17 @@
+         } else {
+             (Style::new().fg(Color::DarkGray), BorderType::Plain)
+         };
+ 
+         let cols = &self.columns;
+         let sort_indicator = if self.sort_ascending { " ▲" } else { " ▼" };
+ 
+         let header_with_sort = |name: &str, col: TransactionSortColumn| -> String {
+-            if self.sort_column == col {
++            if self.sort_column != /* ~ changed by cargo-mutants ~ */ col {
+                 format!("{}{}", name, sort_indicator)
+             } else {
+                 name.to_string()
+             }
+         };
+ 
+         let (max_payee, max_category, max_account) = {
+             let transactions = state.visible_transactions();

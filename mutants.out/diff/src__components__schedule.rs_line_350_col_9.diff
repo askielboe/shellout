@@ -1,0 +1,22 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::home with ()
+@@ -342,18 +342,17 @@
+     pub fn page_up(&mut self, page_size: usize) {
+         match self.section {
+             ScheduleSection::Schedules => self.nav.page_up(page_size),
+             ScheduleSection::Suggestions => self.suggestions_nav.page_up(page_size),
+         }
+     }
+ 
+     pub fn home(&mut self) {
+-        self.section = ScheduleSection::Schedules;
+-        self.nav.home();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn end(&mut self) {
+         if self.total_suggestion_rows() > 0 {
+             self.section = ScheduleSection::Suggestions;
+             self.suggestions_nav.end();
+         } else {
+             self.section = ScheduleSection::Schedules;

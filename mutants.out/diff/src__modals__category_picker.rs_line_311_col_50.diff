@@ -1,0 +1,21 @@
+--- src/modals/category_picker.rs
++++ replace - with + in <impl Modal for CategoryPickerModal>::render
+@@ -303,17 +303,17 @@
+         if has_create_option {
+             let create_text = format!("+ Create: {}", self.input.text.trim());
+             let style = Style::new().fg(Color::Green);
+             items.push(ListItem::new(Line::from(Span::styled(create_text, style))));
+         }
+ 
+         let mut render_state = self.list_state.clone();
+         if self.create_new_selected {
+-            render_state.select(Some(items.len() - 1));
++            render_state.select(Some(items.len() + /* ~ changed by cargo-mutants ~ */ 1));
+         }
+ 
+         let list = List::new(items)
+             .highlight_style(
+                 Style::new()
+                     .add_modifier(Modifier::REVERSED)
+                     .fg(Color::Cyan),
+             )

@@ -1,0 +1,24 @@
+--- src/navigation.rs
++++ replace ListNavigator::select with ()
+@@ -260,20 +260,17 @@
+ 
+     /// Returns the currently selected index, if any.
+     pub fn selected(&self) -> Option<usize> {
+         self.list_state.selected()
+     }
+ 
+     /// Selects the item at the given index.
+     pub fn select(&mut self, index: Option<usize>) {
+-        self.list_state.select(index);
+-        if let Some(i) = index {
+-            self.scroll_state = self.scroll_state.position(i);
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn adjust_scroll(&mut self, new_selection: usize) {
+         adjust_list_offset(&mut self.list_state, new_selection, self.viewport_height);
+     }
+ 
+     /// Moves selection to the next item, maintaining scrolloff.
+     /// Clamps at the end of the list.

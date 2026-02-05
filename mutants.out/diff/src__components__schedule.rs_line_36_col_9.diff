@@ -1,0 +1,27 @@
+--- src/components/schedule.rs
++++ replace ScheduleSortColumn::next -> Self with Default::default()
+@@ -28,23 +28,17 @@
+     Payee,
+     Category,
+     Amount,
+     Recurrence,
+ }
+ 
+ impl ScheduleSortColumn {
+     pub fn next(&self) -> Self {
+-        match self {
+-            Self::NextDate => Self::Payee,
+-            Self::Payee => Self::Category,
+-            Self::Category => Self::Amount,
+-            Self::Amount => Self::Recurrence,
+-            Self::Recurrence => Self::NextDate,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub struct ScheduleView {
+     pub schedules: Vec<ScheduledTransaction>,
+     pub suggestions: Vec<RecurringSuggestion>,
+     pub ignored_suggestions: Vec<RecurringSuggestion>,
+     nav: TableNavigator,

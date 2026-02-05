@@ -1,0 +1,70 @@
+--- src/models.rs
++++ replace Recurrence::calculate_previous_date -> Option<String> with Some(String::new())
+@@ -178,66 +178,17 @@
+             Recurrence::Yearly => add_months(&date, 12),
+         }
+     }
+ 
+     /// Calculates the previous occurrence date before the given date.
+     ///
+     /// Returns `None` for `Once` recurrence.
+     pub fn calculate_previous_date(&self, current_date: &str) -> Option<String> {
+-        use chrono::{Datelike, NaiveDate};
+-
+-        let date = NaiveDate::parse_from_str(current_date, "%Y-%m-%d").ok()?;
+-
+-        match self {
+-            Recurrence::Once => None,
+-            Recurrence::Weekly => {
+-                let prev = date - chrono::Duration::days(7);
+-                Some(prev.format("%Y-%m-%d").to_string())
+-            }
+-            Recurrence::Biweekly => {
+-                let prev = date - chrono::Duration::days(14);
+-                Some(prev.format("%Y-%m-%d").to_string())
+-            }
+-            Recurrence::Monthly(day) => {
+-                let (mut year, mut month) = (date.year(), date.month());
+-                if month <= 1 {
+-                    month = 12;
+-                    year -= 1;
+-                } else {
+-                    month -= 1;
+-                }
+-                let days_in_prev = days_in_month(year, month);
+-                let actual_day = (*day as u32).min(days_in_prev);
+-                Some(
+-                    NaiveDate::from_ymd_opt(year, month, actual_day)?
+-                        .format("%Y-%m-%d")
+-                        .to_string(),
+-                )
+-            }
+-            Recurrence::MonthlyLast => {
+-                let (mut year, mut month) = (date.year(), date.month());
+-                if month <= 1 {
+-                    month = 12;
+-                    year -= 1;
+-                } else {
+-                    month -= 1;
+-                }
+-                let last_day = days_in_month(year, month);
+-                Some(
+-                    NaiveDate::from_ymd_opt(year, month, last_day)?
+-                        .format("%Y-%m-%d")
+-                        .to_string(),
+-                )
+-            }
+-            Recurrence::Bimonthly => subtract_months(&date, 2),
+-            Recurrence::Quarterly => subtract_months(&date, 3),
+-            Recurrence::Semiannual => subtract_months(&date, 6),
+-            Recurrence::Yearly => subtract_months(&date, 12),
+-        }
++        Some(String::new()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns all available recurrence options for UI selection.
+     pub fn all_options() -> Vec<Recurrence> {
+         vec![
+             Recurrence::Once,
+             Recurrence::Weekly,
+             Recurrence::Biweekly,

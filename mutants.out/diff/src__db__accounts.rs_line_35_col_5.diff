@@ -1,0 +1,26 @@
+--- src/db/accounts.rs
++++ replace load_archived_accounts -> Result<Vec<String>> with Ok(vec![])
+@@ -27,22 +27,17 @@
+             })
+         })?
+         .collect::<Result<Vec<_>, _>>()?;
+ 
+     Ok(accounts)
+ }
+ 
+ pub fn load_archived_accounts(conn: &Connection) -> Result<Vec<String>> {
+-    let mut stmt =
+-        conn.prepare("SELECT account_name FROM archived_accounts ORDER BY account_name")?;
+-    let archived = stmt
+-        .query_map([], |row| row.get(0))?
+-        .collect::<Result<Vec<String>, _>>()?;
+-    Ok(archived)
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn archive_account(conn: &Connection, account_name: &str) -> Result<()> {
+     conn.execute(
+         "INSERT OR IGNORE INTO archived_accounts (account_name) VALUES (?1)",
+         params![account_name],
+     )?;
+     Ok(())

@@ -1,0 +1,21 @@
+--- src/app/render.rs
++++ replace + with - in render_filter_box
+@@ -39,17 +39,17 @@
+                 .border_style(border_style)
+                 .title(" Filter ")
+                 .title_style(Style::new().bold().fg(Color::Yellow)),
+         );
+     frame.render_widget(filter_widget, layout[1]);
+     // Only show cursor when editing
+     if filter.is_editing() {
+         let cursor_x = layout[1].x + 1 + filter.input.cursor_display_offset() as u16;
+-        let cursor_y = layout[1].y + 1;
++        let cursor_y = layout[1].y - /* ~ changed by cargo-mutants ~ */ 1;
+         frame.set_cursor_position((cursor_x, cursor_y));
+     }
+     layout[0]
+ }
+ 
+ fn advance_schedule_to_month(
+     schedule: &ScheduledTransaction,
+     target_month: &str,

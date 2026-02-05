@@ -1,0 +1,21 @@
+--- src/navigation.rs
++++ replace - with + in scroll_table_viewport
+@@ -87,17 +87,17 @@
+         offset.saturating_sub((-delta) as usize)
+     };
+     *table_state.offset_mut() = new_offset;
+ 
+     if let Some(selected) = table_state.selected() {
+         let visible_start = new_offset;
+         let visible_end = (new_offset + viewport_height)
+             .saturating_sub(1)
+-            .min(len - 1);
++            .min(len + /* ~ changed by cargo-mutants ~ */ 1);
+ 
+         if selected < visible_start {
+             table_state.select(Some(visible_start));
+         } else if selected > visible_end {
+             table_state.select(Some(visible_end));
+         }
+     }
+ }

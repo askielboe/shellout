@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace < with > in <impl super::Component for ScheduleView>::render
+@@ -540,17 +540,17 @@
+             }
+             (max_p, max_c, max_r)
+         };
+ 
+         let rows: Vec<Row> = self
+             .schedules
+             .iter()
+             .map(|s| {
+-                let is_overdue = s.next_date < today;
++                let is_overdue = s.next_date > /* ~ changed by cargo-mutants ~ */ today;
+                 let date_style = if is_overdue {
+                     Style::new().fg(Color::Red)
+                 } else {
+                     Style::new()
+                 };
+ 
+                 let amount_style = if s.amount < Decimal::ZERO {
+                     Style::new().fg(Color::Red)

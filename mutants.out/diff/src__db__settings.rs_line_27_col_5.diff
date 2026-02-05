@@ -1,0 +1,29 @@
+--- src/db/settings.rs
++++ replace save_panel_sizes -> Result<()> with Ok(())
+@@ -19,25 +19,17 @@
+             "right_panel_width" => right = Some(value as u16),
+             _ => {}
+         }
+     }
+     Ok((left.unwrap_or(30), right.unwrap_or(40)))
+ }
+ 
+ pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> {
+-    conn.execute(
+-        "INSERT OR REPLACE INTO settings (key, value) VALUES ('left_panel_width', ?1)",
+-        params![left as i64],
+-    )?;
+-    conn.execute(
+-        "INSERT OR REPLACE INTO settings (key, value) VALUES ('right_panel_width', ?1)",
+-        params![right as i64],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
+     let mut stmt =
+         conn.prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")?;
+     let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
+     match result {
+         Ok(value) => Ok(value),

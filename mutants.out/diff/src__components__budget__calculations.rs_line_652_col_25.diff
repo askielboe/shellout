@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace && with || in build_items_from_sums
+@@ -644,17 +644,17 @@
+                 for future_entry in category_order.iter().skip(i + 1) {
+                     if is_header_entry(future_entry) {
+                         break;
+                     }
+                     if inflow_categories.contains(future_entry) {
+                         continue;
+                     }
+                     if let Some(sum) = sums.iter().find(|s| &s.category == future_entry)
+-                        && matches!(
++                        || /* ~ changed by cargo-mutants ~ */ matches!(
+                             get_category_placement(
+                                 future_entry,
+                                 hidden_categories,
+                                 ignored_categories
+                             ),
+                             CategoryPlacement::Normal
+                         )
+                     {

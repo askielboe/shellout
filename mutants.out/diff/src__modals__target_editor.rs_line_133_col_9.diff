@@ -1,0 +1,79 @@
+--- src/modals/target_editor.rs
++++ replace <impl Modal for TargetEditorModal>::handle_key -> ModalResult with Default::default()
+@@ -125,75 +125,17 @@
+         } else {
+             false
+         }
+     }
+ }
+ 
+ impl Modal for TargetEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Tab => {
+-                self.next_field();
+-                ModalResult::Continue
+-            }
+-            KeyCode::BackTab => {
+-                self.previous_field();
+-                ModalResult::Continue
+-            }
+-            KeyCode::Down | KeyCode::Char('j') if self.field == Field::Recurrence => {
+-                self.cycle_recurrence(true);
+-                ModalResult::Continue
+-            }
+-            KeyCode::Up | KeyCode::Char('k') if self.field == Field::Recurrence => {
+-                self.cycle_recurrence(false);
+-                ModalResult::Continue
+-            }
+-            KeyCode::Enter => {
+-                if self.amount_input.is_empty() {
+-                    ModalResult::Action(Action::DeleteTarget(self.category.clone()))
+-                } else if let Some(amount) = self.parsed_amount() {
+-                    if amount == Decimal::ZERO {
+-                        ModalResult::Action(Action::DeleteTarget(self.category.clone()))
+-                    } else if self.is_valid() {
+-                        ModalResult::Action(Action::SetTarget(
+-                            self.category.clone(),
+-                            amount,
+-                            self.date_input.clone(),
+-                            self.recurrence,
+-                        ))
+-                    } else {
+-                        ModalResult::Continue
+-                    }
+-                } else {
+-                    ModalResult::Continue
+-                }
+-            }
+-            KeyCode::Backspace => {
+-                if let Some(input) = self.current_input() {
+-                    input.pop();
+-                }
+-                ModalResult::Continue
+-            }
+-            KeyCode::Char(c) => {
+-                let valid = match self.field {
+-                    Field::Amount => c.is_ascii_digit() || c == '.' || c == '-',
+-                    Field::Date => c.is_ascii_digit() || c == '-',
+-                    Field::Recurrence => false,
+-                };
+-                if valid {
+-                    if let Some(input) = self.current_input() {
+-                        input.push(c);
+-                    }
+-                }
+-                ModalResult::Continue
+-            }
+-            _ => ModalResult::Continue,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let display_name = if self.category.is_empty() {
+             "Uncategorized"
+         } else {
+             &self.category
+         };

@@ -1,0 +1,32 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::cycle_sort with ()
+@@ -71,28 +71,17 @@
+             filter: FilterState::new(),
+             filtered_indices: (0..len).collect(),
+         };
+         view.apply_sort();
+         view
+     }
+ 
+     pub fn cycle_sort(&mut self, column: ScheduleSortColumn) {
+-        if self.sort_column == column {
+-            self.sort_ascending = !self.sort_ascending;
+-        } else {
+-            self.sort_column = column;
+-            self.sort_ascending = matches!(
+-                column,
+-                ScheduleSortColumn::NextDate
+-                    | ScheduleSortColumn::Payee
+-                    | ScheduleSortColumn::Category
+-            );
+-        }
+-        self.apply_sort();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn apply_sort(&mut self) {
+         let sort_ascending = self.sort_ascending;
+         let sort_column = self.sort_column;
+ 
+         self.schedules.sort_by(|a, b| {
+             let cmp = match sort_column {

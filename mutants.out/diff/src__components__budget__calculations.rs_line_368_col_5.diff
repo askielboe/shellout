@@ -1,0 +1,28 @@
+--- src/components/budget/calculations.rs
++++ replace months_between -> i32 with 0
+@@ -360,24 +360,17 @@
+ 
+     ScheduledSavingsResult {
+         needed: total_needed.round_dp(2),
+         accumulated: accumulated_reserved.round_dp(2),
+     }
+ }
+ 
+ pub fn months_between(from: &str, to: &str) -> i32 {
+-    let Some((from_year, from_month)) = parse_month(from) else {
+-        return 0;
+-    };
+-    let Some((to_year, to_month)) = parse_month(to) else {
+-        return 0;
+-    };
+-
+-    (to_year - from_year) * 12 + (to_month as i32 - from_month as i32)
++    0 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn calculate_target_needed(
+     targets: &[CategoryTarget],
+     category: &str,
+     current_month: &str,
+ ) -> Decimal {
+     let Some(target) = targets.iter().find(|t| t.category_name == category) else {

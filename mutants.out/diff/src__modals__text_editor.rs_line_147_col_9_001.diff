@@ -1,0 +1,31 @@
+--- src/modals/text_editor.rs
++++ replace <impl Modal for TextEditorModal>::help_text -> &'static str with "xyzzy"
+@@ -139,27 +139,17 @@
+         );
+ 
+         let cursor_x = inner.x + self.cursor_offset() + self.input.cursor_display_offset() as u16;
+         let cursor_y = inner.y + 1;
+         frame.set_cursor_position((cursor_x, cursor_y));
+     }
+ 
+     fn help_text(&self) -> &'static str {
+-        match self.kind {
+-            TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
+-            TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",
+-            TextEditorKind::RenameHeader(_) => " Edit header name | Enter: rename | Esc: cancel",
+-            TextEditorKind::RenameCategory(_) => {
+-                " Edit category name | Enter: rename | Esc: cancel"
+-            }
+-            TextEditorKind::RenamePayee(_) | TextEditorKind::RenameSchedulePayee(_) => {
+-                " Edit payee name | Enter: rename | Esc: cancel"
+-            }
+-        }
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::test_utils::{key, test_state};
+ 

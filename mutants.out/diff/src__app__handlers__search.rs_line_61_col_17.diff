@@ -1,0 +1,21 @@
+--- src/app/handlers/search.rs
++++ delete match arm "username" in App::handle_save_sync_setting
+@@ -53,17 +53,17 @@
+         &mut self,
+         key: String,
+         value: Option<String>,
+     ) -> Result<()> {
+         self.repo.save_sync_setting(&key, value.as_deref())?;
+ 
+         if let Some(ref mut settings) = self.settings_view {
+             match key.as_str() {
+-                "username" => settings.sync_username = value.clone(),
++                 /* ~ changed by cargo-mutants ~ */
+                 "password" => settings.sync_password = value.clone(),
+                 _ => {}
+             }
+         }
+ 
+         self.rebuild_sync_config();
+         Ok(())
+     }

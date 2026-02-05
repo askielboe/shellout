@@ -1,0 +1,26 @@
+--- src/modals/target_editor.rs
++++ delete match arm KeyCode::Backspace in <impl Modal for TargetEditorModal>::handle_key
+@@ -163,22 +163,17 @@
+                         ))
+                     } else {
+                         ModalResult::Continue
+                     }
+                 } else {
+                     ModalResult::Continue
+                 }
+             }
+-            KeyCode::Backspace => {
+-                if let Some(input) = self.current_input() {
+-                    input.pop();
+-                }
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char(c) => {
+                 let valid = match self.field {
+                     Field::Amount => c.is_ascii_digit() || c == '.' || c == '-',
+                     Field::Date => c.is_ascii_digit() || c == '-',
+                     Field::Recurrence => false,
+                 };
+                 if valid {
+                     if let Some(input) = self.current_input() {

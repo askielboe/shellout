@@ -1,0 +1,24 @@
+--- src/status.rs
++++ replace StatusMessage::success -> Self with Default::default()
+@@ -16,20 +16,17 @@
+         message: String,
+         timestamp: Instant,
+     },
+ }
+ 
+ impl StatusMessage {
+     /// Create a success status message.
+     pub fn success(message: impl Into<String>) -> Self {
+-        Self::Success {
+-            message: message.into(),
+-            timestamp: Instant::now(),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Create an error status message.
+     #[allow(dead_code)] // Infrastructure for future error handling
+     pub fn error(message: impl Into<String>) -> Self {
+         Self::Error {
+             message: message.into(),
+             timestamp: Instant::now(),

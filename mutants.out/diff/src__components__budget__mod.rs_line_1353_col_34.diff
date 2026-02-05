@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace + with - in <impl super::Component for BudgetView>::render
+@@ -1345,17 +1345,17 @@
+         // If there are more months beyond what fits, we need the right arrow
+         let show_right_arrow = tentative_end < total_months;
+         let available_width = if show_right_arrow {
+             available_without_right.saturating_sub(right_arrow_width)
+         } else {
+             available_without_right
+         };
+         let max_visible_months = available_width / month_width;
+-        let end_idx = (start_idx + max_visible_months).min(total_months);
++        let end_idx = (start_idx - /* ~ changed by cargo-mutants ~ */ max_visible_months).min(total_months);
+ 
+         let selected_month = self.selected_month();
+         let mut spans = Vec::new();
+         if show_left_arrow {
+             spans.push(ratatui::text::Span::styled(
+                 " ← ",
+                 Style::new().fg(Color::Yellow),
+             ));

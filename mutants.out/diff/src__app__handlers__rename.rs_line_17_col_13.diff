@@ -1,0 +1,37 @@
+--- src/app/handlers/rename.rs
++++ delete match arm Action::RenameHeader(old_name, new_name) in App::handle_rename_action
+@@ -9,33 +9,17 @@
+ impl App {
+     pub(crate) fn handle_rename_action(&mut self, action: Action) -> Result<()> {
+         match action {
+             Action::OpenRenameHeader(old_name) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenameHeader(old_name),
+                 ));
+             }
+-            Action::RenameHeader(old_name, new_name) => {
+-                let was_folded = self
+-                    .budget_view
+-                    .as_ref()
+-                    .map(|b| b.folded_headers.contains(&old_name))
+-                    .unwrap_or(false);
+-                if let Some(ref mut budget) = self.budget_view {
+-                    budget.rename_header(&old_name, &new_name);
+-                    self.category_order = budget.category_order.clone();
+-                }
+-                self.save_category_order()?;
+-                if was_folded {
+-                    self.save_folded_header(&old_name, false)?;
+-                    self.save_folded_header(&new_name, true)?;
+-                }
+-                self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             Action::OpenRenameCategory(old_name) => {
+                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                     TextEditorKind::RenameCategory(old_name),
+                 ));
+             }
+             Action::RenameCategory(old_name, new_name) => {
+                 let affected_ids = self.repo.rename_category(&old_name, &new_name)?;
+                 for id in &affected_ids {

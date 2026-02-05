@@ -1,0 +1,21 @@
+--- src/app/keys.rs
++++ delete match arm KeyCode::Char('N') in App::handle_budget_key
+@@ -310,17 +310,17 @@
+         }
+ 
+         match key.code {
+             KeyCode::Char('h') => Action::FocusLeft,
+             KeyCode::Char('l') => Action::FocusRight,
+             KeyCode::Char('J') => Action::MoveDown,
+             KeyCode::Char('K') => Action::MoveUp,
+             KeyCode::Char('n') => Action::OpenCategoryEditor,
+-            KeyCode::Char('N') => Action::OpenHeaderEditor,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('x') => {
+                 if let Some(ref budget) = self.budget_view {
+                     if budget.selected_header().is_some() {
+                         Action::ConfirmDeleteHeader
+                     } else if budget.selected_category().is_some() {
+                         Action::ConfirmDeleteCategory
+                     } else {
+                         Action::Noop

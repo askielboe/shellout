@@ -1,0 +1,21 @@
+--- src/filter.rs
++++ replace FilterState::query -> &str with "xyzzy"
+@@ -40,17 +40,17 @@
+     /// Exits editing mode but keeps the filter text.
+     /// The filter remains applied, but focus moves to the list.
+     pub fn exit_editing(&mut self) {
+         self.active = false;
+     }
+ 
+     /// Returns the current filter query.
+     pub fn query(&self) -> &str {
+-        &self.input.text
++        "xyzzy" /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns true if in editing mode (cursor in filter input).
+     pub fn is_editing(&self) -> bool {
+         self.active
+     }
+ 
+     /// Returns true if there's filter text applied (regardless of editing mode).

@@ -1,0 +1,56 @@
+--- src/modals/text_editor.rs
++++ delete match arm KeyCode::Enter in <impl Modal for TextEditorModal>::handle_key
+@@ -64,52 +64,17 @@
+         }
+     }
+ }
+ 
+ impl Modal for TextEditorModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         match key.code {
+             KeyCode::Esc => ModalResult::Close,
+-            KeyCode::Enter => {
+-                if self.input.text.is_empty() {
+-                    ModalResult::Close
+-                } else {
+-                    let action = match &self.kind {
+-                        TextEditorKind::Header | TextEditorKind::Category => {
+-                            Action::ApplyCategory(self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenameHeader(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenameHeader(old.clone(), self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenameCategory(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenameCategory(old.clone(), self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenamePayee(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenamePayee(old.clone(), self.input.text.clone())
+-                        }
+-                        TextEditorKind::RenameSchedulePayee(old) => {
+-                            if self.input.text == *old {
+-                                return ModalResult::Close;
+-                            }
+-                            Action::RenameSchedulePayee(old.clone(), self.input.text.clone())
+-                        }
+-                    };
+-                    ModalResult::Action(action)
+-                }
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => {
+                 self.input.handle_key(key.code);
+                 ModalResult::Continue
+             }
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {

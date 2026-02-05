@@ -1,0 +1,24 @@
+--- src/components/budget/mod.rs
++++ replace BudgetView::current_filtered_pos -> usize with 1
+@@ -606,20 +606,17 @@
+ 
+     /// Returns the position of the given item index in filtered_indices, if present.
+     fn position_in_filtered(&self, item_idx: usize) -> Option<usize> {
+         self.filtered_indices.iter().position(|&i| i == item_idx)
+     }
+ 
+     /// Returns the current selection position in filtered_indices.
+     fn current_filtered_pos(&self) -> usize {
+-        self.table_state
+-            .selected()
+-            .and_then(|idx| self.position_in_filtered(idx))
+-            .unwrap_or(0)
++        1 /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Selects an item by its position in filtered_indices.
+     fn select_filtered_pos(&mut self, pos: usize) {
+         if let Some(&item_idx) = self.filtered_indices.get(pos) {
+             self.table_state.select(Some(item_idx));
+             self.scroll_state = self.scroll_state.position(pos);
+         }

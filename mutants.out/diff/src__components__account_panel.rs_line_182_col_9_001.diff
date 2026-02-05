@@ -1,0 +1,21 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::is_schedule_selected -> bool with false
+@@ -174,17 +174,17 @@
+         false
+     }
+ 
+     pub fn is_budget_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::Budget))
+     }
+ 
+     pub fn is_schedule_selected(&self) -> bool {
+-        matches!(self.selected_row(), Some(AccountRow::Schedule))
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn is_settings_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::Settings))
+     }
+ 
+     pub fn is_archived_header_selected(&self) -> bool {
+         matches!(self.selected_row(), Some(AccountRow::ArchivedHeader))

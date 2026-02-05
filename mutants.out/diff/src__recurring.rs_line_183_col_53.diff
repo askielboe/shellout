@@ -1,0 +1,21 @@
+--- src/recurring.rs
++++ replace >= with < in RecurringDetector<'a>::merge_similar_groups
+@@ -175,17 +175,17 @@
+             let mut combined: Vec<&'a Transaction> = groups.get(key).cloned().unwrap_or_default();
+             let mut merged_key = key.clone();
+ 
+             for other_key in &keys {
+                 if key == other_key || merged.contains_key(other_key) {
+                     continue;
+                 }
+ 
+-                if payee_similarity(key, other_key) >= PAYEE_SIMILARITY_THRESHOLD {
++                if payee_similarity(key, other_key) < /* ~ changed by cargo-mutants ~ */ PAYEE_SIMILARITY_THRESHOLD {
+                     if let Some(other_txns) = groups.get(other_key) {
+                         combined.extend(other_txns.iter().copied());
+                     }
+                     if other_key.len() < merged_key.len() {
+                         merged_key = other_key.clone();
+                     }
+                 }
+             }

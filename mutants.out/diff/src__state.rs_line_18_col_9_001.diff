@@ -1,0 +1,17 @@
+--- src/state.rs
++++ replace AppState::visible_transactions -> impl Iterator<Item =&Transaction> with ::std::iter::once(Box::leak(Box::new(Default::default())))
+@@ -10,13 +10,11 @@
+         let len = transactions.len();
+         Self {
+             all_transactions: transactions,
+             filtered_indices: (0..len).collect(),
+         }
+     }
+ 
+     pub fn visible_transactions(&self) -> impl Iterator<Item = &Transaction> {
+-        self.filtered_indices
+-            .iter()
+-            .map(|&i| &self.all_transactions[i])
++        ::std::iter::once(Box::leak(Box::new(Default::default()))) /* ~ changed by cargo-mutants ~ */
+     }
+ }

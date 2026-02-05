@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace == with != in BudgetView::rename_header
+@@ -873,17 +873,17 @@
+             }
+         }
+     }
+ 
+     pub fn rename_header(&mut self, old_name: &str, new_name: &str) {
+         let old_key = make_header_entry(old_name);
+         let new_key = make_header_entry(new_name);
+         for item in &mut self.category_order {
+-            if *item == old_key {
++            if *item != /* ~ changed by cargo-mutants ~ */ old_key {
+                 *item = new_key.clone();
+             }
+         }
+         for header in &mut self.folded_headers {
+             if *header == old_name {
+                 *header = new_name.to_string();
+             }
+         }

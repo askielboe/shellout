@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace == with != in build_items_from_sums
+@@ -671,17 +671,17 @@
+                     (None, ObligationStatus::Hidden)
+                 }
+             } else {
+                 (None, ObligationStatus::Hidden)
+             };
+ 
+             current_header_folded = is_folded;
+             items.push(BudgetItem::Header(name, aggregate, worst_status));
+-        } else if let Some(sum) = sums.iter().find(|s| &s.category == entry) {
++        } else if let Some(sum) = sums.iter().find(|s| &s.category != /* ~ changed by cargo-mutants ~ */ entry) {
+             used_categories.insert(sum.category.clone());
+             if current_header_folded {
+                 continue;
+             }
+             let item = BudgetItem::Category(sum.clone());
+             place_item(
+                 item,
+                 &sum.category,

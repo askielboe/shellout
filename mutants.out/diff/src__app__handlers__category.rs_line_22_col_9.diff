@@ -1,0 +1,38 @@
+--- src/app/handlers/category.rs
++++ replace App::toggle_field_db_and_undo -> Result<()> with Ok(())
+@@ -14,34 +14,17 @@
+ 
+ impl App {
+     fn toggle_field_db_and_undo(
+         &mut self,
+         id: &str,
+         old_value: bool,
+         field: ToggleField,
+     ) -> Result<()> {
+-        let new_value = !old_value;
+-        match field {
+-            ToggleField::Cleared => {
+-                self.push_undo(UndoAction::SetCleared {
+-                    transaction_id: id.to_string(),
+-                    old_cleared: old_value,
+-                });
+-                self.repo.set_cleared(id, new_value)?;
+-            }
+-            ToggleField::NextMonth => {
+-                self.push_undo(UndoAction::SetNextMonth {
+-                    transaction_id: id.to_string(),
+-                    old_next_month: old_value,
+-                });
+-                self.repo.set_next_month(id, new_value)?;
+-            }
+-        }
+-        Ok(())
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn toggle_field_bulk(
+         &mut self,
+         field: ToggleField,
+         get_field: fn(&Transaction) -> bool,
+         set_field: fn(&mut Transaction, bool),
+     ) -> Result<()> {

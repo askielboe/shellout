@@ -1,0 +1,23 @@
+--- src/app/mod.rs
++++ replace App::clear_expired_status with ()
+@@ -540,19 +540,17 @@
+ 
+     /// Set a status message to display in the footer.
+     pub(crate) fn set_status(&mut self, message: StatusMessage) {
+         self.status_message = message;
+     }
+ 
+     /// Clear the status message if it has expired.
+     pub(crate) fn clear_expired_status(&mut self) {
+-        if self.status_message.is_expired(STATUS_MESSAGE_TIMEOUT_SECS) {
+-            self.status_message = StatusMessage::None;
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
+         let (
+             schedule_section,
+             schedule_selected,
+             schedule_offset,
+             schedule_suggestions_selected,

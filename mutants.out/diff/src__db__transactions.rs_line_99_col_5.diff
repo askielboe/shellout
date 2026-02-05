@@ -1,0 +1,31 @@
+--- src/db/transactions.rs
++++ replace unassign_category -> Result<Vec<String>> with Ok(vec![])
+@@ -91,27 +91,17 @@
+     );
+     let mut params: Vec<&dyn rusqlite::ToSql> = vec![&category];
+     params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
+     conn.execute(&sql, rusqlite::params_from_iter(params))?;
+     Ok(())
+ }
+ 
+ pub fn unassign_category(conn: &Connection, category: &str) -> Result<Vec<String>> {
+-    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
+-    let ids: Vec<String> = stmt
+-        .query_map(params![category], |row| row.get(0))?
+-        .collect::<Result<Vec<_>, _>>()?;
+-
+-    conn.execute(
+-        "UPDATE transactions SET user_category = NULL WHERE user_category = ?1",
+-        params![category],
+-    )?;
+-
+-    Ok(ids)
++    Ok(vec![]) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn reassign_category(
+     conn: &Connection,
+     old_category: &str,
+     new_category: &str,
+ ) -> Result<Vec<String>> {
+     let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;

@@ -1,0 +1,19 @@
+--- src/db/schedules.rs
++++ replace ignore_recurring_suggestion -> Result<()> with Ok(())
+@@ -149,15 +149,10 @@
+     let mut stmt = conn.prepare("SELECT suggestion_id FROM ignored_recurring_suggestions")?;
+     let ids = stmt
+         .query_map([], |row| row.get(0))?
+         .collect::<Result<std::collections::HashSet<String>, _>>()?;
+     Ok(ids)
+ }
+ 
+ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
+-    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+-    conn.execute(
+-        "INSERT OR IGNORE INTO ignored_recurring_suggestions (suggestion_id, ignored_at) VALUES (?1, ?2)",
+-        params![suggestion_id, now],
+-    )?;
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }

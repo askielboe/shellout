@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ replace || with && in ScheduleEditorModal::handle_field_key
+@@ -501,17 +501,17 @@
+                     self.recurrence_picker.update_filter();
+                     let selected = self.recurrence_picker.input_or_selected();
+                     self.recurrence = recurrence_from_display(selected);
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Char(c) => {
+                 let allowed = match self.field_focus {
+-                    ScheduleField::Amount => c.is_ascii_digit() || c == '.' || c == '-',
++                    ScheduleField::Amount => c.is_ascii_digit() && /* ~ changed by cargo-mutants ~ */ c == '.' || c == '-',
+                     ScheduleField::NextDate => c.is_ascii_digit() || c == '-',
+                     _ => true,
+                 };
+                 if allowed {
+                     if let Some(input) = self.current_input_mut() {
+                         input.handle_key(key.code);
+                     }
+                     if self.field_focus == ScheduleField::Description {

@@ -1,0 +1,21 @@
+--- src/db/budgets.rs
++++ replace remove_inflow_category -> Result<()> with Ok(())
+@@ -80,17 +80,17 @@
+     load_string_set(conn, "inflow_categories", "category_name")
+ }
+ 
+ pub fn add_inflow_category(conn: &Connection, category: &str) -> Result<()> {
+     add_to_string_set(conn, "inflow_categories", "category_name", category)
+ }
+ 
+ pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
+-    remove_from_string_set(conn, "inflow_categories", "category_name", category)
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
+     let mut stmt = conn.prepare(
+         "SELECT id, category_name, target_amount, target_date, saved_amount, created_at, recurrence
+          FROM category_targets ORDER BY target_date ASC",
+     )?;
+ 

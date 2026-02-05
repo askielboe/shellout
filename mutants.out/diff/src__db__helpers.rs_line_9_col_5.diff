@@ -1,0 +1,21 @@
+--- src/db/helpers.rs
++++ replace decimal_from_db -> Decimal with Default::default()
+@@ -1,17 +1,17 @@
+ use color_eyre::Result;
+ use rusqlite::{Connection, params};
+ use rust_decimal::Decimal;
+ use rust_decimal::prelude::*;
+ 
+ use crate::models::Transaction;
+ 
+ pub(super) fn decimal_from_db(value: f64) -> Decimal {
+-    Decimal::from_f64(value).unwrap_or(Decimal::ZERO)
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub(super) fn decimal_to_db(value: Decimal) -> f64 {
+     value.to_f64().unwrap_or(0.0)
+ }
+ 
+ pub(super) fn make_placeholders(count: usize) -> String {
+     std::iter::repeat_n("?", count)

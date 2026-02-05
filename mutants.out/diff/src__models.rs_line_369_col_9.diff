@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace Transaction::display_category -> &str with ""
+@@ -361,17 +361,17 @@
+             Recurrence::Yearly,
+         ]
+     }
+ }
+ 
+ impl Transaction {
+     /// Returns the effective category, preferring user override if set.
+     pub fn display_category(&self) -> &str {
+-        self.user_category.as_deref().unwrap_or(&self.category_name)
++        "" /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Returns the month (YYYY-MM) this transaction counts toward.
+     ///
+     /// If `next_month` is set, returns the following month.
+     pub fn effective_month(&self) -> String {
+         let base_month = self.date.get(0..7).unwrap_or("").to_string();
+         if self.next_month {

@@ -1,0 +1,29 @@
+--- src/app/keys.rs
++++ replace App::setting_key_to_action -> Action with Default::default()
+@@ -580,25 +580,11 @@
+         }
+         Action::Noop
+     }
+ 
+     fn setting_key_to_action(
+         setting_key: crate::components::settings::SettingKey,
+         value: String,
+     ) -> Action {
+-        use crate::components::settings::SettingKey;
+-
+-        match setting_key {
+-            SettingKey::BudgetStartDate => {
+-                Action::SaveBudgetStartDate(if value.is_empty() { None } else { Some(value) })
+-            }
+-            SettingKey::SyncUsername => Action::SaveSyncSetting(
+-                "username".to_string(),
+-                if value.is_empty() { None } else { Some(value) },
+-            ),
+-            SettingKey::SyncPassword => Action::SaveSyncSetting(
+-                "password".to_string(),
+-                if value.is_empty() { None } else { Some(value) },
+-            ),
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ }

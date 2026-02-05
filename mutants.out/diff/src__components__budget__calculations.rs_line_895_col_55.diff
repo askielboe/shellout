@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace == with != in render_header_row
+@@ -887,17 +887,17 @@
+ 
+ pub fn render_header_row(
+     name: &str,
+     aggregate: &Option<CategorySum>,
+     worst_status: ObligationStatus,
+ ) -> Row<'static> {
+     let indicator = if aggregate.is_some() { "▶" } else { "▼" };
+     let header_style = Style::new().bold().fg(Color::Yellow);
+-    let is_special_header = name == "Ignored" || name == "Hidden";
++    let is_special_header = name == "Ignored" || name != /* ~ changed by cargo-mutants ~ */ "Hidden";
+ 
+     if let Some(agg) = aggregate {
+         let budget_text = agg.budget.map_or(EMPTY_AMOUNT.to_string(), format_amount);
+         let avg_text = format_avg_amount(agg.avg_12m_spending);
+         let activity = agg.net();
+         let obligations = agg.obligations();
+         let available = agg.available();
+ 

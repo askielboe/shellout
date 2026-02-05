@@ -1,0 +1,46 @@
+--- src/modals/confirm.rs
++++ replace <impl Modal for ConfirmModal>::handle_key -> ModalResult with Default::default()
+@@ -26,42 +26,17 @@
+             confirm_action,
+             selected: 1,
+         }
+     }
+ }
+ 
+ impl Modal for ConfirmModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+-        match key.code {
+-            KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => ModalResult::Close,
+-            KeyCode::Left | KeyCode::Char('h') => {
+-                self.selected = 0;
+-                ModalResult::Continue
+-            }
+-            KeyCode::Right | KeyCode::Char('l') => {
+-                self.selected = 1;
+-                ModalResult::Continue
+-            }
+-            KeyCode::Tab => {
+-                self.selected = 1 - self.selected;
+-                ModalResult::Continue
+-            }
+-            KeyCode::Enter => {
+-                if self.selected == 0 {
+-                    ModalResult::Action(self.confirm_action.clone())
+-                } else {
+-                    ModalResult::Close
+-                }
+-            }
+-            KeyCode::Char('y') | KeyCode::Char('Y') => {
+-                ModalResult::Action(self.confirm_action.clone())
+-            }
+-            _ => ModalResult::Continue,
+-        }
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let title = format!(" {} ", self.title);
+         let inner = render_popup_frame(frame, area, 40, 7, &title, Color::Yellow);
+ 
+         let message_area = Rect {
+             x: inner.x,

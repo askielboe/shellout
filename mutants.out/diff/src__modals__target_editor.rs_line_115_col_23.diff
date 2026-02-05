@@ -1,0 +1,21 @@
+--- src/modals/target_editor.rs
++++ replace == with != in TargetEditorModal::is_valid
+@@ -107,17 +107,17 @@
+             (current_idx + options.len() - 1) % options.len()
+         };
+ 
+         self.recurrence = options[new_idx];
+     }
+ 
+     fn is_valid(&self) -> bool {
+         if let Some(amount) = self.parsed_amount() {
+-            if amount == Decimal::ZERO {
++            if amount != /* ~ changed by cargo-mutants ~ */ Decimal::ZERO {
+                 return false;
+             }
+             // For one-time targets, date is required
+             // For recurring targets, date is optional (acts as end date)
+             if self.recurrence.is_none() {
+                 return is_valid_month(&self.date_input);
+             }
+             // For recurring targets, date can be empty or valid

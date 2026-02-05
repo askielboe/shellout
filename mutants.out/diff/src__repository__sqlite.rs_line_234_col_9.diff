@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl ScheduleRepository for SqliteRepository>::ignore_suggestion -> Result<()> with Ok(())
+@@ -226,17 +226,17 @@
+         self.with_connection(db::load_matched_transaction_ids)
+     }
+ 
+     fn load_ignored_suggestions(&self) -> Result<HashSet<String>> {
+         self.with_connection(db::load_ignored_recurring_suggestions)
+     }
+ 
+     fn ignore_suggestion(&self, suggestion_id: &str) -> Result<()> {
+-        self.with_connection(|conn| db::ignore_recurring_suggestion(conn, suggestion_id))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ impl AccountRepository for SqliteRepository {
+     fn load_accounts(&self) -> Result<Vec<Account>> {
+         self.with_connection(db::load_accounts)
+     }
+ 

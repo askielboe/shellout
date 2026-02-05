@@ -1,0 +1,27 @@
+--- src/components/account_panel.rs
++++ replace AccountPanel::archive_selected with ()
+@@ -206,23 +206,17 @@
+             if std::mem::discriminant(row) == std::mem::discriminant(&target_row) {
+                 self.list_state.select(Some(i));
+                 return;
+             }
+         }
+     }
+ 
+     pub fn archive_selected(&mut self) {
+-        if let Some(AccountRow::Active(i)) = self.selected_row().cloned() {
+-            let account = self.active_accounts.remove(i);
+-            self.archived_accounts.push(account);
+-            self.archived_accounts.sort_by(|a, b| a.name.cmp(&b.name));
+-            self.rebuild_rows();
+-            self.list_state.select(Some(0));
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn unarchive_selected(&mut self) {
+         if let Some(AccountRow::Archived(i)) = self.selected_row().cloned() {
+             let account = self.archived_accounts.remove(i);
+             self.active_accounts.push(account);
+             self.active_accounts.sort_by(|a, b| a.name.cmp(&b.name));
+             self.rebuild_rows();

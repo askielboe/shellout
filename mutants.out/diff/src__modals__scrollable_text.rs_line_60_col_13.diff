@@ -1,0 +1,21 @@
+--- src/modals/scrollable_text.rs
++++ delete match arm KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') in <impl Modal for ScrollableTextModal>::handle_key
+@@ -52,17 +52,17 @@
+         self.scroll = scroll;
+     }
+ }
+ 
+ impl Modal for ScrollableTextModal {
+     fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+         let content_height = self.content_height();
+         match key.code {
+-            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') => ModalResult::Close,
++             /* ~ changed by cargo-mutants ~ */
+             KeyCode::Char('j') | KeyCode::Down => {
+                 if self.scroll + 1 < content_height {
+                     self.scroll += 1;
+                 }
+                 ModalResult::Continue
+             }
+             KeyCode::Char('k') | KeyCode::Up => {
+                 self.scroll = self.scroll.saturating_sub(1);

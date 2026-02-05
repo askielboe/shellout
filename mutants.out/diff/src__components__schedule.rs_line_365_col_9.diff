@@ -1,0 +1,21 @@
+--- src/components/schedule.rs
++++ replace ScheduleView::selected_schedule_index -> Option<usize> with None
+@@ -357,17 +357,17 @@
+             self.suggestions_nav.end();
+         } else {
+             self.section = ScheduleSection::Schedules;
+             self.nav.end();
+         }
+     }
+ 
+     pub fn selected_schedule_index(&self) -> Option<usize> {
+-        self.nav.selected()
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn schedule_offset(&self) -> usize {
+         self.nav.table_state.offset()
+     }
+ 
+     pub fn selected_suggestion_index(&self) -> Option<usize> {
+         self.suggestions_nav.selected()

@@ -1,0 +1,26 @@
+--- src/components/transactions.rs
++++ replace TransactionsView::update_count with ()
+@@ -122,22 +122,17 @@
+         self.title = Some(title);
+     }
+ 
+     pub fn selected_index(&self) -> Option<usize> {
+         self.nav.selected()
+     }
+ 
+     pub fn update_count(&mut self, count: usize) {
+-        let old_count = self.nav.len();
+-        self.nav.update_len(count);
+-        if count != old_count {
+-            self.selection_mode = SelectionMode::Normal;
+-            self.sorted_indices = (0..count).collect();
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn enter_visual_mode(&mut self) {
+         if let Some(idx) = self.nav.selected() {
+             self.selection_mode = SelectionMode::Visual { anchor: idx };
+         }
+     }
+ 

@@ -1,0 +1,21 @@
+--- src/modals/confirm.rs
++++ replace + with * in <impl Modal for ConfirmModal>::render
+@@ -85,17 +85,17 @@
+                 .fg(Color::Black)
+                 .bg(Color::Red)
+                 .add_modifier(Modifier::BOLD)
+         } else {
+             Style::new().fg(Color::Red)
+         };
+ 
+         let yes_x = inner.x + inner.width / 2 - 8;
+-        let no_x = inner.x + inner.width / 2 + 3;
++        let no_x = inner.x * /* ~ changed by cargo-mutants ~ */ inner.width / 2 + 3;
+ 
+         frame.render_widget(
+             Paragraph::new(" Yes ").style(yes_style),
+             Rect {
+                 x: yes_x,
+                 y: button_y,
+                 width: 5,
+                 height: 1,

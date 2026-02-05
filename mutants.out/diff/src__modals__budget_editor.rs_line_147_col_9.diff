@@ -1,0 +1,79 @@
+--- src/modals/budget_editor.rs
++++ replace <impl Modal for BudgetEditorModal>::render with ()
+@@ -139,75 +139,17 @@
+                 self.manual_input.push(c);
+                 ModalResult::Continue
+             }
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+-        let popup_height = (self.options.len() as u16 + 3).min(area.height.saturating_sub(4));
+-        let display_name = if self.category.is_empty() {
+-            "Uncategorized"
+-        } else {
+-            &self.category
+-        };
+-        let title = format!(" {} ", truncate(display_name, 24));
+-        let inner = render_popup_frame(frame, area, 36, popup_height, &title, Color::Cyan);
+-
+-        for (i, opt) in self.options.iter().enumerate() {
+-            let is_selected = i == self.selected;
+-            let prefix = if is_selected { "▶ " } else { "  " };
+-
+-            let line = match opt {
+-                BudgetOption::Clear => {
+-                    format!("{}{}", prefix, opt.label())
+-                }
+-                BudgetOption::Manual => {
+-                    let input_display = if self.manual_input.is_empty() {
+-                        "".to_string()
+-                    } else {
+-                        self.manual_input.clone()
+-                    };
+-                    format!("{}{:<12} {}", prefix, opt.label(), input_display)
+-                }
+-                _ => {
+-                    format!(
+-                        "{}{:<12} {:>10.2}",
+-                        prefix,
+-                        opt.label(),
+-                        opt.value().unwrap_or(Decimal::ZERO)
+-                    )
+-                }
+-            };
+-
+-            let style = if is_selected {
+-                Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+-            } else {
+-                Style::new()
+-            };
+-
+-            let y = inner.y + i as u16;
+-            if y < inner.y + inner.height {
+-                frame.render_widget(
+-                    Paragraph::new(line).style(style),
+-                    Rect {
+-                        x: inner.x,
+-                        y,
+-                        width: inner.width,
+-                        height: 1,
+-                    },
+-                );
+-
+-                if is_selected && matches!(opt, BudgetOption::Manual) {
+-                    let cursor_x = inner.x + 2 + 12 + 1 + display_width(&self.manual_input) as u16;
+-                    frame.set_cursor_position((cursor_x, y));
+-                }
+-            }
+-        }
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn help_text(&self) -> &'static str {
+         " Enter: apply | Type: manual | Esc: cancel"
+     }
+ }
+ 
+ #[cfg(test)]

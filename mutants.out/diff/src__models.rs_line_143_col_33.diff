@@ -1,0 +1,21 @@
+--- src/models.rs
++++ replace + with - in Recurrence::calculate_next_date
+@@ -135,17 +135,17 @@
+ 
+         match self {
+             Recurrence::Once => None,
+             Recurrence::Weekly => {
+                 let next = date + chrono::Duration::days(7);
+                 Some(next.format("%Y-%m-%d").to_string())
+             }
+             Recurrence::Biweekly => {
+-                let next = date + chrono::Duration::days(14);
++                let next = date - /* ~ changed by cargo-mutants ~ */ chrono::Duration::days(14);
+                 Some(next.format("%Y-%m-%d").to_string())
+             }
+             Recurrence::Monthly(day) => {
+                 let (mut year, mut month) = (date.year(), date.month());
+                 month += 1;
+                 if month > 12 {
+                     month = 1;
+                     year += 1;

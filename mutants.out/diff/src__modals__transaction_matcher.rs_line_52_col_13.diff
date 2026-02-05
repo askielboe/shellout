@@ -1,0 +1,31 @@
+--- src/modals/transaction_matcher.rs
++++ delete match arm KeyCode::Enter in <impl Modal for TransactionMatcherModal>::handle_key
+@@ -44,27 +44,17 @@
+                 self.list_state.select(Some(next));
+                 ModalResult::Continue
+             }
+             KeyCode::Up | KeyCode::Char('k') => {
+                 let current = self.list_state.selected().unwrap_or(0);
+                 self.list_state.select(Some(current.saturating_sub(1)));
+                 ModalResult::Continue
+             }
+-            KeyCode::Enter => {
+-                if let Some(selected) = self.list_state.selected()
+-                    && let Some(transaction) = self.candidates.get(selected)
+-                {
+-                    return ModalResult::Action(Action::MatchTransaction(
+-                        self.schedule_id.clone(),
+-                        transaction.id.clone(),
+-                    ));
+-                }
+-                ModalResult::Continue
+-            }
++             /* ~ changed by cargo-mutants ~ */
+             _ => ModalResult::Continue,
+         }
+     }
+ 
+     fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+         let inner = render_popup_frame(frame, area, 80, 20, " Match Transaction ", Color::Cyan);
+ 
+         if self.candidates.is_empty() {

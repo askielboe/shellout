@@ -1,0 +1,21 @@
+--- src/app/handlers/category.rs
++++ delete match arm Action::ToggleNextMonthForTransaction(idx) in App::handle_category_action
+@@ -148,17 +148,17 @@
+                 let count = self.get_selected_all_indices().len();
+                 self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v)?;
+                 if count > 0 {
+                     self.set_status(StatusMessage::success(format!("{} approved", count)));
+                 }
+                 self.refresh_budget_view();
+             }
+             Action::ToggleNextMonth => self.toggle_next_month_selected()?,
+-            Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
++             /* ~ changed by cargo-mutants ~ */
+             Action::ToggleNextMonthBulk => {
+                 let count = self.get_selected_all_indices().len();
+                 self.toggle_field_bulk(
+                     ToggleField::NextMonth,
+                     |t| t.next_month,
+                     |t, v| t.next_month = v,
+                 )?;
+                 if count > 0 {

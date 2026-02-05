@@ -1,0 +1,21 @@
+--- src/components/budget/mod.rs
++++ replace <impl ListNavigable for BudgetView>::navigate_up with ()
+@@ -1280,17 +1280,17 @@
+ }
+ 
+ impl ListNavigable for BudgetView {
+     fn navigate_down(&mut self) {
+         self.next();
+     }
+ 
+     fn navigate_up(&mut self) {
+-        self.previous();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn page_down(&mut self, page_size: usize) {
+         self.page_down(page_size);
+     }
+ 
+     fn page_up(&mut self, page_size: usize) {
+         self.page_up(page_size);

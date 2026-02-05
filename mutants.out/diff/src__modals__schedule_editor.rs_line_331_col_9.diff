@@ -1,0 +1,21 @@
+--- src/modals/schedule_editor.rs
++++ delete ! in ScheduleEditorModal::has_payee_create_option
+@@ -323,17 +323,17 @@
+         };
+         if let Some(input) = self.current_input_mut() {
+             input.cursor_pos = input.char_count();
+         }
+     }
+ 
+     fn has_payee_create_option(&self) -> bool {
+         let input_text = self.payee_picker.input.text.trim();
+-        !input_text.is_empty()
++         /* ~ changed by cargo-mutants ~ */input_text.is_empty()
+             && !self
+                 .payee_picker
+                 .filtered
+                 .iter()
+                 .any(|f| f.eq_ignore_ascii_case(input_text))
+     }
+ 
+     fn has_category_create_option(&self) -> bool {

@@ -1,0 +1,21 @@
+--- src/repository/sqlite.rs
++++ replace <impl TransactionRepository for SqliteRepository>::update_user_category -> Result<()> with Ok(())
+@@ -45,17 +45,17 @@
+         self.with_connection(db::load_transactions)
+     }
+ 
+     fn import_transactions(&self, path: &Path) -> Result<(usize, usize)> {
+         self.with_connection_mut(|conn| db::import_transactions(conn, &path.to_path_buf()))
+     }
+ 
+     fn update_user_category(&self, id: &str, category: &str) -> Result<()> {
+-        self.with_connection(|conn| db::update_user_category(conn, id, category))
++        Ok(()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn update_user_category_bulk(&self, ids: &[&str], category: &str) -> Result<()> {
+         self.with_connection(|conn| db::update_user_category_bulk(conn, ids, category))
+     }
+ 
+     fn set_cleared(&self, id: &str, cleared: bool) -> Result<()> {
+         self.with_connection(|conn| db::set_transaction_cleared(conn, id, cleared))

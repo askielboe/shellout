@@ -1,0 +1,34 @@
+--- src/modals/category_delete_picker.rs
++++ replace new -> CategoryDeletePickerModal with Default::default()
+@@ -7,30 +7,17 @@
+ const OPTIONS: &[&str] = &[
+     "Reassign to another category",
+     "Unassign from all transactions",
+ ];
+ 
+ pub type CategoryDeletePickerModal = OptionPickerModal<Box<dyn Fn(usize) -> Action>>;
+ 
+ pub fn new(category: String) -> CategoryDeletePickerModal {
+-    let cat1 = category.clone();
+-    let cat2 = category.clone();
+-    OptionPickerModal::new(
+-        OPTIONS,
+-        format!(" Delete \"{}\" ", category),
+-        Color::Red,
+-        40,
+-        6,
+-        " j/k: select | 1-2: quick select | Enter: confirm | Esc: cancel",
+-        Box::new(move |i| match i {
+-            0 => Action::OpenCategoryPickerForReassign(cat1.clone()),
+-            _ => Action::DeleteCategoryUnassign(cat2.clone()),
+-        }),
+-    )
++    Default::default() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::modals::{Modal, ModalResult};
+     use crate::test_utils::{key, test_state};
+     use crossterm::event::KeyCode;

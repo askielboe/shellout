@@ -1,0 +1,31 @@
+--- src/models.rs
++++ replace Recurrence::to_db_string -> String with String::new()
+@@ -72,27 +72,17 @@
+     Quarterly,
+     Semiannual,
+     Yearly,
+ }
+ 
+ impl Recurrence {
+     /// Converts to database string representation.
+     pub fn to_db_string(self) -> String {
+-        match self {
+-            Recurrence::Once => "once".into(),
+-            Recurrence::Weekly => "weekly".into(),
+-            Recurrence::Biweekly => "biweekly".into(),
+-            Recurrence::Monthly(day) => format!("monthly_{}", day),
+-            Recurrence::MonthlyLast => "monthly_last".into(),
+-            Recurrence::Bimonthly => "bimonthly".into(),
+-            Recurrence::Quarterly => "quarterly".into(),
+-            Recurrence::Semiannual => "semiannual".into(),
+-            Recurrence::Yearly => "yearly".into(),
+-        }
++        String::new() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Parses from database string representation.
+     pub fn from_db_string(s: &str) -> Option<Self> {
+         match s {
+             "once" => Some(Recurrence::Once),
+             "weekly" => Some(Recurrence::Weekly),
+             "biweekly" => Some(Recurrence::Biweekly),

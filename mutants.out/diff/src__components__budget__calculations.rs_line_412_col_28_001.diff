@@ -1,0 +1,21 @@
+--- src/components/budget/calculations.rs
++++ replace / with * in calculate_target_needed
+@@ -404,17 +404,17 @@
+     }
+ 
+     let target_month = target.target_date.get(0..7).unwrap_or("");
+     let months_remaining = months_between(current_month, target_month);
+ 
+     if months_remaining <= 0 {
+         remaining_to_save
+     } else {
+-        (remaining_to_save / Decimal::from(months_remaining)).round_dp(2)
++        (remaining_to_save * /* ~ changed by cargo-mutants ~ */ Decimal::from(months_remaining)).round_dp(2)
+     }
+ }
+ 
+ #[derive(Default)]
+ pub struct CategoryTotals {
+     pub inflow: Decimal,
+     pub outflow: Decimal,
+     pub all_cleared: bool,

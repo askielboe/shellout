@@ -1,0 +1,21 @@
+--- src/app/handlers/mod.rs
++++ replace == with != in App::apply_undo_action
+@@ -202,17 +202,17 @@
+                     .iter()
+                     .find(|t| t.id == *transaction_id)
+                     .map(|t| t.cleared)
+                     .unwrap_or(false);
+                 self.repo.set_cleared(transaction_id, *old_cleared)?;
+                 if let Some(tx) = self
+                     .all_transactions
+                     .iter_mut()
+-                    .find(|t| t.id == *transaction_id)
++                    .find(|t| t.id != /* ~ changed by cargo-mutants ~ */ *transaction_id)
+                 {
+                     tx.cleared = *old_cleared;
+                 }
+                 Ok(UndoAction::SetCleared {
+                     transaction_id: transaction_id.clone(),
+                     old_cleared: current,
+                 })
+             }
