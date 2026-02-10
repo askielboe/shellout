@@ -1431,8 +1431,6 @@ impl super::Component for BudgetView {
 
         let mut total_budget = Decimal::ZERO;
         let mut has_budget = false;
-        let mut total_obligations = Decimal::ZERO;
-        let mut total_available = Decimal::ZERO;
         let mut total_overspent = Decimal::ZERO;
 
         for cs in &category_sums {
@@ -1442,9 +1440,7 @@ impl super::Component for BudgetView {
                     total_budget += b;
                     has_budget = true;
                 }
-                total_obligations += cs.obligations();
                 let available = cs.available();
-                total_available += available;
                 if available < Decimal::ZERO {
                     total_overspent += available;
                 }
@@ -1496,20 +1492,9 @@ impl super::Component for BudgetView {
                 Style::new().fg(Color::Red),
             ));
         }
-        let mut stats_right = vec![
-            ratatui::text::Span::styled("Obligations: ", Style::new()),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_obligations),
-                Style::new().fg(Color::DarkGray),
-            ),
-            ratatui::text::Span::styled("  Available: ", Style::new()),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_available),
-                activity_style(total_available),
-            ),
-        ];
+        let mut stats_right = Vec::new();
         if total_overspent < Decimal::ZERO {
-            stats_right.push(ratatui::text::Span::styled("  Overspent: ", Style::new()));
+            stats_right.push(ratatui::text::Span::styled("Overspent: ", Style::new()));
             stats_right.push(ratatui::text::Span::styled(
                 format!("{:.2}", total_overspent),
                 Style::new().fg(Color::Red),

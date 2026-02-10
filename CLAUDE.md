@@ -257,8 +257,6 @@ The header shows aggregated totals for the selected month, split into left and r
   - Overbudget amount shown in red: `(+123.45)`
 
 **Right side (status):**
-- **Obligations**: Sum of obligations amounts (grey)
-- **Available**: Sum of available amounts, colored red/white/green
 - **Overspent**: Sum of negative Available values (red, only shown when non-zero)
 
 ### Budget
