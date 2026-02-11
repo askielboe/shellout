@@ -20,7 +20,7 @@ build:
 
 # Run the TUI
 run:
-    cargo run --release
+    cargo run --release --bin shellout
 
 # Format code
 fmt:
