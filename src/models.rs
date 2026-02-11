@@ -179,61 +179,6 @@ impl Recurrence {
         }
     }
 
-    /// Calculates the previous occurrence date before the given date.
-    ///
-    /// Returns `None` for `Once` recurrence.
-    pub fn calculate_previous_date(&self, current_date: &str) -> Option<String> {
-        use chrono::{Datelike, NaiveDate};
-
-        let date = NaiveDate::parse_from_str(current_date, "%Y-%m-%d").ok()?;
-
-        match self {
-            Recurrence::Once => None,
-            Recurrence::Weekly => {
-                let prev = date - chrono::Duration::days(7);
-                Some(prev.format("%Y-%m-%d").to_string())
-            }
-            Recurrence::Biweekly => {
-                let prev = date - chrono::Duration::days(14);
-                Some(prev.format("%Y-%m-%d").to_string())
-            }
-            Recurrence::Monthly(day) => {
-                let (mut year, mut month) = (date.year(), date.month());
-                if month <= 1 {
-                    month = 12;
-                    year -= 1;
-                } else {
-                    month -= 1;
-                }
-                let days_in_prev = days_in_month(year, month);
-                let actual_day = (*day as u32).min(days_in_prev);
-                Some(
-                    NaiveDate::from_ymd_opt(year, month, actual_day)?
-                        .format("%Y-%m-%d")
-                        .to_string(),
-                )
-            }
-            Recurrence::MonthlyLast => {
-                let (mut year, mut month) = (date.year(), date.month());
-                if month <= 1 {
-                    month = 12;
-                    year -= 1;
-                } else {
-                    month -= 1;
-                }
-                let last_day = days_in_month(year, month);
-                Some(
-                    NaiveDate::from_ymd_opt(year, month, last_day)?
-                        .format("%Y-%m-%d")
-                        .to_string(),
-                )
-            }
-            Recurrence::Bimonthly => subtract_months(&date, 2),
-            Recurrence::Quarterly => subtract_months(&date, 3),
-            Recurrence::Semiannual => subtract_months(&date, 6),
-            Recurrence::Yearly => subtract_months(&date, 12),
-        }
-    }
 
     /// Returns all available recurrence options for UI selection.
     pub fn all_options() -> Vec<Recurrence> {
@@ -296,23 +241,6 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
     )
 }
 
-fn subtract_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
-    use chrono::{Datelike, NaiveDate};
-
-    let total_months = date.year() * 12 + date.month0() as i32 - months as i32;
-    if total_months < 0 {
-        return None;
-    }
-    let year = total_months / 12;
-    let month = (total_months % 12) as u32 + 1;
-    let days_in_target = days_in_month(year, month);
-    let day = date.day().min(days_in_target);
-    Some(
-        NaiveDate::from_ymd_opt(year, month, day)?
-            .format("%Y-%m-%d")
-            .to_string(),
-    )
-}
 
 /// A recurring or one-time scheduled transaction.
 ///
@@ -867,89 +795,6 @@ mod tests {
         assert_eq!(total, dec!(1.00));
     }
 
-    #[test]
-    fn test_previous_date_once_returns_none() {
-        let result = Recurrence::Once.calculate_previous_date("2025-01-15");
-        assert_eq!(result, None);
-    }
-
-    #[test]
-    fn test_previous_date_weekly() {
-        let result = Recurrence::Weekly.calculate_previous_date("2025-01-22");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_biweekly() {
-        let result = Recurrence::Biweekly.calculate_previous_date("2025-01-29");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_monthly() {
-        let result = Recurrence::Monthly(15).calculate_previous_date("2025-02-15");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-
-        // Year boundary
-        let result = Recurrence::Monthly(15).calculate_previous_date("2025-01-15");
-        assert_eq!(result, Some("2024-12-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_monthly_handles_short_months() {
-        // Feb 28 -> Jan 28 (day preserved when going to longer month)
-        let result = Recurrence::Monthly(28).calculate_previous_date("2025-02-28");
-        assert_eq!(result, Some("2025-01-28".to_string()));
-
-        // For Monthly(31), going back from Mar should give Feb 28
-        let result = Recurrence::Monthly(31).calculate_previous_date("2025-03-31");
-        assert_eq!(result, Some("2025-02-28".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_monthly_last() {
-        let result = Recurrence::MonthlyLast.calculate_previous_date("2025-02-28");
-        assert_eq!(result, Some("2025-01-31".to_string()));
-
-        let result = Recurrence::MonthlyLast.calculate_previous_date("2025-03-31");
-        assert_eq!(result, Some("2025-02-28".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_quarterly() {
-        let result = Recurrence::Quarterly.calculate_previous_date("2025-04-15");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-
-        // Year boundary
-        let result = Recurrence::Quarterly.calculate_previous_date("2025-01-15");
-        assert_eq!(result, Some("2024-10-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_semiannual() {
-        let result = Recurrence::Semiannual.calculate_previous_date("2025-07-15");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-
-        let result = Recurrence::Semiannual.calculate_previous_date("2025-01-15");
-        assert_eq!(result, Some("2024-07-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_yearly() {
-        let result = Recurrence::Yearly.calculate_previous_date("2025-01-15");
-        assert_eq!(result, Some("2024-01-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_bimonthly() {
-        let result = Recurrence::Bimonthly.calculate_previous_date("2025-03-15");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-
-        // Year boundary
-        let result = Recurrence::Bimonthly.calculate_previous_date("2025-01-15");
-        assert_eq!(result, Some("2024-11-15".to_string()));
-    }
-
     // Tests for days_in_month helper function
     #[test]
     fn test_days_in_month_january() {
@@ -981,50 +826,6 @@ mod tests {
     fn test_days_in_month_december_leap_year() {
         // December case in a year before leap year
         assert_eq!(super::days_in_month(2023, 12), 31);
-    }
-
-    // Tests for subtract_months helper function
-    #[test]
-    fn test_subtract_months_same_year() {
-        use chrono::NaiveDate;
-        let date = NaiveDate::from_ymd_opt(2025, 6, 15).unwrap();
-        let result = super::subtract_months(&date, 3);
-        assert_eq!(result, Some("2025-03-15".to_string()));
-    }
-
-    #[test]
-    fn test_subtract_months_cross_year() {
-        use chrono::NaiveDate;
-        let date = NaiveDate::from_ymd_opt(2025, 2, 15).unwrap();
-        let result = super::subtract_months(&date, 3);
-        assert_eq!(result, Some("2024-11-15".to_string()));
-    }
-
-    #[test]
-    fn test_subtract_months_clamps_day() {
-        use chrono::NaiveDate;
-        // March 31 - 1 month = Feb 28
-        let date = NaiveDate::from_ymd_opt(2025, 3, 31).unwrap();
-        let result = super::subtract_months(&date, 1);
-        assert_eq!(result, Some("2025-02-28".to_string()));
-    }
-
-    #[test]
-    fn test_subtract_months_negative_result() {
-        use chrono::NaiveDate;
-        // Try to subtract too many months
-        let date = NaiveDate::from_ymd_opt(2000, 1, 15).unwrap();
-        let result = super::subtract_months(&date, 24001); // More than the total months
-        assert_eq!(result, None);
-    }
-
-    #[test]
-    fn test_subtract_months_to_year_zero() {
-        use chrono::NaiveDate;
-        let date = NaiveDate::from_ymd_opt(0001, 1, 15).unwrap();
-        // Subtracting 1 month would go to year 0, month 12
-        let result = super::subtract_months(&date, 1);
-        assert_eq!(result, Some("0000-12-15".to_string()));
     }
 
     // Tests for add_months helper function
@@ -1159,18 +960,6 @@ mod tests {
         assert_eq!(result, Some("2026-01-05".to_string()));
     }
 
-    #[test]
-    fn test_previous_date_monthly_february_to_january() {
-        let result = Recurrence::Monthly(15).calculate_previous_date("2025-02-15");
-        assert_eq!(result, Some("2025-01-15".to_string()));
-    }
-
-    #[test]
-    fn test_previous_date_monthly_last_march_to_february() {
-        let result = Recurrence::MonthlyLast.calculate_previous_date("2025-03-31");
-        assert_eq!(result, Some("2025-02-28".to_string()));
-    }
-
     // Tests for from_db_string edge cases
     #[test]
     fn test_from_db_string_monthly_invalid_number() {
@@ -1200,9 +989,4 @@ mod tests {
         assert_eq!(result, None);
     }
 
-    #[test]
-    fn test_calculate_previous_date_invalid_date() {
-        let result = Recurrence::Weekly.calculate_previous_date("not-a-date");
-        assert_eq!(result, None);
-    }
 }
