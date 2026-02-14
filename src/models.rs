@@ -179,7 +179,6 @@ impl Recurrence {
         }
     }
 
-
     /// Returns all available recurrence options for UI selection.
     pub fn all_options() -> Vec<Recurrence> {
         vec![
@@ -240,7 +239,6 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
             .to_string(),
     )
 }
-
 
 /// A recurring or one-time scheduled transaction.
 ///
@@ -988,5 +986,4 @@ mod tests {
         let result = Recurrence::Weekly.calculate_next_date("not-a-date");
         assert_eq!(result, None);
     }
-
 }
