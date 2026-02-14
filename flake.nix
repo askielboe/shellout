@@ -27,6 +27,10 @@
             # Rust toolchain
             rustToolchain
 
+            # Build dependencies
+            pkgs.pkg-config
+            pkgs.openssl
+
             # Build tools
             pkgs.just
             pkgs.cargo-llvm-cov
