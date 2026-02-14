@@ -126,9 +126,7 @@ shellout
 
 ## Spiir Sync
 
-Shellout can sync transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service. There are two sync methods:
-
-### Built-in sync (HTTP)
+Shellout can sync transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service.
 
 Configure credentials in the Settings view (`4`):
 
@@ -141,20 +139,6 @@ Then press `Ctrl+S` from any view. The footer shows sync status:
 - Green dot with timestamp -- last sync succeeded
 - Red dot -- sync failed
 
-### Script-based sync (Playwright)
-
-For cases where the built-in HTTP sync doesn't work, a Python script using Playwright is included:
-
-```bash
-export SPIIR_USERNAME="you@example.com"
-export SPIIR_PASSWORD="your-password"
-
-python scripts/sync_spiir.py spiir_export.json
-shellout import spiir_export.json
-```
-
-This requires Python 3 and `playwright` (`pip install playwright && playwright install chromium`).
-
 ## Secrets and Credentials
 
 Shellout stores Spiir credentials in the SQLite database in **plain text**. Keep these points in mind:
@@ -164,7 +148,6 @@ Shellout stores Spiir credentials in the SQLite database in **plain text**. Keep
   - Linux: `~/.local/share/shellout/transactions.db`
 - The database file contains both your financial data and (if configured) your Spiir username and password.
 - **Do not** commit or share the database file.
-- If using the Playwright sync script, pass credentials via environment variables (`SPIIR_USERNAME`, `SPIIR_PASSWORD`) rather than hardcoding them.
 - Consider restricting file permissions on the database:
   ```bash
   chmod 600 ~/.local/share/shellout/transactions.db
