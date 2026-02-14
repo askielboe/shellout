@@ -180,10 +180,8 @@ impl Modal for TargetEditorModal {
                     Field::Date => c.is_ascii_digit() || c == '-',
                     Field::Recurrence => false,
                 };
-                if valid {
-                    if let Some(input) = self.current_input() {
-                        input.push(c);
-                    }
+                if valid && let Some(input) = self.current_input() {
+                    input.push(c);
                 }
                 ModalResult::Continue
             }
@@ -242,11 +240,7 @@ impl Modal for TargetEditorModal {
             );
 
             if y + 1 < inner.y + inner.height {
-                let value_display = if *field == Field::Recurrence {
-                    format!(" {} ", value)
-                } else {
-                    format!(" {} ", value)
-                };
+                let value_display = format!(" {} ", value);
 
                 let value_style = if is_selected {
                     Style::new().fg(Color::White).bg(Color::DarkGray)

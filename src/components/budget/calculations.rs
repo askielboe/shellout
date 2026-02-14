@@ -471,41 +471,53 @@ pub fn calculate_monthly_totals(
     category_map
 }
 
+struct CategorySumsContext<'a> {
+    month: &'a str,
+    budgets: &'a HashMap<String, Decimal>,
+    transactions: &'a [Transaction],
+    archived: &'a [String],
+    budget_start_date: Option<&'a str>,
+    rollovers: &'a HashMap<String, Decimal>,
+    schedules: &'a [ScheduledTransaction],
+    targets: &'a [CategoryTarget],
+    today_month: &'a str,
+}
+
 fn create_category_sums(
     category_map: HashMap<String, CategoryTotals>,
-    month: &str,
-    budgets: &HashMap<String, Decimal>,
-    transactions: &[Transaction],
-    archived: &[String],
-    budget_start_date: Option<&str>,
-    rollovers: &HashMap<String, Decimal>,
-    schedules: &[ScheduledTransaction],
-    targets: &[CategoryTarget],
-    today_month: &str,
+    ctx: &CategorySumsContext<'_>,
 ) -> Vec<CategorySum> {
     category_map
         .into_iter()
         .map(|(category, totals)| {
-            let budget = budgets.get(&category).copied();
-            let stats =
-                calculate_category_stats(transactions, &category, archived, budget_start_date);
+            let budget = ctx.budgets.get(&category).copied();
+            let stats = calculate_category_stats(
+                ctx.transactions,
+                &category,
+                ctx.archived,
+                ctx.budget_start_date,
+            );
             let avg_12m_spending = if stats.avg_12_months > Decimal::ZERO {
                 Some(stats.avg_12_months)
             } else {
                 None
             };
-            let rollover = rollovers.get(&category).copied().unwrap_or(Decimal::ZERO);
-            let scheduled_due = calculate_scheduled_due(schedules, &category, month);
+            let rollover = ctx
+                .rollovers
+                .get(&category)
+                .copied()
+                .unwrap_or(Decimal::ZERO);
+            let scheduled_due = calculate_scheduled_due(ctx.schedules, &category, ctx.month);
             let net = totals.inflow - totals.outflow;
             let accumulated_savings = (rollover + net).max(Decimal::ZERO);
             let savings_result = calculate_scheduled_savings_needed(
-                schedules,
+                ctx.schedules,
                 &category,
-                month,
+                ctx.month,
                 accumulated_savings,
-                today_month,
+                ctx.today_month,
             );
-            let target_needed = calculate_target_needed(targets, &category, month);
+            let target_needed = calculate_target_needed(ctx.targets, &category, ctx.month);
             let all_cleared = !totals.has_transactions || totals.all_cleared;
             CategorySum {
                 budget,
@@ -747,18 +759,18 @@ pub fn build_budget_items(
         schedules,
         month,
     );
-    let mut sums = create_category_sums(
-        category_map,
+    let ctx = CategorySumsContext {
         month,
-        &budgets,
+        budgets: &budgets,
         transactions,
         archived,
         budget_start_date,
-        &rollover_result.rollovers,
+        rollovers: &rollover_result.rollovers,
         schedules,
         targets,
         today_month,
-    );
+    };
+    let mut sums = create_category_sums(category_map, &ctx);
     sort_category_sums(&mut sums, category_order);
     let all_sums = sums.clone();
     let items = build_items_from_sums(
