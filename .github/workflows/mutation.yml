@@ -48,8 +48,11 @@ jobs:
         with:
           fetch-depth: 0  # Need full history for diff
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -63,16 +66,13 @@ jobs:
             ${{ runner.os }}-cargo-mutants-
             ${{ runner.os }}-cargo-
 
-      - name: Install cargo-mutants
-        run: cargo install --locked cargo-mutants
-
       - name: Run mutation tests on PR diff
         run: |
           # Get the base branch
           BASE_SHA=${{ github.event.pull_request.base.sha }}
 
           # Run mutation testing only on changed files
-          cargo mutants --in-diff ${BASE_SHA}..HEAD --timeout 300 -- --all-features
+          nix develop -c cargo mutants --in-diff ${BASE_SHA}..HEAD --timeout 300 -- --all-features
         continue-on-error: true
 
       - name: Upload mutation results
@@ -96,8 +96,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -111,12 +114,9 @@ jobs:
             ${{ runner.os }}-cargo-mutants-
             ${{ runner.os }}-cargo-
 
-      - name: Install cargo-mutants
-        run: cargo install --locked cargo-mutants
-
       - name: Run mutation tests on critical modules
         run: |
-          cargo mutants \
+          nix develop -c cargo mutants \
             -f src/budget.rs \
             -f src/suggestion.rs \
             -f src/recurring.rs \
@@ -172,8 +172,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -187,12 +190,9 @@ jobs:
             ${{ runner.os }}-cargo-mutants-
             ${{ runner.os }}-cargo-
 
-      - name: Install cargo-mutants
-        run: cargo install --locked cargo-mutants
-
       - name: Run full mutation tests
         run: |
-          cargo mutants \
+          nix develop -c cargo mutants \
             --timeout 300 \
             --jobs 2 \
             -- --all-features
@@ -253,8 +253,11 @@ jobs:
         with:
           fetch-depth: 20  # Fetch recent history
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -268,13 +271,10 @@ jobs:
             ${{ runner.os }}-cargo-mutants-
             ${{ runner.os }}-cargo-
 
-      - name: Install cargo-mutants
-        run: cargo install --locked cargo-mutants
-
       - name: Run mutation tests on recent changes
         run: |
           # Test mutations in the last 5 commits
-          cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
+          nix develop -c cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
 
       - name: Upload mutation results
         uses: actions/upload-artifact@v4

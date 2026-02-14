@@ -19,10 +19,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: llvm-tools-preview
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -36,11 +37,8 @@ jobs:
             ${{ runner.os }}-cargo-coverage-
             ${{ runner.os }}-cargo-
 
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@cargo-llvm-cov
-
       - name: Generate coverage report
-        run: cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
+        run: nix develop -c cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
@@ -50,7 +48,7 @@ jobs:
           verbose: true
 
       - name: Generate HTML report
-        run: cargo llvm-cov --all-features --workspace --html
+        run: nix develop -c cargo llvm-cov --all-features --workspace --html
 
       - name: Upload HTML coverage report
         uses: actions/upload-artifact@v4
@@ -68,10 +66,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: llvm-tools-preview
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -85,8 +84,5 @@ jobs:
             ${{ runner.os }}-cargo-coverage-
             ${{ runner.os }}-cargo-
 
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@cargo-llvm-cov
-
       - name: Check coverage threshold (70% line coverage)
-        run: cargo llvm-cov --all-features --workspace --fail-under-lines 70
+        run: nix develop -c cargo llvm-cov --all-features --workspace --fail-under-lines 70
