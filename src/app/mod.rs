@@ -2632,7 +2632,6 @@ mod tests {
     fn test_cycle_transaction_sort() {
         use crate::components::transactions::TransactionSortColumn;
         let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
-        let initial_column = app.transactions_view.sort_column;
         app.handle_action(Action::CycleTransactionSort(TransactionSortColumn::Payee))
             .unwrap();
         // Column should change to the specified column
