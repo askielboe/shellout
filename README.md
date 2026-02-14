@@ -1,68 +1,83 @@
 # Shellout
 
-A terminal-based personal finance application for viewing, categorizing, and budgeting transactions. Inspired by [YNAB](https://www.ynab.com/), Shellout helps you track spending, assign budgets, and understand where your money goes—all from the command line.
+A terminal-based personal finance application for viewing, categorizing, and budgeting transactions. Inspired by [YNAB](https://www.ynab.com/), Shellout helps you track spending, assign budgets, and understand where your money goes -- all from the command line.
 
 ## Features
 
-- **Transaction Management**: Import, view, and categorize transactions with fuzzy search
-- **Zero-Based Budgeting**: Assign every dollar a job with monthly budgets per category
-- **Savings Targets**: Set goals with target amounts and dates, track progress over time
-- **Scheduled Transactions**: Track recurring payments, auto-detect patterns from history
-- **Smart Suggestions**: AI-powered category suggestions based on payee, account, and spending patterns
-- **Spiir Integration**: Sync transactions directly from Nordic banks via Spiir
-- **Multiple Accounts**: Manage and filter by accounts, archive unused ones
+- **Transaction Management** -- Import, view, and categorize transactions with fuzzy search
+- **Zero-Based Budgeting** -- Assign every dollar a job with monthly budgets per category
+- **Savings Targets** -- Set goals with target amounts and dates, track progress over time
+- **Scheduled Transactions** -- Track recurring payments, auto-detect patterns from history
+- **Smart Suggestions** -- Category suggestions based on payee, account, and spending patterns
+- **Spiir Integration** -- Sync transactions directly from Nordic banks via [Spiir](https://spiir.dk)
+- **Multiple Accounts** -- Manage and filter by accounts, archive unused ones
 
-## Screenshots
+## Getting Started
 
-*Coming soon*
+### Prerequisites
 
-## Prerequisites
+You need one of the following to set up the development environment:
 
-- **Rust 1.85+** (required for Rust 2024 edition)
-- **SQLite** (bundled with the application)
+- **[Nix](https://nixos.org/download/)** (recommended) -- handles all dependencies automatically
+- **Rust 1.85+** -- if you prefer a manual setup
 
-### Installing Rust
+### Setup with Nix (recommended)
 
-If you don't have Rust installed:
+The project includes a `flake.nix` that provides Rust, `just`, coverage tools, and everything else needed for development.
+
+```bash
+git clone https://github.com/askielboe/shellout.git
+cd shellout
+
+# Enter the dev shell (downloads and configures all dependencies)
+nix develop
+
+# Or, if you use direnv, allow it once and the shell activates automatically:
+direnv allow
+```
+
+Once inside the dev shell, build and run:
+
+```bash
+just build    # Build release binary
+just run      # Run the TUI
+just test     # Run tests
+just check    # Format + lint + test
+```
+
+Run `just` with no arguments to see all available commands.
+
+### Setup without Nix
+
+Install Rust 1.85+ via [rustup](https://rustup.rs/):
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+rustup update stable   # ensure 1.85+
 ```
 
-Verify you have Rust 1.85 or later:
+Install [just](https://github.com/casey/just) (task runner):
 
 ```bash
-rustc --version
-# Should show: rustc 1.85.0 or higher
+cargo install just
 ```
 
-If you have an older version, update with:
+Then build and run:
 
 ```bash
-rustup update stable
-```
-
-## Installation
-
-```bash
-git clone https://github.com/yourusername/shellout.git
-cd shellout
 cargo build --release
+./target/release/shellout
 ```
 
-The binary will be at `./target/release/shellout`.
-
-Optionally, copy it to your PATH:
+Optionally install development tools (coverage, mutation testing):
 
 ```bash
-cp ./target/release/shellout ~/.local/bin/
-# or
-sudo cp ./target/release/shellout /usr/local/bin/
+just setup
 ```
 
-## Quick Start
+## Usage
 
-### 1. Import Your Transactions
+### Import transactions
 
 Export transactions from your bank as JSON and import them:
 
@@ -86,55 +101,92 @@ Expected JSON format:
 ]
 ```
 
-Fields:
-- `Id` (optional): Unique identifier. If missing, a hash is generated from date+amount+description+account
-- `Date`: Transaction date (YYYY-MM-DD)
-- `Description`: Payee name
-- `Amount`: Negative for expenses, positive for income
-- `Balance` (optional): Account balance after transaction
-- `Currency` (optional): Currency code
-- `Account` (optional): Account name
+| Field | Required | Description |
+|-------|----------|-------------|
+| `Date` | yes | Transaction date (`YYYY-MM-DD`) |
+| `Description` | yes | Payee name |
+| `Amount` | yes | Negative for expenses, positive for income |
+| `Id` | no | Unique identifier (auto-generated hash if missing) |
+| `Balance` | no | Account balance after transaction |
+| `Currency` | no | Currency code |
+| `Account` | no | Account name |
 
-### 2. Launch the TUI
+### Launch the TUI
 
 ```bash
 shellout
 ```
 
-### 3. Categorize Transactions
+### Basic workflow
 
-1. Navigate to a transaction with `j/k`
-2. Press `c` to open the category picker
-3. Type to filter categories or accept the smart suggestion
-4. Press `Enter` to confirm
+1. **Categorize** -- Navigate with `j/k`, press `c` to assign a category. Smart suggestions appear automatically.
+2. **Budget** -- Press `1` for Budget view. Press `b` on a category to set a monthly budget.
+3. **Review** -- Press `Space` to approve transactions. Press `H` to hide approved ones.
+4. **Targets** -- Press `t` on a category to set a savings target with a date.
 
-### 4. Set Up Your Budget
+## Spiir Sync
 
-1. Press `1` to switch to Budget view
-2. Navigate to a category with `j/k`
-3. Press `b` to set a monthly budget
-4. Press `t` to set a savings target (optional)
+Shellout can sync transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service. There are two sync methods:
 
-### 5. Review and Approve
+### Built-in sync (HTTP)
 
-1. Review each transaction in the Transaction view
-2. Press `Space` to mark transactions as approved (✓)
-3. Use `H` to hide approved transactions and focus on unreviewed ones
+Configure credentials in the Settings view (`4`):
+
+1. Set **Spiir Username** (your login email)
+2. Set **Spiir Password**
+
+Then press `Ctrl+S` from any view. The footer shows sync status:
+
+- Spinner -- sync in progress
+- Green dot with timestamp -- last sync succeeded
+- Red dot -- sync failed
+
+### Script-based sync (Playwright)
+
+For cases where the built-in HTTP sync doesn't work, a Python script using Playwright is included:
+
+```bash
+export SPIIR_USERNAME="you@example.com"
+export SPIIR_PASSWORD="your-password"
+
+python scripts/sync_spiir.py spiir_export.json
+shellout import spiir_export.json
+```
+
+This requires Python 3 and `playwright` (`pip install playwright && playwright install chromium`).
+
+## Secrets and Credentials
+
+Shellout stores Spiir credentials in the SQLite database in **plain text**. Keep these points in mind:
+
+- **Database location**:
+  - macOS: `~/Library/Application Support/shellout/transactions.db`
+  - Linux: `~/.local/share/shellout/transactions.db`
+- The database file contains both your financial data and (if configured) your Spiir username and password.
+- **Do not** commit or share the database file.
+- If using the Playwright sync script, pass credentials via environment variables (`SPIIR_USERNAME`, `SPIIR_PASSWORD`) rather than hardcoding them.
+- Consider restricting file permissions on the database:
+  ```bash
+  chmod 600 ~/.local/share/shellout/transactions.db
+  ```
+
+If you clear your credentials, use Settings (`4`) and press `x` on each Spiir field.
 
 ## Key Bindings
+
+Press `?` in the TUI for a full keybindings reference. Here are the essentials:
 
 ### Global
 
 | Key | Action |
 |-----|--------|
-| `1/2/3/4` | Switch views: Budget/Transactions/Schedule/Settings |
+| `1/2/3/4` | Switch views: Budget / Transactions / Schedule / Settings |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
-| `Ctrl+h/l` | Focus left/right panel |
 | `Ctrl+Q` | Quit |
 | `?` | Show keybindings help |
 
-### Navigation (All Views)
+### Navigation
 
 | Key | Action |
 |-----|--------|
@@ -150,209 +202,120 @@ shellout
 |-----|--------|
 | `c` | Change category |
 | `r` | Rename payee |
-| `Space` | Toggle approved status (✓) |
-| `m` | Toggle next month (→) |
+| `Space` | Toggle approved (checkmark) |
+| `m` | Toggle next month |
 | `H` | Hide/show approved transactions |
 | `s` | Find similar transactions |
 | `S` | Create schedule from transaction |
-| `J/K` | Move account up/down in list |
-| `u` | Undo |
-| `Ctrl+r` | Redo |
-| `Ctrl+o/Ctrl+i` | Jump back/forward (navigation history) |
+| `u` / `Ctrl+r` | Undo / Redo |
 | `o/O` | Cycle sort column / Toggle sort direction |
 
 ### Budget View
 
 | Key | Action |
 |-----|--------|
-| `h/l` or `←/→` | Navigate months |
+| `h/l` or arrows | Navigate months |
 | `.` | Go to current month |
 | `b` | Set monthly budget |
 | `B` | Bulk budget assignment |
 | `t` | Set savings target |
-| `n/N` | Add new category/header |
-| `r` | Rename category or header |
-| `x` | Delete category or header |
+| `n/N` | Add category / header |
+| `Enter` | Show category details |
 | `J/K` | Reorder categories |
-| `I` | Toggle category ignored |
-| `O` | Toggle inflow category |
-| `Enter` | Show category details / Fold header |
-| `Space` | Toggle approved for all transactions in category |
-
-### Category Details Panel
-
-| Key | Action |
-|-----|--------|
-| `j/k` | Navigate transactions |
-| `v` | Visual selection mode |
-| `c` | Change category (bulk in visual mode) |
-| `Space/m` | Toggle approved/next month |
-| `Enter` | Jump to transaction |
-| `h/Esc` | Return to budget categories |
-
-### Schedule View
-
-| Key | Action |
-|-----|--------|
-| `n` | Add new schedule |
-| `e` | Edit schedule |
-| `r` | Rename payee |
-| `x` | Delete schedule |
-| `m` | Match transaction to schedule |
-| `Tab` | Switch between schedules/suggestions |
-| `Enter` | Create schedule from suggestion |
-| `I` | Ignore suggestion |
-
-### Settings View
-
-| Key | Action |
-|-----|--------|
-| `Enter` | Edit setting |
-| `x` | Clear setting |
-| `Backspace` | Delete character while editing |
 
 ## Budget Concepts
 
-### Zero-Based Budgeting
+### Zero-based budgeting
 
 Every dollar gets assigned a job. The Budget view shows four columns per category:
 
-| Column | Description |
-|--------|-------------|
-| **Budget** | Amount budgeted for this category this month |
-| **Activity** | Actual spending (negative) or income (positive) |
+| Column | Meaning |
+|--------|---------|
+| **Budget** | Amount budgeted this month |
+| **Activity** | Actual spending or income |
 | **Obligations** | Reserved for scheduled payments and targets |
-| **Available** | What you can freely spend |
+| **Available** | What you can freely spend (`max(0, Balance - Obligations)`) |
 
-**Available** is calculated as: `max(0, Balance - Obligations)` where `Balance = Rollover + Activity + Budget`
+### Status indicator
 
-### Status Indicators
+A colored dot at the end of each row:
 
-A colored dot (●) shows funding status:
-- **Red**: Overspent or can't cover scheduled payments
-- **Yellow**: Partially funded
-- **Green**: Fully funded
+- **Red** -- can't cover scheduled payments
+- **Yellow** -- payments covered but savings obligations not met this month
+- **Green** -- fully funded
 
-### Inflow Categories
+### Inflow categories
 
-Press `O` to mark income sources (salary, etc.) as inflow categories:
-- Shows `↓` indicator
-- Contributes to "Inflow" in header stats
-- Balance rolls into global available funds
-
-### Savings Targets
-
-Set a target to save toward a goal:
-1. Press `t` on a category
-2. Enter target amount (e.g., 1200)
-3. Enter target date (YYYY-MM)
-
-The system calculates monthly contributions needed and shows progress in the details panel.
-
-## Spiir Integration
-
-Sync transactions from Nordic banks via Spiir:
-
-1. Go to Settings (`4`)
-2. Enter your Spiir username and password
-3. Press `Ctrl+S` from any view to sync
-
-The footer shows sync status with a colored indicator.
+Press `O` to mark income sources. Their balance flows into the global pool of funds available to assign.
 
 ## Data Storage
 
-SQLite database location:
-- **macOS**: `~/Library/Application Support/shellout/transactions.db`
-- **Linux**: `~/.local/share/shellout/transactions.db`
-- **Windows**: `%APPDATA%\shellout\transactions.db`
+SQLite database, created automatically on first run:
 
-### Budget Start Date
+| Platform | Path |
+|----------|------|
+| macOS | `~/Library/Application Support/shellout/transactions.db` |
+| Linux | `~/.local/share/shellout/transactions.db` |
+| Windows | `%APPDATA%\shellout\transactions.db` |
 
-In Settings, you can set a budget start date to exclude historical transactions from budget calculations. Useful when starting fresh or migrating from another tool.
-
-## Troubleshooting
-
-### Build fails with "edition 2024 is unstable"
-
-You need Rust 1.85 or later. Update with:
-
-```bash
-rustup update stable
-```
-
-### Import fails with JSON parse error
-
-Ensure your JSON is valid and uses PascalCase field names:
-- `Id`, `Date`, `Description`, `Amount`, `Balance`, `Currency`, `Account`
-
-Use a JSON validator if unsure:
-
-```bash
-python -m json.tool transactions.json > /dev/null
-```
-
-### Category suggestions are poor
-
-Suggestions improve over time as you categorize more transactions. The system learns from:
-- Payee name similarity (60% weight)
-- Account patterns (20% weight)
-- Amount similarity (10% weight)
-- Recent categorizations (10% weight)
-
-### Transactions not showing
-
-Check:
-1. Account filter in the sidebar (select "All Accounts")
-2. Hidden approved transactions (press `H` to show all)
-3. Search filter is cleared (press `Esc`)
-
-### Database corruption
-
-If the database becomes corrupted:
-
-```bash
-# Backup
-cp ~/Library/Application\ Support/shellout/transactions.db ~/transactions.db.bak
-
-# Delete and reimport
-rm ~/Library/Application\ Support/shellout/transactions.db
-shellout import your-transactions.json
-```
-
-### Terminal rendering issues
-
-Ensure your terminal:
-- Supports Unicode (for icons like ✓, →, ●)
-- Uses a monospace font with good Unicode coverage
-- Has at least 80 columns width
-
-Recommended terminals: iTerm2 (macOS), Alacritty, Kitty, WezTerm
+Logs are written to a `logs/` subdirectory in the same location (daily rolling).
 
 ## Development
 
+### Available commands
+
+All tasks are managed through `just`. Run `just` for the full list:
+
 ```bash
-cargo build              # Debug build
-cargo build --release    # Release build
-cargo test               # Run tests (693 tests)
-cargo fmt                # Format code (required before commits)
+just test             # Run tests
+just check            # Format + lint + test
+just coverage         # HTML coverage report
+just coverage-check   # Verify 70% threshold
+just mutants          # Mutation testing on critical modules
+just mutants-diff     # Mutation testing on recent changes
+just clean            # Remove build artifacts
 ```
 
-### Project Structure
+### Project structure
 
 ```
 src/
-  main.rs       # CLI entry, argument parsing
-  models.rs     # Transaction, Account structs
-  db.rs         # SQLite operations
-  picker.rs     # Category picker with fuzzy search
-  suggestion.rs # Smart category suggestions
-  recurring.rs  # Recurring transaction detection
-  budget.rs     # Budget view and calculations
-  settings.rs   # Settings management
-  history.rs    # Navigation history
-  sync.rs       # Spiir integration
-  app.rs        # TUI application
+  main.rs          # CLI entry point
+  models.rs        # Transaction, Account data types
+  db/              # SQLite operations
+  repository/      # Repository traits and implementations
+  picker.rs        # Category picker with fuzzy search
+  suggestion.rs    # Category suggestion scoring
+  recurring.rs     # Recurring transaction detection
+  budget.rs        # Budget view logic
+  settings.rs      # Settings management
+  sync.rs          # Spiir integration
+  app/             # TUI application (state, rendering, key handling)
 ```
+
+### Nix flake outputs
+
+The `flake.nix` provides:
+
+- **`devShells.default`** -- Development shell with Rust toolchain, `just`, `cargo-llvm-cov`, `cargo-mutants`, and `rust-analyzer`. Enter with `nix develop` or via direnv.
+- **`packages.default`** -- Builds the `shellout` binary. Run `nix build` to produce `./result/bin/shellout`.
+
+### CI
+
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| `coverage.yml` | Push / PR | Coverage report + 70% threshold |
+| `mutation.yml` | Weekly / PR / Manual | Mutation testing for test quality |
+
+## Troubleshooting
+
+**Build fails with "edition 2024 is unstable"** -- You need Rust 1.85+. Use `nix develop` to get the correct version automatically, or run `rustup update stable`.
+
+**Import fails with JSON parse error** -- Ensure fields use PascalCase (`Id`, `Date`, `Description`, `Amount`). Validate with `python -m json.tool transactions.json > /dev/null`.
+
+**Category suggestions are poor** -- Suggestions improve as you categorize more transactions. The system weighs payee similarity (60%), account (20%), amount (10%), and recency (10%).
+
+**Terminal rendering issues** -- Use a terminal with Unicode support and a monospace font. Recommended: Alacritty, Kitty, WezTerm, iTerm2 (macOS).
 
 ## License
 

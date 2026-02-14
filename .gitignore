@@ -5,4 +5,12 @@ spiir_export.json
 # Coverage output
 lcov.info
 coverage.json
-/mutants.out/
+
+# Mutation testing output
+mutants.out/
+
+# Nix
+result
+
+# direnv
+.direnv
