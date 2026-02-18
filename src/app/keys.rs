@@ -111,6 +111,36 @@ impl App {
             ViewMode::Settings => false,
         };
 
+        // Check if a filter is actively being edited (receiving text input)
+        let filter_editing = match self.view_mode {
+            ViewMode::Transactions => self.transaction_filter.is_editing(),
+            ViewMode::Budget => self
+                .budget_view
+                .as_ref()
+                .is_some_and(|b| b.filter.is_editing()),
+            ViewMode::Schedule => self
+                .schedule_view
+                .as_ref()
+                .is_some_and(|s| s.filter.is_editing()),
+            ViewMode::Settings => false,
+        };
+
+        // When a filter is being edited, only handle Ctrl+Q globally;
+        // all other keys go to the view-specific handler for filter input
+        if filter_editing {
+            return match key.code {
+                KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    Action::Quit
+                }
+                _ => match self.view_mode {
+                    ViewMode::Transactions => self.handle_transactions_key(key),
+                    ViewMode::Budget => self.handle_budget_key(key),
+                    ViewMode::Schedule => self.handle_schedule_key(key),
+                    ViewMode::Settings => self.handle_settings_key(key),
+                },
+            };
+        }
+
         match key.code {
             KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
             // Only close panel if no filter is showing; let view-specific handlers clear filters
