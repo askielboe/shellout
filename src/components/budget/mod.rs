@@ -231,6 +231,7 @@ pub struct BudgetView {
     pub buffer_target: Option<Decimal>,
     pub net_worth: Decimal,
     pub net_worth_change: Decimal,
+    pub free_buffer_change: Decimal,
     viewport_height: usize,
     cleared_months: HashSet<String>,
     pub filter: FilterState,
@@ -240,13 +241,12 @@ pub struct BudgetView {
 /// Calculates net worth as the sum of last known balances for all non-archived accounts
 /// up to the end of the given month (YYYY-MM format).
 ///
-/// Transactions marked `next_month` are adjusted: their amount is subtracted from the
-/// month they're dated in and added to the following month, matching how the budget
-/// treats them via `effective_month()`.
+/// Net worth reflects actual account balances — it is not adjusted for `next_month`
+/// flags, since those are a budget-layer concept. The balance field on transactions
+/// is a cumulative running total that already includes all amounts.
 fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month: &str) -> Decimal {
     let month_end = format!("{}-31", month);
     let mut account_last: HashMap<&str, (&str, Decimal)> = HashMap::new();
-    let mut adjustment = Decimal::ZERO;
     for t in transactions {
         if archived.contains(&t.account_name) {
             continue;
@@ -259,18 +259,8 @@ fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month:
                 *entry = (&t.date, t.balance);
             }
         }
-        if t.next_month {
-            let date_month = t.date.get(0..7).unwrap_or("");
-            let effective = t.effective_month();
-            if date_month == month && effective != month {
-                adjustment -= t.amount;
-            } else if effective == month && date_month != month {
-                adjustment += t.amount;
-            }
-        }
     }
-    let base: Decimal = account_last.values().map(|(_, bal)| *bal).sum();
-    base + adjustment
+    account_last.values().map(|(_, bal)| *bal).sum()
 }
 
 /// Formats a decimal as a fixed-width compact change string (e.g. "+1200" or " -500").
@@ -281,6 +271,33 @@ fn format_decimal_compact(value: Decimal) -> String {
     } else {
         format!("{:>8}", format!("-{}", abs_val))
     }
+}
+
+/// Computes total positive available across non-inflow, non-ignored categories.
+///
+/// Available = balance - obligations, clamped to zero. This represents money
+/// that's budgeted and can be freely spent. Obligations (scheduled payments,
+/// savings targets) are excluded — they appear as neither "free" nor "available"
+/// in the buffer bar.
+fn compute_total_available(
+    all_category_sums: &[CategorySum],
+    ignored_categories: &[String],
+    inflow_categories: &[String],
+) -> Decimal {
+    let mut total = Decimal::ZERO;
+    for cs in all_category_sums {
+        if ignored_categories.contains(&cs.category) {
+            continue;
+        }
+        if inflow_categories.contains(&cs.category) {
+            continue;
+        }
+        let avail = cs.available();
+        if avail > Decimal::ZERO {
+            total += avail;
+        }
+    }
+    total
 }
 
 impl BudgetView {
@@ -352,6 +369,32 @@ impl BudgetView {
             .unwrap_or(Decimal::ZERO);
         let net_worth_change = net_worth - prev_net_worth;
 
+        let cur_total_available =
+            compute_total_available(&all_category_sums, &ignored_categories, &inflow_categories);
+        let prev_total_available = prev
+            .as_deref()
+            .map(|pm| {
+                let (_, prev_sums, _, _) = build_budget_items(
+                    transactions,
+                    pm,
+                    archived,
+                    &category_order,
+                    &all_budgets,
+                    &hidden_categories,
+                    &ignored_categories,
+                    &folded_headers,
+                    &schedules,
+                    &targets,
+                    &inflow_categories,
+                    budget_start_date.as_deref(),
+                    &cur_month,
+                );
+                compute_total_available(&prev_sums, &ignored_categories, &inflow_categories)
+            })
+            .unwrap_or(Decimal::ZERO);
+        let free_buffer_change =
+            (net_worth - cur_total_available) - (prev_net_worth - prev_total_available);
+
         Self {
             months,
             current_month: cur_month,
@@ -373,6 +416,7 @@ impl BudgetView {
             buffer_target: None,
             net_worth,
             net_worth_change,
+            free_buffer_change,
             viewport_height: DEFAULT_VIEWPORT,
             cleared_months,
             filter: FilterState::new(),
@@ -564,6 +608,40 @@ impl BudgetView {
             .map(|pm| calculate_net_worth(transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
         self.net_worth_change = self.net_worth - prev_net_worth;
+
+        let cur_total_available = compute_total_available(
+            &self.all_category_sums,
+            &self.ignored_categories,
+            &self.inflow_categories,
+        );
+        let prev_total_available = prev
+            .as_deref()
+            .map(|pm| {
+                let (_, prev_sums, _, _) = build_budget_items(
+                    transactions,
+                    pm,
+                    archived,
+                    &self.category_order,
+                    &self.all_budgets,
+                    &self.hidden_categories,
+                    &self.ignored_categories,
+                    &self.folded_headers,
+                    &self.schedules,
+                    &self.targets,
+                    &self.inflow_categories,
+                    self.budget_start_date.as_deref(),
+                    &self.current_month,
+                );
+                compute_total_available(
+                    &prev_sums,
+                    &self.ignored_categories,
+                    &self.inflow_categories,
+                )
+            })
+            .unwrap_or(Decimal::ZERO);
+        self.free_buffer_change =
+            (self.net_worth - cur_total_available) - (prev_net_worth - prev_total_available);
+
         // Re-apply filter after items change
         if self.filter.has_filter() {
             self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
@@ -1271,10 +1349,10 @@ impl BudgetView {
         None
     }
 
-    /// Renders the three-zone buffer progress bar into the stats line.
+    /// Renders the two-zone buffer progress bar into the stats line.
     ///
     /// Zones: cyan (free buffer) | yellow (available) | dark gray (unfilled to target).
-    /// The change indicator after the bar shows month-over-month net worth movement.
+    /// The change indicator after the bar shows month-over-month free buffer change.
     fn render_buffer_bar(
         &self,
         stats_spans: &mut Vec<ratatui::text::Span<'_>>,
@@ -1289,7 +1367,7 @@ impl BudgetView {
             .unwrap_or_else(|| Decimal::new(DEFAULT_TARGET, 0));
         let stats_text_width: usize = stats_spans.iter().map(|s| s.width()).sum();
         let bar_label = "Buffer: [";
-        let change_text = format_decimal_compact(self.net_worth_change);
+        let change_text = format_decimal_compact(self.free_buffer_change);
         let bar_suffix_width = 2 + change_text.len() + 1; // "] " + change + trailing space
         let bar_total_width = bar_label.len() + BAR_WIDTH + bar_suffix_width;
         let area_width = area_width as usize;
@@ -1326,7 +1404,7 @@ impl BudgetView {
             .to_usize()
             .unwrap_or(0)
             .min(BAR_WIDTH);
-        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let allocated_cells = net_worth_cells.saturating_sub(free_cells);
         let empty_cells = BAR_WIDTH.saturating_sub(net_worth_cells);
 
         if free_cells > 0 {
@@ -1335,9 +1413,9 @@ impl BudgetView {
                 Style::new().fg(Color::Cyan),
             ));
         }
-        if avail_cells > 0 {
+        if allocated_cells > 0 {
             stats_spans.push(ratatui::text::Span::styled(
-                "\u{2588}".repeat(avail_cells),
+                "\u{2588}".repeat(allocated_cells),
                 Style::new().fg(Color::Yellow),
             ));
         }
@@ -1354,7 +1432,7 @@ impl BudgetView {
         ));
         stats_spans.push(ratatui::text::Span::styled(
             change_text,
-            activity_style(self.net_worth_change),
+            activity_style(self.free_buffer_change),
         ));
         stats_spans.push(ratatui::text::Span::raw(" "));
     }
@@ -3046,7 +3124,6 @@ mod tests {
 
     #[test]
     fn test_total_available_excludes_inflow_categories() {
-        // Create category sums: one normal with positive available, one inflow
         let normal_cs = CategorySum {
             category: "Food".to_string(),
             rollover: dec!(0),
@@ -3087,14 +3164,13 @@ mod tests {
             }
         }
 
-        // Food: balance = 0 + 0 + 500 = 500, obligations = 0, available = 500
+        // Food: balance = 500, obligations = 0, available = 500
         assert_eq!(total_available, dec!(500));
     }
 
     #[test]
-    fn test_total_available_ignores_negative_available() {
-        // Category with negative balance -> available is negative, should not contribute
-        // outflow is a positive value (amount spent), net = inflow - outflow = 0 - 200 = -200
+    fn test_total_available_ignores_negative() {
+        // outflow is positive (amount spent), net = 0 - 200 = -200
         let overspent = CategorySum {
             category: "Entertainment".to_string(),
             rollover: dec!(0),
@@ -3122,8 +3198,7 @@ mod tests {
             }
         }
 
-        // balance = 0 + (-200) + 100 = -100, available = -100 (clamped to 0 by available())
-        // but we also skip negative, so total_available = 0
+        // balance = 0 + (-200) + 100 = -100, available = -100 (negative), skipped
         assert_eq!(total_available, Decimal::ZERO);
     }
 
@@ -3169,13 +3244,14 @@ mod tests {
             }
         }
 
-        // Food: net = 0 - 50 = -50, balance = 0 + (-50) + 300 = 250, available = 250
-        // Transport: net = 0 - 0 = 0, balance = 100 + 0 + 200 = 300, available = 300
+        // Food: balance = 250, available = 250
+        // Transport: balance = 300, available = 300
         assert_eq!(total_available, dec!(550));
     }
 
     #[test]
-    fn test_total_available_with_obligations() {
+    fn test_total_available_excludes_obligations() {
+        // available() subtracts obligations from balance
         let cs = CategorySum {
             category: "Rent".to_string(),
             rollover: dec!(0),
@@ -3203,8 +3279,7 @@ mod tests {
             }
         }
 
-        // balance = 0 + 0 + 1000 = 1000, obligations = 800
-        // available = max(0, 1000 - 800) = 200
+        // balance = 1000, obligations = 800, available = max(0, 1000 - 800) = 200
         assert_eq!(total_available, dec!(200));
     }
 
@@ -3219,7 +3294,6 @@ mod tests {
 
     #[test]
     fn test_free_buffer_negative_net_worth() {
-        // When net_worth is negative, free_buffer can be very negative
         let net_worth = dec!(-5000);
         let total_available = dec!(0);
         let free_buffer = net_worth - total_available;
@@ -3227,8 +3301,8 @@ mod tests {
     }
 
     #[test]
-    fn test_free_buffer_all_budgeted() {
-        // When everything is budgeted, free_buffer is zero
+    fn test_free_buffer_all_allocated() {
+        // When everything is allocated, free_buffer is zero
         let net_worth = dec!(10000);
         let total_available = dec!(10000);
         let free_buffer = net_worth - total_available;
@@ -3238,16 +3312,14 @@ mod tests {
     #[test]
     fn test_bar_fractions_clamped() {
         let target = dec!(100000);
-        let net_worth = dec!(150000); // Over target
+        let net_worth = dec!(150000);
         let total_available = dec!(50000);
-        let free_buffer = net_worth - total_available; // 100000
+        let free_buffer = net_worth - total_available;
 
         let net_worth_fraction = (net_worth / target).min(Decimal::ONE).max(Decimal::ZERO);
         let free_fraction = (free_buffer / target).min(Decimal::ONE).max(Decimal::ZERO);
 
-        // Net worth > target, fraction clamped to 1.0
         assert_eq!(net_worth_fraction, Decimal::ONE);
-        // Free buffer = 100000 / 100000 = 1.0
         assert_eq!(free_fraction, Decimal::ONE);
     }
 
@@ -3272,7 +3344,6 @@ mod tests {
         let net_worth_fraction = (net_worth / target).min(Decimal::ONE).max(Decimal::ZERO);
         let free_fraction = (free_buffer / target).min(Decimal::ONE).max(Decimal::ZERO);
 
-        // Both clamped to zero
         assert_eq!(net_worth_fraction, Decimal::ZERO);
         assert_eq!(free_fraction, Decimal::ZERO);
     }
@@ -3282,7 +3353,6 @@ mod tests {
         let bar_width: usize = 30;
         let bar_dec = Decimal::new(bar_width as i64, 0);
 
-        // 50% net worth, 30% free
         let net_worth_fraction = dec!(0.5);
         let free_fraction = dec!(0.3);
 
@@ -3294,25 +3364,24 @@ mod tests {
             .to_usize()
             .unwrap_or(0)
             .min(bar_width);
-        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let allocated_cells = net_worth_cells.saturating_sub(free_cells);
         let empty_cells = bar_width.saturating_sub(net_worth_cells);
 
         assert_eq!(net_worth_cells, 15);
         assert_eq!(free_cells, 9);
-        assert_eq!(avail_cells, 6); // 15 - 9
-        assert_eq!(empty_cells, 15); // 30 - 15
-        // Total should equal bar_width
-        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+        assert_eq!(allocated_cells, 6);
+        assert_eq!(empty_cells, 15);
+        assert_eq!(free_cells + allocated_cells + empty_cells, bar_width);
     }
 
     #[test]
-    fn test_bar_cell_calculation_no_available() {
+    fn test_bar_cell_calculation_nothing_allocated() {
         // No budgeted categories -> all fill is free buffer
         let bar_width: usize = 30;
         let bar_dec = Decimal::new(bar_width as i64, 0);
 
         let net_worth_fraction = dec!(0.6);
-        let free_fraction = dec!(0.6); // same as net worth when total_available = 0
+        let free_fraction = dec!(0.6);
 
         let net_worth_cells = (net_worth_fraction * bar_dec)
             .to_usize()
@@ -3322,19 +3391,19 @@ mod tests {
             .to_usize()
             .unwrap_or(0)
             .min(bar_width);
-        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let allocated_cells = net_worth_cells.saturating_sub(free_cells);
         let empty_cells = bar_width.saturating_sub(net_worth_cells);
 
         assert_eq!(net_worth_cells, 18);
         assert_eq!(free_cells, 18);
-        assert_eq!(avail_cells, 0); // No yellow zone
+        assert_eq!(allocated_cells, 0);
         assert_eq!(empty_cells, 12);
-        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+        assert_eq!(free_cells + allocated_cells + empty_cells, bar_width);
     }
 
     #[test]
-    fn test_bar_cell_calculation_fully_budgeted() {
-        // All net worth is budgeted -> free = 0, all fill is available
+    fn test_bar_cell_calculation_fully_allocated() {
+        // All net worth is allocated -> free = 0, all fill is yellow
         let bar_width: usize = 30;
         let bar_dec = Decimal::new(bar_width as i64, 0);
 
@@ -3349,25 +3418,22 @@ mod tests {
             .to_usize()
             .unwrap_or(0)
             .min(bar_width);
-        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let allocated_cells = net_worth_cells.saturating_sub(free_cells);
         let empty_cells = bar_width.saturating_sub(net_worth_cells);
 
         assert_eq!(net_worth_cells, 12);
         assert_eq!(free_cells, 0);
-        assert_eq!(avail_cells, 12); // All yellow
+        assert_eq!(allocated_cells, 12);
         assert_eq!(empty_cells, 18);
-        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+        assert_eq!(free_cells + allocated_cells + empty_cells, bar_width);
     }
 
     #[test]
     fn test_bar_cell_calculation_over_target() {
-        // Net worth exceeds target -> full bar, split between free and available
+        // Net worth exceeds target -> full bar
         let bar_width: usize = 30;
         let bar_dec = Decimal::new(bar_width as i64, 0);
 
-        // net_worth = 150000, target = 100000, total_available = 20000
-        // net_worth_fraction = clamped to 1.0
-        // free_buffer = 150000 - 20000 = 130000 -> 130% -> clamped to 1.0
         let net_worth_fraction = Decimal::ONE;
         let free_fraction = Decimal::ONE;
 
@@ -3379,13 +3445,13 @@ mod tests {
             .to_usize()
             .unwrap_or(0)
             .min(bar_width);
-        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let allocated_cells = net_worth_cells.saturating_sub(free_cells);
         let empty_cells = bar_width.saturating_sub(net_worth_cells);
 
         assert_eq!(net_worth_cells, 30);
         assert_eq!(free_cells, 30);
-        assert_eq!(avail_cells, 0);
+        assert_eq!(allocated_cells, 0);
         assert_eq!(empty_cells, 0);
-        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+        assert_eq!(free_cells + allocated_cells + empty_cells, bar_width);
     }
 }
