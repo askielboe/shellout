@@ -82,6 +82,11 @@ impl TestTransaction {
         self
     }
 
+    pub fn balance(mut self, balance: Decimal) -> Self {
+        self.balance = Some(balance);
+        self
+    }
+
     pub fn currency(mut self, currency: impl Into<String>) -> Self {
         self.currency = Some(currency.into());
         self

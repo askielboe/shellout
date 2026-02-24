@@ -243,6 +243,10 @@ pub struct BudgetView {
 /// Net worth reflects actual account balances — it is not adjusted for `next_month`
 /// flags, since those are a budget-layer concept. The balance field on transactions
 /// is a cumulative running total that already includes all amounts.
+///
+/// Transactions are expected in DESC order (date DESC, id DESC). For each account,
+/// the first transaction encountered for a given date is kept (highest ID = latest
+/// transaction of the day), so same-date transactions don't overwrite it.
 fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month: &str) -> Decimal {
     let month_end = format!("{}-31", month);
     let mut account_last: HashMap<&str, (&str, Decimal)> = HashMap::new();
@@ -254,7 +258,7 @@ fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month:
             let entry = account_last
                 .entry(&t.account_name)
                 .or_insert((&t.date, t.balance));
-            if t.date.as_str() >= entry.0 {
+            if t.date.as_str() > entry.0 {
                 *entry = (&t.date, t.balance);
             }
         }
@@ -3415,5 +3419,297 @@ mod tests {
         assert_eq!(allocated_cells, 0);
         assert_eq!(empty_cells, 0);
         assert_eq!(free_cells + allocated_cells + empty_cells, bar_width);
+    }
+
+    // ---- calculate_net_worth tests ----
+
+    /// Helper to build a transaction with specific id, account, date, and balance.
+    fn nw_tx(id: &str, account: &str, date: &str, balance: Decimal) -> Transaction {
+        TestTransaction::new()
+            .id(id)
+            .account(account)
+            .date(date)
+            .balance(balance)
+            .build()
+    }
+
+    #[test]
+    fn test_net_worth_single_account_single_transaction() {
+        let txs = vec![nw_tx("1", "Checking", "2025-01-15", dec!(10000))];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(10000));
+    }
+
+    #[test]
+    fn test_net_worth_single_account_multiple_dates() {
+        // DESC order: latest first
+        let txs = vec![
+            nw_tx("3", "Checking", "2025-01-20", dec!(8000)),
+            nw_tx("2", "Checking", "2025-01-15", dec!(9000)),
+            nw_tx("1", "Checking", "2025-01-10", dec!(10000)),
+        ];
+        let archived = vec![];
+        // Should use the latest date's balance (8000 from Jan 20)
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(8000));
+    }
+
+    #[test]
+    fn test_net_worth_same_date_keeps_first_encountered() {
+        // This is the critical bug fix test: with >= it would pick the last
+        // same-date tx (lowest id, earliest of day). With > it keeps the first
+        // (highest id, latest of day).
+        // DESC order: highest id first for same date
+        let txs = vec![
+            nw_tx("tx_003", "Checking", "2025-01-15", dec!(55000)), // salary received
+            nw_tx("tx_002", "Checking", "2025-01-15", dec!(5000)),  // before salary
+            nw_tx("tx_001", "Checking", "2025-01-15", dec!(10000)), // after purchase return
+        ];
+        let archived = vec![];
+        // Should use tx_003's balance (55000) — first encountered, highest id
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(55000));
+    }
+
+    #[test]
+    fn test_net_worth_same_date_multiple_accounts() {
+        // Each account should independently keep its first same-date tx
+        let txs = vec![
+            nw_tx("c3", "Checking", "2025-01-15", dec!(50000)),
+            nw_tx("c2", "Checking", "2025-01-15", dec!(5000)),
+            nw_tx("s2", "Savings", "2025-01-15", dec!(20000)),
+            nw_tx("s1", "Savings", "2025-01-15", dec!(15000)),
+        ];
+        let archived = vec![];
+        // Checking: 50000 (c3), Savings: 20000 (s2)
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(70000));
+    }
+
+    #[test]
+    fn test_net_worth_multiple_accounts() {
+        let txs = vec![
+            nw_tx("3", "Checking", "2025-01-20", dec!(30000)),
+            nw_tx("2", "Savings", "2025-01-15", dec!(20000)),
+            nw_tx("1", "Credit Card", "2025-01-10", dec!(-5000)),
+        ];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(45000));
+    }
+
+    #[test]
+    fn test_net_worth_excludes_archived() {
+        let txs = vec![
+            nw_tx("2", "Checking", "2025-01-15", dec!(30000)),
+            nw_tx("1", "Old Account", "2025-01-10", dec!(10000)),
+        ];
+        let archived = vec!["Old Account".to_string()];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(30000));
+    }
+
+    #[test]
+    fn test_net_worth_excludes_future_transactions() {
+        let txs = vec![
+            nw_tx("3", "Checking", "2025-02-15", dec!(25000)), // February tx
+            nw_tx("2", "Checking", "2025-01-15", dec!(30000)), // January tx
+            nw_tx("1", "Checking", "2025-01-01", dec!(28000)), // Earlier January
+        ];
+        let archived = vec![];
+        // For January, should exclude Feb tx and use Jan 15 balance
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(30000));
+        // For February, should include Feb tx
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-02"), dec!(25000));
+    }
+
+    #[test]
+    fn test_net_worth_uses_prior_month_balance_when_no_current_month_tx() {
+        // Account has no transactions in February, so January balance carries forward
+        let txs = vec![nw_tx("1", "Checking", "2025-01-15", dec!(30000))];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(30000));
+        // Feb: same balance since no newer transactions exist
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-02"), dec!(30000));
+    }
+
+    #[test]
+    fn test_net_worth_no_transactions() {
+        let txs: Vec<Transaction> = vec![];
+        let archived = vec![];
+        assert_eq!(
+            calculate_net_worth(&txs, &archived, "2025-01"),
+            Decimal::ZERO
+        );
+    }
+
+    #[test]
+    fn test_net_worth_all_accounts_archived() {
+        let txs = vec![nw_tx("1", "Checking", "2025-01-15", dec!(30000))];
+        let archived = vec!["Checking".to_string()];
+        assert_eq!(
+            calculate_net_worth(&txs, &archived, "2025-01"),
+            Decimal::ZERO
+        );
+    }
+
+    #[test]
+    fn test_net_worth_account_only_has_future_transactions() {
+        // Account B only has transactions in Feb, so it doesn't appear in January
+        let txs = vec![
+            nw_tx("2", "Account B", "2025-02-10", dec!(-40000)),
+            nw_tx("1", "Account A", "2025-01-15", dec!(50000)),
+        ];
+        let archived = vec![];
+        // January: only Account A
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(50000));
+        // February: Account A (50000, carried forward) + Account B (-40000)
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-02"), dec!(10000));
+    }
+
+    #[test]
+    fn test_net_worth_change_between_months() {
+        let txs = vec![
+            nw_tx("4", "Checking", "2025-02-15", dec!(28000)),
+            nw_tx("3", "Credit Card", "2025-02-10", dec!(-3000)),
+            nw_tx("2", "Checking", "2025-01-15", dec!(30000)),
+            nw_tx("1", "Credit Card", "2025-01-10", dec!(-1000)),
+        ];
+        let archived = vec![];
+        let jan_nw = calculate_net_worth(&txs, &archived, "2025-01");
+        let feb_nw = calculate_net_worth(&txs, &archived, "2025-02");
+        assert_eq!(jan_nw, dec!(29000)); // 30000 + (-1000)
+        assert_eq!(feb_nw, dec!(25000)); // 28000 + (-3000)
+        assert_eq!(feb_nw - jan_nw, dec!(-4000));
+    }
+
+    #[test]
+    fn test_net_worth_change_same_date_salary_and_purchase() {
+        // Simulates: salary deposited and rent paid on same day
+        // With the >= bug, this would pick rent balance instead of salary
+        let txs = vec![
+            // February: salary + rent on same day
+            nw_tx("tx_102", "Checking", "2025-02-01", dec!(55000)), // after salary
+            nw_tx("tx_101", "Checking", "2025-02-01", dec!(5000)),  // after rent
+            // January: end of month balance
+            nw_tx("tx_001", "Checking", "2025-01-31", dec!(20000)),
+        ];
+        let archived = vec![];
+        let jan_nw = calculate_net_worth(&txs, &archived, "2025-01");
+        let feb_nw = calculate_net_worth(&txs, &archived, "2025-02");
+        assert_eq!(jan_nw, dec!(20000));
+        assert_eq!(feb_nw, dec!(55000)); // Should use first encountered (tx_102)
+        assert_eq!(feb_nw - jan_nw, dec!(35000)); // Positive change
+    }
+
+    #[test]
+    fn test_net_worth_negative_balances_credit_cards() {
+        let txs = vec![
+            nw_tx("4", "Checking", "2025-01-20", dec!(50000)),
+            nw_tx("3", "Credit Card A", "2025-01-18", dec!(-15000)),
+            nw_tx("2", "Credit Card B", "2025-01-15", dec!(-3000)),
+            nw_tx("1", "Savings", "2025-01-10", dec!(25000)),
+        ];
+        let archived = vec![];
+        assert_eq!(
+            calculate_net_worth(&txs, &archived, "2025-01"),
+            dec!(57000) // 50000 - 15000 - 3000 + 25000
+        );
+    }
+
+    #[test]
+    fn test_net_worth_month_boundary_last_day() {
+        // Transaction on last day of month should be included
+        let txs = vec![
+            nw_tx("2", "Checking", "2025-01-31", dec!(40000)),
+            nw_tx("1", "Checking", "2025-01-01", dec!(35000)),
+        ];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(40000));
+    }
+
+    #[test]
+    fn test_net_worth_month_boundary_first_of_next_excluded() {
+        // Transaction on first of next month should NOT be included
+        let txs = vec![
+            nw_tx("2", "Checking", "2025-02-01", dec!(38000)),
+            nw_tx("1", "Checking", "2025-01-15", dec!(40000)),
+        ];
+        let archived = vec![];
+        // January should use Jan 15 balance, not Feb 1
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(40000));
+    }
+
+    #[test]
+    fn test_net_worth_many_same_date_transactions() {
+        // 5 transactions on same date, different balances
+        // In DESC id order, highest id first
+        let txs = vec![
+            nw_tx("e", "Checking", "2025-01-15", dec!(1000)), // last tx of day
+            nw_tx("d", "Checking", "2025-01-15", dec!(2000)),
+            nw_tx("c", "Checking", "2025-01-15", dec!(500)),
+            nw_tx("b", "Checking", "2025-01-15", dec!(3000)),
+            nw_tx("a", "Checking", "2025-01-15", dec!(4000)), // first tx of day
+        ];
+        let archived = vec![];
+        // Should keep the first encountered: "e" with balance 1000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(1000));
+    }
+
+    #[test]
+    fn test_net_worth_mixed_same_date_and_different_dates() {
+        // Same-date transactions mixed with a later date
+        let txs = vec![
+            nw_tx("d", "Checking", "2025-01-20", dec!(7000)), // later date wins
+            nw_tx("c", "Checking", "2025-01-15", dec!(9000)),
+            nw_tx("b", "Checking", "2025-01-15", dec!(5000)),
+            nw_tx("a", "Checking", "2025-01-10", dec!(10000)),
+        ];
+        let archived = vec![];
+        // Latest date is Jan 20 with balance 7000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(7000));
+    }
+
+    #[test]
+    fn test_net_worth_far_future_month() {
+        // Looking at a month far in the future — should use latest known balance
+        let txs = vec![nw_tx("1", "Checking", "2025-01-15", dec!(30000))];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2030-12"), dec!(30000));
+    }
+
+    #[test]
+    fn test_net_worth_month_before_any_transactions() {
+        // Looking at a month before any transactions exist
+        let txs = vec![nw_tx("1", "Checking", "2025-06-15", dec!(30000))];
+        let archived = vec![];
+        assert_eq!(
+            calculate_net_worth(&txs, &archived, "2025-01"),
+            Decimal::ZERO
+        );
+    }
+
+    #[test]
+    fn test_net_worth_change_new_account_appears() {
+        // New credit card account only has transactions starting in February
+        let txs = vec![
+            nw_tx("4", "Checking", "2025-02-15", dec!(48000)),
+            nw_tx("3", "Credit Card", "2025-02-10", dec!(-42000)),
+            nw_tx("2", "Checking", "2025-01-15", dec!(50000)),
+            // No credit card transactions in January
+        ];
+        let archived = vec![];
+        let jan_nw = calculate_net_worth(&txs, &archived, "2025-01");
+        let feb_nw = calculate_net_worth(&txs, &archived, "2025-02");
+        assert_eq!(jan_nw, dec!(50000)); // Only checking
+        assert_eq!(feb_nw, dec!(6000)); // 48000 + (-42000)
+        // Large change because new account appeared with negative balance
+        assert_eq!(feb_nw - jan_nw, dec!(-44000));
+    }
+
+    #[test]
+    fn test_net_worth_december_to_january_year_boundary() {
+        let txs = vec![
+            nw_tx("2", "Checking", "2026-01-15", dec!(28000)),
+            nw_tx("1", "Checking", "2025-12-15", dec!(30000)),
+        ];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-12"), dec!(30000));
+        assert_eq!(calculate_net_worth(&txs, &archived, "2026-01"), dec!(28000));
     }
 }
