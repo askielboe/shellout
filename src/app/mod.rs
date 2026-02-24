@@ -520,6 +520,9 @@ impl App {
     pub(crate) fn reset_category_panel(&mut self) {
         let count = self.category_panel_transactions().len();
         self.category_panel_view.update_count(count);
+        if count == 0 && self.focus == Focus::CategoryPanel {
+            self.focus = Focus::Main;
+        }
     }
 
     pub(crate) fn close_category_panel(&mut self) {

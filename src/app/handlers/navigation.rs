@@ -64,6 +64,7 @@ impl App {
                 } else if self.focus == Focus::Main
                     && self.view_mode == ViewMode::Budget
                     && self.category_panel_open
+                    && !self.category_panel_transactions().is_empty()
                 {
                     self.focus = Focus::CategoryPanel;
                     self.reset_category_panel();
