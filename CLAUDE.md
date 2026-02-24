@@ -267,7 +267,7 @@ Buffer: [██████▓▓▓▓░░░░░░░░░░░░░�
 - **Cyan** = Free buffer (`net_worth - total_available`) — money not available in any budget category
 - **Yellow** = Total available across categories — budgeted, unspent, not reserved for obligations
 - **Dark gray** = Remaining to target
-- Change number = month-over-month free buffer change (green if positive, red if negative)
+- Change number = month-over-month net worth change (green if positive, red if negative)
 
 ### Budget
 

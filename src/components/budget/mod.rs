@@ -272,33 +272,6 @@ fn format_decimal_compact(value: Decimal) -> String {
     }
 }
 
-/// Computes total positive available across non-inflow, non-ignored categories.
-///
-/// Available = balance - obligations, clamped to zero. This represents money
-/// that's budgeted and can be freely spent. Obligations (scheduled payments,
-/// savings targets) are excluded — they appear as neither "free" nor "available"
-/// in the buffer bar.
-fn compute_total_available(
-    all_category_sums: &[CategorySum],
-    ignored_categories: &[String],
-    inflow_categories: &[String],
-) -> Decimal {
-    let mut total = Decimal::ZERO;
-    for cs in all_category_sums {
-        if ignored_categories.contains(&cs.category) {
-            continue;
-        }
-        if inflow_categories.contains(&cs.category) {
-            continue;
-        }
-        let avail = cs.available();
-        if avail > Decimal::ZERO {
-            total += avail;
-        }
-    }
-    total
-}
-
 impl BudgetView {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -368,32 +341,6 @@ impl BudgetView {
             .unwrap_or(Decimal::ZERO);
         let net_worth_change = net_worth - prev_net_worth;
 
-        let cur_total_available =
-            compute_total_available(&all_category_sums, &ignored_categories, &inflow_categories);
-        let prev_total_available = prev
-            .as_deref()
-            .map(|pm| {
-                let (_, prev_sums, _, _) = build_budget_items(
-                    transactions,
-                    pm,
-                    archived,
-                    &category_order,
-                    &all_budgets,
-                    &hidden_categories,
-                    &ignored_categories,
-                    &folded_headers,
-                    &schedules,
-                    &targets,
-                    &inflow_categories,
-                    budget_start_date.as_deref(),
-                    &cur_month,
-                );
-                compute_total_available(&prev_sums, &ignored_categories, &inflow_categories)
-            })
-            .unwrap_or(Decimal::ZERO);
-        let free_buffer_change =
-            (net_worth - cur_total_available) - (prev_net_worth - prev_total_available);
-
         Self {
             months,
             current_month: cur_month,
@@ -415,7 +362,6 @@ impl BudgetView {
             buffer_target: None,
             net_worth,
             net_worth_change,
-            free_buffer_change,
             viewport_height: DEFAULT_VIEWPORT,
             cleared_months,
             filter: FilterState::new(),
@@ -607,39 +553,6 @@ impl BudgetView {
             .map(|pm| calculate_net_worth(transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
         self.net_worth_change = self.net_worth - prev_net_worth;
-
-        let cur_total_available = compute_total_available(
-            &self.all_category_sums,
-            &self.ignored_categories,
-            &self.inflow_categories,
-        );
-        let prev_total_available = prev
-            .as_deref()
-            .map(|pm| {
-                let (_, prev_sums, _, _) = build_budget_items(
-                    transactions,
-                    pm,
-                    archived,
-                    &self.category_order,
-                    &self.all_budgets,
-                    &self.hidden_categories,
-                    &self.ignored_categories,
-                    &self.folded_headers,
-                    &self.schedules,
-                    &self.targets,
-                    &self.inflow_categories,
-                    self.budget_start_date.as_deref(),
-                    &self.current_month,
-                );
-                compute_total_available(
-                    &prev_sums,
-                    &self.ignored_categories,
-                    &self.inflow_categories,
-                )
-            })
-            .unwrap_or(Decimal::ZERO);
-        self.free_buffer_change =
-            (self.net_worth - cur_total_available) - (prev_net_worth - prev_total_available);
 
         // Re-apply filter after items change
         if self.filter.has_filter() {
@@ -1348,10 +1261,10 @@ impl BudgetView {
         None
     }
 
-    /// Renders the two-zone buffer progress bar into the stats line.
+    /// Renders the three-zone buffer progress bar into the stats line.
     ///
     /// Zones: cyan (free buffer) | yellow (available) | dark gray (unfilled to target).
-    /// The change indicator after the bar shows month-over-month free buffer change.
+    /// The change indicator after the bar shows month-over-month net worth change.
     fn render_buffer_bar(
         &self,
         stats_spans: &mut Vec<ratatui::text::Span<'_>>,
@@ -1366,7 +1279,7 @@ impl BudgetView {
             .unwrap_or_else(|| Decimal::new(DEFAULT_TARGET, 0));
         let stats_text_width: usize = stats_spans.iter().map(|s| s.width()).sum();
         let bar_label = "Buffer: [";
-        let change_text = format_decimal_compact(self.free_buffer_change);
+        let change_text = format_decimal_compact(self.net_worth_change);
         let bar_suffix_width = 2 + change_text.len() + 1; // "] " + change + trailing space
         let bar_total_width = bar_label.len() + BAR_WIDTH + bar_suffix_width;
         let area_width = area_width as usize;
@@ -1431,7 +1344,7 @@ impl BudgetView {
         ));
         stats_spans.push(ratatui::text::Span::styled(
             change_text,
-            activity_style(self.free_buffer_change),
+            activity_style(self.net_worth_change),
         ));
         stats_spans.push(ratatui::text::Span::raw(" "));
     }
