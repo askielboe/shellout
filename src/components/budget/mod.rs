@@ -7,7 +7,7 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
-    text::{Line, Text},
+    text::{Line, Span, Text},
     widgets::{
         Block, BorderType, Borders, Cell, HighlightSpacing, Padding, Paragraph, Row, Scrollbar,
         ScrollbarOrientation, ScrollbarState, Table, TableState,
@@ -1621,17 +1621,50 @@ impl super::Component for BudgetView {
             .with_selected(selected_pos)
             .with_offset(self.table_state.offset());
 
+        let separator_style = Style::new().fg(Color::DarkGray);
         let footer_row = Row::new(vec![
-            Cell::from("   Totals").style(Style::new().bold()),
-            Cell::from(format_amount(total_budget)).style(Style::new().bold()),
-            Cell::from(""),
-            Cell::from(format_amount(total_activity)).style(activity_style(total_activity).bold()),
-            Cell::from(format_amount(footer_obligations)).style(Style::new().bold()),
-            Cell::from(format_amount(footer_available))
-                .style(activity_style(footer_available).bold()),
-            Cell::from(""),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(20), separator_style)),
+                Line::from(Span::styled("   Totals", Style::new().bold())),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(total_budget),
+                    Style::new().bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(""),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(total_activity),
+                    activity_style(total_activity).bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(footer_obligations),
+                    Style::new().bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(footer_available),
+                    activity_style(footer_available).bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("──", separator_style)),
+                Line::from(""),
+            ])),
         ])
-        .top_margin(1);
+        .height(2);
 
         let table = Table::new(rows, widths)
             .header(header)
