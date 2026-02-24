@@ -164,7 +164,7 @@ impl App {
 
             view_mode: ViewMode::Budget,
             focus: Focus::Main,
-            panel_open: true,
+            panel_open: false,
             category_panel_open: false,
             hide_cleared: false,
             transaction_filter: FilterState::new(),
