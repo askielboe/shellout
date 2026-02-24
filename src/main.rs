@@ -90,6 +90,7 @@ fn main() -> Result<()> {
             let schedules = repo.load_schedules()?;
             let panel_sizes = repo.load_panel_sizes()?;
             let budget_start_date = repo.load_budget_start_date()?;
+            let buffer_target = repo.load_buffer_target()?;
             let sync_user = repo.load_sync_setting("username")?;
             let sync_pass = repo.load_sync_setting("password")?;
             let sync_config = repo.load_sync_config()?.map(|(user, pass)| SyncConfig {
@@ -112,6 +113,7 @@ fn main() -> Result<()> {
                 schedules,
                 panel_sizes,
                 budget_start_date,
+                buffer_target,
                 last_sync,
             });
             app.sync_config = sync_config;

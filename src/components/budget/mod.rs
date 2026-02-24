@@ -14,6 +14,7 @@ use ratatui::{
     },
 };
 use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
 use unicode_width::UnicodeWidthStr;
 
 use crate::action::BulkBudgetOption;
@@ -227,10 +228,62 @@ pub struct BudgetView {
     pub schedules: Vec<ScheduledTransaction>,
     pub targets: Vec<CategoryTarget>,
     pub budget_start_date: Option<String>,
+    pub buffer_target: Option<Decimal>,
+    pub net_worth: Decimal,
+    pub net_worth_change: Decimal,
     viewport_height: usize,
     cleared_months: HashSet<String>,
     pub filter: FilterState,
     filtered_indices: Vec<usize>,
+}
+
+/// Calculates net worth as the sum of last known balances for all non-archived accounts
+/// up to the end of the given month (YYYY-MM format).
+fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month: &str) -> Decimal {
+    let month_end = format!("{}-31", month);
+    let mut account_last: HashMap<&str, (&str, Decimal)> = HashMap::new();
+    for t in transactions {
+        if archived.contains(&t.account_name) {
+            continue;
+        }
+        if t.date.as_str() <= month_end.as_str() {
+            let entry = account_last
+                .entry(&t.account_name)
+                .or_insert((&t.date, t.balance));
+            if t.date.as_str() >= entry.0 {
+                *entry = (&t.date, t.balance);
+            }
+        }
+    }
+    account_last.values().map(|(_, bal)| *bal).sum()
+}
+
+/// Formats a decimal as a compact change string (e.g. "+1,200" or "-500").
+fn format_decimal_compact(value: Decimal) -> String {
+    let abs_val = value.abs().round().to_string();
+    // Add thousands separators
+    let formatted = add_thousands_sep(&abs_val);
+    if value >= Decimal::ZERO {
+        format!("+{}", formatted)
+    } else {
+        format!("-{}", formatted)
+    }
+}
+
+fn add_thousands_sep(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let len = bytes.len();
+    if len <= 3 {
+        return s.to_string();
+    }
+    let mut result = String::with_capacity(len + len / 3);
+    for (i, &b) in bytes.iter().enumerate() {
+        if i > 0 && (len - i) % 3 == 0 {
+            result.push(',');
+        }
+        result.push(b as char);
+    }
+    result
 }
 
 impl BudgetView {
@@ -294,6 +347,14 @@ impl BudgetView {
             budget_start_date.as_deref(),
         );
 
+        let net_worth = calculate_net_worth(transactions, archived, selected_month);
+        let prev = previous_month(selected_month);
+        let prev_net_worth = prev
+            .as_deref()
+            .map(|pm| calculate_net_worth(transactions, archived, pm))
+            .unwrap_or(Decimal::ZERO);
+        let net_worth_change = net_worth - prev_net_worth;
+
         Self {
             months,
             current_month: cur_month,
@@ -312,6 +373,9 @@ impl BudgetView {
             schedules,
             targets,
             budget_start_date,
+            buffer_target: None,
+            net_worth,
+            net_worth_change,
             viewport_height: DEFAULT_VIEWPORT,
             cleared_months,
             filter: FilterState::new(),
@@ -495,6 +559,14 @@ impl BudgetView {
         );
         self.items = items;
         self.all_category_sums = all_category_sums;
+
+        self.net_worth = calculate_net_worth(transactions, archived, &month);
+        let prev = previous_month(&month);
+        let prev_net_worth = prev
+            .as_deref()
+            .map(|pm| calculate_net_worth(transactions, archived, pm))
+            .unwrap_or(Decimal::ZERO);
+        self.net_worth_change = self.net_worth - prev_net_worth;
         // Re-apply filter after items change
         if self.filter.has_filter() {
             self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
@@ -1367,7 +1439,7 @@ impl super::Component for BudgetView {
 
         let net = total_income + total_activity;
         let budget_diff = total_income - total_budget;
-        let stats_spans = vec![
+        let mut stats_spans = vec![
             ratatui::text::Span::raw(" "),
             ratatui::text::Span::styled("Net: ", Style::new()),
             ratatui::text::Span::styled(
@@ -1395,6 +1467,110 @@ impl super::Component for BudgetView {
                 activity_style(budget_diff),
             ),
         ];
+
+        // Buffer progress bar (right-aligned)
+        let target = self
+            .buffer_target
+            .unwrap_or_else(|| Decimal::new(100_000, 0));
+        let bar_width: usize = 20;
+        // "Buffer: [" + bar + "] " + change = ~10 + 20 + ~15 = ~45 chars
+        let stats_text_width: usize = stats_spans.iter().map(|s| s.width()).sum();
+        let bar_label = "Buffer: [";
+        let change_text = format_decimal_compact(self.net_worth_change);
+        let bar_suffix_width = 2 + change_text.len(); // "] " + change
+        let bar_total_width = bar_label.len() + bar_width + bar_suffix_width;
+        let area_width = area.width as usize;
+        // Only render if there's enough space
+        if area_width > stats_text_width + bar_total_width + 2 {
+            let padding = area_width - stats_text_width - bar_total_width;
+            stats_spans.push(ratatui::text::Span::raw(" ".repeat(padding)));
+            stats_spans.push(ratatui::text::Span::styled(
+                bar_label,
+                Style::new().fg(Color::DarkGray),
+            ));
+
+            // Calculate fill percentages
+            let fill_fraction = if target > Decimal::ZERO {
+                let ratio = self.net_worth / target;
+                ratio.min(Decimal::ONE).max(Decimal::ZERO)
+            } else {
+                Decimal::ZERO
+            };
+            let prev_net_worth = self.net_worth - self.net_worth_change;
+            let prev_fraction = if target > Decimal::ZERO {
+                let ratio = prev_net_worth / target;
+                ratio.min(Decimal::ONE).max(Decimal::ZERO)
+            } else {
+                Decimal::ZERO
+            };
+
+            let fill_cells = (fill_fraction * Decimal::new(bar_width as i64, 0))
+                .to_usize()
+                .unwrap_or(0)
+                .min(bar_width);
+            let prev_cells = (prev_fraction * Decimal::new(bar_width as i64, 0))
+                .to_usize()
+                .unwrap_or(0)
+                .min(bar_width);
+
+            if self.net_worth_change >= Decimal::ZERO {
+                // Increase: [cyan..prev][green..new][dark_gray..empty]
+                let base = prev_cells;
+                let delta = fill_cells.saturating_sub(prev_cells);
+                let empty = bar_width.saturating_sub(fill_cells);
+                if base > 0 {
+                    stats_spans.push(ratatui::text::Span::styled(
+                        "\u{2588}".repeat(base),
+                        Style::new().fg(Color::Cyan),
+                    ));
+                }
+                if delta > 0 {
+                    stats_spans.push(ratatui::text::Span::styled(
+                        "\u{2588}".repeat(delta),
+                        Style::new().fg(Color::Green),
+                    ));
+                }
+                if empty > 0 {
+                    stats_spans.push(ratatui::text::Span::styled(
+                        "\u{2591}".repeat(empty),
+                        Style::new().fg(Color::DarkGray),
+                    ));
+                }
+            } else {
+                // Decrease: [cyan..current][red..lost][dark_gray..empty]
+                let base = fill_cells;
+                let delta = prev_cells.saturating_sub(fill_cells);
+                let empty = bar_width.saturating_sub(prev_cells);
+                if base > 0 {
+                    stats_spans.push(ratatui::text::Span::styled(
+                        "\u{2588}".repeat(base),
+                        Style::new().fg(Color::Cyan),
+                    ));
+                }
+                if delta > 0 {
+                    stats_spans.push(ratatui::text::Span::styled(
+                        "\u{2588}".repeat(delta),
+                        Style::new().fg(Color::Red),
+                    ));
+                }
+                if empty > 0 {
+                    stats_spans.push(ratatui::text::Span::styled(
+                        "\u{2591}".repeat(empty),
+                        Style::new().fg(Color::DarkGray),
+                    ));
+                }
+            }
+
+            stats_spans.push(ratatui::text::Span::styled(
+                "] ",
+                Style::new().fg(Color::DarkGray),
+            ));
+            stats_spans.push(ratatui::text::Span::styled(
+                change_text,
+                activity_style(self.net_worth_change),
+            ));
+        }
+
         frame.render_widget(Paragraph::new(Line::from(stats_spans)), layout[1]);
 
         let header = Row::new(vec![

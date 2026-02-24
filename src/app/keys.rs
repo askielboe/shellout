@@ -129,9 +129,7 @@ impl App {
         // all other keys go to the view-specific handler for filter input
         if filter_editing {
             return match key.code {
-                KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                    Action::Quit
-                }
+                KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
                 _ => match self.view_mode {
                     ViewMode::Transactions => self.handle_transactions_key(key),
                     ViewMode::Budget => self.handle_budget_key(key),
@@ -620,6 +618,9 @@ impl App {
         match setting_key {
             SettingKey::BudgetStartDate => {
                 Action::SaveBudgetStartDate(if value.is_empty() { None } else { Some(value) })
+            }
+            SettingKey::BufferTarget => {
+                Action::SaveBufferTarget(if value.is_empty() { None } else { Some(value) })
             }
             SettingKey::SyncUsername => Action::SaveSyncSetting(
                 "username".to_string(),

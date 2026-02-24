@@ -115,6 +115,7 @@ pub enum Action {
     MatchTransaction(String, String),
 
     SaveBudgetStartDate(Option<String>),
+    SaveBufferTarget(Option<String>),
     SaveSyncSetting(String, Option<String>),
 
     OpenRenameHeader(String),

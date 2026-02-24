@@ -11,6 +11,7 @@ use crate::state::AppState;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum SettingKey {
     BudgetStartDate,
+    BufferTarget,
     SyncUsername,
     SyncPassword,
 }
@@ -19,6 +20,7 @@ impl SettingKey {
     fn all() -> &'static [SettingKey] {
         &[
             SettingKey::BudgetStartDate,
+            SettingKey::BufferTarget,
             SettingKey::SyncUsername,
             SettingKey::SyncPassword,
         ]
@@ -27,6 +29,7 @@ impl SettingKey {
     fn label(&self) -> &'static str {
         match self {
             SettingKey::BudgetStartDate => "Budget Start Date",
+            SettingKey::BufferTarget => "Buffer Target",
             SettingKey::SyncUsername => "Spiir Username",
             SettingKey::SyncPassword => "Spiir Password",
         }
@@ -35,6 +38,7 @@ impl SettingKey {
     fn input_hint(&self) -> &'static str {
         match self {
             SettingKey::BudgetStartDate => "YYYY-MM-DD",
+            SettingKey::BufferTarget => "Amount (e.g. 100000)",
             SettingKey::SyncUsername => "Email address",
             SettingKey::SyncPassword => "Password (stored in plain text)",
         }
@@ -47,6 +51,7 @@ impl SettingKey {
 
 pub struct SettingsView {
     pub budget_start_date: Option<String>,
+    pub buffer_target: Option<String>,
     pub sync_username: Option<String>,
     pub sync_password: Option<String>,
     pub editing: bool,
@@ -57,11 +62,12 @@ pub struct SettingsView {
 }
 
 impl SettingsView {
-    pub fn new(budget_start_date: Option<String>) -> Self {
+    pub fn new(budget_start_date: Option<String>, buffer_target: Option<String>) -> Self {
         let mut list_state = ListState::default();
         list_state.select(Some(0));
         Self {
             budget_start_date,
+            buffer_target,
             sync_username: None,
             sync_password: None,
             editing: false,
@@ -86,6 +92,7 @@ impl SettingsView {
     fn get_value(&self, key: SettingKey) -> Option<&String> {
         match key {
             SettingKey::BudgetStartDate => self.budget_start_date.as_ref(),
+            SettingKey::BufferTarget => self.buffer_target.as_ref(),
             SettingKey::SyncUsername => self.sync_username.as_ref(),
             SettingKey::SyncPassword => self.sync_password.as_ref(),
         }
@@ -94,6 +101,7 @@ impl SettingsView {
     fn set_value(&mut self, key: SettingKey, value: Option<String>) {
         match key {
             SettingKey::BudgetStartDate => self.budget_start_date = value,
+            SettingKey::BufferTarget => self.buffer_target = value,
             SettingKey::SyncUsername => self.sync_username = value,
             SettingKey::SyncPassword => self.sync_password = value,
         }
@@ -130,6 +138,11 @@ impl SettingsView {
 
         if key == SettingKey::BudgetStartDate && !is_valid_date(trimmed) {
             self.error_message = Some("Invalid date format. Use YYYY-MM-DD".to_string());
+            return None;
+        }
+
+        if key == SettingKey::BufferTarget && !is_valid_positive_number(trimmed) {
+            self.error_message = Some("Invalid amount. Enter a positive number".to_string());
             return None;
         }
 
@@ -216,6 +229,10 @@ fn is_valid_date(s: &str) -> bool {
         }
         _ => false,
     }
+}
+
+fn is_valid_positive_number(s: &str) -> bool {
+    s.parse::<f64>().is_ok_and(|n| n > 0.0)
 }
 
 fn mask_password(s: &str) -> String {
@@ -326,6 +343,9 @@ impl super::Component for SettingsView {
                 Some(SettingKey::BudgetStartDate) => {
                     "Enter: edit | x: clear | Transactions before this date excluded from budget"
                 }
+                Some(SettingKey::BufferTarget) => {
+                    "Enter: edit | x: clear | Net worth target for buffer progress bar"
+                }
                 Some(SettingKey::SyncUsername) => "Enter: edit | x: clear | Spiir login email",
                 Some(SettingKey::SyncPassword) => {
                     "Enter: edit | x: clear | Spiir login password | Ctrl+S: sync now"
@@ -373,7 +393,7 @@ mod tests {
 
     #[test]
     fn test_new_without_date() {
-        let view = SettingsView::new(None);
+        let view = SettingsView::new(None, None);
         assert!(view.budget_start_date.is_none());
         assert!(!view.editing);
         assert!(view.input.is_empty());
@@ -382,13 +402,13 @@ mod tests {
 
     #[test]
     fn test_new_with_date() {
-        let view = SettingsView::new(Some("2025-01-01".to_string()));
+        let view = SettingsView::new(Some("2025-01-01".to_string()), None);
         assert_eq!(view.budget_start_date, Some("2025-01-01".to_string()));
     }
 
     #[test]
     fn test_start_editing_populates_input() {
-        let mut view = SettingsView::new(Some("2025-01-01".to_string()));
+        let mut view = SettingsView::new(Some("2025-01-01".to_string()), None);
         view.start_editing();
         assert!(view.editing);
         assert_eq!(view.input, "2025-01-01");
@@ -396,7 +416,7 @@ mod tests {
 
     #[test]
     fn test_start_editing_clears_error() {
-        let mut view = SettingsView::new(None);
+        let mut view = SettingsView::new(None, None);
         view.error_message = Some("test error".to_string());
         view.start_editing();
         assert!(view.error_message.is_none());
@@ -404,7 +424,7 @@ mod tests {
 
     #[test]
     fn test_cancel_editing() {
-        let mut view = SettingsView::new(Some("2025-01-01".to_string()));
+        let mut view = SettingsView::new(Some("2025-01-01".to_string()), None);
         view.start_editing();
         view.input = "2025-06-15".to_string();
         view.cancel_editing();
@@ -415,7 +435,7 @@ mod tests {
 
     #[test]
     fn test_confirm_editing_valid_date() {
-        let mut view = SettingsView::new(None);
+        let mut view = SettingsView::new(None, None);
         view.start_editing();
         view.input = "2025-06-15".to_string();
         let result = view.confirm_editing();
@@ -430,7 +450,7 @@ mod tests {
 
     #[test]
     fn test_confirm_editing_empty_clears_date() {
-        let mut view = SettingsView::new(Some("2025-01-01".to_string()));
+        let mut view = SettingsView::new(Some("2025-01-01".to_string()), None);
         view.start_editing();
         view.input.clear();
         let result = view.confirm_editing();
@@ -440,7 +460,7 @@ mod tests {
 
     #[test]
     fn test_confirm_editing_invalid_date_shows_error() {
-        let mut view = SettingsView::new(None);
+        let mut view = SettingsView::new(None, None);
         view.start_editing();
         view.input = "invalid".to_string();
         let result = view.confirm_editing();
@@ -452,7 +472,7 @@ mod tests {
 
     #[test]
     fn test_confirm_editing_trims_whitespace() {
-        let mut view = SettingsView::new(None);
+        let mut view = SettingsView::new(None, None);
         view.start_editing();
         view.input = "  2025-06-15  ".to_string();
         let result = view.confirm_editing();
@@ -464,7 +484,7 @@ mod tests {
 
     #[test]
     fn test_push_pop_char() {
-        let mut view = SettingsView::new(None);
+        let mut view = SettingsView::new(None, None);
         view.push_char('a');
         view.push_char('b');
         assert_eq!(view.input, "ab");
@@ -474,7 +494,7 @@ mod tests {
 
     #[test]
     fn test_clear_value() {
-        let mut view = SettingsView::new(Some("2025-01-01".to_string()));
+        let mut view = SettingsView::new(Some("2025-01-01".to_string()), None);
         let result = view.clear_value();
         assert_eq!(result, Some((SettingKey::BudgetStartDate, String::new())));
         assert!(view.budget_start_date.is_none());
@@ -489,8 +509,10 @@ mod tests {
 
     #[test]
     fn test_navigate_settings() {
-        let mut view = SettingsView::new(None);
+        let mut view = SettingsView::new(None, None);
         assert_eq!(view.selected_key(), Some(SettingKey::BudgetStartDate));
+        view.move_down();
+        assert_eq!(view.selected_key(), Some(SettingKey::BufferTarget));
         view.move_down();
         assert_eq!(view.selected_key(), Some(SettingKey::SyncUsername));
         view.move_down();

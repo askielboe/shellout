@@ -34,6 +34,7 @@ pub struct MockRepository {
     account_order: RefCell<Vec<String>>,
     panel_sizes: RefCell<(u16, u16)>,
     budget_start_date: RefCell<Option<String>>,
+    buffer_target: RefCell<Option<String>>,
     sync_config: RefCell<Option<(String, String)>>,
     last_sync: RefCell<Option<DateTime<Local>>>,
 }
@@ -401,6 +402,15 @@ impl SettingsRepository for MockRepository {
 
     fn save_budget_start_date(&self, date: Option<&str>) -> Result<()> {
         *self.budget_start_date.borrow_mut() = date.map(|s| s.to_string());
+        Ok(())
+    }
+
+    fn load_buffer_target(&self) -> Result<Option<String>> {
+        Ok(self.buffer_target.borrow().clone())
+    }
+
+    fn save_buffer_target(&self, value: Option<&str>) -> Result<()> {
+        *self.buffer_target.borrow_mut() = value.map(|s| s.to_string());
         Ok(())
     }
 

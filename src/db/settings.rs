@@ -61,6 +61,31 @@ pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<(
     Ok(())
 }
 
+pub fn load_buffer_target(conn: &Connection) -> Result<Option<String>> {
+    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'buffer_target'")?;
+    let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
+    match result {
+        Ok(value) => Ok(value),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub fn save_buffer_target(conn: &Connection, value: Option<&str>) -> Result<()> {
+    match value {
+        Some(v) if !v.is_empty() => {
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('buffer_target', 0, ?1)",
+                params![v],
+            )?;
+        }
+        _ => {
+            conn.execute("DELETE FROM settings WHERE key = 'buffer_target'", [])?;
+        }
+    }
+    Ok(())
+}
+
 pub fn load_sync_config(conn: &Connection) -> Result<Option<(String, String)>> {
     let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'sync_username'")?;
     let username: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);

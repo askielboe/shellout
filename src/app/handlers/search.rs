@@ -49,6 +49,20 @@ impl App {
         Ok(())
     }
 
+    pub(crate) fn handle_save_buffer_target(&mut self, value: Option<String>) -> Result<()> {
+        self.repo.save_buffer_target(value.as_deref())?;
+        self.buffer_target = value
+            .as_deref()
+            .and_then(|v| v.parse::<rust_decimal::Decimal>().ok());
+        if let Some(ref mut settings) = self.settings_view {
+            settings.buffer_target = value;
+        }
+        if let Some(ref mut budget) = self.budget_view {
+            budget.buffer_target = self.buffer_target;
+        }
+        Ok(())
+    }
+
     pub(crate) fn handle_save_sync_setting(
         &mut self,
         key: String,

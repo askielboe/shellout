@@ -280,6 +280,14 @@ impl SettingsRepository for SqliteRepository {
         self.with_connection(|conn| db::save_budget_start_date(conn, date))
     }
 
+    fn load_buffer_target(&self) -> Result<Option<String>> {
+        self.with_connection(db::load_buffer_target)
+    }
+
+    fn save_buffer_target(&self, value: Option<&str>) -> Result<()> {
+        self.with_connection(|conn| db::save_buffer_target(conn, value))
+    }
+
     fn load_sync_config(&self) -> Result<Option<(String, String)>> {
         self.with_connection(db::load_sync_config)
     }

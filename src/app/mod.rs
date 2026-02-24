@@ -98,6 +98,7 @@ pub struct AppConfig {
     pub schedules: Vec<ScheduledTransaction>,
     pub panel_sizes: (u16, u16),
     pub budget_start_date: Option<String>,
+    pub buffer_target: Option<String>,
     pub last_sync: Option<chrono::DateTime<chrono::Local>>,
 }
 
@@ -112,6 +113,7 @@ pub struct App {
     pub(crate) inflow_categories: Vec<String>,
     pub(crate) folded_headers: Vec<String>,
     pub(crate) budget_start_date: Option<String>,
+    pub(crate) buffer_target: Option<Decimal>,
 
     pub(crate) view_mode: ViewMode,
     pub(crate) focus: Focus,
@@ -161,6 +163,10 @@ impl App {
             inflow_categories: config.inflow_categories,
             folded_headers: config.folded_headers,
             budget_start_date: config.budget_start_date.clone(),
+            buffer_target: config
+                .buffer_target
+                .as_deref()
+                .and_then(|v| v.parse::<Decimal>().ok()),
 
             view_mode: ViewMode::Budget,
             focus: Focus::Main,
@@ -178,7 +184,10 @@ impl App {
             ),
             budget_view: None,
             schedule_view: Some(ScheduleView::new(config.schedules)),
-            settings_view: Some(SettingsView::new(config.budget_start_date)),
+            settings_view: Some(SettingsView::new(
+                config.budget_start_date,
+                config.buffer_target,
+            )),
 
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
@@ -245,7 +254,7 @@ impl App {
                     self.budget_start_date.clone(),
                 );
             } else {
-                self.budget_view = Some(BudgetView::new(
+                let mut bv = BudgetView::new(
                     &self.all_transactions,
                     &self.archived_account_names,
                     self.category_order.clone(),
@@ -257,7 +266,9 @@ impl App {
                     schedules,
                     targets,
                     self.budget_start_date.clone(),
-                ));
+                );
+                bv.buffer_target = self.buffer_target;
+                self.budget_view = Some(bv);
             }
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
@@ -970,6 +981,7 @@ mod tests {
             inflow_categories: vec![],
             folded_headers: vec![],
             budget_start_date: None,
+            buffer_target: None,
             view_mode,
             focus,
             panel_open: false,

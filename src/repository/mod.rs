@@ -94,6 +94,8 @@ pub trait SettingsRepository {
     fn save_panel_sizes(&self, left: u16, right: u16) -> Result<()>;
     fn load_budget_start_date(&self) -> Result<Option<String>>;
     fn save_budget_start_date(&self, date: Option<&str>) -> Result<()>;
+    fn load_buffer_target(&self) -> Result<Option<String>>;
+    fn save_buffer_target(&self, value: Option<&str>) -> Result<()>;
     fn load_sync_config(&self) -> Result<Option<(String, String)>>;
     fn save_sync_setting(&self, key: &str, value: Option<&str>) -> Result<()>;
     fn load_sync_setting(&self, key: &str) -> Result<Option<String>>;
