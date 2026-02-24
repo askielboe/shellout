@@ -259,6 +259,16 @@ The header shows aggregated totals for the selected month, split into left and r
 **Right side (status):**
 - **Overspent**: Sum of negative Available values (red, only shown when non-zero)
 
+**Buffer bar** (right-aligned, shown when terminal is wide enough):
+```
+Buffer: [██████▓▓▓▓░░░░░░░░░░░░░░░░░░░░] +1200
+         cyan  yellow  dark gray
+```
+- **Cyan** = Free buffer (`net_worth - total_available`) — money with no budget purpose
+- **Yellow** = Total available across categories — budgeted but unspent
+- **Dark gray** = Remaining to target
+- Change number = month-over-month net worth change (green if positive, red if negative)
+
 ### Budget
 
 Press `b` on a category to set a monthly budget. The budget amount affects the "Available" column. Budgets are month-specific.

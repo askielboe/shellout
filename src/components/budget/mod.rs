@@ -239,9 +239,14 @@ pub struct BudgetView {
 
 /// Calculates net worth as the sum of last known balances for all non-archived accounts
 /// up to the end of the given month (YYYY-MM format).
+///
+/// Transactions marked `next_month` are adjusted: their amount is subtracted from the
+/// month they're dated in and added to the following month, matching how the budget
+/// treats them via `effective_month()`.
 fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month: &str) -> Decimal {
     let month_end = format!("{}-31", month);
     let mut account_last: HashMap<&str, (&str, Decimal)> = HashMap::new();
+    let mut adjustment = Decimal::ZERO;
     for t in transactions {
         if archived.contains(&t.account_name) {
             continue;
@@ -254,36 +259,28 @@ fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month:
                 *entry = (&t.date, t.balance);
             }
         }
-    }
-    account_last.values().map(|(_, bal)| *bal).sum()
-}
-
-/// Formats a decimal as a compact change string (e.g. "+1,200" or "-500").
-fn format_decimal_compact(value: Decimal) -> String {
-    let abs_val = value.abs().round().to_string();
-    // Add thousands separators
-    let formatted = add_thousands_sep(&abs_val);
-    if value >= Decimal::ZERO {
-        format!("+{}", formatted)
-    } else {
-        format!("-{}", formatted)
-    }
-}
-
-fn add_thousands_sep(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let len = bytes.len();
-    if len <= 3 {
-        return s.to_string();
-    }
-    let mut result = String::with_capacity(len + len / 3);
-    for (i, &b) in bytes.iter().enumerate() {
-        if i > 0 && (len - i) % 3 == 0 {
-            result.push(',');
+        if t.next_month {
+            let date_month = t.date.get(0..7).unwrap_or("");
+            let effective = t.effective_month();
+            if date_month == month && effective != month {
+                adjustment -= t.amount;
+            } else if effective == month && date_month != month {
+                adjustment += t.amount;
+            }
         }
-        result.push(b as char);
     }
-    result
+    let base: Decimal = account_last.values().map(|(_, bal)| *bal).sum();
+    base + adjustment
+}
+
+/// Formats a decimal as a fixed-width compact change string (e.g. "+1200" or " -500").
+fn format_decimal_compact(value: Decimal) -> String {
+    let abs_val = value.abs().round();
+    if value >= Decimal::ZERO {
+        format!("{:>8}", format!("+{}", abs_val))
+    } else {
+        format!("{:>8}", format!("-{}", abs_val))
+    }
 }
 
 impl BudgetView {
@@ -1273,6 +1270,94 @@ impl BudgetView {
         }
         None
     }
+
+    /// Renders the three-zone buffer progress bar into the stats line.
+    ///
+    /// Zones: cyan (free buffer) | yellow (available) | dark gray (unfilled to target).
+    /// The change indicator after the bar shows month-over-month net worth movement.
+    fn render_buffer_bar(
+        &self,
+        stats_spans: &mut Vec<ratatui::text::Span<'_>>,
+        total_available: Decimal,
+        area_width: u16,
+    ) {
+        const BAR_WIDTH: usize = 30;
+        const DEFAULT_TARGET: i64 = 100_000;
+
+        let target = self
+            .buffer_target
+            .unwrap_or_else(|| Decimal::new(DEFAULT_TARGET, 0));
+        let stats_text_width: usize = stats_spans.iter().map(|s| s.width()).sum();
+        let bar_label = "Buffer: [";
+        let change_text = format_decimal_compact(self.net_worth_change);
+        let bar_suffix_width = 2 + change_text.len() + 1; // "] " + change + trailing space
+        let bar_total_width = bar_label.len() + BAR_WIDTH + bar_suffix_width;
+        let area_width = area_width as usize;
+
+        if area_width <= stats_text_width + bar_total_width + 2 {
+            return;
+        }
+
+        let padding = area_width - stats_text_width - bar_total_width;
+        stats_spans.push(ratatui::text::Span::raw(" ".repeat(padding)));
+        stats_spans.push(ratatui::text::Span::styled(
+            bar_label,
+            Style::new().fg(Color::White),
+        ));
+
+        let clamp_fraction = |value: Decimal| -> Decimal {
+            if target > Decimal::ZERO {
+                (value / target).min(Decimal::ONE).max(Decimal::ZERO)
+            } else {
+                Decimal::ZERO
+            }
+        };
+
+        let net_worth_fraction = clamp_fraction(self.net_worth);
+        let free_buffer = self.net_worth - total_available;
+        let free_fraction = clamp_fraction(free_buffer);
+
+        let bar_dec = Decimal::new(BAR_WIDTH as i64, 0);
+        let net_worth_cells = (net_worth_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(BAR_WIDTH);
+        let free_cells = (free_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(BAR_WIDTH);
+        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let empty_cells = BAR_WIDTH.saturating_sub(net_worth_cells);
+
+        if free_cells > 0 {
+            stats_spans.push(ratatui::text::Span::styled(
+                "\u{2588}".repeat(free_cells),
+                Style::new().fg(Color::Cyan),
+            ));
+        }
+        if avail_cells > 0 {
+            stats_spans.push(ratatui::text::Span::styled(
+                "\u{2588}".repeat(avail_cells),
+                Style::new().fg(Color::Yellow),
+            ));
+        }
+        if empty_cells > 0 {
+            stats_spans.push(ratatui::text::Span::styled(
+                "\u{2591}".repeat(empty_cells),
+                Style::new().fg(Color::DarkGray),
+            ));
+        }
+
+        stats_spans.push(ratatui::text::Span::styled(
+            "] ",
+            Style::new().fg(Color::White),
+        ));
+        stats_spans.push(ratatui::text::Span::styled(
+            change_text,
+            activity_style(self.net_worth_change),
+        ));
+        stats_spans.push(ratatui::text::Span::raw(" "));
+    }
 }
 
 impl ListNavigable for BudgetView {
@@ -1425,6 +1510,8 @@ impl super::Component for BudgetView {
         let mut total_income = Decimal::ZERO;
         let mut total_activity = Decimal::ZERO;
 
+        let mut total_available = Decimal::ZERO;
+
         for cs in &category_sums {
             let is_inflow = self.inflow_categories.contains(&cs.category);
             if is_inflow {
@@ -1434,6 +1521,10 @@ impl super::Component for BudgetView {
                     total_budget += b;
                 }
                 total_activity += cs.net();
+                let avail = cs.available();
+                if avail > Decimal::ZERO {
+                    total_available += avail;
+                }
             }
         }
 
@@ -1468,108 +1559,7 @@ impl super::Component for BudgetView {
             ),
         ];
 
-        // Buffer progress bar (right-aligned)
-        let target = self
-            .buffer_target
-            .unwrap_or_else(|| Decimal::new(100_000, 0));
-        let bar_width: usize = 20;
-        // "Buffer: [" + bar + "] " + change = ~10 + 20 + ~15 = ~45 chars
-        let stats_text_width: usize = stats_spans.iter().map(|s| s.width()).sum();
-        let bar_label = "Buffer: [";
-        let change_text = format_decimal_compact(self.net_worth_change);
-        let bar_suffix_width = 2 + change_text.len(); // "] " + change
-        let bar_total_width = bar_label.len() + bar_width + bar_suffix_width;
-        let area_width = area.width as usize;
-        // Only render if there's enough space
-        if area_width > stats_text_width + bar_total_width + 2 {
-            let padding = area_width - stats_text_width - bar_total_width;
-            stats_spans.push(ratatui::text::Span::raw(" ".repeat(padding)));
-            stats_spans.push(ratatui::text::Span::styled(
-                bar_label,
-                Style::new().fg(Color::DarkGray),
-            ));
-
-            // Calculate fill percentages
-            let fill_fraction = if target > Decimal::ZERO {
-                let ratio = self.net_worth / target;
-                ratio.min(Decimal::ONE).max(Decimal::ZERO)
-            } else {
-                Decimal::ZERO
-            };
-            let prev_net_worth = self.net_worth - self.net_worth_change;
-            let prev_fraction = if target > Decimal::ZERO {
-                let ratio = prev_net_worth / target;
-                ratio.min(Decimal::ONE).max(Decimal::ZERO)
-            } else {
-                Decimal::ZERO
-            };
-
-            let fill_cells = (fill_fraction * Decimal::new(bar_width as i64, 0))
-                .to_usize()
-                .unwrap_or(0)
-                .min(bar_width);
-            let prev_cells = (prev_fraction * Decimal::new(bar_width as i64, 0))
-                .to_usize()
-                .unwrap_or(0)
-                .min(bar_width);
-
-            if self.net_worth_change >= Decimal::ZERO {
-                // Increase: [cyan..prev][green..new][dark_gray..empty]
-                let base = prev_cells;
-                let delta = fill_cells.saturating_sub(prev_cells);
-                let empty = bar_width.saturating_sub(fill_cells);
-                if base > 0 {
-                    stats_spans.push(ratatui::text::Span::styled(
-                        "\u{2588}".repeat(base),
-                        Style::new().fg(Color::Cyan),
-                    ));
-                }
-                if delta > 0 {
-                    stats_spans.push(ratatui::text::Span::styled(
-                        "\u{2588}".repeat(delta),
-                        Style::new().fg(Color::Green),
-                    ));
-                }
-                if empty > 0 {
-                    stats_spans.push(ratatui::text::Span::styled(
-                        "\u{2591}".repeat(empty),
-                        Style::new().fg(Color::DarkGray),
-                    ));
-                }
-            } else {
-                // Decrease: [cyan..current][red..lost][dark_gray..empty]
-                let base = fill_cells;
-                let delta = prev_cells.saturating_sub(fill_cells);
-                let empty = bar_width.saturating_sub(prev_cells);
-                if base > 0 {
-                    stats_spans.push(ratatui::text::Span::styled(
-                        "\u{2588}".repeat(base),
-                        Style::new().fg(Color::Cyan),
-                    ));
-                }
-                if delta > 0 {
-                    stats_spans.push(ratatui::text::Span::styled(
-                        "\u{2588}".repeat(delta),
-                        Style::new().fg(Color::Red),
-                    ));
-                }
-                if empty > 0 {
-                    stats_spans.push(ratatui::text::Span::styled(
-                        "\u{2591}".repeat(empty),
-                        Style::new().fg(Color::DarkGray),
-                    ));
-                }
-            }
-
-            stats_spans.push(ratatui::text::Span::styled(
-                "] ",
-                Style::new().fg(Color::DarkGray),
-            ));
-            stats_spans.push(ratatui::text::Span::styled(
-                change_text,
-                activity_style(self.net_worth_change),
-            ));
-        }
+        self.render_buffer_bar(&mut stats_spans, total_available, area.width);
 
         frame.render_widget(Paragraph::new(Line::from(stats_spans)), layout[1]);
 
@@ -2998,5 +2988,404 @@ mod tests {
         // obligations = 0 + 83.33 + 700 + 0 = 783.33
         // available = 800 - 783.33 = 16.67
         assert_eq!(cs.available(), dec!(16.67));
+    }
+
+    #[test]
+    fn test_format_decimal_compact_positive() {
+        assert_eq!(format_decimal_compact(dec!(1200)), "   +1200");
+        assert_eq!(format_decimal_compact(dec!(0)), "      +0");
+        assert_eq!(format_decimal_compact(dec!(50)), "     +50");
+        assert_eq!(format_decimal_compact(dec!(999999)), " +999999");
+    }
+
+    #[test]
+    fn test_format_decimal_compact_negative() {
+        assert_eq!(format_decimal_compact(dec!(-500)), "    -500");
+        assert_eq!(format_decimal_compact(dec!(-1)), "      -1");
+        assert_eq!(format_decimal_compact(dec!(-123456)), " -123456");
+    }
+
+    #[test]
+    fn test_format_decimal_compact_rounds() {
+        assert_eq!(format_decimal_compact(dec!(1200.75)), "   +1201");
+        assert_eq!(format_decimal_compact(dec!(-500.25)), "    -500");
+        assert_eq!(format_decimal_compact(dec!(0.49)), "      +0");
+    }
+
+    #[test]
+    fn test_format_decimal_compact_fixed_width() {
+        // All outputs should be the same width (8 chars)
+        let values = [
+            dec!(0),
+            dec!(1),
+            dec!(-1),
+            dec!(100),
+            dec!(-999),
+            dec!(12345),
+            dec!(-99999),
+        ];
+        for v in values {
+            assert_eq!(
+                format_decimal_compact(v).len(),
+                8,
+                "Width mismatch for value {}",
+                v
+            );
+        }
+    }
+
+    #[test]
+    fn test_format_decimal_compact_no_commas() {
+        let result = format_decimal_compact(dec!(1000000));
+        assert!(
+            !result.contains(','),
+            "Should not contain comma: {}",
+            result
+        );
+    }
+
+    #[test]
+    fn test_total_available_excludes_inflow_categories() {
+        // Create category sums: one normal with positive available, one inflow
+        let normal_cs = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(0),
+            inflow: dec!(0),
+            outflow: dec!(0),
+            budget: Some(dec!(500)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+            avg_12m_spending: None,
+        };
+        let inflow_cs = CategorySum {
+            category: "Salary".to_string(),
+            rollover: dec!(0),
+            inflow: dec!(3000),
+            outflow: dec!(0),
+            budget: None,
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+            avg_12m_spending: None,
+        };
+
+        let inflow_categories: Vec<String> = vec!["Salary".to_string()];
+        let category_sums = vec![normal_cs, inflow_cs];
+
+        let mut total_available = Decimal::ZERO;
+        for cs in &category_sums {
+            if !inflow_categories.contains(&cs.category) {
+                let avail = cs.available();
+                if avail > Decimal::ZERO {
+                    total_available += avail;
+                }
+            }
+        }
+
+        // Food: balance = 0 + 0 + 500 = 500, obligations = 0, available = 500
+        assert_eq!(total_available, dec!(500));
+    }
+
+    #[test]
+    fn test_total_available_ignores_negative_available() {
+        // Category with negative balance -> available is negative, should not contribute
+        // outflow is a positive value (amount spent), net = inflow - outflow = 0 - 200 = -200
+        let overspent = CategorySum {
+            category: "Entertainment".to_string(),
+            rollover: dec!(0),
+            inflow: dec!(0),
+            outflow: dec!(200),
+            budget: Some(dec!(100)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+            avg_12m_spending: None,
+        };
+
+        let inflow_categories: Vec<String> = vec![];
+        let category_sums = vec![overspent];
+
+        let mut total_available = Decimal::ZERO;
+        for cs in &category_sums {
+            if !inflow_categories.contains(&cs.category) {
+                let avail = cs.available();
+                if avail > Decimal::ZERO {
+                    total_available += avail;
+                }
+            }
+        }
+
+        // balance = 0 + (-200) + 100 = -100, available = -100 (clamped to 0 by available())
+        // but we also skip negative, so total_available = 0
+        assert_eq!(total_available, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_total_available_sums_multiple_categories() {
+        let cs1 = CategorySum {
+            category: "Food".to_string(),
+            rollover: dec!(0),
+            inflow: dec!(0),
+            outflow: dec!(50),
+            budget: Some(dec!(300)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+            avg_12m_spending: None,
+        };
+        let cs2 = CategorySum {
+            category: "Transport".to_string(),
+            rollover: dec!(100),
+            inflow: dec!(0),
+            outflow: dec!(0),
+            budget: Some(dec!(200)),
+            scheduled_due: Decimal::ZERO,
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+            avg_12m_spending: None,
+        };
+
+        let inflow_categories: Vec<String> = vec![];
+        let category_sums = vec![cs1, cs2];
+
+        let mut total_available = Decimal::ZERO;
+        for cs in &category_sums {
+            if !inflow_categories.contains(&cs.category) {
+                let avail = cs.available();
+                if avail > Decimal::ZERO {
+                    total_available += avail;
+                }
+            }
+        }
+
+        // Food: net = 0 - 50 = -50, balance = 0 + (-50) + 300 = 250, available = 250
+        // Transport: net = 0 - 0 = 0, balance = 100 + 0 + 200 = 300, available = 300
+        assert_eq!(total_available, dec!(550));
+    }
+
+    #[test]
+    fn test_total_available_with_obligations() {
+        let cs = CategorySum {
+            category: "Rent".to_string(),
+            rollover: dec!(0),
+            inflow: dec!(0),
+            outflow: dec!(0),
+            budget: Some(dec!(1000)),
+            scheduled_due: dec!(800),
+            scheduled_savings_needed: Decimal::ZERO,
+            scheduled_savings_accumulated: Decimal::ZERO,
+            target_needed: Decimal::ZERO,
+            all_cleared: false,
+            avg_12m_spending: None,
+        };
+
+        let inflow_categories: Vec<String> = vec![];
+        let category_sums = vec![cs];
+
+        let mut total_available = Decimal::ZERO;
+        for cs in &category_sums {
+            if !inflow_categories.contains(&cs.category) {
+                let avail = cs.available();
+                if avail > Decimal::ZERO {
+                    total_available += avail;
+                }
+            }
+        }
+
+        // balance = 0 + 0 + 1000 = 1000, obligations = 800
+        // available = max(0, 1000 - 800) = 200
+        assert_eq!(total_available, dec!(200));
+    }
+
+    #[test]
+    fn test_free_buffer_calculation() {
+        // free_buffer = net_worth - total_available
+        let net_worth = dec!(50000);
+        let total_available = dec!(15000);
+        let free_buffer = net_worth - total_available;
+        assert_eq!(free_buffer, dec!(35000));
+    }
+
+    #[test]
+    fn test_free_buffer_negative_net_worth() {
+        // When net_worth is negative, free_buffer can be very negative
+        let net_worth = dec!(-5000);
+        let total_available = dec!(0);
+        let free_buffer = net_worth - total_available;
+        assert_eq!(free_buffer, dec!(-5000));
+    }
+
+    #[test]
+    fn test_free_buffer_all_budgeted() {
+        // When everything is budgeted, free_buffer is zero
+        let net_worth = dec!(10000);
+        let total_available = dec!(10000);
+        let free_buffer = net_worth - total_available;
+        assert_eq!(free_buffer, dec!(0));
+    }
+
+    #[test]
+    fn test_bar_fractions_clamped() {
+        let target = dec!(100000);
+        let net_worth = dec!(150000); // Over target
+        let total_available = dec!(50000);
+        let free_buffer = net_worth - total_available; // 100000
+
+        let net_worth_fraction = (net_worth / target).min(Decimal::ONE).max(Decimal::ZERO);
+        let free_fraction = (free_buffer / target).min(Decimal::ONE).max(Decimal::ZERO);
+
+        // Net worth > target, fraction clamped to 1.0
+        assert_eq!(net_worth_fraction, Decimal::ONE);
+        // Free buffer = 100000 / 100000 = 1.0
+        assert_eq!(free_fraction, Decimal::ONE);
+    }
+
+    #[test]
+    fn test_bar_fractions_zero_target() {
+        let target = Decimal::ZERO;
+        let net_worth_fraction = if target > Decimal::ZERO {
+            (dec!(50000) / target).min(Decimal::ONE).max(Decimal::ZERO)
+        } else {
+            Decimal::ZERO
+        };
+        assert_eq!(net_worth_fraction, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_bar_fractions_negative_net_worth() {
+        let target = dec!(100000);
+        let net_worth = dec!(-5000);
+        let total_available = Decimal::ZERO;
+        let free_buffer = net_worth - total_available;
+
+        let net_worth_fraction = (net_worth / target).min(Decimal::ONE).max(Decimal::ZERO);
+        let free_fraction = (free_buffer / target).min(Decimal::ONE).max(Decimal::ZERO);
+
+        // Both clamped to zero
+        assert_eq!(net_worth_fraction, Decimal::ZERO);
+        assert_eq!(free_fraction, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_bar_cell_calculation() {
+        let bar_width: usize = 30;
+        let bar_dec = Decimal::new(bar_width as i64, 0);
+
+        // 50% net worth, 30% free
+        let net_worth_fraction = dec!(0.5);
+        let free_fraction = dec!(0.3);
+
+        let net_worth_cells = (net_worth_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let free_cells = (free_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let empty_cells = bar_width.saturating_sub(net_worth_cells);
+
+        assert_eq!(net_worth_cells, 15);
+        assert_eq!(free_cells, 9);
+        assert_eq!(avail_cells, 6); // 15 - 9
+        assert_eq!(empty_cells, 15); // 30 - 15
+        // Total should equal bar_width
+        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+    }
+
+    #[test]
+    fn test_bar_cell_calculation_no_available() {
+        // No budgeted categories -> all fill is free buffer
+        let bar_width: usize = 30;
+        let bar_dec = Decimal::new(bar_width as i64, 0);
+
+        let net_worth_fraction = dec!(0.6);
+        let free_fraction = dec!(0.6); // same as net worth when total_available = 0
+
+        let net_worth_cells = (net_worth_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let free_cells = (free_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let empty_cells = bar_width.saturating_sub(net_worth_cells);
+
+        assert_eq!(net_worth_cells, 18);
+        assert_eq!(free_cells, 18);
+        assert_eq!(avail_cells, 0); // No yellow zone
+        assert_eq!(empty_cells, 12);
+        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+    }
+
+    #[test]
+    fn test_bar_cell_calculation_fully_budgeted() {
+        // All net worth is budgeted -> free = 0, all fill is available
+        let bar_width: usize = 30;
+        let bar_dec = Decimal::new(bar_width as i64, 0);
+
+        let net_worth_fraction = dec!(0.4);
+        let free_fraction = Decimal::ZERO;
+
+        let net_worth_cells = (net_worth_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let free_cells = (free_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let empty_cells = bar_width.saturating_sub(net_worth_cells);
+
+        assert_eq!(net_worth_cells, 12);
+        assert_eq!(free_cells, 0);
+        assert_eq!(avail_cells, 12); // All yellow
+        assert_eq!(empty_cells, 18);
+        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
+    }
+
+    #[test]
+    fn test_bar_cell_calculation_over_target() {
+        // Net worth exceeds target -> full bar, split between free and available
+        let bar_width: usize = 30;
+        let bar_dec = Decimal::new(bar_width as i64, 0);
+
+        // net_worth = 150000, target = 100000, total_available = 20000
+        // net_worth_fraction = clamped to 1.0
+        // free_buffer = 150000 - 20000 = 130000 -> 130% -> clamped to 1.0
+        let net_worth_fraction = Decimal::ONE;
+        let free_fraction = Decimal::ONE;
+
+        let net_worth_cells = (net_worth_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let free_cells = (free_fraction * bar_dec)
+            .to_usize()
+            .unwrap_or(0)
+            .min(bar_width);
+        let avail_cells = net_worth_cells.saturating_sub(free_cells);
+        let empty_cells = bar_width.saturating_sub(net_worth_cells);
+
+        assert_eq!(net_worth_cells, 30);
+        assert_eq!(free_cells, 30);
+        assert_eq!(avail_cells, 0);
+        assert_eq!(empty_cells, 0);
+        assert_eq!(free_cells + avail_cells + empty_cells, bar_width);
     }
 }
