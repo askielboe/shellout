@@ -26,8 +26,8 @@ use crate::state::AppState;
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
     build_budget_items, build_months_list, calculate_cleared_accounts, calculate_cleared_months,
-    current_month, is_auto_generated_header, is_future_month, previous_month, render_category_row,
-    render_header_row,
+    current_month, format_amount, is_auto_generated_header, is_future_month, previous_month,
+    render_category_row, render_header_row,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -231,7 +231,6 @@ pub struct BudgetView {
     pub buffer_target: Option<Decimal>,
     pub net_worth: Decimal,
     pub net_worth_change: Decimal,
-    pub free_buffer_change: Decimal,
     viewport_height: usize,
     cleared_months: HashSet<String>,
     pub filter: FilterState,
@@ -1483,7 +1482,7 @@ impl super::Component for BudgetView {
         ])
         .split(area);
 
-        let viewport_height = layout[2].height.saturating_sub(3) as usize;
+        let viewport_height = layout[2].height.saturating_sub(5) as usize; // header + borders + footer + margin
         self.set_viewport_height(viewport_height);
 
         let inner_width = layout[0].width.saturating_sub(2) as usize; // subtract borders
@@ -1589,6 +1588,8 @@ impl super::Component for BudgetView {
         let mut total_activity = Decimal::ZERO;
 
         let mut total_available = Decimal::ZERO;
+        let mut footer_obligations = Decimal::ZERO;
+        let mut footer_available = Decimal::ZERO;
 
         for cs in &category_sums {
             let is_inflow = self.inflow_categories.contains(&cs.category);
@@ -1599,6 +1600,8 @@ impl super::Component for BudgetView {
                     total_budget += b;
                 }
                 total_activity += cs.net();
+                footer_obligations += cs.obligations();
+                footer_available += cs.available();
                 let avail = cs.available();
                 if avail > Decimal::ZERO {
                     total_available += avail;
@@ -1705,8 +1708,21 @@ impl super::Component for BudgetView {
             .with_selected(selected_pos)
             .with_offset(self.table_state.offset());
 
+        let footer_row = Row::new(vec![
+            Cell::from("   Totals").style(Style::new().bold()),
+            Cell::from(format_amount(total_budget)).style(Style::new().bold()),
+            Cell::from(""),
+            Cell::from(format_amount(total_activity)).style(activity_style(total_activity).bold()),
+            Cell::from(format_amount(footer_obligations)).style(Style::new().bold()),
+            Cell::from(format_amount(footer_available))
+                .style(activity_style(footer_available).bold()),
+            Cell::from(""),
+        ])
+        .top_margin(1);
+
         let table = Table::new(rows, widths)
             .header(header)
+            .footer(footer_row)
             .row_highlight_style(Style::new().bg(Color::DarkGray))
             .highlight_symbol("│ ")
             .highlight_spacing(HighlightSpacing::Always)
