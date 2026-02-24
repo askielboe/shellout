@@ -12,7 +12,7 @@ use crate::models::{CategoryTarget, Recurrence, ScheduledTransaction, Transactio
 use crate::utils::calculate_category_stats;
 
 use super::{
-    BudgetItem, CategorySum, MonthStats, ObligationStatus, aggregate_category_sums, header_name,
+    BudgetItem, CategorySum, ObligationStatus, aggregate_category_sums, header_name,
     is_header_entry,
 };
 
@@ -192,81 +192,6 @@ pub fn calculate_cleared_accounts(
         }
     }
     cleared
-}
-
-pub fn calculate_month_stats(
-    transactions: &[Transaction],
-    month: &str,
-    archived: &[String],
-    ignored_categories: &[String],
-    inflow_categories: &[String],
-    budget_start_date: Option<&str>,
-) -> MonthStats {
-    let mut total_inflow = Decimal::ZERO;
-
-    for t in transactions {
-        if archived.contains(&t.account_name) {
-            continue;
-        }
-        if !t.is_on_or_after(budget_start_date) {
-            continue;
-        }
-        if t.effective_month() != month {
-            continue;
-        }
-        let category = t.display_category();
-        if ignored_categories.contains(&category.to_string()) {
-            continue;
-        }
-        if t.amount > Decimal::ZERO && inflow_categories.contains(&category.to_string()) {
-            total_inflow += t.amount;
-        }
-    }
-
-    MonthStats {
-        total_inflow,
-        total_needed: Decimal::ZERO,
-        total_overspent: Decimal::ZERO,
-        total_rollover: Decimal::ZERO,
-        overbudget_rollover: Decimal::ZERO,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn calculate_complete_stats(
-    transactions: &[Transaction],
-    month: &str,
-    archived: &[String],
-    ignored_categories: &[String],
-    inflow_categories: &[String],
-    items: &[BudgetItem],
-    total_overspent: Decimal,
-    total_rollover: Decimal,
-    overbudget_rollover: Decimal,
-    budget_start_date: Option<&str>,
-) -> MonthStats {
-    let mut stats = calculate_month_stats(
-        transactions,
-        month,
-        archived,
-        ignored_categories,
-        inflow_categories,
-        budget_start_date,
-    );
-    stats.total_overspent = total_overspent;
-    stats.total_rollover = total_rollover;
-    stats.overbudget_rollover = overbudget_rollover;
-
-    stats.total_needed = items
-        .iter()
-        .filter_map(|item| match item {
-            BudgetItem::Category(cs) if !ignored_categories.contains(&cs.category) => {
-                Some(cs.needed())
-            }
-            _ => None,
-        })
-        .sum();
-    stats
 }
 
 fn calculate_scheduled_due(

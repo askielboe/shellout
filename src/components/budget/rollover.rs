@@ -10,7 +10,6 @@ use super::calculations::{CategoryTotals, calculate_monthly_totals, extract_mont
 pub struct RolloverResult {
     pub rollovers: HashMap<String, Decimal>,
     pub total_overspent: Decimal,
-    pub total_rollover: Decimal,
     /// Cumulative overbudget from previous months (budget > inflow)
     pub overbudget_rollover: Decimal,
 }
@@ -63,7 +62,6 @@ pub fn calculate_rollover_for_month(
 
     let mut rollovers: HashMap<String, Decimal> = HashMap::new();
     let mut total_overspent = Decimal::ZERO;
-    let mut total_rollover = Decimal::ZERO;
     let mut overbudget_rollover = Decimal::ZERO;
 
     for category in &all_categories {
@@ -107,13 +105,12 @@ pub fn calculate_rollover_for_month(
             &scheduled_dues,
         );
 
-        total_rollover = apply_inflow_categories(&mut rollovers, inflow_categories);
+        apply_inflow_categories(&mut rollovers, inflow_categories);
     }
 
     RolloverResult {
         rollovers,
         total_overspent,
-        total_rollover,
         overbudget_rollover,
     }
 }

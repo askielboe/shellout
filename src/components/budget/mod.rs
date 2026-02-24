@@ -25,10 +25,9 @@ use crate::state::AppState;
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
     build_budget_items, build_months_list, calculate_cleared_accounts, calculate_cleared_months,
-    calculate_complete_stats, current_month, is_auto_generated_header, is_future_month,
-    previous_month, render_category_row, render_header_row,
+    current_month, is_auto_generated_header, is_future_month, previous_month, render_category_row,
+    render_header_row,
 };
-pub use rollover::calculate_rollover_for_month;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ObligationStatus {
@@ -48,16 +47,6 @@ impl ObligationStatus {
             self.max(other)
         }
     }
-}
-
-#[derive(Clone)]
-pub struct MonthStats {
-    pub total_inflow: Decimal,
-    pub total_needed: Decimal,
-    pub total_overspent: Decimal,
-    pub total_rollover: Decimal,
-    /// Cumulative overbudget from previous months (budget > inflow)
-    pub overbudget_rollover: Decimal,
 }
 
 #[derive(Clone, Debug)]
@@ -237,7 +226,6 @@ pub struct BudgetView {
     pub all_budgets: HashMap<String, HashMap<String, Decimal>>,
     pub schedules: Vec<ScheduledTransaction>,
     pub targets: Vec<CategoryTarget>,
-    pub stats: MonthStats,
     pub budget_start_date: Option<String>,
     viewport_height: usize,
     cleared_months: HashSet<String>,
@@ -277,7 +265,7 @@ impl BudgetView {
             .get(selected_month_idx)
             .map(|s| s.as_str())
             .unwrap_or("");
-        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
+        let (items, all_category_sums, _, _) = build_budget_items(
             transactions,
             selected_month,
             archived,
@@ -299,28 +287,6 @@ impl BudgetView {
         }
 
         let len = items.len();
-        let rollover_result = calculate_rollover_for_month(
-            transactions,
-            archived,
-            &all_budgets,
-            budget_start_date.as_deref(),
-            &inflow_categories,
-            &schedules,
-            selected_month,
-        );
-        let total_rollover = rollover_result.total_rollover;
-        let stats = calculate_complete_stats(
-            transactions,
-            selected_month,
-            archived,
-            &ignored_categories,
-            &inflow_categories,
-            &items,
-            total_overspent,
-            total_rollover,
-            overbudget_rollover,
-            budget_start_date.as_deref(),
-        );
         let cleared_months = calculate_cleared_months(
             transactions,
             &months,
@@ -345,7 +311,6 @@ impl BudgetView {
             all_budgets,
             schedules,
             targets,
-            stats,
             budget_start_date,
             viewport_height: DEFAULT_VIEWPORT,
             cleared_months,
@@ -396,7 +361,7 @@ impl BudgetView {
         self.targets = targets;
         self.budget_start_date = budget_start_date;
 
-        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
+        let (items, all_category_sums, _, _) = build_budget_items(
             transactions,
             &selected_month,
             archived,
@@ -415,28 +380,6 @@ impl BudgetView {
         self.items = items;
         self.all_category_sums = all_category_sums;
 
-        let rollover_result = calculate_rollover_for_month(
-            transactions,
-            archived,
-            &self.all_budgets,
-            self.budget_start_date.as_deref(),
-            &self.inflow_categories,
-            &self.schedules,
-            &selected_month,
-        );
-        let total_rollover = rollover_result.total_rollover;
-        self.stats = calculate_complete_stats(
-            transactions,
-            &selected_month,
-            archived,
-            &self.ignored_categories,
-            &self.inflow_categories,
-            &self.items,
-            total_overspent,
-            total_rollover,
-            overbudget_rollover,
-            self.budget_start_date.as_deref(),
-        );
         self.cleared_months = calculate_cleared_months(
             transactions,
             &self.months,
@@ -535,7 +478,7 @@ impl BudgetView {
 
     fn update_items(&mut self, transactions: &[Transaction], archived: &[String]) {
         let month = self.selected_month().to_string();
-        let (items, all_category_sums, total_overspent, overbudget_rollover) = build_budget_items(
+        let (items, all_category_sums, _, _) = build_budget_items(
             transactions,
             &month,
             archived,
@@ -552,29 +495,6 @@ impl BudgetView {
         );
         self.items = items;
         self.all_category_sums = all_category_sums;
-        let rollover_result = calculate_rollover_for_month(
-            transactions,
-            archived,
-            &self.all_budgets,
-            self.budget_start_date.as_deref(),
-            &self.inflow_categories,
-            &self.schedules,
-            &month,
-        );
-        let total_rollover = rollover_result.total_rollover;
-        self.stats = calculate_complete_stats(
-            transactions,
-            &month,
-            archived,
-            &self.ignored_categories,
-            &self.inflow_categories,
-            &self.items,
-            total_overspent,
-            total_rollover,
-            overbudget_rollover,
-            self.budget_start_date.as_deref(),
-        );
-
         // Re-apply filter after items change
         if self.filter.has_filter() {
             self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
@@ -1430,84 +1350,52 @@ impl super::Component for BudgetView {
             .collect();
 
         let mut total_budget = Decimal::ZERO;
-        let mut has_budget = false;
-        let mut total_overspent = Decimal::ZERO;
+        let mut total_income = Decimal::ZERO;
+        let mut total_activity = Decimal::ZERO;
 
         for cs in &category_sums {
             let is_inflow = self.inflow_categories.contains(&cs.category);
-            if !is_inflow {
+            if is_inflow {
+                total_income += cs.net();
+            } else {
                 if let Some(b) = cs.budget {
                     total_budget += b;
-                    has_budget = true;
                 }
-                let available = cs.available();
-                if available < Decimal::ZERO {
-                    total_overspent += available;
-                }
+                total_activity += cs.net();
             }
         }
 
-        let total_inflow = self.stats.total_inflow;
-        let overbudget_rollover = self.stats.overbudget_rollover;
-        let to_budget = total_inflow - overbudget_rollover;
-        let overbudgeted_this_month = total_budget - to_budget;
-        let is_overbudgeted = has_budget && overbudgeted_this_month > Decimal::ZERO;
-        let mut stats_left = Vec::new();
-        stats_left.push(ratatui::text::Span::raw(" "));
-        stats_left.push(ratatui::text::Span::styled("Inflow: ", Style::new()));
-        stats_left.push(ratatui::text::Span::styled(
-            format!("{:.2}", total_inflow),
-            Style::new().fg(Color::Green),
-        ));
-        // Show overbudget rollover from previous months if any
-        if overbudget_rollover > Decimal::ZERO {
-            stats_left.push(ratatui::text::Span::styled("  Overbudget: ", Style::new()));
-            stats_left.push(ratatui::text::Span::styled(
-                format!("-{:.2}", overbudget_rollover),
-                Style::new().fg(Color::Red),
-            ));
-        }
-        // Show "To Budget" (available to assign this month)
-        stats_left.push(ratatui::text::Span::styled("  To Budget: ", Style::new()));
-        stats_left.push(ratatui::text::Span::styled(
-            format!("{:.2}", to_budget),
-            activity_style(to_budget),
-        ));
-        stats_left.push(ratatui::text::Span::styled("  Budget: ", Style::new()));
-        stats_left.push(ratatui::text::Span::styled(
-            if has_budget {
-                format!("{:.2}", total_budget)
-            } else {
-                "-".to_string()
-            },
-            Style::new(),
-        ));
-        if is_overbudgeted {
-            stats_left.push(ratatui::text::Span::styled(
-                " ⚠",
-                Style::new().fg(Color::Yellow),
-            ));
-            stats_left.push(ratatui::text::Span::styled(
-                format!(" (+{:.2})", overbudgeted_this_month),
-                Style::new().fg(Color::Red),
-            ));
-        }
-        let mut stats_right = Vec::new();
-        if total_overspent < Decimal::ZERO {
-            stats_right.push(ratatui::text::Span::styled("Overspent: ", Style::new()));
-            stats_right.push(ratatui::text::Span::styled(
-                format!("{:.2}", total_overspent),
-                Style::new().fg(Color::Red),
-            ));
-        }
-        stats_right.push(ratatui::text::Span::raw(" "));
-        let stats_layout =
-            Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).split(layout[1]);
-        frame.render_widget(Paragraph::new(Line::from(stats_left)), stats_layout[0]);
-        frame.render_widget(
-            Paragraph::new(Line::from(stats_right)).right_aligned(),
-            stats_layout[1],
-        );
+        let net = total_income + total_activity;
+        let budget_diff = total_income - total_budget;
+        let stats_spans = vec![
+            ratatui::text::Span::raw(" "),
+            ratatui::text::Span::styled("Net: ", Style::new()),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_income),
+                Style::new().fg(Color::Green),
+            ),
+            ratatui::text::Span::styled(
+                if total_activity < Decimal::ZERO {
+                    " - "
+                } else {
+                    " + "
+                },
+                Style::new(),
+            ),
+            ratatui::text::Span::styled(
+                format!("{:.2}", total_activity.abs()),
+                activity_style(total_activity),
+            ),
+            ratatui::text::Span::styled(" = ", Style::new()),
+            ratatui::text::Span::styled(format!("{:.2}", net), activity_style(net)),
+            ratatui::text::Span::styled(" | Budget: ", Style::new()),
+            ratatui::text::Span::styled(format!("{:.2}", total_budget), Style::new()),
+            ratatui::text::Span::styled(
+                format!(" ({:.2})", budget_diff),
+                activity_style(budget_diff),
+            ),
+        ];
+        frame.render_widget(Paragraph::new(Line::from(stats_spans)), layout[1]);
 
         let header = Row::new(vec![
             Cell::from("Category"),
@@ -2103,111 +1991,6 @@ mod tests {
         assert_eq!(result.scheduled_due, dec!(15));
         assert_eq!(result.scheduled_savings_accumulated, dec!(60));
         assert!(!result.all_cleared);
-    }
-
-    #[test]
-    fn test_inflow_only_from_inflow_categories() {
-        let transactions = vec![
-            tx("Checking", "2025-01-15", "Food", dec!(200)),
-            tx("Checking", "2025-01-20", "Income", dec!(1000)),
-        ];
-
-        let mut budget = BudgetView::new(
-            &transactions,
-            &[],
-            vec![],
-            HashMap::new(),
-            vec![],
-            vec![],
-            vec!["Income".to_string()],
-            vec![],
-            vec![],
-            vec![],
-            None,
-        );
-
-        budget.go_to_month("2025-01", &transactions, &[]);
-
-        assert_eq!(budget.stats.total_inflow, dec!(1000));
-    }
-
-    #[test]
-    fn test_inflow_zero_when_no_inflow_categories() {
-        let transactions = vec![
-            tx("Checking", "2025-01-15", "Food", dec!(200)),
-            tx("Checking", "2025-01-20", "Income", dec!(1000)),
-        ];
-
-        let mut budget = BudgetView::new(
-            &transactions,
-            &[],
-            vec![],
-            HashMap::new(),
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            None,
-        );
-
-        budget.go_to_month("2025-01", &transactions, &[]);
-
-        assert_eq!(budget.stats.total_inflow, dec!(0));
-    }
-
-    #[test]
-    fn test_inflow_ignores_negative_transactions() {
-        let transactions = vec![
-            tx("Checking", "2025-01-15", "Income", dec!(-500)),
-            tx("Checking", "2025-01-20", "Income", dec!(1000)),
-        ];
-
-        let mut budget = BudgetView::new(
-            &transactions,
-            &[],
-            vec![],
-            HashMap::new(),
-            vec![],
-            vec![],
-            vec!["Income".to_string()],
-            vec![],
-            vec![],
-            vec![],
-            None,
-        );
-
-        budget.go_to_month("2025-01", &transactions, &[]);
-
-        assert_eq!(budget.stats.total_inflow, dec!(1000));
-    }
-
-    #[test]
-    fn test_inflow_from_multiple_categories() {
-        let transactions = vec![
-            tx("Checking", "2025-01-15", "Salary", dec!(3000)),
-            tx("Checking", "2025-01-20", "Interest", dec!(50)),
-            tx("Checking", "2025-01-25", "Groceries", dec!(200)),
-        ];
-
-        let mut budget = BudgetView::new(
-            &transactions,
-            &[],
-            vec![],
-            HashMap::new(),
-            vec![],
-            vec![],
-            vec!["Salary".to_string(), "Interest".to_string()],
-            vec![],
-            vec![],
-            vec![],
-            None,
-        );
-
-        budget.go_to_month("2025-01", &transactions, &[]);
-
-        assert_eq!(budget.stats.total_inflow, dec!(3050));
     }
 
     #[test]
