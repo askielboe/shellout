@@ -40,6 +40,7 @@
             pkgs.rust-analyzer
           ] ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [
             pkgs.apple-sdk
+            pkgs.xcodegen
           ];
 
           shellHook = ''

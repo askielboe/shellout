@@ -1,0 +1,32 @@
+name: ShelloutBudget
+options:
+  bundleIdPrefix: com.shellout
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+targets:
+  ShelloutBudget:
+    type: application
+    platform: iOS
+    sources:
+      - ShelloutBudget
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_CFBundleDisplayName: Shellout
+        SWIFT_VERSION: "5.10"
+        CODE_SIGN_ENTITLEMENTS: ShelloutBudget/ShelloutBudget.entitlements
+    dependencies:
+      - sdk: libsqlite3.tbd
+  ShelloutBudgetTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - ShelloutBudgetTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.10"
+    dependencies:
+      - target: ShelloutBudget

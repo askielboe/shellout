@@ -73,6 +73,24 @@ mutants-diff:
 mutants-file file:
     ./scripts/mutants.sh --file {{file}}
 
+# === iOS ===
+
+# Run iOS Swift tests via SPM
+ios-test:
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift test --package-path ios
+
+# Build iOS Swift package
+ios-build:
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift build --package-path ios
+
+# Generate Xcode project (requires xcodegen)
+ios-xcode:
+    cd ios && xcodegen generate
+
+# Export database to iCloud Drive for iOS app
+ios-export:
+    cargo run --release --bin shellout -- export
+
 # === Setup ===
 
 # Install development tools

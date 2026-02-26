@@ -41,6 +41,7 @@ fn print_usage() {
     eprintln!();
     eprintln!("Commands:");
     eprintln!("  import <file>  Import transactions from JSON file");
+    eprintln!("  export         Export database to iCloud Drive for iOS companion app");
     eprintln!("  view           View transactions in TUI (default)");
 }
 
@@ -66,6 +67,19 @@ fn main() -> Result<()> {
                 imported, skipped
             );
             println!("Database: {}", db_path.display());
+        }
+        Some("export") => {
+            let home =
+                std::env::var("HOME").map_err(|_| color_eyre::eyre::eyre!("HOME not set"))?;
+            let icloud_dir =
+                PathBuf::from(home).join("Library/Mobile Documents/com~apple~CloudDocs/Shellout");
+            std::fs::create_dir_all(&icloud_dir)?;
+            let export_path = icloud_dir.join("transactions.db");
+            if export_path.exists() {
+                std::fs::remove_file(&export_path)?;
+            }
+            conn.execute_batch(&format!("VACUUM INTO '{}'", export_path.display()))?;
+            println!("Exported to {}", export_path.display());
         }
         Some("view") | None => {
             drop(conn);
