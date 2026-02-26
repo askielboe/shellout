@@ -267,7 +267,7 @@ Buffer: [██████▓▓▓▓░░░░░░░░░░░░░�
 - **Cyan** = Free buffer (`net_worth - total_available`) — money not available in any budget category
 - **Yellow** = Total available across categories — budgeted, unspent, not reserved for obligations
 - **Dark gray** = Remaining to target
-- Change number = month-over-month net worth change (green if positive, red if negative)
+- Change number = budget forecast (`inflow - total_budget`): positive means money left to assign (green), negative means overbudgeted / depleting buffer (red)
 - Net worth is adjusted for `next_month` flags: transactions flagged as next month have their amounts subtracted from the month they're dated in, since they belong to the next month's budget
 
 ### Budget

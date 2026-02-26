@@ -231,7 +231,7 @@ pub struct BudgetView {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<Decimal>,
     pub net_worth: Decimal,
-    pub net_worth_change: Decimal,
+    pub prev_net_worth: Decimal,
     viewport_height: usize,
     cleared_months: HashSet<String>,
     pub filter: FilterState,
@@ -351,12 +351,10 @@ impl BudgetView {
         );
 
         let net_worth = calculate_net_worth(transactions, archived, selected_month);
-        let prev = previous_month(selected_month);
-        let prev_net_worth = prev
+        let prev_net_worth = previous_month(selected_month)
             .as_deref()
             .map(|pm| calculate_net_worth(transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
-        let net_worth_change = net_worth - prev_net_worth;
 
         Self {
             months,
@@ -378,7 +376,7 @@ impl BudgetView {
             budget_start_date,
             buffer_target: None,
             net_worth,
-            net_worth_change,
+            prev_net_worth,
             viewport_height: DEFAULT_VIEWPORT,
             cleared_months,
             filter: FilterState::new(),
@@ -564,12 +562,10 @@ impl BudgetView {
         self.all_category_sums = all_category_sums;
 
         self.net_worth = calculate_net_worth(transactions, archived, &month);
-        let prev = previous_month(&month);
-        let prev_net_worth = prev
+        self.prev_net_worth = previous_month(&month)
             .as_deref()
             .map(|pm| calculate_net_worth(transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
-        self.net_worth_change = self.net_worth - prev_net_worth;
 
         // Re-apply filter after items change
         if self.filter.has_filter() {
@@ -1278,14 +1274,16 @@ impl BudgetView {
         None
     }
 
-    /// Renders the three-zone buffer progress bar into the stats line.
+    /// Renders the buffer progress bar into the stats line.
     ///
-    /// Zones: cyan (free buffer) | yellow (available) | dark gray (unfilled to target).
-    /// The change indicator after the bar shows month-over-month net worth change.
+    /// Base fill = previous month's end net worth / target (white).
+    /// If `budget_diff > 0`: green extension (room left to assign).
+    /// If `budget_diff < 0`: red subtraction (overbudgeted, depleting buffer).
+    /// Number after bar = `budget_diff` (positive = room left, negative = overbudgeted).
     fn render_buffer_bar(
         &self,
         stats_spans: &mut Vec<ratatui::text::Span<'_>>,
-        total_available: Decimal,
+        budget_diff: Decimal,
         area_width: u16,
     ) {
         const BAR_WIDTH: usize = 30;
@@ -1296,7 +1294,7 @@ impl BudgetView {
             .unwrap_or_else(|| Decimal::new(DEFAULT_TARGET, 0));
         let stats_text_width: usize = stats_spans.iter().map(|s| s.width()).sum();
         let bar_label = "Buffer: [";
-        let change_text = format_decimal_compact(self.net_worth_change);
+        let change_text = format_decimal_compact(budget_diff);
         let bar_suffix_width = 2 + change_text.len() + 1; // "] " + change + trailing space
         let bar_total_width = bar_label.len() + BAR_WIDTH + bar_suffix_width;
         let area_width = area_width as usize;
@@ -1312,47 +1310,62 @@ impl BudgetView {
             Style::new().fg(Color::White),
         ));
 
-        let clamp_fraction = |value: Decimal| -> Decimal {
-            if target > Decimal::ZERO {
-                (value / target).min(Decimal::ONE).max(Decimal::ZERO)
-            } else {
-                Decimal::ZERO
+        let to_cells = |value: Decimal| -> usize {
+            if target <= Decimal::ZERO {
+                return 0;
             }
+            let fraction = (value / target).min(Decimal::ONE).max(Decimal::ZERO);
+            let bar_dec = Decimal::new(BAR_WIDTH as i64, 0);
+            (fraction * bar_dec).to_usize().unwrap_or(0).min(BAR_WIDTH)
         };
 
-        let net_worth_fraction = clamp_fraction(self.net_worth);
-        let free_buffer = self.net_worth - total_available;
-        let free_fraction = clamp_fraction(free_buffer);
+        let base_cells = to_cells(self.prev_net_worth);
+        let adjusted_cells = to_cells(self.prev_net_worth + budget_diff);
 
-        let bar_dec = Decimal::new(BAR_WIDTH as i64, 0);
-        let net_worth_cells = (net_worth_fraction * bar_dec)
-            .to_usize()
-            .unwrap_or(0)
-            .min(BAR_WIDTH);
-        let free_cells = (free_fraction * bar_dec)
-            .to_usize()
-            .unwrap_or(0)
-            .min(BAR_WIDTH);
-        let allocated_cells = net_worth_cells.saturating_sub(free_cells);
-        let empty_cells = BAR_WIDTH.saturating_sub(net_worth_cells);
-
-        if free_cells > 0 {
-            stats_spans.push(ratatui::text::Span::styled(
-                "\u{2588}".repeat(free_cells),
-                Style::new().fg(Color::Cyan),
-            ));
-        }
-        if allocated_cells > 0 {
-            stats_spans.push(ratatui::text::Span::styled(
-                "\u{2588}".repeat(allocated_cells),
-                Style::new().fg(Color::Yellow),
-            ));
-        }
-        if empty_cells > 0 {
-            stats_spans.push(ratatui::text::Span::styled(
-                "\u{2591}".repeat(empty_cells),
-                Style::new().fg(Color::DarkGray),
-            ));
+        if budget_diff >= Decimal::ZERO {
+            // Positive: base (white) + green extension + gray
+            let green_cells = adjusted_cells.saturating_sub(base_cells);
+            let empty_cells = BAR_WIDTH.saturating_sub(adjusted_cells);
+            if base_cells > 0 {
+                stats_spans.push(ratatui::text::Span::styled(
+                    "\u{2588}".repeat(base_cells),
+                    Style::new().fg(Color::White),
+                ));
+            }
+            if green_cells > 0 {
+                stats_spans.push(ratatui::text::Span::styled(
+                    "\u{2588}".repeat(green_cells),
+                    Style::new().fg(Color::Green),
+                ));
+            }
+            if empty_cells > 0 {
+                stats_spans.push(ratatui::text::Span::styled(
+                    "\u{2591}".repeat(empty_cells),
+                    Style::new().fg(Color::DarkGray),
+                ));
+            }
+        } else {
+            // Negative: base up to adjusted (white) + red subtraction + gray
+            let red_cells = base_cells.saturating_sub(adjusted_cells);
+            let empty_cells = BAR_WIDTH.saturating_sub(base_cells);
+            if adjusted_cells > 0 {
+                stats_spans.push(ratatui::text::Span::styled(
+                    "\u{2588}".repeat(adjusted_cells),
+                    Style::new().fg(Color::White),
+                ));
+            }
+            if red_cells > 0 {
+                stats_spans.push(ratatui::text::Span::styled(
+                    "\u{2588}".repeat(red_cells),
+                    Style::new().fg(Color::Red),
+                ));
+            }
+            if empty_cells > 0 {
+                stats_spans.push(ratatui::text::Span::styled(
+                    "\u{2591}".repeat(empty_cells),
+                    Style::new().fg(Color::DarkGray),
+                ));
+            }
         }
 
         stats_spans.push(ratatui::text::Span::styled(
@@ -1361,7 +1374,7 @@ impl BudgetView {
         ));
         stats_spans.push(ratatui::text::Span::styled(
             change_text,
-            activity_style(self.net_worth_change),
+            activity_style(budget_diff),
         ));
         stats_spans.push(ratatui::text::Span::raw(" "));
     }
@@ -1570,7 +1583,7 @@ impl super::Component for BudgetView {
             ),
         ];
 
-        self.render_buffer_bar(&mut stats_spans, total_available, area.width);
+        self.render_buffer_bar(&mut stats_spans, budget_diff, area.width);
 
         frame.render_widget(Paragraph::new(Line::from(stats_spans)), layout[1]);
 
