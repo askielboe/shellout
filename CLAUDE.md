@@ -268,6 +268,7 @@ Buffer: [██████▓▓▓▓░░░░░░░░░░░░░�
 - **Yellow** = Total available across categories — budgeted, unspent, not reserved for obligations
 - **Dark gray** = Remaining to target
 - Change number = month-over-month net worth change (green if positive, red if negative)
+- Net worth is adjusted for `next_month` flags: transactions flagged as next month have their amounts subtracted from the month they're dated in, since they belong to the next month's budget
 
 ### Budget
 

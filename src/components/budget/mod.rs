@@ -23,6 +23,7 @@ use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
 
+use calculations::extract_month;
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
     build_budget_items, build_months_list, calculate_cleared_accounts, calculate_cleared_months,
@@ -237,12 +238,12 @@ pub struct BudgetView {
     filtered_indices: Vec<usize>,
 }
 
-/// Calculates net worth as the sum of last known balances for all non-archived accounts
-/// up to the end of the given month (YYYY-MM format).
+/// Calculates budget-adjusted net worth for a given month.
 ///
-/// Net worth reflects actual account balances — it is not adjusted for `next_month`
-/// flags, since those are a budget-layer concept. The balance field on transactions
-/// is a cumulative running total that already includes all amounts.
+/// Sums the last known balance for each non-archived account up to the month end,
+/// then subtracts the amounts of `next_month` transactions dated in this month.
+/// Those transactions are part of the running balance but belong to the next
+/// month's budget, so their effect is removed from this month's net worth.
 ///
 /// Transactions are expected in DESC order (date DESC, id DESC). For each account,
 /// the first transaction encountered for a given date is kept (highest ID = latest
@@ -250,20 +251,32 @@ pub struct BudgetView {
 fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month: &str) -> Decimal {
     let month_end = format!("{}-31", month);
     let mut account_last: HashMap<&str, (&str, Decimal)> = HashMap::new();
+    let mut next_month_adjustment = Decimal::ZERO;
     for t in transactions {
         if archived.contains(&t.account_name) {
             continue;
         }
-        if t.date.as_str() <= month_end.as_str() {
+        // Compare only the date portion (YYYY-MM-DD, first 10 chars) to handle
+        // timestamps like "2025-12-31T00:00:00Z" where the T suffix would cause
+        // "2025-12-31T00:00:00Z" > "2025-12-31" in string comparison.
+        let t_date = &t.date[..t.date.len().min(10)];
+        if t_date <= month_end.as_str() {
             let entry = account_last
                 .entry(&t.account_name)
-                .or_insert((&t.date, t.balance));
-            if t.date.as_str() > entry.0 {
-                *entry = (&t.date, t.balance);
+                .or_insert((t_date, t.balance));
+            if t_date > entry.0 {
+                *entry = (t_date, t.balance);
             }
         }
+        // Subtract amounts of next_month transactions in THIS month.
+        // These are included in the running balance but belong to the next month's
+        // budget. extract_month gets "YYYY-MM" from the date string.
+        if t.next_month && extract_month(&t.date) == month {
+            next_month_adjustment += t.amount;
+        }
     }
-    account_last.values().map(|(_, bal)| *bal).sum()
+    let raw: Decimal = account_last.values().map(|(_, bal)| *bal).sum();
+    raw - next_month_adjustment
 }
 
 /// Formats a decimal as a fixed-width compact change string (e.g. "+1200" or " -500").
@@ -3711,5 +3724,240 @@ mod tests {
         let archived = vec![];
         assert_eq!(calculate_net_worth(&txs, &archived, "2025-12"), dec!(30000));
         assert_eq!(calculate_net_worth(&txs, &archived, "2026-01"), dec!(28000));
+    }
+
+    // ---- next_month adjustment tests ----
+
+    /// Helper to build a next_month-flagged transaction.
+    fn nw_tx_next_month(
+        id: &str,
+        account: &str,
+        date: &str,
+        amount: Decimal,
+        balance: Decimal,
+    ) -> Transaction {
+        TestTransaction::new()
+            .id(id)
+            .account(account)
+            .date(date)
+            .amount(amount)
+            .balance(balance)
+            .next_month(true)
+            .build()
+    }
+
+    #[test]
+    fn test_net_worth_next_month_salary_excluded_from_current_month() {
+        // Salary (+50000) on Jan 30 flagged next_month: should NOT count in January
+        let txs = vec![
+            // Jan 30: salary received (next_month), balance now 60000
+            nw_tx_next_month("3", "Checking", "2025-01-30", dec!(50000), dec!(60000)),
+            // Jan 15: before salary, balance 10000
+            nw_tx("2", "Checking", "2025-01-15", dec!(10000)),
+            // Jan 1: start, balance 8000
+            nw_tx("1", "Checking", "2025-01-01", dec!(8000)),
+        ];
+        let archived = vec![];
+        // Raw last balance: 60000 (from Jan 30, the salary tx)
+        // next_month adjustment: -50000 (remove salary from Jan)
+        // Adjusted: 60000 - 50000 = 10000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(10000));
+    }
+
+    #[test]
+    fn test_net_worth_next_month_does_not_affect_receiving_month() {
+        // January salary flagged next_month: should NOT be double-subtracted from February
+        let txs = vec![
+            nw_tx("4", "Checking", "2025-02-15", dec!(55000)),
+            // Jan 30 salary (next_month) - included in running balance for Feb
+            nw_tx_next_month("3", "Checking", "2025-01-30", dec!(50000), dec!(60000)),
+            nw_tx("2", "Checking", "2025-01-15", dec!(10000)),
+        ];
+        let archived = vec![];
+        // February: raw 55000, no next_month txs in Feb → 55000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-02"), dec!(55000));
+        // January: raw 60000, next_month adj 50000 → 10000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(10000));
+        // Change: 55000 - 10000 = +45000 (makes sense: salary arrived in Feb's budget)
+        let change = calculate_net_worth(&txs, &archived, "2025-02")
+            - calculate_net_worth(&txs, &archived, "2025-01");
+        assert_eq!(change, dec!(45000));
+    }
+
+    #[test]
+    fn test_net_worth_next_month_multiple_transactions() {
+        // Multiple next_month transactions in January
+        let txs = vec![
+            nw_tx_next_month("3", "Checking", "2025-01-30", dec!(5300), dec!(66185)),
+            nw_tx_next_month("2", "Checking", "2025-01-30", dec!(47460), dec!(60885)),
+            nw_tx_next_month("1", "Checking", "2025-01-30", dec!(-1000), dec!(13425)),
+        ];
+        let archived = vec![];
+        // Raw last balance: 66185 (first encountered, highest id)
+        // next_month adjustment: 5300 + 47460 + (-1000) = 51760
+        // Adjusted: 66185 - 51760 = 14425
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(14425));
+    }
+
+    #[test]
+    fn test_net_worth_next_month_only_adjusts_same_month() {
+        // next_month tx in January should NOT affect February's calculation
+        let txs = vec![
+            nw_tx("3", "Checking", "2025-02-10", dec!(20000)),
+            nw_tx_next_month("2", "Checking", "2025-01-30", dec!(50000), dec!(60000)),
+            nw_tx("1", "Checking", "2025-01-01", dec!(10000)),
+        ];
+        let archived = vec![];
+        // Feb: raw 20000, no next_month in Feb → 20000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-02"), dec!(20000));
+    }
+
+    #[test]
+    fn test_net_worth_next_month_with_multiple_accounts() {
+        // next_month only on one account, other accounts unaffected
+        let txs = vec![
+            nw_tx("4", "Savings", "2025-01-15", dec!(25000)),
+            nw_tx_next_month("3", "Checking", "2025-01-30", dec!(50000), dec!(60000)),
+            nw_tx("2", "Checking", "2025-01-15", dec!(10000)),
+        ];
+        let archived = vec![];
+        // Checking: raw 60000, next_month adj 50000 → 10000
+        // Savings: 25000 (no next_month)
+        // Total: 35000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(35000));
+    }
+
+    #[test]
+    fn test_net_worth_next_month_archived_accounts_excluded() {
+        // next_month tx on archived account should not be counted or adjusted
+        let txs = vec![
+            nw_tx_next_month("2", "Old Account", "2025-01-30", dec!(50000), dec!(60000)),
+            nw_tx("1", "Checking", "2025-01-15", dec!(10000)),
+        ];
+        let archived = vec!["Old Account".to_string()];
+        // Only Checking: 10000, Old Account is archived (excluded entirely)
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(10000));
+    }
+
+    // ---- timestamp format tests (T00:00:00Z suffix) ----
+
+    #[test]
+    fn test_net_worth_handles_timestamp_suffix() {
+        // Dates with T00:00:00Z suffix (as stored by Spiir import)
+        let txs = vec![
+            nw_tx("2", "Checking", "2025-01-15T00:00:00Z", dec!(30000)),
+            nw_tx("1", "Checking", "2025-01-01T00:00:00Z", dec!(28000)),
+        ];
+        let archived = vec![];
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(30000));
+    }
+
+    #[test]
+    fn test_net_worth_31st_with_timestamp_not_excluded() {
+        // Transaction on 31st with T suffix must NOT be excluded from that month
+        // This was a bug: "2025-12-31T00:00:00Z" > "2025-12-31" in string comparison
+        let txs = vec![
+            nw_tx("2", "Checking", "2025-12-31T00:00:00Z", dec!(50000)),
+            nw_tx("1", "Checking", "2025-12-15T00:00:00Z", dec!(48000)),
+        ];
+        let archived = vec![];
+        // December should include the Dec 31 transaction
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-12"), dec!(50000));
+    }
+
+    #[test]
+    fn test_net_worth_31st_excluded_from_next_month_boundary() {
+        // Dec 31 transaction should be in December, not excluded to January
+        let txs = vec![
+            nw_tx("3", "Checking", "2026-01-15T00:00:00Z", dec!(45000)),
+            nw_tx("2", "Checking", "2025-12-31T00:00:00Z", dec!(50000)),
+            nw_tx("1", "Checking", "2025-12-01T00:00:00Z", dec!(48000)),
+        ];
+        let archived = vec![];
+        // Dec: should use Dec 31 balance (50000)
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-12"), dec!(50000));
+        // Jan: should use Jan 15 balance (45000)
+        assert_eq!(calculate_net_worth(&txs, &archived, "2026-01"), dec!(45000));
+    }
+
+    #[test]
+    fn test_net_worth_next_month_with_timestamp_dates() {
+        // Combine timestamp format with next_month adjustment
+        let txs = vec![
+            nw_tx_next_month(
+                "2",
+                "Checking",
+                "2025-01-30T00:00:00Z",
+                dec!(50000),
+                dec!(60000),
+            ),
+            nw_tx("1", "Checking", "2025-01-01T00:00:00Z", dec!(10000)),
+        ];
+        let archived = vec![];
+        // Raw: 60000, next_month adj: 50000, adjusted: 10000
+        assert_eq!(calculate_net_worth(&txs, &archived, "2025-01"), dec!(10000));
+    }
+
+    #[test]
+    fn test_net_worth_realistic_salary_scenario() {
+        // Realistic scenario matching user's data:
+        // Salary received end of January, flagged next_month
+        // Spending through February reduces balance
+        let txs = vec![
+            // Feb: spending brings balance down
+            nw_tx("6", "Checking", "2025-02-24T00:00:00Z", dec!(19748)),
+            nw_tx("5", "Budget", "2025-02-02T00:00:00Z", dec!(17500)),
+            // Jan: salary at end of month (next_month)
+            nw_tx_next_month(
+                "4",
+                "Checking",
+                "2025-01-30T00:00:00Z",
+                dec!(47460),
+                dec!(60885),
+            ),
+            nw_tx_next_month(
+                "3",
+                "Checking",
+                "2025-01-30T00:00:00Z",
+                dec!(5300),
+                dec!(66185),
+            ),
+            nw_tx_next_month(
+                "2",
+                "Checking",
+                "2025-01-30T00:00:00Z",
+                dec!(-1000),
+                dec!(13425),
+            ),
+            nw_tx("1", "Budget", "2025-01-22T00:00:00Z", dec!(16750)),
+        ];
+        let archived = vec![];
+
+        // January:
+        // Checking raw last: 66185 (highest id "4" → wait, "4" has 60885, "3" has 66185)
+        // Actually: DESC id order: "6","5","4","3","2","1"
+        // For Checking in Jan: "4" (Jan 30, 60885) seen first, then "3" (Jan 30, 66185)
+        // same date → keeps first (id "4", balance 60885)... wait no.
+        // "4" > "3" in string comparison, so "4" is seen first (higher id in DESC)
+        // "3" has same date, > is false, so "4" stays.
+        // But wait - we also have "2" with same date (Jan 30).
+        // Checking for Jan: id "4" balance 60885 is first, id "3" same date → no overwrite,
+        // id "2" same date → no overwrite. So Checking = 60885.
+        // Budget: "1" (Jan 22, 16750)
+        // Raw: 60885 + 16750 = 77635
+        // next_month adj: 47460 + 5300 + (-1000) = 51760
+        // Adjusted: 77635 - 51760 = 25875
+        let jan_nw = calculate_net_worth(&txs, &archived, "2025-01");
+        assert_eq!(jan_nw, dec!(25875));
+
+        // February:
+        // Checking: "6" (Feb 24, 19748)
+        // Budget: "5" (Feb 02, 17500)
+        // Raw: 19748 + 17500 = 37248, no next_month in Feb
+        let feb_nw = calculate_net_worth(&txs, &archived, "2025-02");
+        assert_eq!(feb_nw, dec!(37248));
+
+        // Change is reasonable: +11373
+        assert_eq!(feb_nw - jan_nw, dec!(11373));
     }
 }
