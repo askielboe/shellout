@@ -17,37 +17,80 @@ just mutants                   # Run mutation testing
 
 ```
 src/
-  main.rs       # CLI entry point, argument parsing
-  models.rs     # Transaction, JsonTransaction, Account structs
-  db/           # SQLite operations (modular structure)
-    mod.rs      # init_db, get_db_path, rename_category, tests
-    helpers.rs  # Private helpers (decimal conversion, SQL utilities)
-    accounts.rs # Account loading, archiving, ordering
-    budgets.rs  # Budget CRUD, category metadata (hidden/ignored/inflow)
-    schedules.rs # Scheduled transactions, recurring detection
-    settings.rs # App settings, sync config, panel sizes
-    transactions.rs # Transaction CRUD, bulk operations
-  repository/   # Repository traits and implementations
-    mod.rs      # Trait definitions (TransactionRepository, etc.)
-    sqlite.rs   # SQLite implementation delegating to db/
-    mock.rs     # In-memory mock for testing (test-only)
-  picker.rs     # CategoryPicker with fuzzy search
-  suggestion.rs # Category suggestion scoring (payee, account, amount, recency)
-  recurring.rs  # Recurring transaction detection and pattern matching
-  budget.rs     # BudgetView, category sums, month calculations
-  settings.rs   # SettingsView, budget start date configuration
-  history.rs    # Navigation history (jumplist) for Ctrl+O/Ctrl+I
-  sync.rs       # Spiir sync - HTTP login, transaction download
+  main.rs         # CLI entry point, argument parsing
+  models.rs       # Transaction, JsonTransaction, Account structs
+  action.rs       # Action enum for state changes
+  state.rs        # Application state
+  filter.rs       # Inline filter state for list views
+  input.rs        # Input handling utilities
+  navigation.rs   # Navigation utilities (mouse, scroll)
+  history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
+  picker.rs       # CategoryPicker with fuzzy search
+  suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
+  recurring.rs    # Recurring transaction detection and pattern matching
+  sync.rs         # Spiir sync - HTTP login, transaction download
   notification.rs # User-facing notifications (warnings/errors in footer)
-  logging.rs    # File logging with tracing
-  status.rs     # StatusMessage enum for footer feedback messages
-  app/          # TUI application (modular structure)
-    mod.rs      # App struct, state, main loop
-    handlers/   # Action handlers
-    keys.rs     # Key binding definitions
-    mouse.rs    # Mouse event handling
-    render.rs   # UI rendering
-ios/              # iOS companion app (SwiftUI)
+  logging.rs      # File logging with tracing
+  status.rs       # StatusMessage enum for footer feedback messages
+  tui.rs          # Terminal setup/restore
+  utils.rs        # Utility functions (formatting, stats, styles)
+  test_utils.rs   # Test utilities (test-only)
+  proptests.rs    # Property-based tests (test-only)
+  db/             # SQLite operations (modular structure)
+    mod.rs        # init_db, get_db_path, rename_category, tests
+    helpers.rs    # Private helpers (decimal conversion, SQL utilities)
+    accounts.rs   # Account loading, archiving, ordering
+    budgets.rs    # Budget CRUD, category metadata (hidden/ignored/inflow)
+    schedules.rs  # Scheduled transactions, recurring detection
+    settings.rs   # App settings, sync config, panel sizes
+    transactions.rs # Transaction CRUD, bulk operations
+  repository/     # Repository traits and implementations
+    mod.rs        # Trait definitions (TransactionRepository, etc.)
+    sqlite.rs     # SQLite implementation delegating to db/
+    mock.rs       # In-memory mock for testing (test-only)
+  components/     # UI components
+    mod.rs        # Component trait and exports
+    account_panel.rs # Account selection panel
+    transactions.rs  # Transaction list view
+    schedule.rs   # Scheduled transactions view
+    settings.rs   # Settings view
+    footer.rs     # Footer component
+    budget/       # Budget view (modular)
+      mod.rs      # BudgetView, category sums, month navigation
+      calculations.rs # Budget calculations, formatting, rendering helpers
+      rollover.rs # Rollover calculation across months
+  modals/         # Modal dialogs
+    mod.rs        # Modal management
+    category_picker.rs     # Category selection with fuzzy search
+    budget_editor.rs       # Edit budget amounts
+    bulk_budget_picker.rs  # Bulk budget assignment
+    target_editor.rs       # Edit category targets
+    schedule_editor.rs     # Edit scheduled transactions
+    transaction_matcher.rs # Match transactions to schedules
+    similar_transactions.rs # Similar transaction finder
+    text_editor.rs         # Generic text editor modal
+    confirm.rs             # Confirmation dialog
+    help.rs                # Keybindings help
+    scrollable_text.rs     # Scrollable text display
+    category_delete_picker.rs # Category deletion with reassignment
+  app/            # TUI application (modular structure)
+    mod.rs        # App struct, state, main loop
+    keys.rs       # Key binding definitions
+    mouse.rs      # Mouse event handling
+    render.rs     # UI rendering
+    handlers/     # Action handlers (modular)
+      mod.rs      # Handler dispatch
+      budget.rs   # Budget-related actions
+      category.rs # Category management actions
+      navigation.rs # Navigation actions
+      rename.rs   # Rename actions
+      schedule.rs # Schedule actions
+      search.rs   # Search/filter actions
+  bin/
+    spiir_probe.rs # Spiir API probe utility
+ios/                # iOS companion app (SwiftUI)
+  Package.swift     # SPM package definition (for tests)
+  project.yml       # Xcode project generation config
   ShelloutBudget/
     ShelloutBudgetApp.swift   # App entry point
     ContentView.swift         # Root view (database file picker)
@@ -57,6 +100,7 @@ ios/              # iOS companion app (SwiftUI)
     Models.swift              # Data models (Transaction, CategorySum, etc.)
   ShelloutBudgetTests/
     BudgetCalculatorTests.swift # Unit tests for budget calculator
+    ModelTests.swift            # Unit tests for data models
 ```
 
 ## iOS Companion App (ShelloutBudget)
@@ -441,14 +485,14 @@ The sync process:
 
 ## Testing
 
-Unit tests cover core business logic (704 tests):
+Unit tests cover core business logic (1085 tests):
 
 - **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
 - **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
 - **suggestion.rs**: Category suggestion scoring, payee matching, reranking with search
-- **budget.rs**: Month extraction, category sums calculation, budget view navigation, archived account filtering
+- **components/budget/**: Month extraction, category sums calculation, budget view navigation, rollover, archived account filtering
 - **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
-- **settings.rs**: Date validation, editing state management
+- **components/settings.rs**: Date validation, editing state management
 - **sync.rs**: CSRF token extraction, relative time formatting, sync state management
 - **notification.rs**: Notification levels, TTL, queue management, expiration
 - **app/**: Category panel navigation, transaction selection
@@ -498,7 +542,7 @@ Verifies test quality by injecting bugs and checking if tests catch them. More v
 ```bash
 just mutants            # Critical modules (~30 min)
 just mutants-diff       # Recent changes only
-just mutants-file src/budget.rs  # Specific file
+just mutants-file src/components/budget/mod.rs  # Specific file
 just mutants-full       # Full codebase (hours)
 ```
 
@@ -511,6 +555,7 @@ just mutants-full       # Full codebase (hours)
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
+| `ci.yml` | Push/PR | Formatting, linting, build, tests |
 | `coverage.yml` | Push/PR | Coverage report + 70% threshold check |
 | `mutation.yml` | Weekly/PR/Manual | Mutation testing for test quality |
 
@@ -518,10 +563,11 @@ just mutants-full       # Full codebase (hours)
 
 These modules have the most important business logic and are prioritized for mutation testing:
 
-- `src/budget.rs` - Budget view logic
+- `src/components/budget/mod.rs` - Budget view logic
+- `src/components/budget/calculations.rs` - Budget calculations
+- `src/components/budget/rollover.rs` - Rollover calculations
 - `src/suggestion.rs` - Category suggestion scoring
 - `src/recurring.rs` - Recurring transaction detection
 - `src/picker.rs` - Fuzzy matching
 - `src/models.rs` - Data models
 - `src/utils.rs` - Utility functions
-- `src/components/budget/calculations.rs` - Budget calculations
