@@ -94,7 +94,7 @@ struct BudgetListView: View {
             if isInflow {
                 Text(formatAmount(sum.net))
                     .monospacedDigit()
-                    .foregroundStyle(amountColor(sum.net))
+                    .foregroundStyle(.primary)
             } else {
                 Text(formatAmount(sum.available))
                     .monospacedDigit()
@@ -257,8 +257,11 @@ struct BudgetListView: View {
     }
 
     private func amountColor(_ value: Decimal) -> Color {
-        if value < 0 { return .red }
-        if value > 0 { return .green }
+        var val = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &val, 2, .plain)
+        if rounded < 0 { return .red }
+        if rounded > 0 { return .green }
         return .primary
     }
 }
@@ -281,7 +284,7 @@ struct CategoryTransactionsView: View {
                     Spacer()
                     Text(formatAmount(sum.net))
                         .monospacedDigit()
-                        .foregroundStyle(amountColor(sum.net))
+                        .foregroundStyle(isInflow ? .primary : amountColor(sum.net))
                 }
                 if !isInflow {
                     if let budget = sum.budget {
@@ -370,8 +373,11 @@ struct CategoryTransactionsView: View {
     }
 
     private func amountColor(_ value: Decimal) -> Color {
-        if value < 0 { return .red }
-        if value > 0 { return .green }
+        var val = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &val, 2, .plain)
+        if rounded < 0 { return .red }
+        if rounded > 0 { return .green }
         return .primary
     }
 }

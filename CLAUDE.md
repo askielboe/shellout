@@ -47,7 +47,28 @@ src/
     keys.rs     # Key binding definitions
     mouse.rs    # Mouse event handling
     render.rs   # UI rendering
+ios/              # iOS companion app (SwiftUI)
+  ShelloutBudget/
+    ShelloutBudgetApp.swift   # App entry point
+    ContentView.swift         # Root view (database file picker)
+    BudgetListView.swift      # Budget category list with month navigation
+    BudgetCalculator.swift    # Budget calculations (ported from Rust)
+    DatabaseReader.swift      # SQLite database reader
+    Models.swift              # Data models (Transaction, CategorySum, etc.)
+  ShelloutBudgetTests/
+    BudgetCalculatorTests.swift # Unit tests for budget calculator
 ```
+
+## iOS Companion App (ShelloutBudget)
+
+A read-only SwiftUI companion app in the `ios/` directory that displays budget data from the same SQLite database used by the TUI.
+
+- **Platform**: iOS 17+ / macOS 14+
+- **Language**: Swift 5.10, SwiftUI
+- **Database access**: Uses security-scoped bookmarks to access the shared SQLite database
+- **Build**: Open `ios/ShelloutBudget.xcodeproj` in Xcode
+- **Tests**: `swift test --package-path ios` (tests BudgetCalculator logic)
+- **Key pattern**: Budget calculation logic in `BudgetCalculator.swift` is a direct port of the Rust code in `src/components/budget/calculations.rs` — changes to budget logic should be mirrored in both
 
 ## Data Storage
 

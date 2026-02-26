@@ -62,3 +62,20 @@ src/
 4. Actions processed to update state
 5. Components render based on current state
 6. DB operations via `db/` modules (all re-exported from `db/mod.rs`)
+
+## iOS App (`ios/`)
+```
+ios/
+├── Package.swift                    # SPM package (for tests)
+├── project.yml                      # Xcode project generation
+├── ShelloutBudget.xcodeproj/        # Xcode project
+├── ShelloutBudget/
+│   ├── ShelloutBudgetApp.swift      # App entry point
+│   ├── ContentView.swift            # Root view (database picker)
+│   ├── BudgetListView.swift         # Budget categories list + category transactions
+│   ├── BudgetCalculator.swift       # Budget calculation (ported from Rust)
+│   ├── DatabaseReader.swift         # SQLite reader
+│   └── Models.swift                 # Data models
+└── ShelloutBudgetTests/
+    └── BudgetCalculatorTests.swift  # Unit tests for calculator
+```

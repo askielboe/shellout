@@ -19,5 +19,19 @@ Personal finance transaction viewer and categorizer TUI application. Allows user
 - **Paths**: directories crate for platform-specific paths
 
 ## Platform
-- macOS (Darwin)
+- macOS (Darwin) - Rust TUI app
+- iOS - SwiftUI companion app (in `ios/` directory)
 - Database stored at: `~/Library/Application Support/shellout/transactions.db`
+
+## iOS App (ShelloutBudget)
+- **Location**: `ios/` directory
+- **Language**: Swift 5.10, SwiftUI
+- **Platform**: iOS 17+ / macOS 14+
+- **Purpose**: Read-only budget viewer companion app
+- **Files**:
+  - `ContentView.swift` — Root view with database file picker
+  - `BudgetListView.swift` — Budget categories list with month navigation
+  - `BudgetCalculator.swift` — Budget calculation logic (ported from Rust)
+  - `DatabaseReader.swift` — SQLite database reader
+  - `Models.swift` — Data models (Transaction, CategorySum, etc.)
+- **Key**: Uses security-scoped bookmarks for database access; reads the same SQLite database as the TUI app

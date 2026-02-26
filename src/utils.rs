@@ -199,10 +199,12 @@ pub fn transaction_status_icon(t: &Transaction) -> &'static str {
 
 pub fn amount_style(amount: Decimal) -> ratatui::style::Style {
     use ratatui::style::{Color, Style};
-    if amount.is_sign_negative() {
+    if amount < Decimal::ZERO {
         Style::new().fg(Color::Red)
-    } else {
+    } else if amount > Decimal::ZERO {
         Style::new().fg(Color::Green)
+    } else {
+        Style::new()
     }
 }
 
@@ -553,9 +555,14 @@ mod tests {
 
     #[test]
     fn test_amount_style_zero() {
-        use ratatui::style::Color;
         let style = amount_style(dec!(0));
-        assert_eq!(style.fg, Some(Color::Green));
+        assert_eq!(style.fg, None);
+    }
+
+    #[test]
+    fn test_amount_style_negative_zero() {
+        let style = amount_style(dec!(-0));
+        assert_eq!(style.fg, None);
     }
 
     #[test]
