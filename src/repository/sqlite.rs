@@ -1,26 +1,42 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use chrono::{DateTime, Local};
 use color_eyre::Result;
 use rusqlite::Connection;
+use rusqlite::session::Session;
 use rust_decimal::Decimal;
 
 use crate::db;
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
+use crate::sync::manager::{SYNCED_TABLES, SyncManager};
 
 use super::{
     AccountRepository, BudgetRepository, CategoryRepository, Repository, ScheduleRepository,
     SettingsRepository, TransactionRepository,
 };
 
+/// SQLite-backed repository with optional session-based sync.
 pub struct SqliteRepository {
     db_path: PathBuf,
+    sync_manager: Option<Arc<SyncManager>>,
 }
 
 impl SqliteRepository {
     pub fn new(db_path: PathBuf) -> Self {
-        Self { db_path }
+        Self {
+            db_path,
+            sync_manager: None,
+        }
+    }
+
+    /// Creates a repository with sync enabled.
+    pub fn with_sync(db_path: PathBuf, sync_manager: Arc<SyncManager>) -> Self {
+        Self {
+            db_path,
+            sync_manager: Some(sync_manager),
+        }
     }
 
     fn with_connection<F, T>(&self, f: F) -> Result<T>
@@ -28,15 +44,19 @@ impl SqliteRepository {
         F: FnOnce(&Connection) -> Result<T>,
     {
         let conn = Connection::open(&self.db_path)?;
-        f(&conn)
-    }
-
-    fn with_connection_mut<F, T>(&self, f: F) -> Result<T>
-    where
-        F: FnOnce(&mut Connection) -> Result<T>,
-    {
-        let mut conn = Connection::open(&self.db_path)?;
-        f(&mut conn)
+        if let Some(ref sync) = self.sync_manager {
+            let mut session = Session::new(&conn)?;
+            for table in SYNCED_TABLES {
+                session.attach(Some(table))?;
+            }
+            let result = f(&conn)?;
+            if let Some(bytes) = SyncManager::capture_session(&mut session) {
+                sync.record_changeset(bytes);
+            }
+            Ok(result)
+        } else {
+            f(&conn)
+        }
     }
 }
 
@@ -46,7 +66,7 @@ impl TransactionRepository for SqliteRepository {
     }
 
     fn import_transactions(&self, path: &Path) -> Result<(usize, usize)> {
-        self.with_connection_mut(|conn| db::import_transactions(conn, &path.to_path_buf()))
+        self.with_connection(|conn| db::import_transactions(conn, &path.to_path_buf()))
     }
 
     fn update_user_category(&self, id: &str, category: &str) -> Result<()> {
@@ -103,7 +123,7 @@ impl CategoryRepository for SqliteRepository {
     }
 
     fn rename_category(&self, old: &str, new: &str) -> Result<Vec<String>> {
-        self.with_connection_mut(|conn| db::rename_category(conn, old, new))
+        self.with_connection(|conn| db::rename_category(conn, old, new))
     }
 
     fn load_category_order(&self) -> Result<Vec<String>> {
@@ -111,7 +131,7 @@ impl CategoryRepository for SqliteRepository {
     }
 
     fn save_category_order(&self, categories: &[String]) -> Result<()> {
-        self.with_connection_mut(|conn| db::save_category_order(conn, categories))
+        self.with_connection(|conn| db::save_category_order(conn, categories))
     }
 
     fn load_hidden_categories(&self) -> Result<Vec<String>> {
@@ -259,7 +279,7 @@ impl AccountRepository for SqliteRepository {
     }
 
     fn save_order(&self, accounts: &[String]) -> Result<()> {
-        self.with_connection_mut(|conn| db::save_account_order(conn, accounts))
+        self.with_connection(|conn| db::save_account_order(conn, accounts))
     }
 }
 

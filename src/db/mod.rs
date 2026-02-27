@@ -171,6 +171,13 @@ pub fn init_db(conn: &Connection) -> Result<()> {
         [],
     )?;
     let _ = conn.execute("ALTER TABLE settings ADD COLUMN text_value TEXT", []);
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS sync_state (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )",
+        [],
+    )?;
     Ok(())
 }
 

@@ -8,6 +8,7 @@ Personal finance transaction viewer and categorizer.
 cargo build --release          # Build
 ./target/release/shellout      # Run TUI (view transactions)
 ./target/release/shellout import <file.json>  # Import transactions
+./target/release/shellout export              # Export baseline to iCloud Drive for iOS sync
 cargo test                     # Run unit tests
 just coverage                  # Generate coverage report
 just mutants                   # Run mutation testing
@@ -28,7 +29,11 @@ src/
   picker.rs       # CategoryPicker with fuzzy search
   suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
   recurring.rs    # Recurring transaction detection and pattern matching
-  sync.rs         # Spiir sync - HTTP login, transaction download
+  sync/           # Sync modules
+    mod.rs        # Re-exports, module structure
+    spiir.rs      # Spiir HTTP sync - login, transaction download
+    manager.rs    # SyncManager - changeset capture, background writer, apply incoming
+    protocol.rs   # iCloud Drive file I/O, device ID, sequence tracking
   notification.rs # User-facing notifications (warnings/errors in footer)
   logging.rs      # File logging with tracing
   status.rs       # StatusMessage enum for footer feedback messages
@@ -122,6 +127,8 @@ A read-only SwiftUI companion app in the `ios/` directory that displays budget d
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
 - `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
+- `sync_state` table stores device ID, sequence numbers, and peer tracking for iCloud sync
+- iCloud sync directory: `~/Library/Mobile Documents/com~apple~CloudDocs/Shellout/sync/`
 
 ## Key Bindings (TUI)
 
@@ -493,7 +500,9 @@ Unit tests cover core business logic (1085 tests):
 - **components/budget/**: Month extraction, category sums calculation, budget view navigation, rollover, archived account filtering
 - **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
 - **components/settings.rs**: Date validation, editing state management
-- **sync.rs**: CSRF token extraction, relative time formatting, sync state management
+- **sync/spiir.rs**: CSRF token extraction, relative time formatting, sync state management
+- **sync/manager.rs**: Session capture, changeset round-trip (insert/update/delete), SYNCED_TABLES
+- **sync/protocol.rs**: Changeset file I/O, baseline export, device ID/seq persistence, peer dirs
 - **notification.rs**: Notification levels, TTL, queue management, expiration
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs

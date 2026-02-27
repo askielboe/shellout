@@ -9,7 +9,15 @@ targets:
     type: application
     platform: iOS
     sources:
-      - ShelloutBudget
+      - path: ShelloutBudget
+        excludes:
+          - "SQLite"
+      - path: ShelloutBudget/SQLite
+        buildPhase: sources
+        compilerFlags:
+          - "-DSQLITE_ENABLE_SESSION"
+          - "-DSQLITE_ENABLE_PREUPDATE_HOOK"
+          - "-DSQLITE_ENABLE_FTS5"
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true
@@ -17,8 +25,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Shellout
         SWIFT_VERSION: "5.10"
         CODE_SIGN_ENTITLEMENTS: ShelloutBudget/ShelloutBudget.entitlements
-    dependencies:
-      - sdk: libsqlite3.tbd
+        HEADER_SEARCH_PATHS: $(SRCROOT)/ShelloutBudget/SQLite
+        SWIFT_OBJC_BRIDGING_HEADER: ShelloutBudget/SQLite/shim.h
   ShelloutBudgetTests:
     type: bundle.unit-test
     platform: iOS

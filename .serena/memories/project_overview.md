@@ -7,6 +7,7 @@ Personal finance transaction viewer and categorizer TUI application. Allows user
 - Categorize transactions with fuzzy search
 - Track spending by category in a budget view
 - Reconcile transactions against bank statements
+- Sync changes to iOS companion app via iCloud Drive (SQLite Session Extension changesets)
 
 ## Tech Stack
 - **Language**: Rust (2024 edition)

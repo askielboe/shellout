@@ -10,7 +10,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = { version = "0.4", features = ["serde"] }
 color-eyre = "0.6"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.32", features = ["bundled", "session", "buildtime_bindgen"] }
 directories = "5"
 rust_decimal = "1.36"
 rust_decimal_macros = "1.36"

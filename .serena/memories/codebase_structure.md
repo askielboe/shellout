@@ -24,7 +24,11 @@ src/
 ├── suggestion.rs        # Category suggestion scoring
 ├── recurring.rs         # Recurring transaction detection
 ├── history.rs           # Navigation history (jumplist)
-├── sync.rs              # Spiir sync - HTTP login, transaction download
+├── sync/                # Sync modules
+│   ├── mod.rs           # Re-exports, module structure
+│   ├── spiir.rs         # Spiir HTTP sync - login, transaction download
+│   ├── manager.rs       # SyncManager - changeset capture, background writer, apply incoming
+│   └── protocol.rs      # iCloud Drive file I/O, device ID, sequence tracking
 ├── filter.rs            # Inline filter state for list views
 ├── navigation.rs        # Navigation utilities (mouse, scroll)
 ├── notification.rs      # User-facing notifications (warnings/errors)

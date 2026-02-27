@@ -3,6 +3,7 @@ import SwiftUI
 /// Displays budget categories grouped by headers, showing Available amounts.
 struct BudgetListView: View {
     let databaseURL: URL
+    @ObservedObject var syncService: SyncService
     let onReset: () -> Void
 
     @State private var categorySums: [CategorySum] = []
@@ -48,6 +49,9 @@ struct BudgetListView: View {
             }
             .refreshable { loadData() }
             .onAppear { loadData() }
+            .onChange(of: syncService.lastSyncDate) {
+                loadData()
+            }
         }
     }
 
@@ -114,23 +118,10 @@ struct BudgetListView: View {
 
     // MARK: - Data Loading
 
-    /// Copies the database to a local temporary path so SQLite can operate
-    /// without iCloud Drive's virtual-filesystem interference.
-    private func localCopy(of remoteURL: URL) throws -> URL {
-        let fm = FileManager.default
-        let tmp = fm.temporaryDirectory.appendingPathComponent("shellout_budget.db")
-        if fm.fileExists(atPath: tmp.path) {
-            try fm.removeItem(at: tmp)
-        }
-        try fm.copyItem(at: remoteURL, to: tmp)
-        return tmp
-    }
-
     private func loadData() {
         do {
-            let localURL = try localCopy(of: databaseURL)
-            let reader = try DatabaseReader(url: localURL)
-            lastModified = (try? FileManager.default.attributesOfItem(atPath: databaseURL.path))?[.modificationDate] as? Date
+            let reader = try DatabaseReader(url: databaseURL)
+            lastModified = reader.lastModified
 
             transactions = try reader.loadTransactions()
             let allBudgets = try reader.loadAllBudgets()

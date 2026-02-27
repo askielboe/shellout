@@ -1,5 +1,4 @@
 import Foundation
-import SQLite3
 
 /// Read-only SQLite database wrapper using the C API.
 final class DatabaseReader {

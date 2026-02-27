@@ -24,6 +24,7 @@ mod tui;
 mod utils;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use color_eyre::Result;
 use rusqlite::Connection;
@@ -35,6 +36,7 @@ use repository::{
     SettingsRepository, SqliteRepository, TransactionRepository,
 };
 use sync::SyncConfig;
+use sync::manager::SyncManager;
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -69,22 +71,37 @@ fn main() -> Result<()> {
             println!("Database: {}", db_path.display());
         }
         Some("export") => {
-            let home =
-                std::env::var("HOME").map_err(|_| color_eyre::eyre::eyre!("HOME not set"))?;
-            let icloud_dir =
-                PathBuf::from(home).join("Library/Mobile Documents/com~apple~CloudDocs/Shellout");
-            std::fs::create_dir_all(&icloud_dir)?;
-            let export_path = icloud_dir.join("transactions.db");
-            if export_path.exists() {
-                std::fs::remove_file(&export_path)?;
-            }
-            conn.execute_batch(&format!("VACUUM INTO '{}'", export_path.display()))?;
-            println!("Exported to {}", export_path.display());
+            drop(conn);
+            let sync_manager = SyncManager::new(db_path.clone())?;
+            sync_manager.write_baseline()?;
+            println!(
+                "Exported baseline to {}",
+                sync_manager.icloud_sync_dir().display()
+            );
         }
         Some("view") | None => {
             drop(conn);
 
-            let repo = SqliteRepository::new(db_path);
+            let sync_manager = match SyncManager::new(db_path.clone()) {
+                Ok(sm) => {
+                    let sm = Arc::new(sm);
+                    if let Err(e) = sm.apply_incoming() {
+                        eprintln!("Warning: failed to apply incoming sync: {}", e);
+                    }
+                    Some(sm)
+                }
+                Err(e) => {
+                    eprintln!("Warning: sync disabled ({})", e);
+                    None
+                }
+            };
+
+            let repo = if let Some(ref sm) = sync_manager {
+                SqliteRepository::with_sync(db_path, Arc::clone(sm))
+            } else {
+                SqliteRepository::new(db_path)
+            };
+
             let transactions = repo.load_transactions()?;
 
             if transactions.is_empty() {
