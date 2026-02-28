@@ -22,19 +22,25 @@ final class SyncService: ObservableObject {
     }
 
     /// Sets up the local database from the baseline if needed, then starts polling.
-    func setup() -> Bool {
+    /// Returns nil on success, or an error message on failure.
+    func setup() -> String? {
         let fm = FileManager.default
+
+        guard fm.fileExists(atPath: icloudSyncDir.path) else {
+            return "iCloud sync directory not found at \(icloudSyncDir.path)"
+        }
+
         let baselineURL = icloudSyncDir.appendingPathComponent("baseline.db")
         let copiedBaseline = !fm.fileExists(atPath: localDBURL.path)
 
         if copiedBaseline {
             guard fm.fileExists(atPath: baselineURL.path) else {
-                return false
+                return "No baseline.db found at \(baselineURL.path). Run `shellout export` on your Mac."
             }
             do {
                 try fm.copyItem(at: baselineURL, to: localDBURL)
             } catch {
-                return false
+                return "Failed to copy baseline: \(error.localizedDescription)"
             }
         }
 
@@ -48,7 +54,7 @@ final class SyncService: ObservableObject {
         }
 
         isInitialized = true
-        return true
+        return nil
     }
 
     /// Starts periodic polling for new changesets.

@@ -50,7 +50,7 @@ struct ContentView: View {
 
     private func initialize() {
         // Try iCloud sync first
-        if shelloutICloudSyncDir() != nil && syncService.setup() {
+        if shelloutICloudSyncDir() != nil && syncService.setup() == nil {
             syncService.start()
             mode = .synced
             return
@@ -108,7 +108,10 @@ struct ContentView: View {
 
             Button {
                 // Retry iCloud sync setup
-                if syncService.setup() {
+                if let error = syncService.setup() {
+                    errorMessage = error
+                } else {
+                    errorMessage = nil
                     syncService.start()
                     mode = .synced
                 }
