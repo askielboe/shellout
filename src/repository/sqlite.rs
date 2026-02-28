@@ -39,6 +39,16 @@ impl SqliteRepository {
         }
     }
 
+    /// Opens a connection without session tracking. Use for read-only operations.
+    fn with_read_connection<F, T>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&Connection) -> Result<T>,
+    {
+        let conn = Connection::open(&self.db_path)?;
+        f(&conn)
+    }
+
+    /// Opens a connection with session tracking for sync. Use for write operations.
     fn with_connection<F, T>(&self, f: F) -> Result<T>
     where
         F: FnOnce(&Connection) -> Result<T>,
@@ -62,7 +72,7 @@ impl SqliteRepository {
 
 impl TransactionRepository for SqliteRepository {
     fn load_transactions(&self) -> Result<Vec<Transaction>> {
-        self.with_connection(db::load_transactions)
+        self.with_read_connection(db::load_transactions)
     }
 
     fn import_transactions(&self, path: &Path) -> Result<(usize, usize)> {
@@ -101,17 +111,17 @@ impl TransactionRepository for SqliteRepository {
         &self,
         schedule: &ScheduledTransaction,
     ) -> Result<Vec<Transaction>> {
-        self.with_connection(|conn| db::get_candidate_transactions(conn, schedule))
+        self.with_read_connection(|conn| db::get_candidate_transactions(conn, schedule))
     }
 }
 
 impl CategoryRepository for SqliteRepository {
     fn load_categories(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_categories)
+        self.with_read_connection(db::load_categories)
     }
 
     fn load_payees(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_payees)
+        self.with_read_connection(db::load_payees)
     }
 
     fn unassign_category(&self, category: &str) -> Result<Vec<String>> {
@@ -127,7 +137,7 @@ impl CategoryRepository for SqliteRepository {
     }
 
     fn load_category_order(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_category_order)
+        self.with_read_connection(db::load_category_order)
     }
 
     fn save_category_order(&self, categories: &[String]) -> Result<()> {
@@ -135,7 +145,7 @@ impl CategoryRepository for SqliteRepository {
     }
 
     fn load_hidden_categories(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_hidden_categories)
+        self.with_read_connection(db::load_hidden_categories)
     }
 
     fn set_hidden(&self, category: &str, hidden: bool) -> Result<()> {
@@ -149,7 +159,7 @@ impl CategoryRepository for SqliteRepository {
     }
 
     fn load_ignored_categories(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_ignored_categories)
+        self.with_read_connection(db::load_ignored_categories)
     }
 
     fn set_ignored(&self, category: &str, ignored: bool) -> Result<()> {
@@ -163,7 +173,7 @@ impl CategoryRepository for SqliteRepository {
     }
 
     fn load_inflow_categories(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_inflow_categories)
+        self.with_read_connection(db::load_inflow_categories)
     }
 
     fn set_inflow(&self, category: &str, is_inflow: bool) -> Result<()> {
@@ -179,7 +189,7 @@ impl CategoryRepository for SqliteRepository {
 
 impl BudgetRepository for SqliteRepository {
     fn load_all_budgets(&self) -> Result<HashMap<String, HashMap<String, Decimal>>> {
-        self.with_connection(db::load_all_budgets)
+        self.with_read_connection(db::load_all_budgets)
     }
 
     fn save_budget(&self, category: &str, month: &str, amount: Decimal) -> Result<()> {
@@ -191,7 +201,7 @@ impl BudgetRepository for SqliteRepository {
     }
 
     fn load_targets(&self) -> Result<Vec<CategoryTarget>> {
-        self.with_connection(db::load_category_targets)
+        self.with_read_connection(db::load_category_targets)
     }
 
     fn save_target(&self, target: &CategoryTarget) -> Result<()> {
@@ -203,7 +213,7 @@ impl BudgetRepository for SqliteRepository {
     }
 
     fn load_folded_headers(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_folded_headers)
+        self.with_read_connection(db::load_folded_headers)
     }
 
     fn set_folded(&self, header: &str, folded: bool) -> Result<()> {
@@ -219,7 +229,7 @@ impl BudgetRepository for SqliteRepository {
 
 impl ScheduleRepository for SqliteRepository {
     fn load_schedules(&self) -> Result<Vec<ScheduledTransaction>> {
-        self.with_connection(db::load_scheduled_transactions)
+        self.with_read_connection(db::load_scheduled_transactions)
     }
 
     fn save_schedule(&self, schedule: &ScheduledTransaction) -> Result<()> {
@@ -243,11 +253,11 @@ impl ScheduleRepository for SqliteRepository {
     }
 
     fn load_matched_transaction_ids(&self) -> Result<HashSet<String>> {
-        self.with_connection(db::load_matched_transaction_ids)
+        self.with_read_connection(db::load_matched_transaction_ids)
     }
 
     fn load_ignored_suggestions(&self) -> Result<HashSet<String>> {
-        self.with_connection(db::load_ignored_recurring_suggestions)
+        self.with_read_connection(db::load_ignored_recurring_suggestions)
     }
 
     fn ignore_suggestion(&self, suggestion_id: &str) -> Result<()> {
@@ -257,11 +267,11 @@ impl ScheduleRepository for SqliteRepository {
 
 impl AccountRepository for SqliteRepository {
     fn load_accounts(&self) -> Result<Vec<Account>> {
-        self.with_connection(db::load_accounts)
+        self.with_read_connection(db::load_accounts)
     }
 
     fn load_archived(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_archived_accounts)
+        self.with_read_connection(db::load_archived_accounts)
     }
 
     fn set_archived(&self, account: &str, archived: bool) -> Result<()> {
@@ -275,7 +285,7 @@ impl AccountRepository for SqliteRepository {
     }
 
     fn load_order(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_account_order)
+        self.with_read_connection(db::load_account_order)
     }
 
     fn save_order(&self, accounts: &[String]) -> Result<()> {
@@ -285,7 +295,7 @@ impl AccountRepository for SqliteRepository {
 
 impl SettingsRepository for SqliteRepository {
     fn load_panel_sizes(&self) -> Result<(u16, u16)> {
-        self.with_connection(db::load_panel_sizes)
+        self.with_read_connection(db::load_panel_sizes)
     }
 
     fn save_panel_sizes(&self, left: u16, right: u16) -> Result<()> {
@@ -293,7 +303,7 @@ impl SettingsRepository for SqliteRepository {
     }
 
     fn load_budget_start_date(&self) -> Result<Option<String>> {
-        self.with_connection(db::load_budget_start_date)
+        self.with_read_connection(db::load_budget_start_date)
     }
 
     fn save_budget_start_date(&self, date: Option<&str>) -> Result<()> {
@@ -301,7 +311,7 @@ impl SettingsRepository for SqliteRepository {
     }
 
     fn load_buffer_target(&self) -> Result<Option<String>> {
-        self.with_connection(db::load_buffer_target)
+        self.with_read_connection(db::load_buffer_target)
     }
 
     fn save_buffer_target(&self, value: Option<&str>) -> Result<()> {
@@ -309,7 +319,7 @@ impl SettingsRepository for SqliteRepository {
     }
 
     fn load_sync_config(&self) -> Result<Option<(String, String)>> {
-        self.with_connection(db::load_sync_config)
+        self.with_read_connection(db::load_sync_config)
     }
 
     fn save_sync_setting(&self, key: &str, value: Option<&str>) -> Result<()> {
@@ -317,7 +327,7 @@ impl SettingsRepository for SqliteRepository {
     }
 
     fn load_sync_setting(&self, key: &str) -> Result<Option<String>> {
-        self.with_connection(|conn| db::load_sync_setting(conn, key))
+        self.with_read_connection(|conn| db::load_sync_setting(conn, key))
     }
 
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
@@ -325,7 +335,7 @@ impl SettingsRepository for SqliteRepository {
     }
 
     fn load_last_sync(&self) -> Result<Option<DateTime<Local>>> {
-        self.with_connection(db::load_last_sync)
+        self.with_read_connection(db::load_last_sync)
     }
 }
 

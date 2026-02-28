@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import SQLite3
 
 /// Polls for and applies incoming changesets from iCloud Drive.
 final class SyncService: ObservableObject {
@@ -24,8 +25,9 @@ final class SyncService: ObservableObject {
     func setup() -> Bool {
         let fm = FileManager.default
         let baselineURL = icloudSyncDir.appendingPathComponent("baseline.db")
+        let copiedBaseline = !fm.fileExists(atPath: localDBURL.path)
 
-        if !fm.fileExists(atPath: localDBURL.path) {
+        if copiedBaseline {
             guard fm.fileExists(atPath: baselineURL.path) else {
                 return false
             }
@@ -36,7 +38,15 @@ final class SyncService: ObservableObject {
             }
         }
 
+        ensureSyncStateTable()
         loadPeerTracking()
+
+        // When the local DB was just created from a baseline, initialize peer tracking
+        // to the baseline sequence so we skip changesets already baked into the baseline.
+        if copiedBaseline {
+            initializePeerTrackingFromBaseline()
+        }
+
         isInitialized = true
         return true
     }
@@ -85,7 +95,8 @@ final class SyncService: ObservableObject {
 
     // MARK: - Private
 
-    /// Applies all new changesets from a single peer directory. Returns true if any were applied.
+    /// Applies new changesets from a single peer directory. Returns true if any were applied.
+    /// Stops on first failure so the failed changeset is retried on the next poll.
     private func applyChangesetsFromPeer(_ peerDir: URL) -> Bool {
         let peerID = peerDir.lastPathComponent
         let lastApplied = peerTracking[peerID] ?? 0
@@ -102,6 +113,9 @@ final class SyncService: ObservableObject {
             if applyChangeset(data, to: db) {
                 peerTracking[peerID] = seq
                 applied = true
+            } else {
+                // Stop on first failure so we retry this changeset next poll
+                break
             }
         }
         return applied
@@ -148,16 +162,92 @@ final class SyncService: ObservableObject {
         return results
     }
 
-    /// Loads peer tracking state from UserDefaults.
+    /// Reads the baseline_seq file to determine which changesets are already in the baseline.
+    private func readBaselineSeq() -> Int? {
+        let seqURL = icloudSyncDir.appendingPathComponent("baseline_seq")
+        guard let content = try? String(contentsOf: seqURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+              let seq = Int(content) else {
+            return nil
+        }
+        return seq
+    }
+
+    /// After copying a fresh baseline, set all peer tracking cursors to baseline_seq
+    /// so we skip changesets that are already baked into the baseline database.
+    private func initializePeerTrackingFromBaseline() {
+        guard let baselineSeq = readBaselineSeq() else { return }
+        let fm = FileManager.default
+
+        guard let peerDirs = try? fm.contentsOfDirectory(at: icloudSyncDir, includingPropertiesForKeys: [.isDirectoryKey])
+            .filter({ (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true })
+        else { return }
+
+        for peerDir in peerDirs {
+            let peerID = peerDir.lastPathComponent
+            peerTracking[peerID] = baselineSeq
+        }
+        savePeerTracking()
+    }
+
+    // MARK: - Peer Tracking (SQLite-backed)
+
+    /// Ensures the sync_state table exists in the local database.
+    private func ensureSyncStateTable() {
+        var db: OpaquePointer?
+        guard sqlite3_open(localDBURL.path, &db) == SQLITE_OK else { return }
+        defer { sqlite3_close(db) }
+
+        let sql = "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        sqlite3_exec(db, sql, nil, nil, nil)
+    }
+
+    /// Loads peer tracking state from the local SQLite database.
     private func loadPeerTracking() {
-        if let saved = UserDefaults.standard.dictionary(forKey: "syncPeerTracking") as? [String: Int] {
-            peerTracking = saved
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(localDBURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return }
+        defer { sqlite3_close(db) }
+
+        let sql = "SELECT key, value FROM sync_state WHERE key LIKE '%_last_applied'"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let keyPtr = sqlite3_column_text(stmt, 0),
+                  let valPtr = sqlite3_column_text(stmt, 1) else { continue }
+            let key = String(cString: keyPtr)
+            let value = String(cString: valPtr)
+            // Key format: "<peer_id>_last_applied"
+            let peerID = String(key.dropLast("_last_applied".count))
+            if let seq = Int(value) {
+                peerTracking[peerID] = seq
+            }
         }
     }
 
-    /// Saves peer tracking state to UserDefaults.
+    /// Saves peer tracking state to the local SQLite database.
     private func savePeerTracking() {
-        UserDefaults.standard.set(peerTracking, forKey: "syncPeerTracking")
+        var db: OpaquePointer?
+        guard sqlite3_open(localDBURL.path, &db) == SQLITE_OK else { return }
+        defer { sqlite3_close(db) }
+
+        let sql = "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+
+        for (peerID, seq) in peerTracking {
+            let key = "\(peerID)_last_applied"
+            let value = String(seq)
+            key.withCString { keyPtr in
+                value.withCString { valPtr in
+                    sqlite3_bind_text(stmt, 1, keyPtr, -1, nil)
+                    sqlite3_bind_text(stmt, 2, valPtr, -1, nil)
+                    sqlite3_step(stmt)
+                    sqlite3_reset(stmt)
+                }
+            }
+        }
     }
 }
 

@@ -23,7 +23,6 @@ pub fn write_changeset(sync_dir: &Path, device_id: &str, seq: u64, bytes: &[u8])
     let device_dir = sync_dir.join(device_id);
     let filename = format!("{:010}.changeset", seq);
     fs::write(device_dir.join(&filename), bytes)?;
-    fs::write(device_dir.join("seq.txt"), seq.to_string())?;
     Ok(())
 }
 
@@ -100,6 +99,30 @@ pub fn write_baseline_seq(sync_dir: &Path, seq: u64) -> Result<()> {
     Ok(())
 }
 
+/// Removes changeset files with sequence number <= `up_to_seq` from the device directory.
+pub fn prune_changesets(sync_dir: &Path, device_id: &str, up_to_seq: u64) -> Result<usize> {
+    let device_dir = sync_dir.join(device_id);
+    if !device_dir.is_dir() {
+        return Ok(0);
+    }
+
+    let mut pruned = 0;
+    for entry in fs::read_dir(&device_dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if let Some(seq_str) = name_str.strip_suffix(".changeset") {
+            if let Ok(seq) = seq_str.parse::<u64>() {
+                if seq <= up_to_seq {
+                    fs::remove_file(entry.path())?;
+                    pruned += 1;
+                }
+            }
+        }
+    }
+    Ok(pruned)
+}
+
 /// Loads device_id from the sync_state table, generating one if absent.
 pub fn load_or_create_device_id(conn: &Connection) -> Result<String> {
     let existing: Option<String> = conn
@@ -168,31 +191,26 @@ pub fn save_last_applied(conn: &Connection, peer_id: &str, seq: u64) -> Result<(
     Ok(())
 }
 
-/// Generates a simple UUID v4 without external dependencies.
+/// Generates a UUID v4 using cryptographically secure random bytes.
 fn uuid_v4() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("getrandom failed");
 
-    let seed = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
+    // Set version (4) and variant (RFC 4122) bits
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
 
-    // Use process ID and nanosecond timestamp for uniqueness
-    let pid = std::process::id() as u128;
-    let combined = seed ^ (pid << 64);
-
-    let bytes: [u8; 16] = combined.to_le_bytes();
     format!(
-        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-4{:01x}{:02x}-{:01x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
         bytes[0],
         bytes[1],
         bytes[2],
         bytes[3],
         bytes[4],
         bytes[5],
-        bytes[6] & 0x0f,
+        bytes[6],
         bytes[7],
-        (bytes[8] & 0x3f) | 0x80 >> 4,
+        bytes[8],
         bytes[9],
         bytes[10],
         bytes[11],
@@ -216,9 +234,23 @@ mod tests {
     }
 
     #[test]
+    fn test_uuid_v4_version_and_variant() {
+        let id = uuid_v4();
+        let parts: Vec<&str> = id.split('-').collect();
+        // Version nibble (first char of 3rd group) should be '4'
+        assert_eq!(parts[2].chars().next().unwrap(), '4');
+        // Variant nibble (first char of 4th group) should be 8, 9, a, or b
+        let variant_char = parts[3].chars().next().unwrap();
+        assert!(
+            "89ab".contains(variant_char),
+            "variant char was '{}'",
+            variant_char
+        );
+    }
+
+    #[test]
     fn test_uuid_v4_unique() {
         let id1 = uuid_v4();
-        std::thread::sleep(std::time::Duration::from_millis(1));
         let id2 = uuid_v4();
         assert_ne!(id1, id2);
     }
@@ -308,6 +340,35 @@ mod tests {
         assert_eq!(load_last_applied(&conn, "peer-1").unwrap(), 0);
         save_last_applied(&conn, "peer-1", 5).unwrap();
         assert_eq!(load_last_applied(&conn, "peer-1").unwrap(), 5);
+    }
+
+    #[test]
+    fn test_prune_changesets() {
+        let dir = TempDir::new().unwrap();
+        let sync_dir = dir.path();
+        let device_id = "test-device";
+
+        ensure_sync_dirs(sync_dir, device_id).unwrap();
+        write_changeset(sync_dir, device_id, 1, b"cs-1").unwrap();
+        write_changeset(sync_dir, device_id, 2, b"cs-2").unwrap();
+        write_changeset(sync_dir, device_id, 3, b"cs-3").unwrap();
+        write_changeset(sync_dir, device_id, 5, b"cs-5").unwrap();
+
+        // Prune up to seq 2
+        let pruned = prune_changesets(sync_dir, device_id, 2).unwrap();
+        assert_eq!(pruned, 2);
+
+        // Only seq 3 and 5 should remain
+        let remaining = read_new_changesets(sync_dir, device_id, 0).unwrap();
+        assert_eq!(remaining.len(), 2);
+        assert_eq!(remaining[0].0, 3);
+        assert_eq!(remaining[1].0, 5);
+    }
+
+    #[test]
+    fn test_prune_changesets_nonexistent_dir() {
+        let result = prune_changesets(Path::new("/nonexistent"), "device", 10).unwrap();
+        assert_eq!(result, 0);
     }
 
     #[test]

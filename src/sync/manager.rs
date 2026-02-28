@@ -114,7 +114,8 @@ impl SyncManager {
                         applied += 1;
                     }
                     Err(e) => {
-                        warn!(peer = %peer_id, seq, error = %e, "Failed to apply changeset, skipping");
+                        warn!(peer = %peer_id, seq, error = %e, "Failed to apply changeset, will retry next time");
+                        break;
                     }
                 }
             }
@@ -144,11 +145,20 @@ impl SyncManager {
         }
     }
 
-    /// Writes a baseline snapshot of the database.
+    /// Writes a baseline snapshot of the database and prunes old changesets.
     pub fn write_baseline(&self) -> Result<()> {
         protocol::write_baseline(&self.db_path, &self.icloud_sync_dir)?;
         let seq = *self.next_seq.lock().unwrap();
-        protocol::write_baseline_seq(&self.icloud_sync_dir, seq.saturating_sub(1))?;
+        let baseline_seq = seq.saturating_sub(1);
+        protocol::write_baseline_seq(&self.icloud_sync_dir, baseline_seq)?;
+
+        // Prune changesets that are now baked into the baseline
+        match protocol::prune_changesets(&self.icloud_sync_dir, &self.device_id, baseline_seq) {
+            Ok(0) => {}
+            Ok(n) => info!(count = n, "Pruned old changesets"),
+            Err(e) => warn!("Failed to prune changesets: {}", e),
+        }
+
         info!("Wrote baseline snapshot");
         Ok(())
     }

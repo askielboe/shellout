@@ -2469,6 +2469,7 @@ dependencies = [
  "color-eyre",
  "crossterm",
  "directories",
+ "getrandom 0.3.4",
  "nucleo-matcher",
  "proptest",
  "ratatui",
