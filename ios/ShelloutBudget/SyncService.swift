@@ -61,9 +61,13 @@ final class SyncService: ObservableObject {
     func start(interval: TimeInterval = 5.0) {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            DispatchQueue.global(qos: .utility).async {
+                self?.applyNewChangesets()
+            }
+        }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             self?.applyNewChangesets()
         }
-        applyNewChangesets()
     }
 
     /// Stops polling.

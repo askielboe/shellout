@@ -118,21 +118,32 @@ struct BudgetListView: View {
     // MARK: - Data Loading
 
     private func loadData() {
-        do {
-            let data = try CoreBridge.loadBudgetData(
-                dbPath: databaseURL.path,
-                month: selectedMonth
-            )
-
-            categorySums = CoreBridge.convertCategorySums(data.categorySums)
-            categoryOrder = data.categoryOrder
-            hiddenCategories = Set(data.hiddenCategories)
-            ignoredCategories = Set(data.ignoredCategories)
-            inflowCategories = Set(data.inflowCategories)
-            transactions = CoreBridge.convertTransactions(data.transactions)
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
+        let dbPath = databaseURL.path
+        let month = selectedMonth
+        Task.detached {
+            do {
+                let data = try CoreBridge.loadBudgetData(dbPath: dbPath, month: month)
+                let sums = CoreBridge.convertCategorySums(data.categorySums)
+                let order = data.categoryOrder
+                let hidden = Set(data.hiddenCategories)
+                let ignored = Set(data.ignoredCategories)
+                let inflow = Set(data.inflowCategories)
+                let txns = CoreBridge.convertTransactions(data.transactions)
+                await MainActor.run {
+                    categorySums = sums
+                    categoryOrder = order
+                    hiddenCategories = hidden
+                    ignoredCategories = ignored
+                    inflowCategories = inflow
+                    transactions = txns
+                    errorMessage = nil
+                }
+            } catch {
+                let msg = error.localizedDescription
+                await MainActor.run {
+                    errorMessage = msg
+                }
+            }
         }
     }
 
