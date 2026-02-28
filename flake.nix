@@ -19,6 +19,7 @@
         # Rust 2024 edition requires 1.85+
         rustToolchain = pkgs.rust-bin.stable.latest.default.override {
           extensions = [ "rust-src" "rust-analyzer" "clippy" "llvm-tools" ];
+          targets = [ "aarch64-apple-ios" "aarch64-apple-ios-sim" ];
         };
       in
       {

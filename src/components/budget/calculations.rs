@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 
-use chrono::Datelike;
 use ratatui::{
     style::{Color, Style, Stylize},
     text::{Line, Span},
@@ -8,28 +7,33 @@ use ratatui::{
 };
 use rust_decimal::Decimal;
 
-use crate::models::{CategoryTarget, Recurrence, ScheduledTransaction, Transaction};
-use crate::utils::calculate_category_stats;
+use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 
 use super::{
     BudgetItem, CategorySum, ObligationStatus, aggregate_category_sums, header_name,
     is_header_entry,
 };
 
+// Re-export from shellout-core (used by other modules and tests)
+#[allow(unused_imports)]
+pub use shellout_core::calculations::{
+    CategorySumsContext, CategoryTotals, ScheduledSavingsResult, calculate_monthly_totals,
+    calculate_scheduled_due, calculate_scheduled_savings_needed, calculate_target_needed,
+    create_category_sums,
+};
+#[allow(unused_imports)]
+pub use shellout_core::month_utils::{
+    build_months_list, current_month, decrement_month, extract_month, generate_future_months,
+    increment_month, is_future_month, months_between, parse_month, previous_month,
+};
+#[allow(unused_imports)]
+pub use shellout_core::stats::calculate_category_stats;
+
 pub const MONTH_TAB_WIDTH: usize = 10;
 pub const AMOUNT_COLUMN_WIDTH: u16 = 12;
 pub const DEFAULT_VISIBLE_MONTHS: usize = 8;
 pub const EMPTY_AMOUNT: &str = "      0.00";
 const DASH_CELL: &str = "         -";
-
-/// Result of scheduled savings calculation
-#[derive(Debug, PartialEq)]
-pub struct ScheduledSavingsResult {
-    /// Amount needed to save this month
-    pub needed: Decimal,
-    /// Accumulated savings already reserved for future scheduled payments
-    pub accumulated: Decimal,
-}
 
 pub fn format_amount(value: Decimal) -> String {
     let normalized = if value.is_zero() {
@@ -48,88 +52,6 @@ pub fn activity_style(value: Decimal) -> Style {
     } else {
         Style::new().fg(Color::Green)
     }
-}
-
-pub fn extract_month(date: &str) -> String {
-    date.get(0..7).unwrap_or("").to_string()
-}
-
-pub fn increment_month(year: i32, month: u32) -> (i32, u32) {
-    if month >= 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    }
-}
-
-pub fn decrement_month(year: i32, month: u32) -> (i32, u32) {
-    if month <= 1 {
-        (year - 1, 12)
-    } else {
-        (year, month - 1)
-    }
-}
-
-pub fn previous_month(month: &str) -> Option<String> {
-    let (year, m) = parse_month(month)?;
-    let (prev_year, prev_month) = decrement_month(year, m);
-    Some(format!("{}-{:02}", prev_year, prev_month))
-}
-
-pub fn parse_month(m: &str) -> Option<(i32, u32)> {
-    let parts: Vec<&str> = m.split('-').collect();
-    if parts.len() >= 2 {
-        Some((parts[0].parse().ok()?, parts[1].parse().ok()?))
-    } else {
-        None
-    }
-}
-
-pub fn current_month() -> String {
-    let now = chrono::Local::now();
-    format!("{}-{:02}", now.year(), now.month())
-}
-
-pub fn generate_future_months(from_month: &str, count: usize) -> Vec<String> {
-    let Some((mut year, mut month)) = parse_month(from_month) else {
-        return vec![];
-    };
-
-    let mut result = Vec::with_capacity(count);
-    for _ in 0..count {
-        (year, month) = increment_month(year, month);
-        result.push(format!("{}-{:02}", year, month));
-    }
-    result
-}
-
-pub fn build_months_list(
-    transactions: &[Transaction],
-    archived: &[String],
-    budget_start_date: Option<&str>,
-) -> Vec<String> {
-    let cur_month = current_month();
-
-    let mut months: Vec<String> = transactions
-        .iter()
-        .filter(|t| !archived.contains(&t.account_name))
-        .filter(|t| budget_start_date.is_none_or(|start| t.date.as_str() >= start))
-        .map(|t| extract_month(&t.date))
-        .collect();
-    months.push(cur_month.clone());
-    months.sort();
-    months.dedup();
-
-    let latest_month = months.last().cloned().unwrap_or(cur_month);
-    let future_months = generate_future_months(&latest_month, 12);
-    months.extend(future_months);
-    months.dedup();
-
-    months
-}
-
-pub fn is_future_month(month: &str, current: &str) -> bool {
-    month > current
 }
 
 pub fn calculate_cleared_months(
@@ -192,273 +114,6 @@ pub fn calculate_cleared_accounts(
         }
     }
     cleared
-}
-
-fn calculate_scheduled_due(
-    schedules: &[ScheduledTransaction],
-    category: &str,
-    month: &str,
-) -> Decimal {
-    schedules
-        .iter()
-        .filter(|s| s.category == category && s.next_date.starts_with(month))
-        .filter(|s| s.amount < Decimal::ZERO)
-        .map(|s| s.amount.abs())
-        .sum()
-}
-
-fn calculate_scheduled_savings_needed(
-    schedules: &[ScheduledTransaction],
-    category: &str,
-    viewing_month: &str,
-    accumulated_savings: Decimal,
-    today_month: &str,
-) -> ScheduledSavingsResult {
-    // Historical months don't need savings calculations - they're in the past
-    if viewing_month < today_month {
-        return ScheduledSavingsResult {
-            needed: Decimal::ZERO,
-            accumulated: Decimal::ZERO,
-        };
-    }
-
-    let mut total_needed = Decimal::ZERO;
-    let mut total_obligation = Decimal::ZERO;
-
-    for schedule in schedules {
-        if schedule.category != category || schedule.amount >= Decimal::ZERO {
-            continue;
-        }
-
-        let amount_needed = schedule.amount.abs();
-        let schedule_month = schedule.next_date.get(0..7).unwrap_or("");
-
-        // Skip if due this month (handled by scheduled_due)
-        if viewing_month == schedule_month {
-            continue;
-        }
-
-        // Once recurrence: spread remaining over months until due
-        if schedule.recurrence == Recurrence::Once {
-            if viewing_month >= schedule_month {
-                continue;
-            }
-            let months_until_due = months_between(viewing_month, schedule_month);
-            if months_until_due < 1 {
-                continue;
-            }
-            // Track total obligation before subtracting accumulated
-            total_obligation += amount_needed;
-            let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
-            let months_to_spread = months_until_due + 1;
-            total_needed += (remaining / Decimal::from(months_to_spread)).round_dp(2);
-            continue;
-        }
-
-        // Past due date - use steady state for recurring
-        if viewing_month > schedule_month {
-            // Steady state: no accumulated savings to track, just monthly rate
-            total_needed +=
-                (amount_needed * schedule.recurrence.occurrences_per_month()).round_dp(2);
-            continue;
-        }
-
-        // Monthly or faster recurrence - no savings needed between payments
-        if schedule.recurrence.occurrences_per_month() >= Decimal::ONE {
-            continue;
-        }
-
-        // Future month before due date - spread remaining over months until due
-        let months_until_due = months_between(viewing_month, schedule_month);
-        if months_until_due < 1 {
-            continue;
-        }
-        // Track total obligation before subtracting accumulated
-        total_obligation += amount_needed;
-        let remaining = (amount_needed - accumulated_savings).max(Decimal::ZERO);
-        total_needed += (remaining / Decimal::from(months_until_due)).round_dp(2);
-    }
-
-    // The accumulated amount is the portion of accumulated_savings that's reserved
-    // for future scheduled payments (capped at the total obligation)
-    let accumulated_reserved = accumulated_savings.min(total_obligation).max(Decimal::ZERO);
-
-    ScheduledSavingsResult {
-        needed: total_needed.round_dp(2),
-        accumulated: accumulated_reserved.round_dp(2),
-    }
-}
-
-pub fn months_between(from: &str, to: &str) -> i32 {
-    let Some((from_year, from_month)) = parse_month(from) else {
-        return 0;
-    };
-    let Some((to_year, to_month)) = parse_month(to) else {
-        return 0;
-    };
-
-    (to_year - from_year) * 12 + (to_month as i32 - from_month as i32)
-}
-
-fn calculate_target_needed(
-    targets: &[CategoryTarget],
-    category: &str,
-    current_month: &str,
-) -> Decimal {
-    let Some(target) = targets.iter().find(|t| t.category_name == category) else {
-        return Decimal::ZERO;
-    };
-
-    // Handle recurring targets
-    if let Some(recurrence) = target.recurrence {
-        // Check if we're past the end date (if set)
-        let target_month = target.target_date.get(0..7).unwrap_or("");
-        if !target_month.is_empty() && months_between(current_month, target_month) < 0 {
-            return Decimal::ZERO;
-        }
-
-        // For recurring targets, calculate monthly amount based on frequency
-        let monthly_amount = target.target_amount * recurrence.occurrences_per_month();
-        return monthly_amount.round_dp(2);
-    }
-
-    // One-time target logic (existing behavior)
-    let remaining_to_save = target.target_amount - target.saved_amount;
-    if remaining_to_save <= Decimal::ZERO {
-        return Decimal::ZERO;
-    }
-
-    let target_month = target.target_date.get(0..7).unwrap_or("");
-    let months_remaining = months_between(current_month, target_month);
-
-    if months_remaining <= 0 {
-        remaining_to_save
-    } else {
-        (remaining_to_save / Decimal::from(months_remaining)).round_dp(2)
-    }
-}
-
-#[derive(Default)]
-pub struct CategoryTotals {
-    pub inflow: Decimal,
-    pub outflow: Decimal,
-    pub all_cleared: bool,
-    pub has_transactions: bool,
-}
-
-impl CategoryTotals {
-    pub fn new() -> Self {
-        Self {
-            all_cleared: true,
-            ..Default::default()
-        }
-    }
-}
-
-pub fn calculate_monthly_totals(
-    transactions: &[Transaction],
-    month: &str,
-    archived: &[String],
-    budget_start_date: Option<&str>,
-) -> HashMap<String, CategoryTotals> {
-    let mut all_categories: HashSet<String> = HashSet::new();
-    for t in transactions {
-        if !archived.contains(&t.account_name) && t.is_on_or_after(budget_start_date) {
-            all_categories.insert(t.display_category().to_string());
-        }
-    }
-
-    let mut category_map: HashMap<String, CategoryTotals> = HashMap::new();
-    for category in &all_categories {
-        category_map.insert(category.clone(), CategoryTotals::new());
-    }
-
-    for t in transactions {
-        if archived.contains(&t.account_name)
-            || t.effective_month() != month
-            || !t.is_on_or_after(budget_start_date)
-        {
-            continue;
-        }
-        let category = t.display_category().to_string();
-        let totals = category_map.entry(category).or_default();
-        if t.amount >= Decimal::ZERO {
-            totals.inflow += t.amount;
-        } else {
-            totals.outflow += t.amount.abs();
-        }
-        totals.has_transactions = true;
-        if !t.cleared {
-            totals.all_cleared = false;
-        }
-    }
-
-    category_map
-}
-
-struct CategorySumsContext<'a> {
-    month: &'a str,
-    budgets: &'a HashMap<String, Decimal>,
-    transactions: &'a [Transaction],
-    archived: &'a [String],
-    budget_start_date: Option<&'a str>,
-    rollovers: &'a HashMap<String, Decimal>,
-    schedules: &'a [ScheduledTransaction],
-    targets: &'a [CategoryTarget],
-    today_month: &'a str,
-}
-
-fn create_category_sums(
-    category_map: HashMap<String, CategoryTotals>,
-    ctx: &CategorySumsContext<'_>,
-) -> Vec<CategorySum> {
-    category_map
-        .into_iter()
-        .map(|(category, totals)| {
-            let budget = ctx.budgets.get(&category).copied();
-            let stats = calculate_category_stats(
-                ctx.transactions,
-                &category,
-                ctx.archived,
-                ctx.budget_start_date,
-            );
-            let avg_12m_spending = if stats.avg_12_months > Decimal::ZERO {
-                Some(stats.avg_12_months)
-            } else {
-                None
-            };
-            let rollover = ctx
-                .rollovers
-                .get(&category)
-                .copied()
-                .unwrap_or(Decimal::ZERO);
-            let scheduled_due = calculate_scheduled_due(ctx.schedules, &category, ctx.month);
-            let net = totals.inflow - totals.outflow;
-            let accumulated_savings = (rollover + net).max(Decimal::ZERO);
-            let savings_result = calculate_scheduled_savings_needed(
-                ctx.schedules,
-                &category,
-                ctx.month,
-                accumulated_savings,
-                ctx.today_month,
-            );
-            let target_needed = calculate_target_needed(ctx.targets, &category, ctx.month);
-            let all_cleared = !totals.has_transactions || totals.all_cleared;
-            CategorySum {
-                budget,
-                avg_12m_spending,
-                category,
-                rollover,
-                inflow: totals.inflow,
-                outflow: totals.outflow,
-                scheduled_due,
-                scheduled_savings_needed: savings_result.needed,
-                scheduled_savings_accumulated: savings_result.accumulated,
-                target_needed,
-                all_cleared,
-            }
-        })
-        .collect()
 }
 
 fn sort_category_sums(sums: &mut [CategorySum], category_order: &[String]) {
@@ -1405,7 +1060,7 @@ mod tests {
     // needed(), and obligation_status() to catch regressions like double-counting
     // =========================================================================
 
-    use crate::models::Transaction;
+    use crate::models::{Recurrence, Transaction};
     use std::collections::HashMap;
 
     fn make_transaction(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction {

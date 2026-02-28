@@ -1,9 +1,14 @@
-use std::collections::HashMap;
-
 use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
 
 use crate::models::Transaction;
+
+// Re-export from shellout-core
+pub use shellout_core::models::CategoryStats;
+#[allow(unused_imports)]
+pub use shellout_core::stats::{
+    calculate_average, calculate_category_stats, calculate_header_stats, last_n_average,
+};
 
 pub fn is_valid_month(s: &str) -> bool {
     if s.len() < 7 {
@@ -57,109 +62,6 @@ pub fn pad_to_width(s: &str, width: usize) -> String {
         s.to_string()
     } else {
         format!("{}{}", s, " ".repeat(width - current_width))
-    }
-}
-
-pub fn calculate_average(values: &[Decimal]) -> Decimal {
-    if values.is_empty() {
-        Decimal::ZERO
-    } else {
-        values.iter().sum::<Decimal>() / Decimal::from(values.len())
-    }
-}
-
-pub fn last_n_average(values: &[Decimal], n: usize) -> Decimal {
-    let last_n: Vec<Decimal> = values.iter().rev().take(n).copied().collect();
-    calculate_average(&last_n)
-}
-
-pub struct CategoryStats {
-    pub avg_all_time: Decimal,
-    pub avg_12_months: Decimal,
-    pub avg_6_months: Decimal,
-    pub avg_3_months: Decimal,
-    pub monthly_data: Vec<(String, Decimal, Decimal)>,
-}
-
-/// Calculates spending statistics for a single category.
-pub fn calculate_category_stats(
-    transactions: &[Transaction],
-    category: &str,
-    archived: &[String],
-    budget_start_date: Option<&str>,
-) -> CategoryStats {
-    calculate_stats_impl(transactions, archived, budget_start_date, |t| {
-        t.display_category() == category
-    })
-}
-
-/// Calculates aggregated statistics for multiple categories (used for header summaries).
-pub fn calculate_header_stats(
-    transactions: &[Transaction],
-    categories: &[String],
-    archived: &[String],
-    budget_start_date: Option<&str>,
-) -> CategoryStats {
-    calculate_stats_impl(transactions, archived, budget_start_date, |t| {
-        categories.contains(&t.display_category().to_string())
-    })
-}
-
-fn calculate_stats_impl<F>(
-    transactions: &[Transaction],
-    archived: &[String],
-    budget_start_date: Option<&str>,
-    category_filter: F,
-) -> CategoryStats
-where
-    F: Fn(&Transaction) -> bool,
-{
-    let mut monthly_data: HashMap<String, (Decimal, Decimal)> = HashMap::new();
-
-    for t in transactions {
-        if archived.contains(&t.account_name)
-            || !t.is_on_or_after(budget_start_date)
-            || !category_filter(t)
-        {
-            continue;
-        }
-        let month = t.date.get(0..7).unwrap_or("").to_string();
-        let (income, spending) = monthly_data
-            .entry(month)
-            .or_insert((Decimal::ZERO, Decimal::ZERO));
-        if t.amount >= Decimal::ZERO {
-            *income += t.amount;
-        } else {
-            *spending += t.amount.abs();
-        }
-    }
-
-    let mut months: Vec<_> = monthly_data.keys().cloned().collect();
-    months.sort();
-
-    let monthly_spending: Vec<(String, Decimal, Decimal)> = months
-        .iter()
-        .map(|m| {
-            let (income, spending) = monthly_data
-                .get(m)
-                .copied()
-                .unwrap_or((Decimal::ZERO, Decimal::ZERO));
-            (m.clone(), income, spending)
-        })
-        .collect();
-
-    // Use net activity (inflow - outflow) per month for averages
-    let all_net: Vec<Decimal> = monthly_spending
-        .iter()
-        .map(|(_, income, spending)| (*income - *spending).abs())
-        .collect();
-
-    CategoryStats {
-        avg_all_time: calculate_average(&all_net),
-        avg_12_months: last_n_average(&all_net, 12),
-        avg_6_months: last_n_average(&all_net, 6),
-        avg_3_months: last_n_average(&all_net, 3),
-        monthly_data: monthly_spending,
     }
 }
 
@@ -496,8 +398,8 @@ mod tests {
         let stats = calculate_header_stats(&transactions, &categories, &[], None);
         assert_eq!(stats.monthly_data.len(), 2);
         // January: 100 + 50 = 150, February: 120 + 60 = 180
-        assert_eq!(stats.monthly_data[0].2, dec!(150)); // January spending
-        assert_eq!(stats.monthly_data[1].2, dec!(180)); // February spending
+        assert_eq!(stats.monthly_data[0].spending, dec!(150)); // January spending
+        assert_eq!(stats.monthly_data[1].spending, dec!(180)); // February spending
     }
 
     #[test]
@@ -509,7 +411,7 @@ mod tests {
         let categories = vec!["Groceries".to_string()];
         let stats = calculate_header_stats(&transactions, &categories, &[], None);
         assert_eq!(stats.monthly_data.len(), 1);
-        assert_eq!(stats.monthly_data[0].2, dec!(100));
+        assert_eq!(stats.monthly_data[0].spending, dec!(100));
     }
 
     #[test]

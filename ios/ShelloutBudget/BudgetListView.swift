@@ -12,9 +12,8 @@ struct BudgetListView: View {
     @State private var ignoredCategories: Set<String> = []
     @State private var inflowCategories: Set<String> = []
     @State private var transactions: [Transaction] = []
-    @State private var lastModified: Date?
     @State private var errorMessage: String?
-    @State private var selectedMonth: String = BudgetCalculator.currentMonth()
+    @State private var selectedMonth: String = CoreBridge.currentMonth()
 
     var body: some View {
         NavigationStack {
@@ -120,29 +119,17 @@ struct BudgetListView: View {
 
     private func loadData() {
         do {
-            let reader = try DatabaseReader(url: databaseURL)
-            lastModified = reader.lastModified
-
-            transactions = try reader.loadTransactions()
-            let allBudgets = try reader.loadAllBudgets()
-            let schedules = try reader.loadSchedules()
-            let targets = try reader.loadCategoryTargets()
-            let budgetStartDate = try reader.loadBudgetStartDate()
-
-            categoryOrder = try reader.loadCategoryOrder()
-            hiddenCategories = try reader.loadHiddenCategories()
-            ignoredCategories = try reader.loadIgnoredCategories()
-            inflowCategories = try reader.loadInflowCategories()
-
-            categorySums = BudgetCalculator.calculateCategorySums(
-                transactions: transactions,
-                allBudgets: allBudgets,
-                schedules: schedules,
-                targets: targets,
-                inflowCategories: inflowCategories,
-                budgetStartDate: budgetStartDate,
+            let data = try CoreBridge.loadBudgetData(
+                dbPath: databaseURL.path,
                 month: selectedMonth
             )
+
+            categorySums = CoreBridge.convertCategorySums(data.categorySums)
+            categoryOrder = data.categoryOrder
+            hiddenCategories = Set(data.hiddenCategories)
+            ignoredCategories = Set(data.ignoredCategories)
+            inflowCategories = Set(data.inflowCategories)
+            transactions = CoreBridge.convertTransactions(data.transactions)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -204,7 +191,7 @@ struct BudgetListView: View {
     // MARK: - Month Navigation
 
     private var monthTitle: String {
-        guard let (year, month) = BudgetCalculator.parseMonth(selectedMonth) else {
+        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else {
             return selectedMonth
         }
         let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
@@ -214,7 +201,7 @@ struct BudgetListView: View {
     }
 
     private func previousMonth() {
-        guard let (year, month) = BudgetCalculator.parseMonth(selectedMonth) else { return }
+        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else { return }
         if month <= 1 {
             selectedMonth = String(format: "%d-12", year - 1)
         } else {
@@ -224,7 +211,7 @@ struct BudgetListView: View {
     }
 
     private func nextMonth() {
-        guard let (year, month) = BudgetCalculator.parseMonth(selectedMonth) else { return }
+        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else { return }
         if month >= 12 {
             selectedMonth = String(format: "%d-01", year + 1)
         } else {

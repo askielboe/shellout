@@ -5,7 +5,7 @@ use rusqlite::{Connection, params};
 
 use crate::models::{JsonTransaction, Transaction};
 
-use super::helpers::{decimal_to_db, make_placeholders, row_to_transaction};
+use super::helpers::{decimal_to_db, make_placeholders};
 
 pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usize)> {
     let content = std::fs::read_to_string(path)?;
@@ -35,42 +35,15 @@ pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, 
 }
 
 pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month
-         FROM transactions ORDER BY date DESC, id DESC"
-    )?;
-
-    let transactions = stmt
-        .query_map([], row_to_transaction)?
-        .collect::<Result<Vec<_>, _>>()?;
-
-    Ok(transactions)
+    Ok(shellout_core::db::load_all_transactions(conn)?)
 }
 
 pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT DISTINCT category FROM (
-            SELECT category_name AS category FROM transactions WHERE category_name != ''
-            UNION
-            SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''
-            UNION
-            SELECT category_name AS category FROM category_order WHERE category_name NOT LIKE '=%'
-        ) ORDER BY category",
-    )?;
-    let categories = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(categories)
+    Ok(shellout_core::db::load_categories(conn)?)
 }
 
 pub fn load_payees(conn: &Connection) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT DISTINCT description FROM transactions WHERE description != '' ORDER BY description",
-    )?;
-    let payees = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<String>, _>>()?;
-    Ok(payees)
+    Ok(shellout_core::db::load_payees(conn)?)
 }
 
 pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {

@@ -1,35 +1,12 @@
 use color_eyre::Result;
 use rusqlite::{Connection, params};
 
-use crate::models::{Recurrence, ScheduledTransaction, Transaction};
+use crate::models::{ScheduledTransaction, Transaction};
 
-use super::helpers::{decimal_from_db, decimal_to_db, row_to_transaction};
+use super::helpers::decimal_to_db;
 
 pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, description, category, amount, currency, recurrence, next_date, created_at
-         FROM scheduled_transactions ORDER BY next_date ASC",
-    )?;
-
-    let schedules = stmt
-        .query_map([], |row| {
-            let recurrence_str: String = row.get(5)?;
-            let recurrence =
-                Recurrence::from_db_string(&recurrence_str).unwrap_or(Recurrence::Once);
-            Ok(ScheduledTransaction {
-                id: row.get(0)?,
-                description: row.get(1)?,
-                category: row.get(2)?,
-                amount: decimal_from_db(row.get(3)?),
-                currency: row.get(4)?,
-                recurrence,
-                next_date: row.get(6)?,
-                created_at: row.get(7)?,
-            })
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-
-    Ok(schedules)
+    Ok(shellout_core::db::load_scheduled_transactions(conn)?)
 }
 
 pub fn save_scheduled_transaction(
@@ -106,51 +83,21 @@ pub fn get_candidate_transactions(
     conn: &Connection,
     schedule: &ScheduledTransaction,
 ) -> Result<Vec<Transaction>> {
-    let amount_f64 = decimal_to_db(schedule.amount);
-    let amount_tolerance = (amount_f64.abs() * 0.1).max(1.0);
-    let min_amount = amount_f64 - amount_tolerance;
-    let max_amount = amount_f64 + amount_tolerance;
-
-    let mut stmt = conn.prepare(
-        "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, t.amount, t.balance, t.currency, t.cleared, t.next_month
-         FROM transactions t
-         LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
-         LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
-         WHERE sm.transaction_id IS NULL
-           AND aa.account_name IS NULL
-           AND t.amount BETWEEN ?2 AND ?3
-         ORDER BY ABS(julianday(t.date) - julianday(?4)) ASC
-         LIMIT 50"
-    )?;
-
-    let transactions = stmt
-        .query_map(
-            params![schedule.id, min_amount, max_amount, schedule.next_date],
-            row_to_transaction,
-        )?
-        .collect::<Result<Vec<_>, _>>()?;
-
-    Ok(transactions)
+    Ok(shellout_core::db::get_candidate_transactions(
+        conn, schedule,
+    )?)
 }
 
 pub fn load_matched_transaction_ids(
     conn: &Connection,
 ) -> Result<std::collections::HashSet<String>> {
-    let mut stmt = conn.prepare("SELECT transaction_id FROM schedule_matches")?;
-    let ids = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<std::collections::HashSet<String>, _>>()?;
-    Ok(ids)
+    Ok(shellout_core::db::load_matched_transaction_ids(conn)?)
 }
 
 pub fn load_ignored_recurring_suggestions(
     conn: &Connection,
 ) -> Result<std::collections::HashSet<String>> {
-    let mut stmt = conn.prepare("SELECT suggestion_id FROM ignored_recurring_suggestions")?;
-    let ids = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<std::collections::HashSet<String>, _>>()?;
-    Ok(ids)
+    Ok(shellout_core::db::load_ignored_recurring_suggestions(conn)?)
 }
 
 pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
@@ -166,6 +113,7 @@ pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Re
 mod tests {
     use super::*;
     use crate::db::init_db;
+    use crate::models::Recurrence;
     use rust_decimal_macros::dec;
 
     fn setup_test_db() -> Connection {

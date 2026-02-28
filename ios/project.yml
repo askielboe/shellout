@@ -5,6 +5,35 @@ options:
     iOS: "17.0"
   xcodeVersion: "16.0"
 targets:
+  ShelloutCore:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Generated/shellout_core.swift
+    dependencies:
+      - framework: ShelloutCore.xcframework
+        embed: false
+    preBuildScripts:
+      - name: Build shellout-core (Rust)
+        script: |
+          cd "$SRCROOT/.."
+          ./scripts/build-ios.sh --sim
+        inputFiles:
+          - $(SRCROOT)/../shellout-core/src/lib.rs
+          - $(SRCROOT)/../shellout-core/src/models.rs
+          - $(SRCROOT)/../shellout-core/src/calculations.rs
+          - $(SRCROOT)/../shellout-core/src/rollover.rs
+          - $(SRCROOT)/../shellout-core/src/month_utils.rs
+          - $(SRCROOT)/../shellout-core/src/stats.rs
+          - $(SRCROOT)/../shellout-core/src/db.rs
+        outputFiles:
+          - $(SRCROOT)/Generated/shellout_core.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.10"
+        DEFINES_MODULE: true
+        PRODUCT_MODULE_NAME: ShelloutCore
   ShelloutBudget:
     type: application
     platform: iOS
@@ -27,6 +56,9 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ShelloutBudget/ShelloutBudget.entitlements
         HEADER_SEARCH_PATHS: $(SRCROOT)/ShelloutBudget/SQLite
         SWIFT_OBJC_BRIDGING_HEADER: ShelloutBudget/SQLite/shim.h
+        GCC_PREPROCESSOR_DEFINITIONS: SQLITE_ENABLE_SESSION=1 SQLITE_ENABLE_PREUPDATE_HOOK=1 SQLITE_ENABLE_FTS5=1
+    dependencies:
+      - target: ShelloutCore
   ShelloutBudgetTests:
     type: bundle.unit-test
     platform: iOS

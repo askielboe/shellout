@@ -1,6 +1,11 @@
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer};
 
+// Re-export shared types from shellout-core
+pub use shellout_core::models::{
+    Account, CategoryTarget, Recurrence, ScheduledTransaction, Transaction,
+};
+
 fn deserialize_nullable_decimal<'de, D>(deserializer: D) -> Result<Decimal, D::Error>
 where
     D: Deserializer<'de>,
@@ -26,312 +31,6 @@ pub struct JsonTransaction {
     #[serde(deserialize_with = "deserialize_nullable_decimal")]
     pub balance: Decimal,
     pub currency: Option<String>,
-}
-
-/// A financial transaction record.
-///
-/// Represents a single transaction with its metadata, categorization,
-/// and approval status. The `user_category` field stores manual overrides
-/// while `category_name` preserves the original imported category.
-
-#[derive(Clone)]
-pub struct Transaction {
-    pub id: String,
-    pub account_name: String,
-    pub date: String,
-    pub description: String,
-    pub category_name: String,
-    pub user_category: Option<String>,
-    pub amount: Decimal,
-    pub balance: Decimal,
-    pub currency: String,
-    pub cleared: bool,
-    pub next_month: bool,
-}
-
-/// A bank account with its current balance.
-#[derive(Clone)]
-pub struct Account {
-    pub name: String,
-    pub balance: Decimal,
-    pub currency: String,
-}
-
-/// Defines how often a scheduled transaction repeats.
-///
-/// `Monthly(day)` specifies the day of month (1-31), while `MonthlyLast`
-/// always schedules on the last day of each month.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Recurrence {
-    Once,
-    Weekly,
-    Biweekly,
-    Monthly(u8),
-    MonthlyLast,
-    Bimonthly,
-    Quarterly,
-    Semiannual,
-    Yearly,
-}
-
-impl Recurrence {
-    /// Converts to database string representation.
-    pub fn to_db_string(self) -> String {
-        match self {
-            Recurrence::Once => "once".into(),
-            Recurrence::Weekly => "weekly".into(),
-            Recurrence::Biweekly => "biweekly".into(),
-            Recurrence::Monthly(day) => format!("monthly_{}", day),
-            Recurrence::MonthlyLast => "monthly_last".into(),
-            Recurrence::Bimonthly => "bimonthly".into(),
-            Recurrence::Quarterly => "quarterly".into(),
-            Recurrence::Semiannual => "semiannual".into(),
-            Recurrence::Yearly => "yearly".into(),
-        }
-    }
-
-    /// Parses from database string representation.
-    pub fn from_db_string(s: &str) -> Option<Self> {
-        match s {
-            "once" => Some(Recurrence::Once),
-            "weekly" => Some(Recurrence::Weekly),
-            "biweekly" => Some(Recurrence::Biweekly),
-            "monthly_last" => Some(Recurrence::MonthlyLast),
-            "bimonthly" => Some(Recurrence::Bimonthly),
-            "quarterly" => Some(Recurrence::Quarterly),
-            "semiannual" => Some(Recurrence::Semiannual),
-            "yearly" => Some(Recurrence::Yearly),
-            s if s.starts_with("monthly_") => s
-                .strip_prefix("monthly_")?
-                .parse::<u8>()
-                .ok()
-                .map(Recurrence::Monthly),
-            _ => None,
-        }
-    }
-
-    /// Returns a human-readable description.
-    pub fn display(&self) -> String {
-        match self {
-            Recurrence::Once => "Once".into(),
-            Recurrence::Weekly => "Weekly".into(),
-            Recurrence::Biweekly => "Every 2 weeks".into(),
-            Recurrence::Monthly(_) => "Monthly".into(),
-            Recurrence::MonthlyLast => "Monthly (last)".into(),
-            Recurrence::Bimonthly => "Every 2 months".into(),
-            Recurrence::Quarterly => "Every 3 months".into(),
-            Recurrence::Semiannual => "Every 6 months".into(),
-            Recurrence::Yearly => "Yearly".into(),
-        }
-    }
-
-    /// Calculates the next occurrence date after the given date.
-    ///
-    /// Returns `None` for `Once` recurrence.
-    pub fn calculate_next_date(&self, current_date: &str) -> Option<String> {
-        use chrono::{Datelike, NaiveDate};
-
-        let date = NaiveDate::parse_from_str(current_date, "%Y-%m-%d").ok()?;
-
-        match self {
-            Recurrence::Once => None,
-            Recurrence::Weekly => {
-                let next = date + chrono::Duration::days(7);
-                Some(next.format("%Y-%m-%d").to_string())
-            }
-            Recurrence::Biweekly => {
-                let next = date + chrono::Duration::days(14);
-                Some(next.format("%Y-%m-%d").to_string())
-            }
-            Recurrence::Monthly(day) => {
-                let (mut year, mut month) = (date.year(), date.month());
-                month += 1;
-                if month > 12 {
-                    month = 1;
-                    year += 1;
-                }
-                let days_in_month = days_in_month(year, month);
-                let actual_day = (*day as u32).min(days_in_month);
-                Some(
-                    NaiveDate::from_ymd_opt(year, month, actual_day)?
-                        .format("%Y-%m-%d")
-                        .to_string(),
-                )
-            }
-            Recurrence::MonthlyLast => {
-                let (mut year, mut month) = (date.year(), date.month());
-                month += 1;
-                if month > 12 {
-                    month = 1;
-                    year += 1;
-                }
-                let last_day = days_in_month(year, month);
-                Some(
-                    NaiveDate::from_ymd_opt(year, month, last_day)?
-                        .format("%Y-%m-%d")
-                        .to_string(),
-                )
-            }
-            Recurrence::Bimonthly => add_months(&date, 2),
-            Recurrence::Quarterly => add_months(&date, 3),
-            Recurrence::Semiannual => add_months(&date, 6),
-            Recurrence::Yearly => add_months(&date, 12),
-        }
-    }
-
-    /// Returns all available recurrence options for UI selection.
-    pub fn all_options() -> Vec<Recurrence> {
-        vec![
-            Recurrence::Once,
-            Recurrence::Weekly,
-            Recurrence::Biweekly,
-            Recurrence::Monthly(1),
-            Recurrence::MonthlyLast,
-            Recurrence::Bimonthly,
-            Recurrence::Quarterly,
-            Recurrence::Semiannual,
-            Recurrence::Yearly,
-        ]
-    }
-
-    /// Returns average monthly frequency for budget calculations.
-    pub fn occurrences_per_month(&self) -> rust_decimal::Decimal {
-        use rust_decimal::Decimal;
-        use rust_decimal_macros::dec;
-
-        match self {
-            Recurrence::Once => dec!(0),
-            Recurrence::Weekly => Decimal::from(52) / Decimal::from(12),
-            Recurrence::Biweekly => Decimal::from(26) / Decimal::from(12),
-            Recurrence::Monthly(_) | Recurrence::MonthlyLast => dec!(1),
-            Recurrence::Bimonthly => Decimal::from(1) / Decimal::from(2),
-            Recurrence::Quarterly => Decimal::from(1) / Decimal::from(3),
-            Recurrence::Semiannual => Decimal::from(1) / Decimal::from(6),
-            Recurrence::Yearly => Decimal::from(1) / Decimal::from(12),
-        }
-    }
-}
-
-fn days_in_month(year: i32, month: u32) -> u32 {
-    use chrono::{Datelike, NaiveDate};
-    let (next_year, next_month) = if month == 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    };
-    NaiveDate::from_ymd_opt(next_year, next_month, 1)
-        .and_then(|d| d.pred_opt())
-        .map(|d| d.day())
-        .unwrap_or(30)
-}
-
-fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
-    use chrono::{Datelike, NaiveDate};
-
-    let total_months = date.month0() + months;
-    let year = date.year() + (total_months / 12) as i32;
-    let month = (total_months % 12) + 1;
-    let days_in_target = days_in_month(year, month);
-    let day = date.day().min(days_in_target);
-    Some(
-        NaiveDate::from_ymd_opt(year, month, day)?
-            .format("%Y-%m-%d")
-            .to_string(),
-    )
-}
-
-/// A recurring or one-time scheduled transaction.
-///
-/// Used for budgeting obligations and matching against actual transactions.
-
-#[derive(Clone)]
-pub struct ScheduledTransaction {
-    pub id: String,
-    pub description: String,
-    pub category: String,
-    pub amount: Decimal,
-    pub currency: String,
-    pub recurrence: Recurrence,
-    pub next_date: String,
-    pub created_at: String,
-}
-
-/// A savings target for a budget category.
-///
-/// Tracks progress toward a goal amount by a target date.
-/// Can be one-time (default) or recurring (monthly, quarterly, etc.).
-
-#[derive(Clone)]
-pub struct CategoryTarget {
-    pub id: String,
-    pub category_name: String,
-    pub target_amount: Decimal,
-    /// Target date in YYYY-MM format. Required for one-time targets,
-    /// optional for recurring targets (acts as end date if set).
-    pub target_date: String,
-    pub saved_amount: Decimal,
-    pub created_at: String,
-    /// Recurrence pattern for recurring targets. None means one-time target.
-    pub recurrence: Option<Recurrence>,
-}
-
-impl Recurrence {
-    /// Returns recurrence options suitable for budget targets.
-    /// Excludes Weekly/Biweekly since they don't align with monthly budget cycles.
-    pub fn target_options() -> Vec<Recurrence> {
-        vec![
-            Recurrence::Monthly(1),
-            Recurrence::Bimonthly,
-            Recurrence::Quarterly,
-            Recurrence::Semiannual,
-            Recurrence::Yearly,
-        ]
-    }
-}
-
-impl Transaction {
-    /// Returns the effective category, preferring user override if set.
-    pub fn display_category(&self) -> &str {
-        self.user_category.as_deref().unwrap_or(&self.category_name)
-    }
-
-    /// Returns the month (YYYY-MM) this transaction counts toward.
-    ///
-    /// If `next_month` is set, returns the following month.
-    pub fn effective_month(&self) -> String {
-        let base_month = self.date.get(0..7).unwrap_or("").to_string();
-        if self.next_month {
-            let parts: Vec<&str> = base_month.split('-').collect();
-            if parts.len() >= 2
-                && let (Some(year), Some(month)) =
-                    (parts[0].parse::<i32>().ok(), parts[1].parse::<u32>().ok())
-            {
-                let (new_year, new_month) = if month >= 12 {
-                    (year + 1, 1)
-                } else {
-                    (year, month + 1)
-                };
-                return format!("{}-{:02}", new_year, new_month);
-            }
-            base_month
-        } else {
-            base_month
-        }
-    }
-
-    /// Returns true if this transaction is on or after the budget start date.
-    ///
-    /// For `next_month` transactions, compares the effective month instead.
-    pub fn is_on_or_after(&self, budget_start_date: Option<&str>) -> bool {
-        budget_start_date.is_none_or(|start| {
-            if self.next_month {
-                let start_month = start.get(0..7).unwrap_or("");
-                self.effective_month().as_str() >= start_month
-            } else {
-                self.date.as_str() >= start
-            }
-        })
-    }
 }
 
 impl JsonTransaction {
@@ -793,66 +492,6 @@ mod tests {
         assert_eq!(total, dec!(1.00));
     }
 
-    // Tests for days_in_month helper function
-    #[test]
-    fn test_days_in_month_january() {
-        assert_eq!(super::days_in_month(2025, 1), 31);
-    }
-
-    #[test]
-    fn test_days_in_month_february_non_leap() {
-        assert_eq!(super::days_in_month(2025, 2), 28);
-    }
-
-    #[test]
-    fn test_days_in_month_february_leap() {
-        assert_eq!(super::days_in_month(2024, 2), 29);
-    }
-
-    #[test]
-    fn test_days_in_month_april() {
-        assert_eq!(super::days_in_month(2025, 4), 30);
-    }
-
-    #[test]
-    fn test_days_in_month_december() {
-        // December case uses year + 1
-        assert_eq!(super::days_in_month(2025, 12), 31);
-    }
-
-    #[test]
-    fn test_days_in_month_december_leap_year() {
-        // December case in a year before leap year
-        assert_eq!(super::days_in_month(2023, 12), 31);
-    }
-
-    // Tests for add_months helper function
-    #[test]
-    fn test_add_months_same_year() {
-        use chrono::NaiveDate;
-        let date = NaiveDate::from_ymd_opt(2025, 3, 15).unwrap();
-        let result = super::add_months(&date, 3);
-        assert_eq!(result, Some("2025-06-15".to_string()));
-    }
-
-    #[test]
-    fn test_add_months_cross_year() {
-        use chrono::NaiveDate;
-        let date = NaiveDate::from_ymd_opt(2025, 11, 15).unwrap();
-        let result = super::add_months(&date, 3);
-        assert_eq!(result, Some("2026-02-15".to_string()));
-    }
-
-    #[test]
-    fn test_add_months_clamps_day() {
-        use chrono::NaiveDate;
-        // Jan 31 + 1 month = Feb 28
-        let date = NaiveDate::from_ymd_opt(2025, 1, 31).unwrap();
-        let result = super::add_months(&date, 1);
-        assert_eq!(result, Some("2025-02-28".to_string()));
-    }
-
-    // Tests for Transaction::effective_month
     #[test]
     fn test_effective_month_normal() {
         let tx = Transaction {
@@ -904,7 +543,6 @@ mod tests {
             cleared: false,
             next_month: true,
         };
-        // December + next_month = January next year
         assert_eq!(tx.effective_month(), "2026-01");
     }
 
@@ -923,11 +561,9 @@ mod tests {
             cleared: false,
             next_month: true,
         };
-        // November + next_month = December same year
         assert_eq!(tx.effective_month(), "2025-12");
     }
 
-    // Tests for Recurrence date calculations - edge cases
     #[test]
     fn test_monthly_calculate_next_date_november_to_december() {
         let result = Recurrence::Monthly(15).calculate_next_date("2025-11-15");
@@ -958,7 +594,6 @@ mod tests {
         assert_eq!(result, Some("2026-01-05".to_string()));
     }
 
-    // Tests for from_db_string edge cases
     #[test]
     fn test_from_db_string_monthly_invalid_number() {
         assert_eq!(Recurrence::from_db_string("monthly_abc"), None);
@@ -980,7 +615,6 @@ mod tests {
         assert_eq!(Recurrence::from_db_string("WEEKLY"), None);
     }
 
-    // Test invalid date parsing
     #[test]
     fn test_calculate_next_date_invalid_date() {
         let result = Recurrence::Weekly.calculate_next_date("not-a-date");

@@ -289,7 +289,7 @@ impl App {
         let range_label = if let (Some(first), Some(last)) =
             (displayed_months.first(), displayed_months.last())
         {
-            format!(" {} → {} ", first.0, last.0)
+            format!(" {} → {} ", first.month, last.month)
         } else {
             String::new()
         };
@@ -310,7 +310,7 @@ impl App {
 
         let data: Vec<u64> = displayed_months
             .iter()
-            .map(|(_, _, s)| (*s * Decimal::from(100)).to_u64().unwrap_or(0))
+            .map(|dp| (dp.spending * Decimal::from(100)).to_u64().unwrap_or(0))
             .collect();
 
         let sparkline = Sparkline::default()

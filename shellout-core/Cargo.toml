@@ -1,0 +1,21 @@
+[package]
+name = "shellout-core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["lib", "staticlib"]
+name = "shellout_core"
+
+[dependencies]
+rust_decimal = "1.36"
+rust_decimal_macros = "1.36"
+chrono = "0.4"
+uniffi = { version = "0.29", features = ["cli"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[build-dependencies]
+uniffi = { version = "0.29", features = ["build"] }
+
+[dev-dependencies]
+proptest = "1.4"

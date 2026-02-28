@@ -36,14 +36,7 @@ pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> 
 }
 
 pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
-    let mut stmt =
-        conn.prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")?;
-    let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
-    match result {
-        Ok(value) => Ok(value),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-        Err(e) => Err(e.into()),
-    }
+    Ok(shellout_core::db::load_budget_start_date(conn)?)
 }
 
 pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<()> {

@@ -341,9 +341,7 @@ mod tests {
 
         let baseline_conn = Connection::open(&baseline_path).unwrap();
         let val: String = baseline_conn
-            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| {
-                row.get(0)
-            })
+            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| row.get(0))
             .unwrap();
         assert_eq!(val, "hello");
     }
@@ -377,9 +375,7 @@ mod tests {
         // Verify it has the updated data
         let baseline_conn = Connection::open(sync_dir.join("baseline.db")).unwrap();
         let val: String = baseline_conn
-            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| {
-                row.get(0)
-            })
+            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| row.get(0))
             .unwrap();
         assert_eq!(val, "v2");
     }

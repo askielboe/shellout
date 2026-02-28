@@ -28,8 +28,6 @@ let package = Package(
             ],
             sources: [
                 "Models.swift",
-                "BudgetCalculator.swift",
-                "DatabaseReader.swift",
                 "SyncService.swift",
             ]
         ),

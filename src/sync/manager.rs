@@ -281,10 +281,7 @@ mod tests {
         session.attach(None).unwrap();
 
         source
-            .execute(
-                "INSERT INTO items (id, val) VALUES ('a', 'hello')",
-                [],
-            )
+            .execute("INSERT INTO items (id, val) VALUES ('a', 'hello')", [])
             .unwrap();
 
         let bytes = SyncManager::capture_session(&mut session).expect("should produce changeset");
@@ -305,9 +302,7 @@ mod tests {
             .unwrap();
 
         let val: String = target
-            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| {
-                row.get(0)
-            })
+            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| row.get(0))
             .unwrap();
         assert_eq!(val, "hello");
     }
@@ -352,9 +347,7 @@ mod tests {
             .unwrap();
 
         let val: String = target
-            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| {
-                row.get(0)
-            })
+            .query_row("SELECT val FROM items WHERE id = 'a'", [], |row| row.get(0))
             .unwrap();
         assert_eq!(val, "new");
     }

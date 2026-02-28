@@ -23,6 +23,9 @@ use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
 
+// Re-export shared types from shellout-core
+pub use shellout_core::models::{CategorySum, ObligationStatus};
+
 use calculations::extract_month;
 pub use calculations::{
     AMOUNT_COLUMN_WIDTH, DEFAULT_VISIBLE_MONTHS, MONTH_TAB_WIDTH, activity_style,
@@ -30,109 +33,6 @@ pub use calculations::{
     current_month, format_amount, is_auto_generated_header, is_future_month, previous_month,
     render_category_row, render_header_row,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ObligationStatus {
-    Green,
-    Yellow,
-    Red,
-    Hidden,
-}
-
-impl ObligationStatus {
-    pub fn worst(self, other: Self) -> Self {
-        if self == Self::Hidden {
-            other
-        } else if other == Self::Hidden {
-            self
-        } else {
-            self.max(other)
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct CategorySum {
-    pub category: String,
-    pub rollover: Decimal,
-    pub inflow: Decimal,
-    pub outflow: Decimal,
-    pub budget: Option<Decimal>,
-    pub avg_12m_spending: Option<Decimal>,
-    pub scheduled_due: Decimal,
-    pub scheduled_savings_needed: Decimal,
-    /// Accumulated savings already reserved for future scheduled payments
-    pub scheduled_savings_accumulated: Decimal,
-    pub target_needed: Decimal,
-    pub all_cleared: bool,
-}
-
-impl CategorySum {
-    pub fn net(&self) -> Decimal {
-        self.inflow - self.outflow
-    }
-
-    pub fn balance(&self) -> Decimal {
-        self.rollover + self.net() + self.budget.unwrap_or(Decimal::ZERO)
-    }
-
-    pub fn obligations(&self) -> Decimal {
-        self.scheduled_due
-            + self.scheduled_savings_needed
-            + self.scheduled_savings_accumulated
-            + self.target_needed
-    }
-
-    pub fn available(&self) -> Decimal {
-        let balance = self.balance();
-        if balance < Decimal::ZERO {
-            balance
-        } else {
-            (balance - self.obligations()).max(Decimal::ZERO)
-        }
-    }
-
-    pub fn needed(&self) -> Decimal {
-        // scheduled_due can be covered by existing funds (rollover + net)
-        // Note: net can be negative (overspending), which increases the uncovered amount
-        let available_for_due = self.rollover + self.net();
-        let uncovered_due = (self.scheduled_due - available_for_due).max(Decimal::ZERO);
-
-        // For savings, the status check uses: budget + net >= savings_need
-        // So we need: budget >= savings_need - net
-        // When net is negative, this increases the needed amount
-        let savings_need = self.scheduled_savings_needed + self.target_needed;
-        let needed_for_savings = (savings_need - self.net()).max(Decimal::ZERO);
-
-        // Return the maximum of the two requirements
-        uncovered_due.max(needed_for_savings)
-    }
-
-    pub fn obligation_status(&self) -> ObligationStatus {
-        let obligations = self.obligations();
-        if obligations == Decimal::ZERO {
-            return ObligationStatus::Hidden;
-        }
-
-        // Red: can't cover immediate payments with total balance
-        let balance = self.balance();
-        if balance < self.scheduled_due {
-            return ObligationStatus::Red;
-        }
-
-        // For savings obligations, check if this month's contribution covers the need
-        // scheduled_savings_needed already accounts for accumulated savings,
-        // so we compare against budget + net (this month's contribution), not total balance
-        let savings_contribution = self.budget.unwrap_or(Decimal::ZERO) + self.net();
-        let savings_need = self.scheduled_savings_needed + self.target_needed;
-
-        if savings_contribution >= savings_need {
-            ObligationStatus::Green
-        } else {
-            ObligationStatus::Yellow
-        }
-    }
-}
 
 pub fn aggregate_category_sums(sums: &[&CategorySum]) -> CategorySum {
     let mut rollover = Decimal::ZERO;

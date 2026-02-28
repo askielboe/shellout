@@ -9,17 +9,30 @@ cargo build --release          # Build
 ./target/release/shellout      # Run TUI (view transactions)
 ./target/release/shellout import <file.json>  # Import transactions
 ./target/release/shellout export              # Export baseline to iCloud Drive for iOS sync
-cargo test                     # Run unit tests
+cargo test --workspace         # Run unit tests (TUI + shellout-core)
 just coverage                  # Generate coverage report
 just mutants                   # Run mutation testing
+just ios-ffi                   # Build shellout-core for iOS + generate Swift bindings
 ```
 
 ## Architecture
 
+The project is a Cargo workspace with two members:
+- `shellout` (root) — TUI binary application
+- `shellout-core` — Shared library crate with budget calculations, exposed to iOS via UniFFI
+
 ```
+shellout-core/    # Shared budget calculation library (Rust + UniFFI for iOS FFI)
+  src/
+    lib.rs          # Entry point, UniFFI scaffolding, calculate_budget_for_month()
+    models.rs       # Transaction, CategorySum, Recurrence, etc. (shared types)
+    calculations.rs # Monthly totals, scheduled savings, category sums
+    rollover.rs     # Per-category rollover across months
+    month_utils.rs  # Month parsing, increment, decrement, months_between
+    stats.rs        # Category statistics (averages, monthly data)
 src/
   main.rs         # CLI entry point, argument parsing
-  models.rs       # Transaction, JsonTransaction, Account structs
+  models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
   action.rs       # Action enum for state changes
   state.rs        # Application state
   filter.rs       # Inline filter state for list views
@@ -38,7 +51,7 @@ src/
   logging.rs      # File logging with tracing
   status.rs       # StatusMessage enum for footer feedback messages
   tui.rs          # Terminal setup/restore
-  utils.rs        # Utility functions (formatting, stats, styles)
+  utils.rs        # Re-exports from shellout-core + TUI formatting/styles
   test_utils.rs   # Test utilities (test-only)
   proptests.rs    # Property-based tests (test-only)
   db/             # SQLite operations (modular structure)
@@ -62,8 +75,8 @@ src/
     footer.rs     # Footer component
     budget/       # Budget view (modular)
       mod.rs      # BudgetView, category sums, month navigation
-      calculations.rs # Budget calculations, formatting, rendering helpers
-      rollover.rs # Rollover calculation across months
+      calculations.rs # Re-exports from shellout-core + TUI formatting/rendering helpers
+      rollover.rs # Re-exports from shellout-core
   modals/         # Modal dialogs
     mod.rs        # Modal management
     category_picker.rs     # Category selection with fuzzy search
@@ -96,16 +109,21 @@ src/
 ios/                # iOS companion app (SwiftUI)
   Package.swift     # SPM package definition (for tests)
   project.yml       # Xcode project generation config
+  Generated/        # UniFFI-generated Swift bindings (gitignored, run just ios-ffi)
+  ShelloutCore.xcframework  # Compiled Rust library for iOS (gitignored)
   ShelloutBudget/
     ShelloutBudgetApp.swift   # App entry point
     ContentView.swift         # Root view (database file picker)
     BudgetListView.swift      # Budget category list with month navigation
-    BudgetCalculator.swift    # Budget calculations (ported from Rust)
+    CoreBridge.swift          # Bridge between local Swift types and Rust FFI
+    BudgetCalculator.swift    # Legacy Swift calculations (used by SPM tests)
     DatabaseReader.swift      # SQLite database reader
     Models.swift              # Data models (Transaction, CategorySum, etc.)
   ShelloutBudgetTests/
     BudgetCalculatorTests.swift # Unit tests for budget calculator
     ModelTests.swift            # Unit tests for data models
+scripts/
+  build-ios.sh      # Cross-compile shellout-core for iOS + generate Swift bindings
 ```
 
 ## iOS Companion App (ShelloutBudget)
@@ -115,9 +133,10 @@ A read-only SwiftUI companion app in the `ios/` directory that displays budget d
 - **Platform**: iOS 17+ / macOS 14+
 - **Language**: Swift 5.10, SwiftUI
 - **Database access**: Uses security-scoped bookmarks to access the shared SQLite database
-- **Build**: Open `ios/ShelloutBudget.xcodeproj` in Xcode
-- **Tests**: `swift test --package-path ios` (tests BudgetCalculator logic)
-- **Key pattern**: Budget calculation logic in `BudgetCalculator.swift` is a direct port of the Rust code in `src/components/budget/calculations.rs` — changes to budget logic should be mirrored in both
+- **Build**: Run `just ios-ffi` first, then open `ios/ShelloutBudget.xcodeproj` in Xcode
+- **FFI**: Budget calculations use the shared Rust library (`shellout-core`) via UniFFI. `CoreBridge.swift` converts between local Swift types and FFI types.
+- **Tests**: `swift test --package-path ios` (tests the legacy Swift BudgetCalculator — to be removed once FFI integration is validated)
+- **Key pattern**: Budget calculation logic lives in `shellout-core` (Rust), shared between TUI and iOS via UniFFI. Only one implementation to maintain.
 
 ## Data Storage
 

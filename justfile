@@ -75,13 +75,21 @@ mutants-file file:
 
 # === iOS ===
 
+# Build shellout-core for iOS (simulator only, for development)
+ios-dev:
+    ./scripts/build-ios.sh --sim
+
+# Build shellout-core for iOS (device + simulator, for release)
+ios-ffi:
+    ./scripts/build-ios.sh
+
 # Run iOS Swift tests via SPM
 ios-test:
     DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift test --package-path ios
 
-# Build iOS Swift package
-ios-build:
-    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift build --package-path ios
+# Build iOS app (Xcode, simulator)
+ios-build: ios-dev
+    env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer /usr/bin/xcrun xcodebuild build -project ios/ShelloutBudget.xcodeproj -scheme ShelloutBudget -destination 'platform=iOS Simulator,name=iPhone 17 Pro' CODE_SIGNING_ALLOWED=NO | tail -20
 
 # Generate Xcode project (requires xcodegen)
 ios-xcode:
