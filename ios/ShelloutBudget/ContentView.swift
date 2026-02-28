@@ -181,6 +181,11 @@ struct ContentView: View {
         resolvedURL = nil
         bookmarkData = nil
         UserDefaults.standard.removeObject(forKey: "dbBookmark")
+
+        // Delete the local database so the next setup re-copies from the baseline
+        let localDB = shelloutLocalDBURL()
+        try? FileManager.default.removeItem(at: localDB)
+
         mode = .selectDB
     }
 }
