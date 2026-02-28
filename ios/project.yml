@@ -53,7 +53,6 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_CFBundleDisplayName: Shellout
         SWIFT_VERSION: "5.10"
-        CODE_SIGN_ENTITLEMENTS: ShelloutBudget/ShelloutBudget.entitlements
         HEADER_SEARCH_PATHS: $(SRCROOT)/ShelloutBudget/SQLite
         SWIFT_OBJC_BRIDGING_HEADER: ShelloutBudget/SQLite/shim.h
         GCC_PREPROCESSOR_DEFINITIONS: SQLITE_ENABLE_SESSION=1 SQLITE_ENABLE_PREUPDATE_HOOK=1 SQLITE_ENABLE_FTS5=1

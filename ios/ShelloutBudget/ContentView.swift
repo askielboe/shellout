@@ -1,27 +1,21 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Root view: auto-syncs from iCloud Drive, with file picker as fallback.
+/// Root view: lets user pick the iCloud Drive sync folder via a folder picker.
 struct ContentView: View {
-    @StateObject private var syncService: SyncService = {
-        let localDB = shelloutLocalDBURL()
-        let syncDir = shelloutICloudSyncDir() ?? URL(fileURLWithPath: "/nonexistent")
-        return SyncService(localDBURL: localDB, icloudSyncDir: syncDir)
-    }()
+    @State private var syncService: SyncService?
 
     @State private var mode: AppMode = .loading
-    @State private var showFilePicker = false
+    @State private var showSyncFolderPicker = false
     @State private var errorMessage: String?
 
-    // Legacy bookmark support for manual file picker
-    @State private var bookmarkData: Data? = UserDefaults.standard.data(forKey: "dbBookmark")
-    @State private var resolvedURL: URL?
+    // Sync folder bookmark
+    @State private var syncFolderURL: URL?
 
     enum AppMode {
         case loading
-        case synced       // Using iCloud sync (local DB + SyncService)
-        case legacy(URL)  // Using direct file access (legacy bookmark)
-        case selectDB     // No database found
+        case synced    // Using iCloud sync (local DB + SyncService)
+        case selectDB  // No sync folder configured
     }
 
     var body: some View {
@@ -31,17 +25,13 @@ struct ContentView: View {
                 ProgressView("Setting up...")
                     .onAppear(perform: initialize)
             case .synced:
-                BudgetListView(
-                    databaseURL: shelloutLocalDBURL(),
-                    syncService: syncService,
-                    onReset: resetToSelection
-                )
-            case .legacy(let url):
-                BudgetListView(
-                    databaseURL: url,
-                    syncService: syncService,
-                    onReset: resetToSelection
-                )
+                if let syncService {
+                    BudgetListView(
+                        databaseURL: shelloutLocalDBURL(),
+                        syncService: syncService,
+                        onReset: resetToSelection
+                    )
+                }
             case .selectDB:
                 selectDatabaseView
             }
@@ -49,45 +39,54 @@ struct ContentView: View {
     }
 
     private func initialize() {
-        // Try iCloud sync first
-        if shelloutICloudSyncDir() != nil && syncService.setup() == nil {
-            syncService.start()
-            mode = .synced
-            return
-        }
+        // Clear any legacy DB bookmark from previous versions
+        UserDefaults.standard.removeObject(forKey: "dbBookmark")
 
-        // Fall back to legacy bookmark
-        if let data = bookmarkData {
-            do {
-                var isStale = false
-                let url = try URL(
-                    resolvingBookmarkData: data,
-                    options: [],
-                    relativeTo: nil,
-                    bookmarkDataIsStale: &isStale
-                )
-                guard url.startAccessingSecurityScopedResource() else {
-                    mode = .selectDB
+        // Try to restore sync folder bookmark
+        if let data = UserDefaults.standard.data(forKey: "syncFolderBookmark") {
+            if let url = restoreSyncFolderBookmark(data) {
+                syncFolderURL = url
+                let service = SyncService(localDBURL: shelloutLocalDBURL(), icloudSyncDir: url)
+                syncService = service
+                if service.setup() == nil {
+                    service.start()
+                    mode = .synced
                     return
                 }
-                if isStale {
-                    let newData = try url.bookmarkData(
-                        includingResourceValuesForKeys: nil,
-                        relativeTo: nil
-                    )
-                    UserDefaults.standard.set(newData, forKey: "dbBookmark")
-                    bookmarkData = newData
-                }
-                resolvedURL = url
-                mode = .legacy(url)
-                return
-            } catch {
-                bookmarkData = nil
-                UserDefaults.standard.removeObject(forKey: "dbBookmark")
+                // Bookmark resolved but setup failed — fall through to selection
+                url.stopAccessingSecurityScopedResource()
+                syncFolderURL = nil
             }
+            // Bookmark stale or invalid — clear it
+            UserDefaults.standard.removeObject(forKey: "syncFolderBookmark")
         }
 
         mode = .selectDB
+    }
+
+    /// Restores a security-scoped bookmark for the sync folder. Returns the URL if successful.
+    private func restoreSyncFolderBookmark(_ data: Data) -> URL? {
+        do {
+            var isStale = false
+            let url = try URL(
+                resolvingBookmarkData: data,
+                options: [],
+                relativeTo: nil,
+                bookmarkDataIsStale: &isStale
+            )
+            guard url.startAccessingSecurityScopedResource() else { return nil }
+            if isStale {
+                if let newData = try? url.bookmarkData(
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                ) {
+                    UserDefaults.standard.set(newData, forKey: "syncFolderBookmark")
+                }
+            }
+            return url
+        } catch {
+            return nil
+        }
     }
 
     private var selectDatabaseView: some View {
@@ -100,38 +99,21 @@ struct ContentView: View {
                 .font(.title)
                 .fontWeight(.semibold)
 
-            Text("Run `shellout export` on your Mac to sync your budget via iCloud Drive.")
+            Text("Run `shellout export` on your Mac, then select the sync folder from iCloud Drive.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
 
             Button {
-                // Retry iCloud sync setup
-                if let error = syncService.setup() {
-                    errorMessage = error
-                } else {
-                    errorMessage = nil
-                    syncService.start()
-                    mode = .synced
-                }
+                showSyncFolderPicker = true
             } label: {
-                Label("Retry iCloud Sync", systemImage: "arrow.clockwise")
+                Label("Select Sync Folder", systemImage: "folder.badge.gearshape")
                     .font(.headline)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 12)
             }
             .buttonStyle(.borderedProminent)
-
-            Button {
-                showFilePicker = true
-            } label: {
-                Label("Select Database Manually", systemImage: "folder")
-                    .font(.subheadline)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(.bordered)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -141,36 +123,48 @@ struct ContentView: View {
             }
         }
         .fileImporter(
-            isPresented: $showFilePicker,
-            allowedContentTypes: [UTType(filenameExtension: "db") ?? .database],
+            isPresented: $showSyncFolderPicker,
+            allowedContentTypes: [.folder],
             allowsMultipleSelection: false
         ) { result in
-            handleFileSelection(result)
+            handleSyncFolderSelection(result)
         }
     }
 
-    private func handleFileSelection(_ result: Result<[URL], Error>) {
+    private func handleSyncFolderSelection(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
             guard url.startAccessingSecurityScopedResource() else {
-                errorMessage = "Could not access selected file."
+                errorMessage = "Could not access selected folder."
                 return
             }
-            defer { url.stopAccessingSecurityScopedResource() }
 
             do {
                 let data = try url.bookmarkData(
                     includingResourceValuesForKeys: nil,
                     relativeTo: nil
                 )
-                UserDefaults.standard.set(data, forKey: "dbBookmark")
-                bookmarkData = data
-                resolvedURL = url
-                errorMessage = nil
-                mode = .legacy(url)
+                UserDefaults.standard.set(data, forKey: "syncFolderBookmark")
             } catch {
+                url.stopAccessingSecurityScopedResource()
                 errorMessage = "Failed to save bookmark: \(error.localizedDescription)"
+                return
+            }
+
+            syncFolderURL = url
+            let service = SyncService(localDBURL: shelloutLocalDBURL(), icloudSyncDir: url)
+            syncService = service
+
+            if let error = service.setup() {
+                errorMessage = error
+                url.stopAccessingSecurityScopedResource()
+                syncFolderURL = nil
+                UserDefaults.standard.removeObject(forKey: "syncFolderBookmark")
+            } else {
+                errorMessage = nil
+                service.start()
+                mode = .synced
             }
 
         case .failure(let error):
@@ -179,11 +173,12 @@ struct ContentView: View {
     }
 
     private func resetToSelection() {
-        syncService.stop()
-        resolvedURL?.stopAccessingSecurityScopedResource()
-        resolvedURL = nil
-        bookmarkData = nil
-        UserDefaults.standard.removeObject(forKey: "dbBookmark")
+        syncService?.stop()
+        syncService = nil
+
+        syncFolderURL?.stopAccessingSecurityScopedResource()
+        syncFolderURL = nil
+        UserDefaults.standard.removeObject(forKey: "syncFolderBookmark")
 
         // Delete the local database so the next setup re-copies from the baseline
         let localDB = shelloutLocalDBURL()

@@ -257,27 +257,6 @@ final class SyncService: ObservableObject {
     }
 }
 
-/// Container identifier shared between macOS TUI and iOS app.
-private let icloudContainerID = "iCloud.com.shellout.ShelloutBudget"
-
-/// Returns the iCloud Drive sync directory URL, or nil if unavailable.
-///
-/// Uses the app's iCloud container. On macOS this maps to
-/// `~/Library/Mobile Documents/iCloud~com~shellout~ShelloutBudget/Documents/sync`.
-func shelloutICloudSyncDir() -> URL? {
-    // On iOS, iCloud Drive files are accessed via the ubiquity container
-    if let containerURL = FileManager.default.url(forUbiquityContainerIdentifier: icloudContainerID) {
-        return containerURL.appendingPathComponent("Documents/sync")
-    }
-
-    // Fallback for macOS or simulator
-    guard let home = ProcessInfo.processInfo.environment["HOME"] else {
-        return nil
-    }
-    return URL(fileURLWithPath: home)
-        .appendingPathComponent("Library/Mobile Documents/iCloud~com~shellout~ShelloutBudget/Documents/sync")
-}
-
 /// Returns the local persistent database URL in the app sandbox.
 func shelloutLocalDBURL() -> URL {
     let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
