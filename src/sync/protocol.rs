@@ -7,9 +7,15 @@ use rusqlite::Connection;
 const INITIAL_SEQ: u64 = 1;
 
 /// Returns the iCloud Drive sync directory for Shellout.
+///
+/// Uses the app's iCloud container (`iCloud.com.shellout.ShelloutBudget`) which is
+/// shared between the macOS TUI and iOS app. On macOS this maps to
+/// `~/Library/Mobile Documents/iCloud~com~shellout~ShelloutBudget/Documents/sync`.
 pub fn icloud_sync_dir() -> Result<PathBuf> {
     let home = std::env::var("HOME").map_err(|_| eyre!("HOME not set"))?;
-    Ok(PathBuf::from(home).join("Library/Mobile Documents/com~apple~CloudDocs/Shellout/sync"))
+    Ok(PathBuf::from(home).join(
+        "Library/Mobile Documents/iCloud~com~shellout~ShelloutBudget/Documents/sync",
+    ))
 }
 
 /// Ensures the sync directory structure exists for a device.
