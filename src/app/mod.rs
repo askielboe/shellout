@@ -4,7 +4,8 @@ mod mouse;
 mod render;
 
 use std::collections::HashMap;
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use color_eyre::Result;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
@@ -33,10 +34,12 @@ use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
+use crate::sync::manager::SyncManager;
 use crate::sync::{SyncConfig, SyncState};
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
+const ICLOUD_POLL_SECS: u64 = 30;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum ViewMode {
@@ -100,6 +103,7 @@ pub struct AppConfig {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
     pub last_sync: Option<chrono::DateTime<chrono::Local>>,
+    pub sync_manager: Option<Arc<SyncManager>>,
 }
 
 pub struct App {
@@ -142,6 +146,8 @@ pub struct App {
     pub(crate) component_areas: ComponentAreas,
     pub(crate) sync_state: SyncState,
     pub(crate) sync_config: Option<SyncConfig>,
+    sync_manager: Option<Arc<SyncManager>>,
+    last_icloud_poll: Instant,
     pub(crate) notification_queue: NotificationQueue,
     pub(crate) status_message: StatusMessage,
 }
@@ -202,6 +208,8 @@ impl App {
             component_areas: ComponentAreas::default(),
             sync_state: SyncState::with_last_sync(config.last_sync),
             sync_config: None,
+            sync_manager: config.sync_manager,
+            last_icloud_poll: Instant::now(),
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
         };
@@ -680,6 +688,7 @@ impl App {
             terminal.draw(|frame| self.draw(frame))?;
 
             self.poll_sync_events()?;
+            self.poll_icloud_sync();
             self.notification_queue.tick();
             self.clear_expired_status();
 
@@ -769,6 +778,43 @@ impl App {
                 let _ = std::fs::remove_file(&json_path);
             }
         }
+        Ok(())
+    }
+
+    /// Periodically checks for incoming iCloud changesets from peer devices.
+    fn poll_icloud_sync(&mut self) {
+        if self.last_icloud_poll.elapsed() < Duration::from_secs(ICLOUD_POLL_SECS) {
+            return;
+        }
+        self.last_icloud_poll = Instant::now();
+
+        let Some(ref sm) = self.sync_manager else {
+            return;
+        };
+
+        match sm.apply_incoming() {
+            Ok(0) => {}
+            Ok(applied) => {
+                tracing::info!(count = applied, "Applied iCloud changesets");
+                if let Err(e) = self.reload_after_icloud_sync() {
+                    self.notify_error("iCloud sync reload", e);
+                }
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "Failed to apply iCloud changesets");
+            }
+        }
+    }
+
+    /// Reloads all data after applying iCloud changesets.
+    fn reload_after_icloud_sync(&mut self) -> Result<()> {
+        self.all_transactions = self.repo.load_transactions()?;
+        let len = self.all_transactions.len();
+        self.filtered_indices = (0..len).collect();
+        self.transactions_view = TransactionsView::new(len);
+        self.update_filter();
+        self.reload_budgets();
+        self.detect_recurring_suggestions();
         Ok(())
     }
 
@@ -1011,6 +1057,8 @@ mod tests {
             component_areas: ComponentAreas::default(),
             sync_state: SyncState::with_last_sync(None),
             sync_config: None,
+            sync_manager: None,
+            last_icloud_poll: Instant::now(),
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
         }

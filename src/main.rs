@@ -146,6 +146,7 @@ fn main() -> Result<()> {
                 budget_start_date,
                 buffer_target,
                 last_sync,
+                sync_manager,
             });
             app.sync_config = sync_config;
             if let Some(ref mut settings) = app.settings_view {
