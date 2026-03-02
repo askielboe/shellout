@@ -67,4 +67,25 @@ enum CoreBridge {
         else { return nil }
         return (year, month)
     }
+
+    /// Saves a budget allowance, optionally writing a sync changeset.
+    static func saveBudget(dbPath: String, syncDir: String?, category: String, month: String, amount: Foundation.Decimal) throws {
+        try saveBudgetWithSync(
+            dbPath: dbPath,
+            syncDir: syncDir,
+            category: category,
+            month: month,
+            amount: "\(amount)"
+        )
+    }
+
+    /// Deletes a budget allowance, optionally writing a sync changeset.
+    static func deleteBudget(dbPath: String, syncDir: String?, category: String, month: String) throws {
+        try deleteBudgetWithSync(
+            dbPath: dbPath,
+            syncDir: syncDir,
+            category: category,
+            month: month
+        )
+    }
 }

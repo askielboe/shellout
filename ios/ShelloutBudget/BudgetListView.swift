@@ -15,6 +15,10 @@ struct BudgetListView: View {
     @State private var errorMessage: String?
     @State private var selectedMonth: String = CoreBridge.currentMonth()
 
+    // Budget editing state
+    @State private var editingCategory: String?
+    @State private var editBudgetText: String = ""
+
     var body: some View {
         NavigationStack {
             Group {
@@ -51,6 +55,16 @@ struct BudgetListView: View {
             .onChange(of: syncService.lastSyncDate) {
                 loadData()
             }
+            .sheet(item: $editingCategory) { category in
+                BudgetEditorSheet(
+                    category: category,
+                    month: selectedMonth,
+                    currentBudget: budgetForCategory(category),
+                    initialText: editBudgetText,
+                    onSave: { amount in saveBudget(category: category, amount: amount) },
+                    onDelete: { deleteBudget(category: category) }
+                )
+            }
         }
     }
 
@@ -72,6 +86,16 @@ struct BudgetListView: View {
                         } label: {
                             categoryRow(item)
                         }
+                        .swipeActions(edge: .trailing) {
+                            if !inflowCategories.contains(item.category) {
+                                Button {
+                                    beginEditBudget(item)
+                                } label: {
+                                    Label("Budget", systemImage: "dollarsign.circle")
+                                }
+                                .tint(.blue)
+                            }
+                        }
                     }
                 }
             }
@@ -87,7 +111,7 @@ struct BudgetListView: View {
 
         return HStack {
             if isInflow {
-                Text("\(sum.category) ↓")
+                Text("\(sum.category) \u{2193}")
                     .foregroundStyle(isIgnored ? .secondary : .primary)
             } else {
                 Text(sum.category)
@@ -99,10 +123,73 @@ struct BudgetListView: View {
                     .monospacedDigit()
                     .foregroundStyle(.primary)
             } else {
-                Text(formatAmount(sum.available))
-                    .monospacedDigit()
-                    .foregroundStyle(isIgnored ? .secondary : amountColor(sum.available))
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(formatAmount(sum.available))
+                        .monospacedDigit()
+                        .foregroundStyle(isIgnored ? .secondary : amountColor(sum.available))
+                    if let budget = sum.budget {
+                        Text("Budget: \(formatAmount(budget))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
+        }
+    }
+
+    // MARK: - Budget Editing
+
+    private func beginEditBudget(_ sum: CategorySum) {
+        if let budget = sum.budget {
+            editBudgetText = "\(budget)"
+        } else {
+            editBudgetText = ""
+        }
+        editingCategory = sum.category
+    }
+
+    private func budgetForCategory(_ category: String) -> Decimal? {
+        categorySums.first { $0.category == category }?.budget
+    }
+
+    private func saveBudget(category: String, amount: Decimal) {
+        let dbPath = databaseURL.path
+        let syncDir = syncService.syncDirPath
+        let month = selectedMonth
+        Task.detached {
+            do {
+                try CoreBridge.saveBudget(
+                    dbPath: dbPath,
+                    syncDir: syncDir,
+                    category: category,
+                    month: month,
+                    amount: amount
+                )
+            } catch {
+                let msg = error.localizedDescription
+                await MainActor.run { errorMessage = msg }
+            }
+            await MainActor.run { loadData() }
+        }
+    }
+
+    private func deleteBudget(category: String) {
+        let dbPath = databaseURL.path
+        let syncDir = syncService.syncDirPath
+        let month = selectedMonth
+        Task.detached {
+            do {
+                try CoreBridge.deleteBudget(
+                    dbPath: dbPath,
+                    syncDir: syncDir,
+                    category: category,
+                    month: month
+                )
+            } catch {
+                let msg = error.localizedDescription
+                await MainActor.run { errorMessage = msg }
+            }
+            await MainActor.run { loadData() }
         }
     }
 
@@ -255,6 +342,76 @@ struct BudgetListView: View {
     }
 }
 
+// MARK: - Budget Editor Sheet
+
+/// Sheet for editing a category's budget amount.
+struct BudgetEditorSheet: View {
+    let category: String
+    let month: String
+    let currentBudget: Decimal?
+    let initialText: String
+    let onSave: (Decimal) -> Void
+    let onDelete: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var amountText: String = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Amount", text: $amountText)
+                        #if os(iOS)
+                        .keyboardType(.decimalPad)
+                        #endif
+                        .focused($isFocused)
+                } header: {
+                    Text("Monthly budget for \(category)")
+                }
+
+                if currentBudget != nil {
+                    Section {
+                        Button("Remove Budget", role: .destructive) {
+                            onDelete()
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Set Budget")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        if let amount = Decimal(string: amountText), amount > 0 {
+                            onSave(amount)
+                        }
+                        dismiss()
+                    }
+                    .disabled(Decimal(string: amountText) == nil && !amountText.isEmpty)
+                }
+            }
+            .onAppear {
+                amountText = initialText
+                isFocused = true
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+// MARK: - String + Identifiable for sheet binding
+
+extension String: @retroactive Identifiable {
+    public var id: String { self }
+}
+
 // MARK: - Category Transactions View
 
 /// Shows transactions for a specific category in the selected month.
@@ -326,7 +483,7 @@ struct CategoryTransactionsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if !t.accountName.isEmpty {
-                    Text("· \(t.accountName)")
+                    Text("\u{00B7} \(t.accountName)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

@@ -8,7 +8,8 @@ final class SyncService: ObservableObject {
     @Published var isInitialized: Bool = false
 
     private let localDBURL: URL
-    private let icloudSyncDir: URL
+    let icloudSyncDir: URL
+    private(set) var deviceId: String?
     private var timer: Timer?
     private var peerTracking: [String: Int] = [:]
 
@@ -45,6 +46,7 @@ final class SyncService: ObservableObject {
         }
 
         ensureSyncStateTable()
+        ensureDeviceId(freshBaseline: copiedBaseline)
         loadPeerTracking()
 
         // When the local DB was just created from a baseline, initialize peer tracking
@@ -88,6 +90,8 @@ final class SyncService: ObservableObject {
 
         var applied = false
         for peerDir in peerDirs {
+            // Skip our own device's changeset directory
+            if peerDir.lastPathComponent == deviceId { continue }
             if applyChangesetsFromPeer(peerDir) {
                 applied = true
             }
@@ -103,7 +107,62 @@ final class SyncService: ObservableObject {
         return applied
     }
 
+    /// The iCloud sync directory path, for passing to FFI write functions.
+    var syncDirPath: String? {
+        guard isInitialized else { return nil }
+        return icloudSyncDir.path
+    }
+
     // MARK: - Private
+
+    /// Loads or creates a unique device ID for this iOS device.
+    ///
+    /// When the local DB was just copied from a baseline, the sync_state table may already
+    /// contain a device_id belonging to the TUI (the exporting device). If that ID matches
+    /// an existing peer directory in iCloud, we know it belongs to another device, so we
+    /// generate a fresh UUID for this iOS device.
+    private func ensureDeviceId(freshBaseline: Bool) {
+        var db: OpaquePointer?
+        guard sqlite3_open(localDBURL.path, &db) == SQLITE_OK else { return }
+        defer { sqlite3_close(db) }
+
+        // Try to read existing device_id
+        var existingId: String?
+        let selectSql = "SELECT value FROM sync_state WHERE key = 'device_id'"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, selectSql, -1, &stmt, nil) == SQLITE_OK {
+            if sqlite3_step(stmt) == SQLITE_ROW, let ptr = sqlite3_column_text(stmt, 0) {
+                existingId = String(cString: ptr)
+            }
+        }
+        sqlite3_finalize(stmt)
+
+        var needsNewId = existingId == nil
+
+        // If we just copied a baseline, check if the existing ID belongs to a peer
+        if freshBaseline, let existing = existingId {
+            let peerDir = icloudSyncDir.appendingPathComponent(existing)
+            if FileManager.default.fileExists(atPath: peerDir.path) {
+                needsNewId = true
+            }
+        }
+
+        if needsNewId {
+            let newId = UUID().uuidString.lowercased()
+            let upsertSql = "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('device_id', ?)"
+            var upsertStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, upsertSql, -1, &upsertStmt, nil) == SQLITE_OK {
+                newId.withCString { ptr in
+                    sqlite3_bind_text(upsertStmt, 1, ptr, -1, nil)
+                    sqlite3_step(upsertStmt)
+                }
+            }
+            sqlite3_finalize(upsertStmt)
+            deviceId = newId
+        } else {
+            deviceId = existingId
+        }
+    }
 
     /// Applies new changesets from a single peer directory. Returns true if any were applied.
     /// Stops on first failure so the failed changeset is retried on the next poll.
