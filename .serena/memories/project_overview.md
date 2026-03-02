@@ -28,11 +28,13 @@ Personal finance transaction viewer and categorizer TUI application. Allows user
 - **Location**: `ios/` directory
 - **Language**: Swift 5.10, SwiftUI
 - **Platform**: iOS 17+ / macOS 14+
-- **Purpose**: Read-only budget viewer companion app
+- **Purpose**: Budget viewer and editor companion app with bidirectional iCloud sync
 - **Files**:
   - `ContentView.swift` — Root view with database file picker
-  - `BudgetListView.swift` — Budget categories list with month navigation
-  - `BudgetCalculator.swift` — Budget calculation logic (ported from Rust)
+  - `BudgetListView.swift` — Budget categories list with month navigation, budget editing (swipe-to-edit)
+  - `CoreBridge.swift` — Bridge between local Swift types and Rust FFI (read + write operations)
+  - `SyncService.swift` — iCloud Drive sync: polling, changeset apply, device identity
+  - `BudgetCalculator.swift` — Legacy Swift calculations (used by SPM tests)
   - `DatabaseReader.swift` — SQLite database reader
   - `Models.swift` — Data models (Transaction, CategorySum, etc.)
-- **Key**: Uses security-scoped bookmarks for database access; reads the same SQLite database as the TUI app
+- **Key**: Uses security-scoped bookmarks for database access; reads and writes the same SQLite database as the TUI app via shellout-core FFI

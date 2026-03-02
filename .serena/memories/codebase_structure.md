@@ -1,5 +1,18 @@
 # Codebase Structure
 
+## shellout-core (shared library)
+```
+shellout-core/src/
+├── lib.rs           # Entry point, UniFFI scaffolding, calculate_budget_for_month()
+├── models.rs        # Transaction, CategorySum, Recurrence, etc. (shared types)
+├── calculations.rs  # Monthly totals, scheduled savings, category sums
+├── rollover.rs      # Per-category rollover across months
+├── month_utils.rs   # Month parsing, increment, decrement, months_between
+├── stats.rs         # Category statistics (averages, monthly data)
+└── db.rs            # SQLite operations, budget R/W with sync, UniFFI exports
+```
+
+## TUI binary
 ```
 src/
 ├── main.rs              # CLI entry point, argument parsing
@@ -8,7 +21,7 @@ src/
 │   ├── mod.rs           # init_db, get_db_path, rename_category, tests
 │   ├── helpers.rs       # Private helpers (decimal conversion, SQL utilities)
 │   ├── accounts.rs      # Account loading, archiving, ordering
-│   ├── budgets.rs       # Budget CRUD, category metadata (hidden/ignored/inflow)
+│   ├── budgets.rs       # Budget CRUD (delegates to shellout-core), category metadata
 │   ├── schedules.rs     # Scheduled transactions, recurring detection
 │   ├── settings.rs      # App settings, sync config, panel sizes
 │   └── transactions.rs  # Transaction CRUD, bulk operations
@@ -73,13 +86,18 @@ ios/
 ├── Package.swift                    # SPM package (for tests)
 ├── project.yml                      # Xcode project generation
 ├── ShelloutBudget.xcodeproj/        # Xcode project
+├── Generated/                       # UniFFI-generated Swift bindings (gitignored)
+├── ShelloutCore.xcframework         # Compiled Rust library (gitignored)
 ├── ShelloutBudget/
 │   ├── ShelloutBudgetApp.swift      # App entry point
 │   ├── ContentView.swift            # Root view (database picker)
-│   ├── BudgetListView.swift         # Budget categories list + category transactions
-│   ├── BudgetCalculator.swift       # Budget calculation (ported from Rust)
+│   ├── BudgetListView.swift         # Budget categories list + editing (swipe-to-edit)
+│   ├── CoreBridge.swift             # Bridge: local Swift types ↔ Rust FFI (read + write)
+│   ├── SyncService.swift            # iCloud sync: polling, changeset apply, device identity
+│   ├── BudgetCalculator.swift       # Legacy Swift calculations (SPM tests)
 │   ├── DatabaseReader.swift         # SQLite reader
 │   └── Models.swift                 # Data models
 └── ShelloutBudgetTests/
-    └── BudgetCalculatorTests.swift  # Unit tests for calculator
+    ├── BudgetCalculatorTests.swift  # Unit tests for calculator
+    └── ModelTests.swift             # Unit tests for data models
 ```
