@@ -51,16 +51,20 @@ cd "$ROOT_DIR"
 
 if [[ "$SIM_ONLY" == false ]]; then
     echo "==> Building shellout-core for aarch64-apple-ios (device)..."
-    SDKROOT="$($XCRUN --sdk iphoneos --show-sdk-path)" \
+    IOS_SDK="$($XCRUN --sdk iphoneos --show-sdk-path)"
+    SDKROOT="$IOS_SDK" \
     CC="$($XCRUN --sdk iphoneos --find clang)" \
     AR="$($XCRUN --sdk iphoneos --find ar)" \
+    BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$IOS_SDK -target aarch64-apple-ios" \
     cargo build -p shellout-core --lib --release --target aarch64-apple-ios
 fi
 
 echo "==> Building shellout-core for aarch64-apple-ios-sim (simulator)..."
-SDKROOT="$($XCRUN --sdk iphonesimulator --show-sdk-path)" \
+SIM_SDK="$($XCRUN --sdk iphonesimulator --show-sdk-path)"
+SDKROOT="$SIM_SDK" \
 CC="$($XCRUN --sdk iphonesimulator --find clang)" \
 AR="$($XCRUN --sdk iphonesimulator --find ar)" \
+BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$SIM_SDK -target aarch64-apple-ios-simulator" \
 cargo build -p shellout-core --lib --release --target aarch64-apple-ios-sim
 
 echo "==> Building uniffi-bindgen (host)..."
