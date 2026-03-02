@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 use color_eyre::Result;
 use directories::ProjectDirs;
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 pub fn get_db_path() -> Result<PathBuf> {
     let proj_dirs = ProjectDirs::from("", "", "shellout")
@@ -184,59 +184,15 @@ pub fn init_db(conn: &Connection) -> Result<()> {
 /// Renames a category across all tables in the database.
 /// This is a cross-domain operation that touches 8 tables.
 pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT id FROM transactions WHERE user_category = ?1")?;
-    let ids: Vec<String> = stmt
-        .query_map(params![old_name], |row| row.get(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-
-    conn.execute(
-        "UPDATE transactions SET user_category = ?1 WHERE user_category = ?2",
-        params![new_name, old_name],
-    )?;
-
-    conn.execute(
-        "UPDATE category_order SET category_name = ?1 WHERE category_name = ?2",
-        params![new_name, old_name],
-    )?;
-
-    conn.execute(
-        "UPDATE budget_allowances SET category_name = ?1 WHERE category_name = ?2",
-        params![new_name, old_name],
-    )?;
-
-    conn.execute(
-        "UPDATE hidden_categories SET category_name = ?1 WHERE category_name = ?2",
-        params![new_name, old_name],
-    )?;
-
-    conn.execute(
-        "UPDATE ignored_categories SET category_name = ?1 WHERE category_name = ?2",
-        params![new_name, old_name],
-    )?;
-
-    conn.execute(
-        "UPDATE inflow_categories SET category_name = ?1 WHERE category_name = ?2",
-        params![new_name, old_name],
-    )?;
-
-    conn.execute(
-        "UPDATE category_targets SET category_name = ?1, id = ?3 WHERE category_name = ?2",
-        params![new_name, old_name, format!("target-{}", new_name)],
-    )?;
-
-    conn.execute(
-        "UPDATE scheduled_transactions SET category = ?1 WHERE category = ?2",
-        params![new_name, old_name],
-    )?;
-
-    Ok(ids)
+    shellout_core::db::rename_category(conn, old_name, new_name)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 #[cfg(test)]
 mod tests {
+    use rusqlite::params;
     use rust_decimal::Decimal;
 
-    use super::helpers::make_placeholders;
     use super::*;
 
     fn setup_test_db() -> Connection {
@@ -251,21 +207,6 @@ mod tests {
              VALUES (?1, 'Test', '2024-01-01', 'Test', 'Original', ?2, 0, 0, 'USD', 0, 0, 0)",
             params![id, category],
         ).unwrap();
-    }
-
-    #[test]
-    fn test_make_placeholders_single() {
-        assert_eq!(make_placeholders(1), "?");
-    }
-
-    #[test]
-    fn test_make_placeholders_multiple() {
-        assert_eq!(make_placeholders(3), "?, ?, ?");
-    }
-
-    #[test]
-    fn test_make_placeholders_zero() {
-        assert_eq!(make_placeholders(0), "");
     }
 
     #[test]

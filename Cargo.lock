@@ -2493,10 +2493,13 @@ name = "shellout-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "getrandom 0.3.4",
+ "nucleo-matcher",
  "proptest",
  "rusqlite",
  "rust_decimal",
  "rust_decimal_macros",
+ "tempfile",
  "uniffi",
 ]
 

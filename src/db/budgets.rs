@@ -1,19 +1,18 @@
 use std::collections::HashMap;
 
 use color_eyre::Result;
-use rusqlite::{Connection, params};
+use color_eyre::eyre;
+use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::models::CategoryTarget;
-
-use super::helpers::{add_to_string_set, decimal_to_db, remove_from_string_set, save_order};
 
 pub fn load_category_order(conn: &Connection) -> Result<Vec<String>> {
     Ok(shellout_core::db::load_category_order(conn)?)
 }
 
 pub fn save_category_order(conn: &Connection, categories: &[String]) -> Result<()> {
-    save_order(conn, "category_order", "category_name", categories)
+    shellout_core::db::save_category_order(conn, categories).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<String, Decimal>>> {
@@ -21,19 +20,11 @@ pub fn load_all_budgets(conn: &Connection) -> Result<HashMap<String, HashMap<Str
 }
 
 pub fn save_budget(conn: &Connection, category: &str, month: &str, amount: Decimal) -> Result<()> {
-    conn.execute(
-        "INSERT OR REPLACE INTO budget_allowances (category_name, month, amount) VALUES (?1, ?2, ?3)",
-        params![category, month, decimal_to_db(amount)],
-    )?;
-    Ok(())
+    shellout_core::db::save_budget(conn, category, month, amount).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn delete_budget(conn: &Connection, category: &str, month: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM budget_allowances WHERE category_name = ?1 AND month = ?2",
-        params![category, month],
-    )?;
-    Ok(())
+    shellout_core::db::delete_budget(conn, category, month).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
@@ -41,11 +32,11 @@ pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>> {
 }
 
 pub fn hide_category(conn: &Connection, category: &str) -> Result<()> {
-    add_to_string_set(conn, "hidden_categories", "category_name", category)
+    shellout_core::db::hide_category(conn, category).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn unhide_category(conn: &Connection, category: &str) -> Result<()> {
-    remove_from_string_set(conn, "hidden_categories", "category_name", category)
+    shellout_core::db::unhide_category(conn, category).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>> {
@@ -53,11 +44,11 @@ pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>> {
 }
 
 pub fn ignore_category(conn: &Connection, category: &str) -> Result<()> {
-    add_to_string_set(conn, "ignored_categories", "category_name", category)
+    shellout_core::db::ignore_category(conn, category).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn unignore_category(conn: &Connection, category: &str) -> Result<()> {
-    remove_from_string_set(conn, "ignored_categories", "category_name", category)
+    shellout_core::db::unignore_category(conn, category).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>> {
@@ -65,11 +56,11 @@ pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>> {
 }
 
 pub fn add_inflow_category(conn: &Connection, category: &str) -> Result<()> {
-    add_to_string_set(conn, "inflow_categories", "category_name", category)
+    shellout_core::db::add_inflow_category(conn, category).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn remove_inflow_category(conn: &Connection, category: &str) -> Result<()> {
-    remove_from_string_set(conn, "inflow_categories", "category_name", category)
+    shellout_core::db::remove_inflow_category(conn, category).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
@@ -77,26 +68,11 @@ pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>> {
 }
 
 pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Result<()> {
-    conn.execute(
-        "INSERT OR REPLACE INTO category_targets
-         (id, category_name, target_amount, target_date, saved_amount, created_at, recurrence)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![
-            target.id,
-            target.category_name,
-            decimal_to_db(target.target_amount),
-            target.target_date,
-            decimal_to_db(target.saved_amount),
-            target.created_at,
-            target.recurrence.map(|r| r.to_db_string())
-        ],
-    )?;
-    Ok(())
+    shellout_core::db::save_category_target(conn, target).map_err(|e| eyre::eyre!("{e}"))
 }
 
 pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
-    conn.execute("DELETE FROM category_targets WHERE id = ?1", params![id])?;
-    Ok(())
+    shellout_core::db::delete_category_target(conn, id).map_err(|e| eyre::eyre!("{e}"))
 }
 
 #[cfg(test)]
@@ -198,7 +174,6 @@ mod tests {
     #[test]
     fn test_delete_budget_nonexistent() {
         let conn = setup_test_db();
-        // Should not error when deleting nonexistent budget
         let result = delete_budget(&conn, "Food", "2025-01");
         assert!(result.is_ok());
     }

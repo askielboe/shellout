@@ -19,10 +19,10 @@ just ios-ffi                   # Build shellout-core for iOS + generate Swift bi
 
 The project is a Cargo workspace with two members:
 - `shellout` (root) — TUI binary application
-- `shellout-core` — Shared library crate with budget calculations, exposed to iOS via UniFFI
+- `shellout-core` — Shared library crate with budget calculations, all write operations, fuzzy matching, category suggestion, and recurring detection, exposed to iOS via UniFFI
 
 ```
-shellout-core/    # Shared budget calculation library (Rust + UniFFI for iOS FFI)
+shellout-core/    # Shared library (Rust + UniFFI for iOS FFI)
   src/
     lib.rs          # Entry point, UniFFI scaffolding, calculate_budget_for_month()
     models.rs       # Transaction, CategorySum, Recurrence, etc. (shared types)
@@ -30,6 +30,10 @@ shellout-core/    # Shared budget calculation library (Rust + UniFFI for iOS FFI
     rollover.rs     # Per-category rollover across months
     month_utils.rs  # Month parsing, increment, decrement, months_between
     stats.rs        # Category statistics (averages, monthly data)
+    db.rs           # All SQLite operations (reads + writes), sync changeset capture, UniFFI exports
+    matching.rs     # Fuzzy matching (fuzzy_score, payee_similarity) using nucleo-matcher
+    suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
+    recurring.rs    # Recurring transaction detection and pattern matching
 src/
   main.rs         # CLI entry point, argument parsing
   models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
@@ -39,9 +43,9 @@ src/
   input.rs        # Input handling utilities
   navigation.rs   # Navigation utilities (mouse, scroll)
   history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
-  picker.rs       # CategoryPicker with fuzzy search
-  suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
-  recurring.rs    # Recurring transaction detection and pattern matching
+  picker.rs       # FuzzyPicker UI widget + re-exports fuzzy_score/payee_similarity from shellout-core
+  suggestion.rs   # Re-exports CategorySuggester from shellout-core
+  recurring.rs    # Re-exports RecurringDetector/RecurringSuggestion from shellout-core
   sync/           # Sync modules
     mod.rs        # Re-exports, module structure
     spiir.rs      # Spiir HTTP sync - login, transaction download
@@ -55,13 +59,13 @@ src/
   test_utils.rs   # Test utilities (test-only)
   proptests.rs    # Property-based tests (test-only)
   db/             # SQLite operations (modular structure)
-    mod.rs        # init_db, get_db_path, rename_category, tests
-    helpers.rs    # Private helpers (decimal conversion, SQL utilities)
-    accounts.rs   # Account loading, archiving, ordering
-    budgets.rs    # Budget CRUD, category metadata (hidden/ignored/inflow)
-    schedules.rs  # Scheduled transactions, recurring detection
-    settings.rs   # App settings, sync config, panel sizes
-    transactions.rs # Transaction CRUD, bulk operations
+    mod.rs        # init_db, get_db_path, delegations to shellout-core, tests
+    helpers.rs    # Private helpers (decimal conversion)
+    accounts.rs   # Delegations to shellout-core for account operations
+    budgets.rs    # Delegations to shellout-core for budget/category operations
+    schedules.rs  # Delegations to shellout-core for schedule operations
+    settings.rs   # TUI-only settings (panel sizes, sync config) + delegations for synced settings
+    transactions.rs # Delegations to shellout-core + TUI-only import_transactions
   repository/     # Repository traits and implementations
     mod.rs        # Trait definitions (TransactionRepository, etc.)
     sqlite.rs     # SQLite implementation delegating to db/
@@ -113,9 +117,11 @@ ios/                # iOS companion app (SwiftUI)
   ShelloutCore.xcframework  # Compiled Rust library for iOS (gitignored)
   ShelloutBudget/
     ShelloutBudgetApp.swift   # App entry point
+    ShelloutBudgetApp.swift   # App entry point
     ContentView.swift         # Root view (database file picker)
-    BudgetListView.swift      # Budget category list with month navigation
+    BudgetListView.swift      # Budget category list with month navigation, budget editing
     CoreBridge.swift          # Bridge between local Swift types and Rust FFI
+    SyncService.swift         # iCloud Drive sync: polling, changeset apply, device identity
     BudgetCalculator.swift    # Legacy Swift calculations (used by SPM tests)
     DatabaseReader.swift      # SQLite database reader
     Models.swift              # Data models (Transaction, CategorySum, etc.)
@@ -128,15 +134,17 @@ scripts/
 
 ## iOS Companion App (ShelloutBudget)
 
-A read-only SwiftUI companion app in the `ios/` directory that displays budget data from the same SQLite database used by the TUI.
+A SwiftUI companion app in the `ios/` directory that displays and edits budget data from the same SQLite database used by the TUI.
 
 - **Platform**: iOS 17+ / macOS 14+
 - **Language**: Swift 5.10, SwiftUI
 - **Database access**: Uses security-scoped bookmarks to access the shared SQLite database
 - **Build**: Run `just ios-ffi` first, then open `ios/ShelloutBudget.xcodeproj` in Xcode
-- **FFI**: Budget calculations use the shared Rust library (`shellout-core`) via UniFFI. `CoreBridge.swift` converts between local Swift types and FFI types.
+- **FFI**: Budget calculations, all write operations, fuzzy matching, category suggestion, and recurring detection use the shared Rust library (`shellout-core`) via UniFFI. `CoreBridge.swift` converts between local Swift types and FFI types.
+- **Budget editing**: Swipe left on a category to set/edit its budget. Budget changes are written via `shellout-core` FFI and produce iCloud sync changesets.
+- **Sync**: Bidirectional via iCloud Drive changesets. `SyncService.swift` manages device identity, polling for peer changesets, and applying them. Each device has a unique `deviceId` stored in `sync_state`.
 - **Tests**: `swift test --package-path ios` (tests the legacy Swift BudgetCalculator — to be removed once FFI integration is validated)
-- **Key pattern**: Budget calculation logic lives in `shellout-core` (Rust), shared between TUI and iOS via UniFFI. Only one implementation to maintain.
+- **Key pattern**: All core logic (budget calculations, write operations, fuzzy matching, category suggestion, recurring detection) lives in `shellout-core` (Rust), shared between TUI and iOS via UniFFI. Only one implementation to maintain.
 
 ## Data Storage
 
@@ -511,22 +519,28 @@ The sync process:
 
 ## Testing
 
-Unit tests cover core business logic (1085 tests):
+Unit tests cover core business logic (1157 tests across both crates):
 
-- **models.rs**: Transaction display logic, JSON conversion, ID generation, field defaults
-- **picker.rs**: Fuzzy matching algorithm, scoring logic, filter behavior, navigation
+**shellout-core** (181 tests):
+- **db.rs**: SQLite read/write operations, sync changeset capture, SYNCED_TABLES
+- **matching.rs**: Fuzzy matching algorithm, payee similarity scoring
 - **suggestion.rs**: Category suggestion scoring, payee matching, reranking with search
-- **components/budget/**: Month extraction, category sums calculation, budget view navigation, rollover, archived account filtering
 - **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
+- **calculations.rs**, **rollover.rs**, **stats.rs**, **month_utils.rs**, **models.rs**: Budget calculations, rollovers, statistics
+
+**shellout (TUI)** (976 tests):
+- **picker.rs**: FuzzyPicker UI widget, filter behavior, navigation
+- **components/budget/**: Month extraction, category sums calculation, budget view navigation, rollover, archived account filtering
 - **components/settings.rs**: Date validation, editing state management
 - **sync/spiir.rs**: CSRF token extraction, relative time formatting, sync state management
-- **sync/manager.rs**: Session capture, changeset round-trip (insert/update/delete), SYNCED_TABLES
+- **sync/manager.rs**: Session capture, changeset round-trip (insert/update/delete)
 - **sync/protocol.rs**: Changeset file I/O, baseline export, device ID/seq persistence, peer dirs
 - **notification.rs**: Notification levels, TTL, queue management, expiration
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
+- **db/**: Integration tests for delegated operations (budget, schedule, account, category CRUD)
 
-Tests do not cover TUI rendering or database operations.
+Tests do not cover TUI rendering.
 
 ## Code Coverage & Mutation Testing
 
@@ -591,11 +605,12 @@ just mutants-full       # Full codebase (hours)
 
 These modules have the most important business logic and are prioritized for mutation testing:
 
+- `shellout-core/src/calculations.rs` - Budget calculations
+- `shellout-core/src/rollover.rs` - Rollover calculations
+- `shellout-core/src/matching.rs` - Fuzzy matching
+- `shellout-core/src/suggestion.rs` - Category suggestion scoring
+- `shellout-core/src/recurring.rs` - Recurring transaction detection
+- `shellout-core/src/db.rs` - All database write operations
 - `src/components/budget/mod.rs` - Budget view logic
-- `src/components/budget/calculations.rs` - Budget calculations
-- `src/components/budget/rollover.rs` - Rollover calculations
-- `src/suggestion.rs` - Category suggestion scoring
-- `src/recurring.rs` - Recurring transaction detection
-- `src/picker.rs` - Fuzzy matching
 - `src/models.rs` - Data models
 - `src/utils.rs` - Utility functions

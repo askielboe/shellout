@@ -1,8 +1,6 @@
 use color_eyre::Result;
 use rusqlite::{Connection, params};
 
-use super::helpers::{add_to_string_set, load_string_set, remove_from_string_set};
-
 pub fn load_panel_sizes(conn: &Connection) -> Result<(u16, u16)> {
     let mut stmt = conn.prepare(
         "SELECT key, value FROM settings WHERE key IN ('left_panel_width', 'right_panel_width')",
@@ -40,18 +38,8 @@ pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
 }
 
 pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<()> {
-    match date {
-        Some(d) if !d.is_empty() => {
-            conn.execute(
-                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('budget_start_date', 0, ?1)",
-                params![d],
-            )?;
-        }
-        _ => {
-            conn.execute("DELETE FROM settings WHERE key = 'budget_start_date'", [])?;
-        }
-    }
-    Ok(())
+    shellout_core::db::save_budget_start_date(conn, date)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn load_buffer_target(conn: &Connection) -> Result<Option<String>> {
@@ -145,13 +133,13 @@ pub fn load_last_sync(conn: &Connection) -> Result<Option<chrono::DateTime<chron
 }
 
 pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {
-    load_string_set(conn, "folded_headers", "header_name")
+    Ok(shellout_core::db::load_folded_headers(conn)?)
 }
 
 pub fn fold_header(conn: &Connection, header: &str) -> Result<()> {
-    add_to_string_set(conn, "folded_headers", "header_name", header)
+    shellout_core::db::fold_header(conn, header).map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn unfold_header(conn: &Connection, header: &str) -> Result<()> {
-    remove_from_string_set(conn, "folded_headers", "header_name", header)
+    shellout_core::db::unfold_header(conn, header).map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }

@@ -1,9 +1,12 @@
 pub mod calculations;
 pub mod db;
+pub mod matching;
 pub mod models;
 pub mod month_utils;
+pub mod recurring;
 pub mod rollover;
 pub mod stats;
+pub mod suggestion;
 
 use std::collections::HashMap;
 use std::str::FromStr;

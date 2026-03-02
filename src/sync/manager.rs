@@ -11,24 +11,9 @@ use tracing::{debug, error, info, warn};
 
 use super::protocol;
 
-const DEBOUNCE_SECS: u64 = 2;
+pub use shellout_core::db::SYNCED_TABLES;
 
-/// Tables tracked by the session extension for sync.
-pub const SYNCED_TABLES: &[&str] = &[
-    "transactions",
-    "budget_allowances",
-    "scheduled_transactions",
-    "schedule_matches",
-    "category_targets",
-    "category_order",
-    "hidden_categories",
-    "ignored_categories",
-    "inflow_categories",
-    "archived_accounts",
-    "account_order",
-    "folded_headers",
-    "ignored_recurring_suggestions",
-];
+const DEBOUNCE_SECS: u64 = 2;
 
 /// Manages changeset capture and sync via iCloud Drive.
 pub struct SyncManager {

@@ -1,9 +1,7 @@
 use color_eyre::Result;
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 use crate::models::{ScheduledTransaction, Transaction};
-
-use super::helpers::decimal_to_db;
 
 pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
     Ok(shellout_core::db::load_scheduled_transactions(conn)?)
@@ -13,30 +11,13 @@ pub fn save_scheduled_transaction(
     conn: &Connection,
     schedule: &ScheduledTransaction,
 ) -> Result<()> {
-    conn.execute(
-        "INSERT OR REPLACE INTO scheduled_transactions
-         (id, description, category, amount, currency, recurrence, next_date, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![
-            schedule.id,
-            schedule.description,
-            schedule.category,
-            decimal_to_db(schedule.amount),
-            schedule.currency,
-            schedule.recurrence.to_db_string(),
-            schedule.next_date,
-            schedule.created_at
-        ],
-    )?;
-    Ok(())
+    shellout_core::db::save_scheduled_transaction(conn, schedule)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn delete_scheduled_transaction(conn: &Connection, id: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM scheduled_transactions WHERE id = ?1",
-        params![id],
-    )?;
-    Ok(())
+    shellout_core::db::delete_scheduled_transaction(conn, id)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn rename_schedule_payee(
@@ -44,25 +25,13 @@ pub fn rename_schedule_payee(
     old_payee: &str,
     new_payee: &str,
 ) -> Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT id FROM scheduled_transactions WHERE description = ?1")?;
-    let ids: Vec<String> = stmt
-        .query_map(params![old_payee], |row| row.get(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-
-    conn.execute(
-        "UPDATE scheduled_transactions SET description = ?1 WHERE description = ?2",
-        params![new_payee, old_payee],
-    )?;
-
-    Ok(ids)
+    shellout_core::db::rename_schedule_payee(conn, old_payee, new_payee)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn update_schedule_next_date(conn: &Connection, id: &str, next_date: &str) -> Result<()> {
-    conn.execute(
-        "UPDATE scheduled_transactions SET next_date = ?1 WHERE id = ?2",
-        params![next_date, id],
-    )?;
-    Ok(())
+    shellout_core::db::update_schedule_next_date(conn, id, next_date)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn save_schedule_match(
@@ -70,13 +39,8 @@ pub fn save_schedule_match(
     schedule_id: &str,
     transaction_id: &str,
 ) -> Result<()> {
-    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    conn.execute(
-        "INSERT OR IGNORE INTO schedule_matches (schedule_id, transaction_id, matched_at)
-         VALUES (?1, ?2, ?3)",
-        params![schedule_id, transaction_id, now],
-    )?;
-    Ok(())
+    shellout_core::db::save_schedule_match(conn, schedule_id, transaction_id)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 pub fn get_candidate_transactions(
@@ -101,12 +65,8 @@ pub fn load_ignored_recurring_suggestions(
 }
 
 pub fn ignore_recurring_suggestion(conn: &Connection, suggestion_id: &str) -> Result<()> {
-    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    conn.execute(
-        "INSERT OR IGNORE INTO ignored_recurring_suggestions (suggestion_id, ignored_at) VALUES (?1, ?2)",
-        params![suggestion_id, now],
-    )?;
-    Ok(())
+    shellout_core::db::ignore_recurring_suggestion(conn, suggestion_id)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
 #[cfg(test)]
@@ -114,6 +74,7 @@ mod tests {
     use super::*;
     use crate::db::init_db;
     use crate::models::Recurrence;
+    use rusqlite::params;
     use rust_decimal_macros::dec;
 
     fn setup_test_db() -> Connection {
