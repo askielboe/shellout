@@ -26,6 +26,7 @@ targets:
           - $(SRCROOT)/../shellout-core/src/month_utils.rs
           - $(SRCROOT)/../shellout-core/src/stats.rs
           - $(SRCROOT)/../shellout-core/src/db.rs
+          - $(SRCROOT)/../shellout-core/src/sync.rs
         outputFiles:
           - $(SRCROOT)/Generated/shellout_core.swift
     settings:
@@ -39,23 +40,12 @@ targets:
     platform: iOS
     sources:
       - path: ShelloutBudget
-        excludes:
-          - "SQLite"
-      - path: ShelloutBudget/SQLite
-        buildPhase: sources
-        compilerFlags:
-          - "-DSQLITE_ENABLE_SESSION"
-          - "-DSQLITE_ENABLE_PREUPDATE_HOOK"
-          - "-DSQLITE_ENABLE_FTS5"
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_CFBundleDisplayName: Shellout
         SWIFT_VERSION: "5.10"
-        HEADER_SEARCH_PATHS: $(SRCROOT)/ShelloutBudget/SQLite
-        SWIFT_OBJC_BRIDGING_HEADER: ShelloutBudget/SQLite/shim.h
-        GCC_PREPROCESSOR_DEFINITIONS: SQLITE_ENABLE_SESSION=1 SQLITE_ENABLE_PREUPDATE_HOOK=1 SQLITE_ENABLE_FTS5=1
     dependencies:
       - target: ShelloutCore
   ShelloutBudgetTests:
