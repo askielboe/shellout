@@ -512,7 +512,10 @@ struct CategoryTransactionsView: View {
     }
 
     private func formatAmount(_ value: Decimal) -> String {
-        let normalized = value == 0 ? 0 : value
+        var rounded = Decimal()
+        var val = value
+        NSDecimalRound(&rounded, &val, 2, .plain)
+        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.minimumFractionDigits = 2
