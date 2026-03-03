@@ -250,6 +250,10 @@ final class SyncService: ObservableObject {
             let localURL = shelloutLocalDBURL()
             try data.write(to: localURL)
 
+            // Clear any inherited device identity from the baseline so this
+            // device generates its own unique ID.
+            try clearSyncIdentity(dbPath: localURL.path)
+
             // Store the server sequence from the response header
             if let seqStr = httpResponse.value(forHTTPHeaderField: "X-Latest-Seq"),
                let seq = Int64(seqStr) {

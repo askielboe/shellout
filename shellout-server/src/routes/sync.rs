@@ -167,6 +167,23 @@ async fn baseline(State(state): State<AppState>) -> Result<Response, ApiError> {
         seq
     };
 
+    // Clear any inherited client sync identity from the copy so each
+    // client that downloads the baseline generates its own device_id.
+    {
+        let copy_conn = rusqlite::Connection::open(&tmp_path).map_err(|e| {
+            ApiError::Db(shellout_core::db::DbError::QueryFailed {
+                message: format!("Failed to open baseline copy: {}", e),
+            })
+        })?;
+        copy_conn
+            .execute_batch("DELETE FROM sync_state WHERE key IN ('device_id', 'next_seq')")
+            .map_err(|e| {
+                ApiError::Db(shellout_core::db::DbError::QueryFailed {
+                    message: format!("Failed to clear sync identity from baseline: {}", e),
+                })
+            })?;
+    }
+
     let bytes = tokio::fs::read(&tmp_path).await.map_err(|e| {
         ApiError::Db(shellout_core::db::DbError::QueryFailed {
             message: format!("Failed to read baseline file: {}", e),

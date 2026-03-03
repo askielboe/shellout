@@ -782,6 +782,7 @@ struct CategoryTransactionsView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .contentShape(Rectangle())
                     .disabled(onEditBudget == nil)
 
                     HStack {
@@ -806,6 +807,7 @@ struct CategoryTransactionsView: View {
                             transactionRow(t)
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Rectangle())
                         .swipeActions(edge: .trailing) {
                             Button {
                                 editingTransaction = t

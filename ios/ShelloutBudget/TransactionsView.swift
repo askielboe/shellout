@@ -200,7 +200,7 @@ struct TransactionsView: View {
             transaction.displayCategory,
             transaction.accountName,
             transaction.currency,
-            String(transaction.amount),
+            "\(transaction.amount)",
         ].map { $0.lowercased() }
 
         return searchable.contains { $0.contains(normalizedQuery) }

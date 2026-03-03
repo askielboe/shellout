@@ -187,4 +187,44 @@ mod tests {
             .unwrap();
         assert_eq!(val, "hello");
     }
+
+    #[test]
+    fn test_clear_sync_identity() {
+        let conn = Connection::open_in_memory().unwrap();
+        ensure_sync_state_table(&conn).unwrap();
+
+        // Set up device_id, next_seq, and server_last_seq
+        let device_id = load_or_create_device_id(&conn).unwrap();
+        assert!(!device_id.is_empty());
+        save_next_seq(&conn, 5).unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('server_last_seq', '10')",
+            [],
+        )
+        .unwrap();
+
+        // Clear identity
+        conn.execute(
+            "DELETE FROM sync_state WHERE key IN ('device_id', 'next_seq')",
+            [],
+        )
+        .unwrap();
+
+        // device_id should be regenerated (different from original)
+        let new_id = load_or_create_device_id(&conn).unwrap();
+        assert_ne!(new_id, device_id);
+
+        // next_seq should be back to default (1)
+        assert_eq!(load_next_seq(&conn).unwrap(), 1);
+
+        // server_last_seq should be preserved
+        let server_seq: String = conn
+            .query_row(
+                "SELECT value FROM sync_state WHERE key = 'server_last_seq'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(server_seq, "10");
+    }
 }

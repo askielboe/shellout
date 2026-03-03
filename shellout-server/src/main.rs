@@ -82,6 +82,10 @@ fn seed_db(source: &str, db_path: &str) {
     // Run init_db to add any missing tables (e.g., changeset_log)
     let conn = shellout_core::db::open_readwrite(db_path).expect("Failed to open database");
     shellout_core::db::init_db(&conn).expect("Failed to initialize database schema");
+    // Clear any client sync identity inherited from the source database
+    // so clients don't share the same device_id.
+    conn.execute_batch("DELETE FROM sync_state WHERE key IN ('device_id', 'next_seq')")
+        .expect("Failed to clear sync identity");
     println!("Database seeded from '{}' to '{}'", source, db_path);
 }
 

@@ -1501,6 +1501,22 @@ pub fn save_server_seq(db_path: String, seq: i64) -> Result<(), DbError> {
     Ok(())
 }
 
+/// Clears device identity (device_id and next_seq) from the sync_state table.
+///
+/// Call this after downloading a baseline database to ensure this device
+/// generates its own unique identity instead of inheriting one from the source.
+#[uniffi::export]
+pub fn clear_sync_identity(db_path: String) -> Result<(), DbError> {
+    let conn = open_readwrite(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    conn.execute(
+        "DELETE FROM sync_state WHERE key IN ('device_id', 'next_seq')",
+        [],
+    )
+    .map_err(query_err)?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
