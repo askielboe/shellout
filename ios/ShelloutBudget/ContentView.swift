@@ -173,7 +173,8 @@ enum KeychainHelper {
     private static let service = "com.shellout.sync"
     private static let account = "api_key"
 
-    static func saveAPIKey(_ key: String) {
+    @discardableResult
+    static func saveAPIKey(_ key: String) -> Bool {
         deleteAPIKey()
         let data = Data(key.utf8)
         let query: [String: Any] = [
@@ -182,7 +183,8 @@ enum KeychainHelper {
             kSecAttrAccount as String: account,
             kSecValueData as String: data,
         ]
-        SecItemAdd(query as CFDictionary, nil)
+        let status = SecItemAdd(query as CFDictionary, nil)
+        return status == errSecSuccess
     }
 
     static func loadAPIKey() -> String? {
@@ -199,12 +201,14 @@ enum KeychainHelper {
         return String(data: data, encoding: .utf8)
     }
 
-    static func deleteAPIKey() {
+    @discardableResult
+    static func deleteAPIKey() -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
