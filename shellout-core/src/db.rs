@@ -1517,6 +1517,17 @@ pub fn clear_sync_identity(db_path: String) -> Result<(), DbError> {
     Ok(())
 }
 
+/// Writes a specific device ID to the sync_state table.
+///
+/// Used by iOS to persist a per-install device ID (from UserDefaults) into
+/// the database after baseline downloads or DB resets.
+#[uniffi::export]
+pub fn save_device_id(db_path: String, device_id: String) -> Result<(), DbError> {
+    let conn = open_readwrite(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    crate::sync::save_device_id(&conn, &device_id)
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------

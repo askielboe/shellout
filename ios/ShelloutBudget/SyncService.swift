@@ -17,6 +17,8 @@ final class SyncService: ObservableObject {
     @Published var isInitialized: Bool = false
     @Published var syncError: String?
 
+    private static let deviceIdKey = "shellout_device_id"
+
     private(set) var deviceId: String?
     private let config: SyncConfig
     private var timer: Timer?
@@ -28,7 +30,8 @@ final class SyncService: ObservableObject {
     }
 
     /// Sets up the local database. If no local DB exists, downloads the baseline from the server.
-    /// Loads the device ID via FFI. Returns nil on success, or an error message on failure.
+    /// Uses a per-install device ID stored in UserDefaults so identity survives DB resets.
+    /// Returns nil on success, or an error message on failure.
     func setup() async -> String? {
         let localURL = shelloutLocalDBURL()
         let path = localURL.path
@@ -41,8 +44,22 @@ final class SyncService: ObservableObject {
 
         dbPath = path
 
+        // Per-install device ID: UserDefaults is the source of truth.
+        // This survives baseline re-downloads (DB resets) but not app
+        // uninstalls, which is the correct lifecycle for a device identity.
         do {
-            deviceId = try loadDeviceId(dbPath: path)
+            if let stored = UserDefaults.standard.string(forKey: Self.deviceIdKey) {
+                // UserDefaults has the ID — write it into the DB so the
+                // Rust layer and server see a consistent identity.
+                try saveDeviceId(dbPath: path, deviceId: stored)
+                deviceId = stored
+            } else {
+                // First launch (or after uninstall): load/create from DB,
+                // then persist to UserDefaults for future resilience.
+                let id = try loadDeviceId(dbPath: path)
+                UserDefaults.standard.set(id, forKey: Self.deviceIdKey)
+                deviceId = id
+            }
         } catch {
             return "Failed to load device ID: \(error.localizedDescription)"
         }
@@ -108,7 +125,18 @@ final class SyncService: ObservableObject {
         guard let httpResponse = response as? HTTPURLResponse else {
             throw SyncError.invalidResponse
         }
-        guard httpResponse.statusCode == 200 else {
+
+        switch httpResponse.statusCode {
+        case 200:
+            // Normal success — advance sequence.
+            break
+        case 409:
+            // Conflict means the server already applied this changeset
+            // (e.g. a retry after an ambiguous network failure). Treat
+            // it as success and advance the local sequence so we don't
+            // get stuck retrying the same push.
+            break
+        default:
             let bodyStr = String(data: data, encoding: .utf8) ?? ""
             throw SyncError.serverError(statusCode: httpResponse.statusCode, body: bodyStr)
         }
@@ -250,9 +278,9 @@ final class SyncService: ObservableObject {
             let localURL = shelloutLocalDBURL()
             try data.write(to: localURL)
 
-            // Clear any inherited device identity from the baseline so this
-            // device generates its own unique ID.
-            try clearSyncIdentity(dbPath: localURL.path)
+            // No need to clear the inherited device identity here —
+            // setup() will overwrite it with the per-install ID from
+            // UserDefaults (or create a new one on first launch).
 
             // Store the server sequence from the response header
             if let seqStr = httpResponse.value(forHTTPHeaderField: "X-Latest-Seq"),

@@ -76,6 +76,20 @@ pub fn save_next_seq(conn: &Connection, seq: u64) -> Result<(), DbError> {
     Ok(())
 }
 
+/// Writes a specific device ID to the sync_state table.
+///
+/// Used by iOS to persist a per-install device ID (from UserDefaults) into
+/// the database, so the Rust layer and server see a stable identity even
+/// after baseline re-downloads.
+pub fn save_device_id(conn: &Connection, device_id: &str) -> Result<(), DbError> {
+    conn.execute(
+        "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('device_id', ?1)",
+        [device_id],
+    )
+    .map_err(query_err)?;
+    Ok(())
+}
+
 /// Generates a UUID v4 using cryptographically secure random bytes.
 fn uuid_v4() -> Result<String, DbError> {
     let mut bytes = [0u8; 16];
@@ -190,7 +204,11 @@ mod tests {
 
     #[test]
     fn test_clear_sync_identity() {
-        let conn = Connection::open_in_memory().unwrap();
+        // Use a temp file DB so we can exercise the FFI-exported
+        // clear_sync_identity(db_path) function directly.
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("test.db").to_str().unwrap().to_string();
+        let conn = Connection::open(&db_path).unwrap();
         ensure_sync_state_table(&conn).unwrap();
 
         // Set up device_id, next_seq, and server_last_seq
@@ -203,12 +221,14 @@ mod tests {
         )
         .unwrap();
 
-        // Clear identity
-        conn.execute(
-            "DELETE FROM sync_state WHERE key IN ('device_id', 'next_seq')",
-            [],
-        )
-        .unwrap();
+        // Close the connection so the FFI function can open its own
+        drop(conn);
+
+        // Clear identity using the actual FFI function
+        crate::db::clear_sync_identity(db_path.clone()).unwrap();
+
+        // Reopen to verify results
+        let conn = Connection::open(&db_path).unwrap();
 
         // device_id should be regenerated (different from original)
         let new_id = load_or_create_device_id(&conn).unwrap();
@@ -226,5 +246,27 @@ mod tests {
             )
             .unwrap();
         assert_eq!(server_seq, "10");
+    }
+
+    #[test]
+    fn test_save_device_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("test.db").to_str().unwrap().to_string();
+        let conn = Connection::open(&db_path).unwrap();
+        ensure_sync_state_table(&conn).unwrap();
+
+        // Create an initial device_id
+        let original = load_or_create_device_id(&conn).unwrap();
+        drop(conn);
+
+        // Overwrite via the FFI function
+        let custom_id = "custom-persistent-id".to_string();
+        crate::db::save_device_id(db_path.clone(), custom_id.clone()).unwrap();
+
+        // Verify it stuck
+        let conn = Connection::open(&db_path).unwrap();
+        let loaded = load_or_create_device_id(&conn).unwrap();
+        assert_eq!(loaded, custom_id);
+        assert_ne!(loaded, original);
     }
 }
