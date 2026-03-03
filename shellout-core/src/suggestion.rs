@@ -147,7 +147,7 @@ impl CategorySuggester {
     fn parse_date_to_days(date: &str) -> i64 {
         let parts: Vec<&str> = date.split(&['-', 'T', ' '][..]).collect();
         if parts.len() >= 3 {
-            let year: i64 = parts[0].parse().unwrap_or(2024);
+            let year: i64 = parts[0].parse().unwrap_or(0);
             let month: i64 = parts[1].parse().unwrap_or(1);
             let day: i64 = parts[2].parse().unwrap_or(1);
             year * 365 + month * 30 + day
