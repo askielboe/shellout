@@ -150,9 +150,20 @@ final class SyncService: ObservableObject {
                 return false
             }
 
+            var lastAppliedSeq = since
             for cs in pullResponse.changesets {
                 guard let bytes = Data(base64Encoded: cs.changeset) else { continue }
-                try applyChangesetToDb(dbPath: dbPath, changeset: bytes)
+                do {
+                    try applyChangesetToDb(dbPath: dbPath, changeset: bytes)
+                    lastAppliedSeq = cs.seq
+                } catch {
+                    await setSyncError("Failed to apply changeset seq \(cs.seq): \(error.localizedDescription)")
+                    // Save progress up to the last successfully applied changeset
+                    if lastAppliedSeq > since {
+                        try saveServerSeq(dbPath: dbPath, seq: lastAppliedSeq)
+                    }
+                    return lastAppliedSeq > since
+                }
             }
 
             try saveServerSeq(dbPath: dbPath, seq: pullResponse.latestSeq)
