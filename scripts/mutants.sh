@@ -21,7 +21,7 @@ MODE="${1:-critical}"
 
 # Critical modules for focused testing
 CRITICAL_MODULES=(
-    "src/budget.rs"
+    "src/components/budget/mod.rs"
     "src/suggestion.rs"
     "src/recurring.rs"
     "src/picker.rs"

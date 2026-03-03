@@ -22,13 +22,12 @@ on:
   pull_request:
     branches: [main, master]
     paths:
-      - "src/budget.rs"
+      - "src/components/budget/**"
       - "src/suggestion.rs"
       - "src/recurring.rs"
       - "src/picker.rs"
       - "src/models.rs"
       - "src/utils.rs"
-      - "src/components/budget/**"
       - "src/db/**"
 
 env:
@@ -117,7 +116,7 @@ jobs:
       - name: Run mutation tests on critical modules
         run: |
           nix develop -c cargo mutants \
-            -f src/budget.rs \
+            -f src/components/budget/mod.rs \
             -f src/suggestion.rs \
             -f src/recurring.rs \
             -f src/picker.rs \
