@@ -1,0 +1,480 @@
+pub mod accounts;
+pub mod budgets;
+pub mod schedules;
+pub mod settings;
+pub mod transactions;
+
+pub use accounts::*;
+pub use budgets::*;
+pub use schedules::*;
+pub use settings::*;
+pub use transactions::*;
+
+use std::path::PathBuf;
+
+use color_eyre::Result;
+use directories::ProjectDirs;
+use rusqlite::Connection;
+
+pub fn get_db_path() -> Result<PathBuf> {
+    let proj_dirs = ProjectDirs::from("", "", "shellout")
+        .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
+    let data_dir = proj_dirs.data_dir();
+    std::fs::create_dir_all(data_dir)?;
+    Ok(data_dir.join("transactions.db"))
+}
+
+pub fn init_db(conn: &Connection) -> Result<()> {
+    shellout_core::db::init_db(conn).map_err(|e| color_eyre::eyre::eyre!("{e}"))
+}
+
+/// Renames a category across all tables in the database.
+/// This is a cross-domain operation that touches 8 tables.
+pub fn rename_category(conn: &Connection, old_name: &str, new_name: &str) -> Result<Vec<String>> {
+    shellout_core::db::rename_category(conn, old_name, new_name)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::params;
+    use rust_decimal::Decimal;
+
+    use super::*;
+
+    fn setup_test_db() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        init_db(&conn).unwrap();
+        conn
+    }
+
+    fn insert_test_transaction(conn: &Connection, id: &str, category: Option<&str>) {
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES (?1, 'Test', '2024-01-01', 'Test', 'Original', ?2, 0, 0, 'USD', 0, 0, 0)",
+            params![id, category],
+        ).unwrap();
+    }
+
+    #[test]
+    fn test_update_user_category_bulk_empty() {
+        let conn = setup_test_db();
+        let result = update_user_category_bulk(&conn, &[], "Food");
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_update_user_category_bulk_updates_multiple() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        insert_test_transaction(&conn, "t2", None);
+        insert_test_transaction(&conn, "t3", None);
+
+        update_user_category_bulk(&conn, &["t1", "t3"], "Food").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+        let cat3: Option<String> = stmt.query_row(["t3"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, Some("Food".to_string()));
+        assert_eq!(cat2, None);
+        assert_eq!(cat3, Some("Food".to_string()));
+    }
+
+    #[test]
+    fn test_set_transactions_cleared_bulk_empty() {
+        let conn = setup_test_db();
+        let result = set_transactions_cleared_bulk(&conn, &[], true);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_set_transactions_cleared_bulk_updates_multiple() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        insert_test_transaction(&conn, "t2", None);
+
+        set_transactions_cleared_bulk(&conn, &["t1", "t2"], true).unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT cleared FROM transactions WHERE id = ?1")
+            .unwrap();
+        let c1: i32 = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let c2: i32 = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(c1, 1);
+        assert_eq!(c2, 1);
+    }
+
+    #[test]
+    fn test_set_transactions_next_month_bulk_empty() {
+        let conn = setup_test_db();
+        let result = set_transactions_next_month_bulk(&conn, &[], true);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_set_transactions_next_month_bulk_updates_multiple() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        insert_test_transaction(&conn, "t2", None);
+
+        set_transactions_next_month_bulk(&conn, &["t1", "t2"], true).unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT next_month FROM transactions WHERE id = ?1")
+            .unwrap();
+        let n1: i32 = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let n2: i32 = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(n1, 1);
+        assert_eq!(n2, 1);
+    }
+
+    #[test]
+    fn test_set_transactions_next_month_bulk_can_unset() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", None);
+        conn.execute("UPDATE transactions SET next_month = 1 WHERE id = 't1'", [])
+            .unwrap();
+
+        set_transactions_next_month_bulk(&conn, &["t1"], false).unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT next_month FROM transactions WHERE id = 't1'")
+            .unwrap();
+        let next_month: i32 = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(next_month, 0);
+    }
+
+    #[test]
+    fn test_unassign_category_returns_affected_ids() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Food"));
+        insert_test_transaction(&conn, "t3", Some("Transport"));
+
+        let affected = unassign_category(&conn, "Food").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_unassign_category_sets_null() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Transport"));
+
+        unassign_category(&conn, "Food").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, None);
+        assert_eq!(cat2, Some("Transport".to_string()));
+    }
+
+    #[test]
+    fn test_unassign_category_empty_result_when_no_matches() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+
+        let affected = unassign_category(&conn, "NonExistent").unwrap();
+
+        assert!(affected.is_empty());
+    }
+
+    #[test]
+    fn test_reassign_category_returns_affected_ids() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Food"));
+        insert_test_transaction(&conn, "t3", Some("Transport"));
+
+        let affected = reassign_category(&conn, "Food", "Groceries").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_reassign_category_updates_category() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Transport"));
+
+        reassign_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, Some("Groceries".to_string()));
+        assert_eq!(cat2, Some("Transport".to_string()));
+    }
+
+    #[test]
+    fn test_reassign_category_empty_result_when_no_matches() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+
+        let affected = reassign_category(&conn, "NonExistent", "Other").unwrap();
+
+        assert!(affected.is_empty());
+    }
+
+    #[test]
+    fn test_rename_category_returns_affected_ids() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Food"));
+        insert_test_transaction(&conn, "t3", Some("Transport"));
+
+        let affected = rename_category(&conn, "Food", "Groceries").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_transactions() {
+        let conn = setup_test_db();
+        insert_test_transaction(&conn, "t1", Some("Food"));
+        insert_test_transaction(&conn, "t2", Some("Transport"));
+
+        rename_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT user_category FROM transactions WHERE id = ?1")
+            .unwrap();
+        let cat1: Option<String> = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let cat2: Option<String> = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(cat1, Some("Groceries".to_string()));
+        assert_eq!(cat2, Some("Transport".to_string()));
+    }
+
+    #[test]
+    fn test_rename_category_updates_budget_allowances() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO budget_allowances (category_name, month, amount) VALUES ('Food', '2025-01', 100.0)",
+            [],
+        ).unwrap();
+
+        rename_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT category_name FROM budget_allowances WHERE month = '2025-01'")
+            .unwrap();
+        let cat: String = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(cat, "Groceries");
+    }
+
+    #[test]
+    fn test_rename_category_updates_category_order() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO category_order (category_name, position) VALUES ('Food', 0)",
+            [],
+        )
+        .unwrap();
+
+        rename_category(&conn, "Food", "Groceries").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT category_name FROM category_order WHERE position = 0")
+            .unwrap();
+        let cat: String = stmt.query_row([], |r| r.get(0)).unwrap();
+        assert_eq!(cat, "Groceries");
+    }
+
+    #[test]
+    fn test_rename_payee_returns_affected_ids() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t2', 'Test', '2024-01-02', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t3', 'Test', '2024-01-03', 'LIDL', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+
+        let affected = rename_payee(&conn, "NETTO", "Netto Store").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"t1".to_string()));
+        assert!(affected.contains(&"t2".to_string()));
+    }
+
+    #[test]
+    fn test_rename_payee_updates_description() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
+             VALUES ('t2', 'Test', '2024-01-02', 'LIDL', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            [],
+        ).unwrap();
+
+        rename_payee(&conn, "NETTO", "Netto Store").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT description FROM transactions WHERE id = ?1")
+            .unwrap();
+        let desc1: String = stmt.query_row(["t1"], |r| r.get(0)).unwrap();
+        let desc2: String = stmt.query_row(["t2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(desc1, "Netto Store");
+        assert_eq!(desc2, "LIDL");
+    }
+
+    #[test]
+    fn test_rename_schedule_payee_returns_affected_ids() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s1', 'Netflix', 'Entertainment', -15.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s2', 'Netflix', 'Entertainment', -15.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s3', 'Spotify', 'Entertainment', -9.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+
+        let affected = rename_schedule_payee(&conn, "Netflix", "Netflix Subscription").unwrap();
+
+        assert_eq!(affected.len(), 2);
+        assert!(affected.contains(&"s1".to_string()));
+        assert!(affected.contains(&"s2".to_string()));
+    }
+
+    #[test]
+    fn test_rename_schedule_payee_updates_description() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s1', 'Netflix', 'Entertainment', -15.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO scheduled_transactions (id, description, category, amount, currency, recurrence, next_date, created_at)
+             VALUES ('s2', 'Spotify', 'Entertainment', -9.99, 'USD', 'monthly:1', '2025-02-01', '2025-01-01')",
+            [],
+        ).unwrap();
+
+        rename_schedule_payee(&conn, "Netflix", "Netflix Subscription").unwrap();
+
+        let mut stmt = conn
+            .prepare("SELECT description FROM scheduled_transactions WHERE id = ?1")
+            .unwrap();
+        let desc1: String = stmt.query_row(["s1"], |r| r.get(0)).unwrap();
+        let desc2: String = stmt.query_row(["s2"], |r| r.get(0)).unwrap();
+
+        assert_eq!(desc1, "Netflix Subscription");
+        assert_eq!(desc2, "Spotify");
+    }
+
+    #[test]
+    fn test_load_accounts_returns_most_recent_balance() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-01', 'Old', 'Cat', -100, 1000, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t2', 'Checking', '2024-01-15', 'New', 'Cat', -50, 950, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].name, "Checking");
+        assert_eq!(accounts[0].balance, Decimal::from(950));
+    }
+
+    #[test]
+    fn test_load_accounts_multiple_accounts() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'Test', 'Cat', -100, 500, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t2', 'Savings', '2024-01-10', 'Test', 'Cat', 0, 2000, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert_eq!(accounts.len(), 2);
+        assert_eq!(accounts[0].name, "Checking");
+        assert_eq!(accounts[0].balance, Decimal::from(500));
+        assert_eq!(accounts[1].name, "Savings");
+        assert_eq!(accounts[1].balance, Decimal::from(2000));
+    }
+
+    #[test]
+    fn test_load_accounts_same_date_multiple_transactions() {
+        let conn = setup_test_db();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'First', 'Cat', -100, 900, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
+             VALUES ('t2', 'Checking', '2024-01-15', 'Second', 'Cat', -50, 850, 'USD', 0, 0)",
+            [],
+        ).unwrap();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].name, "Checking");
+    }
+
+    #[test]
+    fn test_load_accounts_empty_database() {
+        let conn = setup_test_db();
+
+        let accounts = load_accounts(&conn).unwrap();
+
+        assert!(accounts.is_empty());
+    }
+}

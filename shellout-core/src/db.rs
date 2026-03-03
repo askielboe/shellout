@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use rusqlite::Connection;
+use rusqlite::OptionalExtension;
 use rusqlite::session::Session;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::*;
@@ -32,6 +33,7 @@ pub const SYNCED_TABLES: &[&str] = &[
 
 /// Errors that can occur during database operations.
 #[derive(Debug, uniffi::Error)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum DbError {
     OpenFailed { message: String },
     QueryFailed { message: String },
@@ -50,6 +52,7 @@ impl std::error::Error for DbError {}
 
 /// All data needed to render the budget view for a single month.
 #[derive(uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BudgetViewData {
     /// Per-category budget summaries for the requested month.
     pub category_sums: Vec<CategorySum>,
@@ -130,6 +133,245 @@ pub fn open_readwrite(db_path: &str) -> Result<Connection, DbError> {
     Connection::open(db_path).map_err(|e| DbError::OpenFailed {
         message: e.to_string(),
     })
+}
+
+/// Initializes the database schema, creating all required tables and running migrations.
+///
+/// This is idempotent — safe to call on an already-initialized database.
+/// Uses `CREATE TABLE IF NOT EXISTS` for tables and `ALTER TABLE ADD COLUMN`
+/// (ignoring errors) for schema migrations.
+pub fn init_db(conn: &Connection) -> Result<(), DbError> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS transactions (
+            id TEXT PRIMARY KEY,
+            account_name TEXT NOT NULL,
+            date TEXT NOT NULL,
+            description TEXT NOT NULL,
+            category_name TEXT NOT NULL,
+            user_category TEXT,
+            amount REAL NOT NULL,
+            balance REAL NOT NULL,
+            currency TEXT NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC)",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account_name, date DESC)",
+        [],
+    )
+    .map_err(query_err)?;
+    let _ = conn.execute("ALTER TABLE transactions ADD COLUMN user_category TEXT", []);
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS archived_accounts (
+            account_name TEXT PRIMARY KEY
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS account_order (
+            account_name TEXT PRIMARY KEY,
+            position INTEGER NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS category_order (
+            category_name TEXT PRIMARY KEY,
+            position INTEGER NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS budget_allowances (
+            category_name TEXT NOT NULL,
+            month TEXT NOT NULL,
+            amount REAL NOT NULL,
+            PRIMARY KEY (category_name, month)
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS hidden_categories (
+            category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS ignored_categories (
+            category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS inflow_categories (
+            category_name TEXT PRIMARY KEY
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS scheduled_transactions (
+            id TEXT PRIMARY KEY,
+            description TEXT NOT NULL,
+            category TEXT NOT NULL,
+            amount REAL NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'DKK',
+            recurrence TEXT NOT NULL,
+            next_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schedule_matches (
+            schedule_id TEXT NOT NULL,
+            transaction_id TEXT NOT NULL,
+            matched_at TEXT NOT NULL,
+            PRIMARY KEY (schedule_id, transaction_id)
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    let _ = conn.execute(
+        "ALTER TABLE transactions ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE transactions ADD COLUMN reconciled INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS category_targets (
+            id TEXT PRIMARY KEY,
+            category_name TEXT NOT NULL,
+            target_amount REAL NOT NULL,
+            target_date TEXT NOT NULL,
+            saved_amount REAL NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    let _ = conn.execute(
+        "ALTER TABLE category_targets ADD COLUMN saved_amount REAL NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE category_targets ADD COLUMN recurrence TEXT",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE transactions ADD COLUMN next_month INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS folded_headers (
+            header_name TEXT PRIMARY KEY
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS ignored_recurring_suggestions (
+            suggestion_id TEXT PRIMARY KEY,
+            ignored_at TEXT NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value INTEGER NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    let _ = conn.execute("ALTER TABLE settings ADD COLUMN text_value TEXT", []);
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS sync_state (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS changeset_log (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            origin_device TEXT NOT NULL,
+            origin_seq INTEGER NOT NULL,
+            changeset BLOB NOT NULL,
+            applied_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(origin_device, origin_seq)
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    Ok(())
+}
+
+/// Imports transactions from a JSON string into the database.
+///
+/// Returns `(imported, skipped)` counts. Existing transactions (by ID) are skipped.
+/// The caller is responsible for reading the file and stripping BOM if needed.
+#[cfg(feature = "serde")]
+pub fn import_transactions(
+    conn: &Connection,
+    json_content: &str,
+) -> Result<(usize, usize), DbError> {
+    use crate::models::JsonTransaction;
+    use rusqlite::params;
+
+    let json_transactions: Vec<JsonTransaction> =
+        serde_json::from_str(json_content).map_err(|e| DbError::QueryFailed {
+            message: format!("Failed to parse JSON: {}", e),
+        })?;
+
+    let mut imported = 0;
+    let mut skipped = 0;
+
+    for jt in json_transactions {
+        let t = jt.into_transaction();
+        let amount_f64 = decimal_to_db(t.amount);
+        let balance_f64 = decimal_to_db(t.balance);
+        let result = conn
+            .execute(
+                "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    t.id,
+                    t.account_name,
+                    t.date,
+                    t.description,
+                    t.category_name,
+                    amount_f64,
+                    balance_f64,
+                    t.currency
+                ],
+            )
+            .map_err(query_err)?;
+        if result > 0 {
+            imported += 1;
+        } else {
+            skipped += 1;
+        }
+    }
+
+    Ok((imported, skipped))
 }
 
 /// Converts a f64 database value to a `Decimal`.
@@ -253,6 +495,21 @@ pub fn load_all_transactions(conn: &Connection) -> Result<Vec<Transaction>, DbEr
     let rows = stmt.query_map([], row_to_transaction).map_err(query_err)?;
 
     rows.collect::<Result<Vec<_>, _>>().map_err(query_err)
+}
+
+/// Loads a single transaction by its ID, or `None` if not found.
+pub fn load_transaction_by_id(conn: &Connection, id: &str) -> Result<Option<Transaction>, DbError> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, account_name, date, description, category_name, user_category, \
+                    amount, balance, currency, cleared, next_month \
+             FROM transactions WHERE id = ?1",
+        )
+        .map_err(query_err)?;
+
+    stmt.query_row([id], row_to_transaction)
+        .optional()
+        .map_err(query_err)
 }
 
 /// Loads all distinct categories from transactions and category_order.
@@ -1076,83 +1333,10 @@ pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>, DbError> {
 }
 
 // ---------------------------------------------------------------------------
-// Sync helpers
+// Sync helpers (delegates to crate::sync)
 // ---------------------------------------------------------------------------
 
-/// Generates a UUID v4 using cryptographically secure random bytes.
-fn uuid_v4() -> String {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("getrandom failed");
-
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-
-    format!(
-        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-        bytes[0],
-        bytes[1],
-        bytes[2],
-        bytes[3],
-        bytes[4],
-        bytes[5],
-        bytes[6],
-        bytes[7],
-        bytes[8],
-        bytes[9],
-        bytes[10],
-        bytes[11],
-        bytes[12],
-        bytes[13],
-        bytes[14],
-        bytes[15]
-    )
-}
-
-/// Loads device_id from the sync_state table, generating one if absent.
-fn load_or_create_device_id(conn: &Connection) -> Result<String, DbError> {
-    let existing: Option<String> = conn
-        .query_row(
-            "SELECT value FROM sync_state WHERE key = 'device_id'",
-            [],
-            |row| row.get(0),
-        )
-        .ok();
-
-    if let Some(id) = existing {
-        return Ok(id);
-    }
-
-    let id = uuid_v4();
-    conn.execute(
-        "INSERT INTO sync_state (key, value) VALUES ('device_id', ?1)",
-        [&id],
-    )
-    .map_err(query_err)?;
-    Ok(id)
-}
-
-/// Loads the next sequence number for this device.
-fn load_next_seq(conn: &Connection) -> Result<u64, DbError> {
-    let val: Option<String> = conn
-        .query_row(
-            "SELECT value FROM sync_state WHERE key = 'next_seq'",
-            [],
-            |row| row.get(0),
-        )
-        .ok();
-
-    Ok(val.and_then(|s| s.parse().ok()).unwrap_or(1))
-}
-
-/// Saves the next sequence number.
-fn save_next_seq(conn: &Connection, seq: u64) -> Result<(), DbError> {
-    conn.execute(
-        "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('next_seq', ?1)",
-        [seq.to_string()],
-    )
-    .map_err(query_err)?;
-    Ok(())
-}
+use crate::sync::{load_next_seq, load_or_create_device_id, save_next_seq};
 
 /// Writes a changeset file to the device's sync directory.
 fn write_changeset(
@@ -1172,37 +1356,52 @@ fn write_changeset(
     Ok(())
 }
 
+/// Executes a write operation within a SQLite session, capturing changes as a binary changeset.
+///
+/// Returns the result of the closure along with the changeset bytes (if any rows were modified).
+/// The caller decides what to do with the bytes (send to server, write to file, etc.).
+pub fn capture_changeset<F, T>(conn: &Connection, f: F) -> Result<(T, Option<Vec<u8>>), DbError>
+where
+    F: FnOnce(&Connection) -> Result<T, DbError>,
+{
+    crate::sync::ensure_sync_state_table(conn)?;
+
+    let mut session = Session::new(conn).map_err(query_err)?;
+    for table in SYNCED_TABLES {
+        session.attach(Some(table)).map_err(query_err)?;
+    }
+    let result = f(conn)?;
+    let changeset = if !session.is_empty() {
+        let mut output = Vec::new();
+        session.changeset_strm(&mut output).map_err(query_err)?;
+        if output.is_empty() {
+            None
+        } else {
+            Some(output)
+        }
+    } else {
+        None
+    };
+    Ok((result, changeset))
+}
+
 /// Executes a budget write operation with optional sync changeset capture.
 fn with_sync<F>(conn: &Connection, sync_dir: Option<&str>, f: F) -> Result<(), DbError>
 where
     F: FnOnce(&Connection) -> Result<(), DbError>,
 {
     if let Some(dir) = sync_dir {
-        // Ensure sync_state table exists (may not if DB was created externally)
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-        )
-        .map_err(query_err)?;
-
-        let mut session = Session::new(conn).map_err(query_err)?;
-        for table in SYNCED_TABLES {
-            session.attach(Some(table)).map_err(query_err)?;
+        let ((), changeset) = capture_changeset(conn, f)?;
+        if let Some(bytes) = changeset {
+            let device_id = load_or_create_device_id(conn)?;
+            let seq = load_next_seq(conn)?;
+            write_changeset(Path::new(dir), &device_id, seq, &bytes)?;
+            save_next_seq(conn, seq + 1)?;
         }
-        f(conn)?;
-        if !session.is_empty() {
-            let mut output = Vec::new();
-            session.changeset_strm(&mut output).map_err(query_err)?;
-            if !output.is_empty() {
-                let device_id = load_or_create_device_id(conn)?;
-                let seq = load_next_seq(conn)?;
-                write_changeset(Path::new(dir), &device_id, seq, &output)?;
-                save_next_seq(conn, seq + 1)?;
-            }
-        }
+        Ok(())
     } else {
-        f(conn)?;
+        f(conn)
     }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -2017,51 +2216,6 @@ mod tests {
                 || !budgets.contains_key("2025-06")
                 || !budgets["2025-06"].contains_key("Food")
         );
-    }
-
-    // -- uuid_v4 tests --
-
-    #[test]
-    fn test_uuid_v4_format() {
-        let id = uuid_v4();
-        assert_eq!(id.len(), 36);
-        assert_eq!(id.chars().filter(|c| *c == '-').count(), 4);
-    }
-
-    #[test]
-    fn test_uuid_v4_unique() {
-        let id1 = uuid_v4();
-        let id2 = uuid_v4();
-        assert_ne!(id1, id2);
-    }
-
-    // -- sync helpers tests --
-
-    #[test]
-    fn test_device_id_persistence() {
-        let conn = setup_test_db();
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-        )
-        .unwrap();
-
-        let id1 = load_or_create_device_id(&conn).unwrap();
-        let id2 = load_or_create_device_id(&conn).unwrap();
-        assert_eq!(id1, id2);
-        assert_eq!(id1.len(), 36);
-    }
-
-    #[test]
-    fn test_seq_persistence() {
-        let conn = setup_test_db();
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-        )
-        .unwrap();
-
-        assert_eq!(load_next_seq(&conn).unwrap(), 1);
-        save_next_seq(&conn, 42).unwrap();
-        assert_eq!(load_next_seq(&conn).unwrap(), 42);
     }
 
     // -- with_sync tests --

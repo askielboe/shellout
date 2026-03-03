@@ -1,39 +1,6 @@
 [workspace]
-members = ["shellout-core"]
-
-[package]
-name = "shellout"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-shellout-core = { path = "shellout-core" }
-ratatui = "0.29"
-crossterm = "0.28"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-chrono = { version = "0.4", features = ["serde"] }
-color-eyre = "0.6"
-rusqlite = { version = "0.32", features = ["bundled", "session", "buildtime_bindgen"] }
-directories = "5"
-rust_decimal = "1.36"
-rust_decimal_macros = "1.36"
-nucleo-matcher = "0.3"
-unicode-width = "0.2"
-reqwest = { version = "0.12", features = ["blocking", "cookies"] }
-scraper = "0.22"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tracing-appender = "0.2"
-getrandom = "0.3"
-
-[[bin]]
-name = "spiir-probe"
-path = "src/bin/spiir_probe.rs"
-
-[dev-dependencies]
-tempfile = "3"
-proptest = "1.4"
+members = ["shellout-core", "shellout-tui", "shellout-server"]
+resolver = "3"
 
 [profile.release]
 lto = true

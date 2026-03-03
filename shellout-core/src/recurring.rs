@@ -16,6 +16,7 @@ const PAYEE_SIMILARITY_THRESHOLD: u32 = 800;
 
 /// A detected recurring transaction pattern that can become a schedule.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RecurringSuggestion {
     pub id: String,
     pub description: String,

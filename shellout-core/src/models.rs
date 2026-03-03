@@ -7,6 +7,7 @@ use rust_decimal_macros::dec;
 /// and approval status. The `user_category` field stores manual overrides
 /// while `category_name` preserves the original imported category.
 #[derive(Clone, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Transaction {
     pub id: String,
     pub account_name: String,
@@ -71,6 +72,7 @@ impl Transaction {
 /// `Monthly(day)` specifies the day of month (1-31), while `MonthlyLast`
 /// always schedules on the last day of each month.
 #[derive(Clone, Copy, PartialEq, Debug, uniffi::Enum)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Recurrence {
     Once,
     Weekly,
@@ -262,6 +264,7 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
 ///
 /// Used for budgeting obligations and matching against actual transactions.
 #[derive(Clone, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScheduledTransaction {
     pub id: String,
     pub description: String,
@@ -278,6 +281,7 @@ pub struct ScheduledTransaction {
 /// Tracks progress toward a goal amount by a target date.
 /// Can be one-time (default) or recurring (monthly, quarterly, etc.).
 #[derive(Clone, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CategoryTarget {
     pub id: String,
     pub category_name: String,
@@ -293,6 +297,7 @@ pub struct CategoryTarget {
 
 /// Obligation funding status for a budget category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, uniffi::Enum)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ObligationStatus {
     Green,
     Yellow,
@@ -315,6 +320,7 @@ impl ObligationStatus {
 
 /// Per-category budget summary for a single month.
 #[derive(Clone, Debug, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CategorySum {
     pub category: String,
     pub rollover: Decimal,
@@ -408,6 +414,7 @@ impl CategorySum {
 
 /// A monthly data point for sparkline visualization.
 #[derive(Debug, Clone, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MonthlyDataPoint {
     /// Month string (YYYY-MM)
     pub month: String,
@@ -419,6 +426,7 @@ pub struct MonthlyDataPoint {
 
 /// Stats for a budget category across time periods.
 #[derive(Debug, Clone, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CategoryStats {
     /// Average spending across all time
     pub avg_all_time: Decimal,
@@ -434,6 +442,7 @@ pub struct CategoryStats {
 
 /// A bank account with its current balance.
 #[derive(Debug, Clone, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Account {
     /// Account display name.
     pub name: String,
@@ -441,4 +450,69 @@ pub struct Account {
     pub balance: Decimal,
     /// Currency code (e.g. "DKK").
     pub currency: String,
+}
+
+// ---------------------------------------------------------------------------
+// JSON import types (serde feature only)
+// ---------------------------------------------------------------------------
+
+#[cfg(feature = "serde")]
+fn deserialize_nullable_decimal<'de, D>(deserializer: D) -> Result<Decimal, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    Option::<Decimal>::deserialize(deserializer).map(|opt| opt.unwrap_or(Decimal::ZERO))
+}
+
+/// Raw transaction data as imported from JSON files.
+///
+/// Fields use PascalCase to match the import format. Optional fields
+/// default to sensible values during conversion to [`Transaction`].
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct JsonTransaction {
+    pub id: Option<String>,
+    pub account_name: Option<String>,
+    pub date: String,
+    pub description: Option<String>,
+    pub category_name: Option<String>,
+    #[serde(deserialize_with = "deserialize_nullable_decimal")]
+    pub amount: Decimal,
+    #[serde(deserialize_with = "deserialize_nullable_decimal")]
+    pub balance: Decimal,
+    pub currency: Option<String>,
+}
+
+#[cfg(feature = "serde")]
+impl JsonTransaction {
+    /// Converts to a [`Transaction`], generating an ID if missing.
+    pub fn into_transaction(self) -> Transaction {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+
+        let id = self.id.unwrap_or_else(|| {
+            let mut hasher = DefaultHasher::new();
+            self.date.hash(&mut hasher);
+            self.amount.to_string().hash(&mut hasher);
+            self.description.as_deref().unwrap_or("").hash(&mut hasher);
+            self.account_name.as_deref().unwrap_or("").hash(&mut hasher);
+            format!("gen_{:016x}", hasher.finish())
+        });
+
+        Transaction {
+            id,
+            account_name: self.account_name.unwrap_or_default(),
+            date: self.date,
+            description: self.description.unwrap_or_default(),
+            category_name: self.category_name.unwrap_or_default(),
+            user_category: None,
+            amount: self.amount,
+            balance: self.balance,
+            currency: self.currency.unwrap_or_else(|| "DKK".into()),
+            cleared: false,
+            next_month: false,
+        }
+    }
 }

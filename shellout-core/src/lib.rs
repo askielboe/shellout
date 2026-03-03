@@ -7,6 +7,7 @@ pub mod recurring;
 pub mod rollover;
 pub mod stats;
 pub mod suggestion;
+pub mod sync;
 
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -28,6 +29,7 @@ uniffi::custom_type!(Decimal, String, {
 
 /// Result of calculating budget data for a single month.
 #[derive(uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BudgetMonthResult {
     /// Per-category budget summaries
     pub category_sums: Vec<CategorySum>,

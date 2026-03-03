@@ -8,6 +8,7 @@ use crate::stats::calculate_category_stats;
 
 /// Result of scheduled savings calculation.
 #[derive(Debug, PartialEq, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScheduledSavingsResult {
     /// Amount needed to save this month
     pub needed: Decimal,

@@ -8,6 +8,7 @@ use crate::month_utils::extract_month;
 
 /// Result of rollover calculation across months.
 #[derive(Clone, Default, uniffi::Record)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RolloverResult {
     pub rollovers: HashMap<String, Decimal>,
     pub total_overspent: Decimal,

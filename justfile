@@ -20,7 +20,11 @@ build:
 
 # Run the TUI
 run:
-    cargo run --release --bin shellout
+    cargo run --release -p shellout-tui --bin shellout
+
+# Run the server
+server:
+    cargo run -p shellout-server
 
 # Format code
 fmt:
@@ -97,7 +101,7 @@ ios-xcode:
 
 # Export database to iCloud Drive for iOS app
 ios-export:
-    cargo run --release --bin shellout -- export
+    cargo run --release -p shellout-tui --bin shellout -- export
 
 # === Setup ===
 
