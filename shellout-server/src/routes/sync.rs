@@ -173,7 +173,7 @@ async fn baseline(State(state): State<AppState>) -> Result<Response, ApiError> {
         })
     })?;
 
-    Ok(Response::builder()
+    Response::builder()
         .header(header::CONTENT_TYPE, "application/octet-stream")
         .header(
             header::CONTENT_DISPOSITION,
@@ -181,7 +181,11 @@ async fn baseline(State(state): State<AppState>) -> Result<Response, ApiError> {
         )
         .header("X-Latest-Seq", latest_seq.to_string())
         .body(Body::from(bytes))
-        .unwrap())
+        .map_err(|e| {
+            ApiError::Db(shellout_core::db::DbError::QueryFailed {
+                message: format!("Failed to build baseline response: {}", e),
+            })
+        })
 }
 
 #[derive(Serialize)]
