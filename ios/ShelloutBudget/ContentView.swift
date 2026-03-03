@@ -1,7 +1,7 @@
 import SwiftUI
 import Security
 
-/// Root view: connects to shellout-server via URL + API key, then shows budget.
+/// Root view: connects to shellout-server via URL + API key, then shows app tabs.
 struct ContentView: View {
     @State private var syncService: SyncService?
 
@@ -27,7 +27,7 @@ struct ContentView: View {
                     .task { await initialize() }
             case .synced:
                 if let syncService {
-                    BudgetListView(
+                    SyncedRootView(
                         databaseURL: shelloutLocalDBURL(),
                         syncService: syncService,
                         onReset: resetToConfiguration
