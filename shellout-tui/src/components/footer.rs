@@ -63,8 +63,7 @@ impl Footer {
 
     fn status_message_width(status_message: Option<&StatusMessage>) -> u16 {
         match status_message {
-            Some(StatusMessage::Success { message, .. })
-            | Some(StatusMessage::Error { message, .. }) => {
+            Some(StatusMessage::Success { message, .. }) => {
                 // Message length + 3 for icon and spaces (e.g., "msg ✓ ")
                 (message.len() + 3) as u16
             }
@@ -79,14 +78,6 @@ impl Footer {
                 Span::styled("✓ ", Style::new().fg(Color::Green)),
             ])
             .alignment(Alignment::Right),
-            StatusMessage::Error { message, .. } => {
-                let display_msg = truncate(message, 40);
-                Line::from(vec![
-                    Span::styled(format!("{} ", display_msg), Style::new().fg(Color::Red)),
-                    Span::styled("✗ ", Style::new().fg(Color::Red)),
-                ])
-                .alignment(Alignment::Right)
-            }
             StatusMessage::None => Line::default(),
         }
     }

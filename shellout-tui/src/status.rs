@@ -12,10 +12,6 @@ pub enum StatusMessage {
         message: String,
         timestamp: Instant,
     },
-    Error {
-        message: String,
-        timestamp: Instant,
-    },
 }
 
 impl StatusMessage {
@@ -27,22 +23,11 @@ impl StatusMessage {
         }
     }
 
-    /// Create an error status message.
-    #[allow(dead_code)] // Infrastructure for future error handling
-    pub fn error(message: impl Into<String>) -> Self {
-        Self::Error {
-            message: message.into(),
-            timestamp: Instant::now(),
-        }
-    }
-
     /// Check if the message has expired based on the given timeout in seconds.
     pub fn is_expired(&self, timeout_secs: u64) -> bool {
         match self {
             Self::None => true,
-            Self::Success { timestamp, .. } | Self::Error { timestamp, .. } => {
-                timestamp.elapsed().as_secs() >= timeout_secs
-            }
+            Self::Success { timestamp, .. } => timestamp.elapsed().as_secs() >= timeout_secs,
         }
     }
 }
@@ -60,16 +45,6 @@ mod tests {
         match msg {
             StatusMessage::Success { message, .. } => assert_eq!(message, "Test message"),
             _ => panic!("Expected Success variant"),
-        }
-    }
-
-    #[test]
-    fn test_error_message() {
-        let msg = StatusMessage::error("Error occurred");
-        assert!(!msg.is_expired(3));
-        match msg {
-            StatusMessage::Error { message, .. } => assert_eq!(message, "Error occurred"),
-            _ => panic!("Expected Error variant"),
         }
     }
 
