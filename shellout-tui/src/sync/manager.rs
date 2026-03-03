@@ -79,7 +79,10 @@ impl SyncManager {
     /// Pulls and applies incoming changesets from the server. Returns count applied.
     pub fn apply_incoming(&self) -> Result<usize> {
         let conn = Connection::open(&self.db_path)?;
-        let since = *self.server_last_seq.lock().unwrap();
+        let since = *self
+            .server_last_seq
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
 
         let client = reqwest::blocking::Client::new();
         let url = format!(
@@ -136,7 +139,10 @@ impl SyncManager {
         }
 
         if last_seq > since {
-            *self.server_last_seq.lock().unwrap() = last_seq;
+            *self
+                .server_last_seq
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = last_seq;
             save_server_last_seq(&conn, last_seq)?;
         }
 
@@ -280,7 +286,7 @@ fn flush_pending(
     server_url: &str,
     api_key: &str,
 ) {
-    let mut seq = next_seq.lock().unwrap();
+    let mut seq = next_seq.lock().unwrap_or_else(|e| e.into_inner());
     let initial_seq = *seq;
     let url = format!("{}/api/v1/sync/push", server_url);
 
@@ -558,7 +564,7 @@ mod tests {
 
         // First item was sent (200), second failed (500), third never attempted
         assert_eq!(
-            *next_seq.lock().unwrap(),
+            *next_seq.lock().unwrap_or_else(|e| e.into_inner()),
             1,
             "seq should advance by 1 (only first succeeded)"
         );
@@ -615,7 +621,11 @@ mod tests {
 
         handle.join().unwrap();
 
-        assert_eq!(*next_seq.lock().unwrap(), 2, "seq should advance by 2");
+        assert_eq!(
+            *next_seq.lock().unwrap_or_else(|e| e.into_inner()),
+            2,
+            "seq should advance by 2"
+        );
         assert!(pending.is_empty(), "queue should be fully drained");
     }
 
@@ -658,7 +668,11 @@ mod tests {
 
         handle.join().unwrap();
 
-        assert_eq!(*next_seq.lock().unwrap(), 6, "409 should still advance seq");
+        assert_eq!(
+            *next_seq.lock().unwrap_or_else(|e| e.into_inner()),
+            6,
+            "409 should still advance seq"
+        );
         assert!(pending.is_empty(), "item should be drained on 409");
     }
 
@@ -702,7 +716,7 @@ mod tests {
         handle.join().unwrap();
 
         assert_eq!(
-            *next_seq.lock().unwrap(),
+            *next_seq.lock().unwrap_or_else(|e| e.into_inner()),
             3,
             "seq should NOT advance on failure"
         );
