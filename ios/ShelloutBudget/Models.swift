@@ -160,6 +160,18 @@ struct CategorySum {
         scheduledDue + scheduledSavingsNeeded + scheduledSavingsAccumulated + targetNeeded
     }
 
+    /// How much should be budgeted this month to stay on track.
+    /// Mirrors shellout-core `CategorySum::needed`.
+    var needed: Decimal {
+        let availableForDue = rollover + net
+        let uncoveredDue = max(scheduledDue - availableForDue, Decimal.zero)
+
+        let savingsNeed = scheduledSavingsNeeded + targetNeeded
+        let neededForSavings = max(savingsNeed - net, Decimal.zero)
+
+        return max(uncoveredDue, neededForSavings)
+    }
+
     var available: Decimal {
         let bal = balance
         if bal < 0 {

@@ -165,7 +165,8 @@ final class CategorySumTests: XCTestCase {
             budget: budget, scheduledDue: scheduledDue,
             scheduledSavingsNeeded: scheduledSavingsNeeded,
             scheduledSavingsAccumulated: scheduledSavingsAccumulated,
-            targetNeeded: targetNeeded, allCleared: true
+            targetNeeded: targetNeeded, allCleared: true,
+            avg12mSpending: nil
         )
     }
 
@@ -199,6 +200,37 @@ final class CategorySumTests: XCTestCase {
             targetNeeded: 75
         )
         XCTAssertEqual(sum.obligations, 250)
+    }
+
+    func testNeededForUncoveredScheduledDue() {
+        // availableForDue = 40, scheduledDue = 100 => uncoveredDue = 60
+        let sum = makeSum(rollover: 10, inflow: 50, outflow: 20, scheduledDue: 100)
+        XCTAssertEqual(sum.needed, 60)
+    }
+
+    func testNeededUsesMaxOfDueAndSavingsRequirement() {
+        // uncoveredDue = 100, neededForSavings = 80 => needed = 100
+        let sum = makeSum(
+            rollover: 20,
+            inflow: 0,
+            outflow: 0,
+            scheduledDue: 120,
+            scheduledSavingsNeeded: 50,
+            targetNeeded: 30
+        )
+        XCTAssertEqual(sum.needed, 100)
+    }
+
+    func testNeededNegativeActivityIncreasesSavingsNeed() {
+        // net = -50, savingsNeed = 100 => neededForSavings = 150
+        let sum = makeSum(outflow: 50, scheduledSavingsNeeded: 100)
+        XCTAssertEqual(sum.needed, 150)
+    }
+
+    func testNeededZeroWhenCovered() {
+        // availableForDue covers due and net covers savings need.
+        let sum = makeSum(rollover: 50, inflow: 60, outflow: 10, scheduledDue: 40, targetNeeded: 25)
+        XCTAssertEqual(sum.needed, 0)
     }
 
     func testAvailablePositive() {

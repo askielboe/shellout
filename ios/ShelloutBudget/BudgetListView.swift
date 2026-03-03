@@ -18,6 +18,7 @@ struct BudgetListView: View {
     // Budget editing state
     @State private var editingCategory: String?
     @State private var editBudgetText: String = ""
+    @State private var editAssistiveOptions: BudgetAssistiveOptions = .empty
 
     var body: some View {
         NavigationStack {
@@ -61,6 +62,7 @@ struct BudgetListView: View {
                     month: selectedMonth,
                     currentBudget: budgetForCategory(category),
                     initialText: editBudgetText,
+                    assistiveOptions: editAssistiveOptions,
                     onSave: { amount in saveBudget(category: category, amount: amount) },
                     onDelete: { deleteBudget(category: category) }
                 )
@@ -81,7 +83,10 @@ struct BudgetListView: View {
                                 month: selectedMonth,
                                 transactions: transactionsForCategory(item.category),
                                 sum: item,
-                                isInflow: inflowCategories.contains(item.category)
+                                isInflow: inflowCategories.contains(item.category),
+                                onEditBudget: inflowCategories.contains(item.category) ? nil : {
+                                    beginEditBudget(category: item.category)
+                                }
                             )
                         } label: {
                             categoryRow(item)
@@ -140,16 +145,71 @@ struct BudgetListView: View {
     // MARK: - Budget Editing
 
     private func beginEditBudget(_ sum: CategorySum) {
-        if let budget = sum.budget {
-            editBudgetText = "\(budget)"
-        } else {
-            editBudgetText = ""
+        let category = sum.category
+        let month = selectedMonth
+        let dbPath = databaseURL.path
+        let currentBudget = sum.budget
+        let needed = sum.needed
+        let avg12Months = sum.avg12mSpending ?? Decimal.zero
+        let initialText = currentBudget.map(decimalInputString) ?? ""
+
+        Task.detached {
+            let lastMonth = loadLastMonthBudget(
+                dbPath: dbPath,
+                month: month,
+                category: category
+            )
+            await MainActor.run {
+                if let latest = categorySums.first(where: { $0.category == category }) {
+                    editBudgetText = latest.budget.map(decimalInputString) ?? initialText
+                    editAssistiveOptions = BudgetAssistiveOptions(
+                        needed: latest.needed,
+                        lastMonth: lastMonth,
+                        avg12Months: latest.avg12mSpending ?? Decimal.zero
+                    )
+                } else {
+                    editBudgetText = initialText
+                    editAssistiveOptions = BudgetAssistiveOptions(
+                        needed: needed,
+                        lastMonth: lastMonth,
+                        avg12Months: avg12Months
+                    )
+                }
+                editingCategory = category
+            }
         }
-        editingCategory = sum.category
+    }
+
+    private func beginEditBudget(category: String) {
+        guard let sum = categorySums.first(where: { $0.category == category }) else { return }
+        beginEditBudget(sum)
     }
 
     private func budgetForCategory(_ category: String) -> Decimal? {
         categorySums.first { $0.category == category }?.budget
+    }
+
+    private func monthBefore(_ month: String) -> String? {
+        guard let (year, monthNumber) = CoreBridge.parseMonth(month) else { return nil }
+        if monthNumber <= 1 {
+            return String(format: "%d-12", year - 1)
+        }
+        return String(format: "%d-%02d", year, monthNumber - 1)
+    }
+
+    private func loadLastMonthBudget(dbPath: String, month: String, category: String) -> Decimal? {
+        guard let previousMonth = monthBefore(month) else { return nil }
+        do {
+            let data = try CoreBridge.loadBudgetData(dbPath: dbPath, month: previousMonth)
+            let sums = CoreBridge.convertCategorySums(data.categorySums)
+            return sums.first(where: { $0.category == category })?.budget
+        } catch {
+            return nil
+        }
+    }
+
+    private func decimalInputString(_ value: Decimal) -> String {
+        NSDecimalNumber(decimal: value).stringValue
     }
 
     private func saveBudget(category: String, amount: Decimal) {
@@ -346,12 +406,25 @@ struct BudgetListView: View {
 
 // MARK: - Budget Editor Sheet
 
+struct BudgetAssistiveOptions {
+    let needed: Decimal
+    let lastMonth: Decimal?
+    let avg12Months: Decimal
+
+    static let empty = BudgetAssistiveOptions(
+        needed: Decimal.zero,
+        lastMonth: nil,
+        avg12Months: Decimal.zero
+    )
+}
+
 /// Sheet for editing a category's budget amount.
 struct BudgetEditorSheet: View {
     let category: String
     let month: String
     let currentBudget: Decimal?
     let initialText: String
+    let assistiveOptions: BudgetAssistiveOptions
     let onSave: (Decimal) -> Void
     let onDelete: () -> Void
 
@@ -362,6 +435,14 @@ struct BudgetEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Assistive") {
+                    assistiveButton(label: "Needed", amount: assistiveOptions.needed)
+                    if let lastMonth = assistiveOptions.lastMonth {
+                        assistiveButton(label: "Last month", amount: lastMonth)
+                    }
+                    assistiveButton(label: "Avg (12mo)", amount: assistiveOptions.avg12Months)
+                }
+
                 Section {
                     TextField("Amount", text: $amountText)
                         #if os(iOS)
@@ -369,15 +450,15 @@ struct BudgetEditorSheet: View {
                         #endif
                         .focused($isFocused)
                 } header: {
-                    Text("Monthly budget for \(category)")
+                    Text("Manual budget for \(category)")
+                } footer: {
+                    Text("Use +/− prefix for relative changes (for example, +100 or -50).")
                 }
 
-                if currentBudget != nil {
-                    Section {
-                        Button("Remove Budget", role: .destructive) {
-                            onDelete()
-                            dismiss()
-                        }
+                Section {
+                    Button("Clear", role: .destructive) {
+                        onDelete()
+                        dismiss()
                     }
                 }
             }
@@ -391,12 +472,12 @@ struct BudgetEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let amount = Decimal(string: amountText), amount > 0 {
+                        if let amount = resolvedManualAmount {
                             onSave(amount)
                         }
                         dismiss()
                     }
-                    .disabled(Decimal(string: amountText) == nil && !amountText.isEmpty)
+                    .disabled(resolvedManualAmount == nil)
                 }
             }
             .onAppear {
@@ -405,6 +486,53 @@ struct BudgetEditorSheet: View {
             }
         }
         .presentationDetents([.medium])
+    }
+
+    private var resolvedManualAmount: Decimal? {
+        resolveManualAmount(amountText, currentBudget: currentBudget ?? Decimal.zero)
+    }
+
+    private func assistiveButton(label: String, amount: Decimal) -> some View {
+        Button {
+            onSave(amount)
+            dismiss()
+        } label: {
+            HStack {
+                Text(label)
+                Spacer()
+                Text(formatAmount(amount))
+                    .monospacedDigit()
+            }
+        }
+    }
+
+    private func resolveManualAmount(_ input: String, currentBudget: Decimal) -> Decimal? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+
+        if text.hasPrefix("+") {
+            let deltaText = String(text.dropFirst())
+            guard let delta = Decimal(string: deltaText) else { return nil }
+            return currentBudget + delta
+        }
+        if text.hasPrefix("-"), text.count > 1 {
+            let deltaText = String(text.dropFirst())
+            guard let delta = Decimal(string: deltaText) else { return nil }
+            return currentBudget - delta
+        }
+        return Decimal(string: text)
+    }
+
+    private func formatAmount(_ value: Decimal) -> String {
+        var rounded = Decimal()
+        var val = value
+        NSDecimalRound(&rounded, &val, 2, .plain)
+        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
     }
 }
 
@@ -423,6 +551,7 @@ struct CategoryTransactionsView: View {
     let transactions: [Transaction]
     let sum: CategorySum
     let isInflow: Bool
+    let onEditBudget: (() -> Void)?
 
     var body: some View {
         List {
@@ -435,14 +564,23 @@ struct CategoryTransactionsView: View {
                         .foregroundStyle(isInflow ? .primary : amountColor(sum.net))
                 }
                 if !isInflow {
-                    if let budget = sum.budget {
+                    Button {
+                        onEditBudget?()
+                    } label: {
                         HStack {
                             Text("Budget")
                             Spacer()
-                            Text(formatAmount(budget))
+                            Text(formatAmount(sum.budget ?? Decimal.zero))
                                 .monospacedDigit()
+                                .foregroundStyle(.primary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
+                    .buttonStyle(.plain)
+                    .disabled(onEditBudget == nil)
+
                     HStack {
                         Text("Available")
                         Spacer()
