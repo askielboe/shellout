@@ -180,6 +180,57 @@ final class SyncService: ObservableObject {
         }
     }
 
+    /// Updates the user category for a transaction on the server.
+    ///
+    /// The server also marks the transaction as cleared.
+    func updateTransactionCategory(transactionId: String, category: String) async throws {
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedCategory.isEmpty else {
+            throw SyncError.invalidCategory
+        }
+
+        let encodedTransactionId = transactionId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? transactionId
+        let url = try buildURL(path: "/api/v1/transactions/\(encodedTransactionId)/category")
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "category": trimmedCategory,
+        ])
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw SyncError.invalidResponse
+        }
+        guard httpResponse.statusCode == 200 else {
+            let bodyStr = String(data: data, encoding: .utf8) ?? ""
+            throw SyncError.serverError(statusCode: httpResponse.statusCode, body: bodyStr)
+        }
+    }
+
+    /// Updates cleared status for a transaction on the server.
+    func updateTransactionCleared(transactionId: String, cleared: Bool) async throws {
+        let encodedTransactionId = transactionId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? transactionId
+        let url = try buildURL(path: "/api/v1/transactions/\(encodedTransactionId)/cleared")
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "cleared": cleared,
+        ])
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw SyncError.invalidResponse
+        }
+        guard httpResponse.statusCode == 200 else {
+            let bodyStr = String(data: data, encoding: .utf8) ?? ""
+            throw SyncError.serverError(statusCode: httpResponse.statusCode, body: bodyStr)
+        }
+    }
+
     // MARK: - Private
 
     /// Downloads the baseline database from the server.
@@ -271,6 +322,7 @@ struct PullChangeset: Decodable {
 enum SyncError: LocalizedError {
     case notInitialized
     case invalidURL
+    case invalidCategory
     case invalidResponse
     case serverError(statusCode: Int, body: String)
 
@@ -280,6 +332,8 @@ enum SyncError: LocalizedError {
             return "Sync service not initialized"
         case .invalidURL:
             return "Invalid server URL"
+        case .invalidCategory:
+            return "Category cannot be empty"
         case .invalidResponse:
             return "Invalid response from server"
         case .serverError(let statusCode, let body):

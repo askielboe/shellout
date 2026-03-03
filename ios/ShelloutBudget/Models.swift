@@ -1,7 +1,7 @@
 import Foundation
 
 /// A financial transaction record, mirroring the Rust `Transaction` struct.
-struct Transaction {
+struct Transaction: Identifiable {
     let id: String
     let accountName: String
     let date: String          // YYYY-MM-DD

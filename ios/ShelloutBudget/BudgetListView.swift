@@ -12,6 +12,7 @@ struct BudgetListView: View {
     @State private var ignoredCategories: Set<String> = []
     @State private var inflowCategories: Set<String> = []
     @State private var transactions: [Transaction] = []
+    @State private var allCategories: [String] = []
     @State private var errorMessage: String?
     @State private var selectedMonth: String = CoreBridge.currentMonth()
 
@@ -84,6 +85,13 @@ struct BudgetListView: View {
                                 transactions: transactionsForCategory(item.category),
                                 sum: item,
                                 isInflow: inflowCategories.contains(item.category),
+                                allCategories: allCategories,
+                                onCategorizeTransaction: { transactionId, newCategory in
+                                    categorizeTransaction(transactionId: transactionId, category: newCategory)
+                                },
+                                onSetTransactionCleared: { transactionId, cleared in
+                                    setTransactionCleared(transactionId: transactionId, cleared: cleared)
+                                },
                                 onEditBudget: inflowCategories.contains(item.category) ? nil : {
                                     beginEditBudget(category: item.category)
                                 }
@@ -255,6 +263,41 @@ struct BudgetListView: View {
         }
     }
 
+    private func categorizeTransaction(transactionId: String, category: String) {
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedCategory.isEmpty else { return }
+
+        Task.detached {
+            do {
+                try await syncService.updateTransactionCategory(
+                    transactionId: transactionId,
+                    category: trimmedCategory
+                )
+                _ = await syncService.pull()
+            } catch {
+                let msg = error.localizedDescription
+                await MainActor.run { errorMessage = msg }
+            }
+            await MainActor.run { loadData() }
+        }
+    }
+
+    private func setTransactionCleared(transactionId: String, cleared: Bool) {
+        Task.detached {
+            do {
+                try await syncService.updateTransactionCleared(
+                    transactionId: transactionId,
+                    cleared: cleared
+                )
+                _ = await syncService.pull()
+            } catch {
+                let msg = error.localizedDescription
+                await MainActor.run { errorMessage = msg }
+            }
+            await MainActor.run { loadData() }
+        }
+    }
+
     // MARK: - Transaction Filtering
 
     private func transactionsForCategory(_ category: String) -> [Transaction] {
@@ -278,6 +321,11 @@ struct BudgetListView: View {
                 let ignored = Set(data.ignoredCategories)
                 let inflow = Set(data.inflowCategories)
                 let txns = CoreBridge.convertTransactions(data.transactions)
+                let categories = buildAllCategories(
+                    categoryOrder: order,
+                    categorySums: sums,
+                    transactions: txns
+                )
                 await MainActor.run {
                     categorySums = sums
                     categoryOrder = order
@@ -285,6 +333,7 @@ struct BudgetListView: View {
                     ignoredCategories = ignored
                     inflowCategories = inflow
                     transactions = txns
+                    allCategories = categories
                     errorMessage = nil
                 }
             } catch {
@@ -293,6 +342,37 @@ struct BudgetListView: View {
                     errorMessage = msg
                 }
             }
+        }
+    }
+
+    private func buildAllCategories(
+        categoryOrder: [String],
+        categorySums: [CategorySum],
+        transactions: [Transaction]
+    ) -> [String] {
+        var names = Set<String>()
+
+        for entry in categoryOrder where !entry.hasPrefix("=") {
+            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                names.insert(trimmed)
+            }
+        }
+        for sum in categorySums {
+            let trimmed = sum.category.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                names.insert(trimmed)
+            }
+        }
+        for transaction in transactions {
+            let trimmed = transaction.displayCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                names.insert(trimmed)
+            }
+        }
+
+        return names.sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
     }
 
@@ -401,6 +481,124 @@ struct BudgetListView: View {
         if rounded < 0 { return .red }
         if rounded > 0 { return .green }
         return .primary
+    }
+}
+
+// MARK: - Transaction Category Sheet
+
+/// Sheet for assigning a category to a transaction.
+struct TransactionCategorySheet: View {
+    let transaction: Transaction
+    let allCategories: [String]
+    let onSave: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var categoryText: String = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Transaction") {
+                    detailRow(label: "Payee", value: transaction.description)
+                    detailRow(label: "Date", value: String(transaction.date.prefix(10)))
+                    detailRow(label: "Amount", value: formatAmount(transaction.amount))
+                }
+
+                Section {
+                    TextField("Category", text: $categoryText)
+                        #if os(iOS)
+                        .textInputAutocapitalization(.words)
+                        #endif
+                        .focused($isFocused)
+                } header: {
+                    Text("Category")
+                } footer: {
+                    Text("Type a new name or choose an existing category.")
+                }
+
+                if !filteredCategories.isEmpty {
+                    Section("Existing") {
+                        ForEach(filteredCategories, id: \.self) { name in
+                            Button(name) {
+                                categoryText = name
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Set Category")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(trimmedCategoryText)
+                        dismiss()
+                    }
+                    .disabled(trimmedCategoryText.isEmpty)
+                }
+            }
+            .onAppear {
+                categoryText = transaction.displayCategory
+                isFocused = true
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var trimmedCategoryText: String {
+        categoryText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var filteredCategories: [String] {
+        let current = transaction.displayCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = Set(
+            allCategories
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && $0 != current }
+        )
+
+        let sorted = normalized.sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+
+        let query = trimmedCategoryText
+        if query.isEmpty {
+            return Array(sorted.prefix(40))
+        }
+
+        return Array(
+            sorted
+                .filter { $0.localizedCaseInsensitiveContains(query) }
+                .prefix(40)
+        )
+    }
+
+    private func detailRow(label: String, value: String) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(value)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func formatAmount(_ value: Decimal) -> String {
+        var rounded = Decimal()
+        var val = value
+        NSDecimalRound(&rounded, &val, 2, .plain)
+        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
     }
 }
 
@@ -551,7 +749,12 @@ struct CategoryTransactionsView: View {
     let transactions: [Transaction]
     let sum: CategorySum
     let isInflow: Bool
+    let allCategories: [String]
+    let onCategorizeTransaction: (String, String) -> Void
+    let onSetTransactionCleared: (String, Bool) -> Void
     let onEditBudget: (() -> Void)?
+
+    @State private var editingTransaction: Transaction?
 
     var body: some View {
         List {
@@ -596,10 +799,42 @@ struct CategoryTransactionsView: View {
                     Text("No transactions this month")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(transactions, id: \.id) { t in
-                        transactionRow(t)
+                    ForEach(transactions) { t in
+                        Button {
+                            editingTransaction = t
+                        } label: {
+                            transactionRow(t)
+                        }
+                        .buttonStyle(.plain)
+                        .swipeActions(edge: .trailing) {
+                            Button {
+                                editingTransaction = t
+                            } label: {
+                                Label("Category", systemImage: "tag")
+                            }
+                            .tint(.blue)
+                        }
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            Button {
+                                onSetTransactionCleared(t.id, !t.cleared)
+                            } label: {
+                                Label(
+                                    t.cleared ? "Uncheck" : "Check",
+                                    systemImage: t.cleared ? "xmark.circle" : "checkmark.circle"
+                                )
+                            }
+                            .tint(t.cleared ? .orange : .green)
+                        }
                     }
                 }
+            }
+        }
+        .sheet(item: $editingTransaction) { transaction in
+            TransactionCategorySheet(
+                transaction: transaction,
+                allCategories: allCategories
+            ) { newCategory in
+                onCategorizeTransaction(transaction.id, newCategory)
             }
         }
         .navigationTitle(category)
