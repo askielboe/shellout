@@ -44,7 +44,7 @@ pub fn load_or_create_device_id(conn: &Connection) -> Result<String, DbError> {
         return Ok(id);
     }
 
-    let id = uuid_v4();
+    let id = uuid_v4()?;
     conn.execute(
         "INSERT INTO sync_state (key, value) VALUES ('device_id', ?1)",
         [&id],
@@ -77,14 +77,16 @@ pub fn save_next_seq(conn: &Connection, seq: u64) -> Result<(), DbError> {
 }
 
 /// Generates a UUID v4 using cryptographically secure random bytes.
-fn uuid_v4() -> String {
+fn uuid_v4() -> Result<String, DbError> {
     let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("getrandom failed");
+    getrandom::fill(&mut bytes).map_err(|e| DbError::QueryFailed {
+        message: format!("Failed to generate random bytes: {}", e),
+    })?;
 
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
 
-    format!(
+    Ok(format!(
         "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
         bytes[0],
         bytes[1],
@@ -102,7 +104,7 @@ fn uuid_v4() -> String {
         bytes[13],
         bytes[14],
         bytes[15]
-    )
+    ))
 }
 
 #[cfg(test)]
@@ -111,14 +113,14 @@ mod tests {
 
     #[test]
     fn test_uuid_v4_format() {
-        let id = uuid_v4();
+        let id = uuid_v4().unwrap();
         assert_eq!(id.len(), 36);
         assert_eq!(id.chars().filter(|c| *c == '-').count(), 4);
     }
 
     #[test]
     fn test_uuid_v4_version_and_variant() {
-        let id = uuid_v4();
+        let id = uuid_v4().unwrap();
         let parts: Vec<&str> = id.split('-').collect();
         assert_eq!(parts[2].chars().next().unwrap(), '4');
         let variant_char = parts[3].chars().next().unwrap();
@@ -131,8 +133,8 @@ mod tests {
 
     #[test]
     fn test_uuid_v4_unique() {
-        let id1 = uuid_v4();
-        let id2 = uuid_v4();
+        let id1 = uuid_v4().unwrap();
+        let id2 = uuid_v4().unwrap();
         assert_ne!(id1, id2);
     }
 
