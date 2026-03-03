@@ -146,6 +146,7 @@ struct CategorySum {
     let scheduledSavingsAccumulated: Decimal
     let targetNeeded: Decimal
     let allCleared: Bool
+    let avg12mSpending: Decimal?
 
     var net: Decimal {
         inflow - outflow

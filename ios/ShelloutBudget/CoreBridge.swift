@@ -25,7 +25,8 @@ enum CoreBridge {
                 scheduledSavingsNeeded: Foundation.Decimal(string: ffi.scheduledSavingsNeeded) ?? 0,
                 scheduledSavingsAccumulated: Foundation.Decimal(string: ffi.scheduledSavingsAccumulated) ?? 0,
                 targetNeeded: Foundation.Decimal(string: ffi.targetNeeded) ?? 0,
-                allCleared: ffi.allCleared
+                allCleared: ffi.allCleared,
+                avg12mSpending: ffi.avg12mSpending.flatMap { Foundation.Decimal(string: $0) }
             )
         }
     }
