@@ -1,21 +1,22 @@
 import SwiftUI
-import UniformTypeIdentifiers
+import Security
 
-/// Root view: lets user pick the iCloud Drive sync folder via a folder picker.
+/// Root view: connects to shellout-server via URL + API key, then shows budget.
 struct ContentView: View {
     @State private var syncService: SyncService?
 
     @State private var mode: AppMode = .loading
-    @State private var showSyncFolderPicker = false
     @State private var errorMessage: String?
 
-    // Sync folder bookmark
-    @State private var syncFolderURL: URL?
+    // Config form state
+    @State private var serverURL: String = ""
+    @State private var apiKey: String = ""
+    @State private var isConnecting: Bool = false
 
     enum AppMode {
         case loading
-        case synced    // Using iCloud sync (local DB + SyncService)
-        case selectDB  // No sync folder configured
+        case synced
+        case configure
     }
 
     var body: some View {
@@ -23,73 +24,46 @@ struct ContentView: View {
             switch mode {
             case .loading:
                 ProgressView("Setting up...")
-                    .onAppear(perform: initialize)
+                    .task { await initialize() }
             case .synced:
                 if let syncService {
                     BudgetListView(
                         databaseURL: shelloutLocalDBURL(),
                         syncService: syncService,
-                        onReset: resetToSelection
+                        onReset: resetToConfiguration
                     )
                 }
-            case .selectDB:
-                selectDatabaseView
+            case .configure:
+                configureView
             }
         }
     }
 
-    private func initialize() {
-        // Clear any legacy DB bookmark from previous versions
-        UserDefaults.standard.removeObject(forKey: "dbBookmark")
+    private func initialize() async {
+        // Try to restore saved config
+        if let savedURL = UserDefaults.standard.string(forKey: "serverURL"),
+           let savedKey = KeychainHelper.loadAPIKey() {
+            let config = SyncConfig(serverURL: savedURL, apiKey: savedKey)
+            let service = SyncService(config: config)
+            syncService = service
 
-        // Try to restore sync folder bookmark
-        if let data = UserDefaults.standard.data(forKey: "syncFolderBookmark") {
-            if let url = restoreSyncFolderBookmark(data) {
-                syncFolderURL = url
-                let service = SyncService(localDBURL: shelloutLocalDBURL(), icloudSyncDir: url)
-                syncService = service
-                if service.setup() == nil {
-                    service.start()
-                    mode = .synced
-                    return
-                }
-                // Bookmark resolved but setup failed — fall through to selection
-                url.stopAccessingSecurityScopedResource()
-                syncFolderURL = nil
+            if let error = await service.setup() {
+                errorMessage = error
+                mode = .configure
+                return
             }
-            // Bookmark stale or invalid — clear it
-            UserDefaults.standard.removeObject(forKey: "syncFolderBookmark")
+
+            service.start()
+            mode = .synced
+            return
         }
 
-        mode = .selectDB
+        mode = .configure
     }
 
-    /// Restores a security-scoped bookmark for the sync folder. Returns the URL if successful.
-    private func restoreSyncFolderBookmark(_ data: Data) -> URL? {
-        do {
-            var isStale = false
-            let url = try URL(
-                resolvingBookmarkData: data,
-                options: [],
-                relativeTo: nil,
-                bookmarkDataIsStale: &isStale
-            )
-            guard url.startAccessingSecurityScopedResource() else { return nil }
-            if isStale {
-                if let newData = try? url.bookmarkData(
-                    includingResourceValuesForKeys: nil,
-                    relativeTo: nil
-                ) {
-                    UserDefaults.standard.set(newData, forKey: "syncFolderBookmark")
-                }
-            }
-            return url
-        } catch {
-            return nil
-        }
-    }
+    // MARK: - Configuration View
 
-    private var selectDatabaseView: some View {
+    private var configureView: some View {
         VStack(spacing: 24) {
             Image(systemName: "chart.bar.doc.horizontal")
                 .font(.system(size: 64))
@@ -99,21 +73,47 @@ struct ContentView: View {
                 .font(.title)
                 .fontWeight(.semibold)
 
-            Text("Run `shellout export` on your Mac, then select the sync folder from iCloud Drive.")
+            Text("Enter your shellout-server URL and API key to sync.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
 
+            VStack(spacing: 12) {
+                TextField("Server URL", text: $serverURL)
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 40)
+
+                SecureField("API Key", text: $apiKey)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 40)
+            }
+
             Button {
-                showSyncFolderPicker = true
+                Task { await connect() }
             } label: {
-                Label("Select Sync Folder", systemImage: "folder.badge.gearshape")
-                    .font(.headline)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
+                if isConnecting {
+                    ProgressView()
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                } else {
+                    Label("Connect", systemImage: "link")
+                        .font(.headline)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                }
             }
             .buttonStyle(.borderedProminent)
+            .disabled(serverURL.isEmpty || apiKey.isEmpty || isConnecting)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -122,68 +122,89 @@ struct ContentView: View {
                     .padding(.horizontal, 40)
             }
         }
-        .fileImporter(
-            isPresented: $showSyncFolderPicker,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false
-        ) { result in
-            handleSyncFolderSelection(result)
-        }
     }
 
-    private func handleSyncFolderSelection(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            guard url.startAccessingSecurityScopedResource() else {
-                errorMessage = "Could not access selected folder."
-                return
-            }
+    private func connect() async {
+        isConnecting = true
+        errorMessage = nil
 
-            do {
-                let data = try url.bookmarkData(
-                    includingResourceValuesForKeys: nil,
-                    relativeTo: nil
-                )
-                UserDefaults.standard.set(data, forKey: "syncFolderBookmark")
-            } catch {
-                url.stopAccessingSecurityScopedResource()
-                errorMessage = "Failed to save bookmark: \(error.localizedDescription)"
-                return
-            }
+        let config = SyncConfig(serverURL: serverURL, apiKey: apiKey)
+        let service = SyncService(config: config)
+        syncService = service
 
-            syncFolderURL = url
-            let service = SyncService(localDBURL: shelloutLocalDBURL(), icloudSyncDir: url)
-            syncService = service
-
-            if let error = service.setup() {
-                errorMessage = error
-                url.stopAccessingSecurityScopedResource()
-                syncFolderURL = nil
-                UserDefaults.standard.removeObject(forKey: "syncFolderBookmark")
-            } else {
-                errorMessage = nil
-                service.start()
-                mode = .synced
-            }
-
-        case .failure(let error):
-            errorMessage = error.localizedDescription
+        if let error = await service.setup() {
+            errorMessage = error
+            isConnecting = false
+            return
         }
+
+        // Save config on success
+        UserDefaults.standard.set(serverURL, forKey: "serverURL")
+        KeychainHelper.saveAPIKey(apiKey)
+
+        service.start()
+        isConnecting = false
+        mode = .synced
     }
 
-    private func resetToSelection() {
+    private func resetToConfiguration() {
         syncService?.stop()
         syncService = nil
 
-        syncFolderURL?.stopAccessingSecurityScopedResource()
-        syncFolderURL = nil
-        UserDefaults.standard.removeObject(forKey: "syncFolderBookmark")
+        // Clear saved config
+        UserDefaults.standard.removeObject(forKey: "serverURL")
+        KeychainHelper.deleteAPIKey()
 
-        // Delete the local database so the next setup re-copies from the baseline
+        // Delete the local database
         let localDB = shelloutLocalDBURL()
         try? FileManager.default.removeItem(at: localDB)
 
-        mode = .selectDB
+        errorMessage = nil
+        serverURL = ""
+        apiKey = ""
+        mode = .configure
+    }
+}
+
+// MARK: - Keychain Helper
+
+/// Stores and retrieves the API key in the system Keychain.
+enum KeychainHelper {
+    private static let service = "com.shellout.sync"
+    private static let account = "api_key"
+
+    static func saveAPIKey(_ key: String) {
+        deleteAPIKey()
+        let data = Data(key.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: data,
+        ]
+        SecItemAdd(query as CFDictionary, nil)
+    }
+
+    static func loadAPIKey() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func deleteAPIKey() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 }

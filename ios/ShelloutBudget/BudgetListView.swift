@@ -47,7 +47,7 @@ struct BudgetListView: View {
                     }
                 }
                 ToolbarItem(placement: .secondaryAction) {
-                    Button("Change Database", action: onReset)
+                    Button("Disconnect", action: onReset)
                 }
             }
             .refreshable { loadData() }
@@ -154,17 +154,18 @@ struct BudgetListView: View {
 
     private func saveBudget(category: String, amount: Decimal) {
         let dbPath = databaseURL.path
-        let syncDir = syncService.syncDirPath
         let month = selectedMonth
         Task.detached {
             do {
-                try CoreBridge.saveBudget(
+                let changeset = try CoreBridge.saveBudget(
                     dbPath: dbPath,
-                    syncDir: syncDir,
                     category: category,
                     month: month,
                     amount: amount
                 )
+                if let changeset {
+                    try await syncService.push(changeset: changeset)
+                }
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
@@ -175,16 +176,17 @@ struct BudgetListView: View {
 
     private func deleteBudget(category: String) {
         let dbPath = databaseURL.path
-        let syncDir = syncService.syncDirPath
         let month = selectedMonth
         Task.detached {
             do {
-                try CoreBridge.deleteBudget(
+                let changeset = try CoreBridge.deleteBudget(
                     dbPath: dbPath,
-                    syncDir: syncDir,
                     category: category,
                     month: month
                 )
+                if let changeset {
+                    try await syncService.push(changeset: changeset)
+                }
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
