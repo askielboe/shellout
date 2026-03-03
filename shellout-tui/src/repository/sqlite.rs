@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::{DateTime, Local};
@@ -73,10 +73,6 @@ impl SqliteRepository {
 impl TransactionRepository for SqliteRepository {
     fn load_transactions(&self) -> Result<Vec<Transaction>> {
         self.with_read_connection(db::load_transactions)
-    }
-
-    fn import_transactions(&self, path: &Path) -> Result<(usize, usize)> {
-        self.with_connection(|conn| db::import_transactions(conn, &path.to_path_buf()))
     }
 
     fn update_user_category(&self, id: &str, category: &str) -> Result<()> {

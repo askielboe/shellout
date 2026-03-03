@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 use chrono::{DateTime, Local};
 use color_eyre::Result;
@@ -49,11 +48,6 @@ impl MockRepository {
 impl TransactionRepository for MockRepository {
     fn load_transactions(&self) -> Result<Vec<Transaction>> {
         Ok(self.transactions.borrow().clone())
-    }
-
-    fn import_transactions(&self, _path: &Path) -> Result<(usize, usize)> {
-        // Mock import does nothing - tests should set up data directly
-        Ok((0, 0))
     }
 
     fn update_user_category(&self, id: &str, category: &str) -> Result<()> {

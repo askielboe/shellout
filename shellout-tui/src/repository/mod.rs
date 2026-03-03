@@ -7,7 +7,6 @@ pub use mock::MockRepository;
 pub use sqlite::SqliteRepository;
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 use chrono::{DateTime, Local};
 use color_eyre::Result;
@@ -19,8 +18,6 @@ use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 pub trait TransactionRepository {
     /// Load all transactions from the database.
     fn load_transactions(&self) -> Result<Vec<Transaction>>;
-    /// Import transactions from a JSON file. Returns (imported_count, total_count).
-    fn import_transactions(&self, path: &Path) -> Result<(usize, usize)>;
     /// Update the user category for a single transaction.
     fn update_user_category(&self, id: &str, category: &str) -> Result<()>;
     /// Update the user category for multiple transactions.
