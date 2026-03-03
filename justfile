@@ -124,3 +124,17 @@ clean:
 # Run what CI runs (coverage + threshold check)
 ci: check coverage-check
     @echo "CI checks passed!"
+
+# === k3s wrappers ===
+
+# Build/push shellout-server image via ../k3s justfile
+k3s-shellout-build version='':
+    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build "{{version}}"; else just shellout-build; fi
+
+# Redeploy shellout-server via ../k3s justfile
+k3s-shellout-redeploy:
+    @cd ../k3s && just shellout-redeploy
+
+# Build/push and deploy shellout-server via ../k3s justfile
+k3s-shellout-build-deploy version='':
+    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build-deploy "{{version}}"; else just shellout-build-deploy; fi
