@@ -9,7 +9,8 @@ use crate::error::ApiError;
 ///
 /// Write operations are serialized through a single connection protected by
 /// a mutex. Each write captures a changeset stored in `changeset_log` for
-/// future sync.
+/// future sync. Both business writes and log inserts are wrapped in a single
+/// transaction so that they either both commit or both roll back.
 #[derive(Clone)]
 pub struct AppState {
     /// Path to the SQLite database file.
@@ -67,11 +68,12 @@ impl AppState {
         db::open_readonly(&self.db_path).map_err(ApiError::Db)
     }
 
-    /// Executes a write operation with changeset capture.
+    /// Executes a write operation with changeset capture, atomically.
     ///
-    /// Acquires the write mutex, runs the closure inside
-    /// `capture_changeset`, and stores any resulting changeset in
-    /// `changeset_log` with `origin_device = "server"`.
+    /// Acquires the write mutex, wraps the closure and changeset log insert
+    /// in a single transaction. If either the business write or the log insert
+    /// fails, the entire transaction is rolled back. The in-memory sequence
+    /// counter is only incremented after a successful commit.
     pub fn with_write<F, T>(&self, f: F) -> Result<T, ApiError>
     where
         F: FnOnce(&Connection) -> Result<T, DbError>,
@@ -82,7 +84,36 @@ impl AppState {
             })
         })?;
 
-        let (result, changeset) = db::capture_changeset(&conn, f).map_err(ApiError::Db)?;
+        conn.execute_batch("BEGIN IMMEDIATE").map_err(|e| {
+            ApiError::Db(DbError::QueryFailed {
+                message: format!("Failed to begin transaction: {}", e),
+            })
+        })?;
+
+        let result = match self.write_within_txn(&conn, f) {
+            Ok(val) => val,
+            Err(e) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                return Err(e);
+            }
+        };
+
+        conn.execute_batch("COMMIT").map_err(|e| {
+            ApiError::Db(DbError::QueryFailed {
+                message: format!("Failed to commit transaction: {}", e),
+            })
+        })?;
+
+        Ok(result)
+    }
+
+    /// Inner helper: runs the closure + changeset capture + log insert inside
+    /// an already-open transaction. The caller is responsible for BEGIN/COMMIT/ROLLBACK.
+    fn write_within_txn<F, T>(&self, conn: &Connection, f: F) -> Result<T, ApiError>
+    where
+        F: FnOnce(&Connection) -> Result<T, DbError>,
+    {
+        let (result, changeset) = db::capture_changeset(conn, f).map_err(ApiError::Db)?;
 
         if let Some(bytes) = changeset {
             let mut seq = self.seq.lock().map_err(|e| {
@@ -107,8 +138,10 @@ impl AppState {
 
     /// Applies a changeset received from a client device and stores it in the log.
     ///
-    /// Returns the server-assigned sequence number. Returns `Conflict` if the
-    /// `(device_id, origin_seq)` pair already exists.
+    /// The entire operation (duplicate check, changeset apply, log insert) runs
+    /// inside a single transaction. If the `(device_id, origin_seq)` pair already
+    /// exists, returns `Conflict` without applying any changes. The in-memory
+    /// sequence counter is only incremented after a successful commit.
     pub fn with_write_from_client(
         &self,
         device_id: &str,
@@ -121,7 +154,60 @@ impl AppState {
             })
         })?;
 
-        shellout_core::sync::apply_changeset(&conn, changeset_bytes).map_err(ApiError::Db)?;
+        conn.execute_batch("BEGIN IMMEDIATE").map_err(|e| {
+            ApiError::Db(DbError::QueryFailed {
+                message: format!("Failed to begin transaction: {}", e),
+            })
+        })?;
+
+        let server_seq =
+            match self.client_push_within_txn(&conn, device_id, origin_seq, changeset_bytes) {
+                Ok(seq) => seq,
+                Err(e) => {
+                    let _ = conn.execute_batch("ROLLBACK");
+                    return Err(e);
+                }
+            };
+
+        conn.execute_batch("COMMIT").map_err(|e| {
+            ApiError::Db(DbError::QueryFailed {
+                message: format!("Failed to commit transaction: {}", e),
+            })
+        })?;
+
+        Ok(server_seq)
+    }
+
+    /// Inner helper: runs duplicate check, changeset apply, and log insert
+    /// inside an already-open transaction.
+    fn client_push_within_txn(
+        &self,
+        conn: &Connection,
+        device_id: &str,
+        origin_seq: i64,
+        changeset_bytes: &[u8],
+    ) -> Result<i64, ApiError> {
+        // Check for duplicate BEFORE applying the changeset
+        let exists: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM changeset_log WHERE origin_device = ?1 AND origin_seq = ?2)",
+                rusqlite::params![device_id, origin_seq],
+                |row| row.get(0),
+            )
+            .map_err(|e| {
+                ApiError::Db(DbError::QueryFailed {
+                    message: format!("Failed to check for duplicate changeset: {}", e),
+                })
+            })?;
+
+        if exists {
+            return Err(ApiError::Conflict(format!(
+                "Duplicate changeset (device_id={}, seq={})",
+                device_id, origin_seq
+            )));
+        }
+
+        shellout_core::sync::apply_changeset(conn, changeset_bytes).map_err(ApiError::Db)?;
 
         let mut seq = self.seq.lock().map_err(|e| {
             ApiError::Db(DbError::QueryFailed {
@@ -134,14 +220,6 @@ impl AppState {
             rusqlite::params![device_id, origin_seq, changeset_bytes],
         )
         .map_err(|e| {
-            if let rusqlite::Error::SqliteFailure(err, _) = &e {
-                if err.code == rusqlite::ErrorCode::ConstraintViolation {
-                    return ApiError::Conflict(format!(
-                        "Duplicate changeset (device_id={}, seq={})",
-                        device_id, origin_seq
-                    ));
-                }
-            }
             ApiError::Db(DbError::QueryFailed {
                 message: format!("Failed to write changeset_log: {}", e),
             })

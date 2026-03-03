@@ -3574,3 +3574,133 @@ async fn sync_endpoints_require_auth() {
     let baseline_res = server.get("/api/v1/sync/baseline").await;
     baseline_res.assert_status(StatusCode::UNAUTHORIZED);
 }
+
+// =======================================================================
+// Sync: Duplicate push does not mutate DB (atomicity regression)
+// =======================================================================
+
+#[tokio::test]
+async fn sync_push_duplicate_does_not_apply_second_changeset() {
+    let (server, tmp) = setup();
+    import_fixtures(&server).await;
+
+    // Push A: import tx "atom1"
+    let changeset_a = make_import_changeset(
+        r#"[{"Id":"atom1","AccountName":"Bank","Date":"2025-04-01","Description":"First push","CategoryName":"Test","Amount":-10.0,"Balance":990.0,"Currency":"DKK"}]"#,
+    );
+    let b64_a = STANDARD.encode(&changeset_a);
+    let (k, v) = auth();
+    let res = server
+        .post("/api/v1/sync/push")
+        .add_header(k.clone(), v.clone())
+        .json(&json!({
+            "device_id": "d1",
+            "seq": 1,
+            "changeset": b64_a,
+        }))
+        .await;
+    res.assert_status_ok();
+
+    // Push B: different changeset but same (d1, 1) — should be rejected
+    let changeset_b = make_import_changeset(
+        r#"[{"Id":"atom2","AccountName":"Bank","Date":"2025-04-02","Description":"Second push","CategoryName":"Test","Amount":-20.0,"Balance":970.0,"Currency":"DKK"}]"#,
+    );
+    let b64_b = STANDARD.encode(&changeset_b);
+    let res2 = server
+        .post("/api/v1/sync/push")
+        .add_header(k.clone(), v.clone())
+        .json(&json!({
+            "device_id": "d1",
+            "seq": 1,
+            "changeset": b64_b,
+        }))
+        .await;
+    res2.assert_status(StatusCode::CONFLICT);
+
+    // Verify: atom1 exists, atom2 does NOT
+    let db_path = tmp.path().to_str().unwrap();
+    let conn = db::open_readonly(db_path).unwrap();
+    let atom1_exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM transactions WHERE id = 'atom1')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(atom1_exists, "First push should have persisted");
+
+    let atom2_exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM transactions WHERE id = 'atom2')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(
+        !atom2_exists,
+        "Second push (duplicate) should NOT have persisted"
+    );
+
+    // Verify only one log row for (d1, 1)
+    let log_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM changeset_log WHERE origin_device = 'd1' AND origin_seq = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        log_count, 1,
+        "Only one changeset_log row should exist for (d1, 1)"
+    );
+}
+
+// =======================================================================
+// Sync: Server-origin write atomicity (with_write rollback on log failure)
+// =======================================================================
+
+#[tokio::test]
+async fn server_write_rolls_back_on_changeset_log_conflict() {
+    let tmp = tempfile::NamedTempFile::new().unwrap();
+    let db_path = tmp.path().to_str().unwrap();
+    let api_key = "test-key";
+
+    let state = shellout_server::state::AppState::new(db_path, api_key).unwrap();
+
+    // Pre-seed a conflicting changeset_log row for (server, 1).
+    // AppState starts seq at 1 (since MAX(seq) from changeset_log is 0).
+    {
+        let conn = state.write_conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO changeset_log (origin_device, origin_seq, changeset) VALUES ('server', 1, X'00')",
+            [],
+        )
+        .unwrap();
+    }
+
+    // Now do a write that produces a changeset — the changeset_log insert
+    // should fail (origin_device='server', origin_seq=1 already exists),
+    // and the business write should be rolled back.
+    let result = state.with_write(|conn| {
+        db::import_transactions(
+            conn,
+            r#"[{"Id":"rollback1","AccountName":"Bank","Date":"2025-05-01","Description":"Should rollback","CategoryName":"Test","Amount":-5.0,"Balance":995.0,"Currency":"DKK"}]"#,
+        )
+    });
+
+    assert!(
+        result.is_err(),
+        "with_write should fail when changeset_log insert conflicts"
+    );
+
+    // Verify the business write was rolled back
+    let conn = db::open_readonly(db_path).unwrap();
+    let exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM transactions WHERE id = 'rollback1')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!exists, "Transaction should NOT exist after rollback");
+}

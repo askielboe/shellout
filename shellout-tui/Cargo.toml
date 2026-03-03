@@ -31,3 +31,4 @@ path = "src/main.rs"
 [dev-dependencies]
 tempfile = "3"
 proptest = "1.4"
+tiny_http = "0.12"

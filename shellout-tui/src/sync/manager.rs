@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -225,21 +226,21 @@ fn background_writer(
     api_key: String,
 ) {
     let debounce = Duration::from_secs(DEBOUNCE_SECS);
-    let mut pending: Vec<Vec<u8>> = Vec::new();
+    let mut pending: VecDeque<Vec<u8>> = VecDeque::new();
     let client = reqwest::blocking::Client::new();
 
     loop {
         match rx.recv_timeout(debounce) {
             Ok(bytes) => {
-                pending.push(bytes);
+                pending.push_back(bytes);
                 while let Ok(more) = rx.try_recv() {
-                    pending.push(more);
+                    pending.push_back(more);
                 }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 flush_pending(
-                    &pending,
+                    &mut pending,
                     &device_id,
                     &db_path,
                     &next_seq,
@@ -253,7 +254,7 @@ fn background_writer(
 
         if !pending.is_empty() {
             flush_pending(
-                &pending,
+                &mut pending,
                 &device_id,
                 &db_path,
                 &next_seq,
@@ -261,14 +262,17 @@ fn background_writer(
                 &server_url,
                 &api_key,
             );
-            pending.clear();
         }
     }
 }
 
-/// Pushes all pending changesets to the server.
+/// Pushes pending changesets to the server, removing only successfully sent items.
+///
+/// On a transient failure (non-2xx, non-409 response or network error), flushing
+/// stops and unsent changesets remain in the queue for retry on the next cycle.
+/// The sequence number is only persisted when it actually advances.
 fn flush_pending(
-    pending: &[Vec<u8>],
+    pending: &mut VecDeque<Vec<u8>>,
     device_id: &str,
     db_path: &std::path::Path,
     next_seq: &Arc<Mutex<u64>>,
@@ -277,9 +281,11 @@ fn flush_pending(
     api_key: &str,
 ) {
     let mut seq = next_seq.lock().unwrap();
+    let initial_seq = *seq;
     let url = format!("{}/api/v1/sync/push", server_url);
 
-    for bytes in pending {
+    let mut sent = 0usize;
+    for bytes in pending.iter() {
         let b64 = STANDARD.encode(bytes);
         let payload = serde_json::json!({
             "device_id": device_id,
@@ -301,6 +307,7 @@ fn flush_pending(
                     "Pushed changeset to server"
                 );
                 *seq += 1;
+                sent += 1;
             }
             Ok(resp) => {
                 error!(
@@ -318,17 +325,22 @@ fn flush_pending(
         }
     }
 
-    // Persist the sequence number
-    match Connection::open(db_path) {
-        Ok(conn) => {
-            if let Err(e) =
-                shellout_core::sync::save_next_seq(&conn, *seq).map_err(|e| e.to_string())
-            {
-                error!("Failed to save next_seq: {}", e);
+    // Remove only the successfully sent items from the front
+    pending.drain(..sent);
+
+    // Persist sequence number only if it advanced
+    if *seq > initial_seq {
+        match Connection::open(db_path) {
+            Ok(conn) => {
+                if let Err(e) =
+                    shellout_core::sync::save_next_seq(&conn, *seq).map_err(|e| e.to_string())
+                {
+                    error!("Failed to save next_seq: {}", e);
+                }
             }
-        }
-        Err(e) => {
-            error!("Failed to open DB for seq persistence: {}", e);
+            Err(e) => {
+                error!("Failed to open DB for seq persistence: {}", e);
+            }
         }
     }
 }
@@ -487,5 +499,221 @@ mod tests {
         assert_eq!(load_server_last_seq(&conn).unwrap(), 0);
         save_server_last_seq(&conn, 42).unwrap();
         assert_eq!(load_server_last_seq(&conn).unwrap(), 42);
+    }
+
+    #[test]
+    fn test_flush_pending_partial_failure_preserves_unsent() {
+        // Set up a mock HTTP server that accepts the first request and rejects the second
+        let mock_server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let addr = mock_server.server_addr().to_ip().unwrap();
+        let server_url = format!("http://{}", addr);
+
+        // Respond to first push with 200, second with 500
+        let handle = {
+            let server = mock_server;
+            std::thread::spawn(move || {
+                // First request: 200
+                if let Ok(req) = server.recv() {
+                    let resp = tiny_http::Response::from_string(r#"{"server_seq":1}"#)
+                        .with_status_code(200)
+                        .with_header(
+                            tiny_http::Header::from_bytes(
+                                &b"Content-Type"[..],
+                                &b"application/json"[..],
+                            )
+                            .unwrap(),
+                        );
+                    let _ = req.respond(resp);
+                }
+                // Second request: 500
+                if let Ok(req) = server.recv() {
+                    let resp = tiny_http::Response::from_string(r#"{"error":"fail"}"#)
+                        .with_status_code(500);
+                    let _ = req.respond(resp);
+                }
+            })
+        };
+
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let conn = Connection::open(tmp.path()).unwrap();
+        shellout_core::sync::ensure_sync_state_table(&conn).unwrap();
+        shellout_core::sync::save_next_seq(&conn, 0).unwrap();
+        drop(conn);
+
+        let next_seq = Arc::new(Mutex::new(0u64));
+        let client = reqwest::blocking::Client::new();
+        let mut pending = VecDeque::from(vec![vec![1u8], vec![2u8], vec![3u8]]);
+
+        flush_pending(
+            &mut pending,
+            "test-device",
+            tmp.path(),
+            &next_seq,
+            &client,
+            &server_url,
+            "test-key",
+        );
+
+        handle.join().unwrap();
+
+        // First item was sent (200), second failed (500), third never attempted
+        assert_eq!(
+            *next_seq.lock().unwrap(),
+            1,
+            "seq should advance by 1 (only first succeeded)"
+        );
+        assert_eq!(pending.len(), 2, "two items should remain in queue");
+        assert_eq!(pending[0], vec![2u8], "failed item should be at front");
+        assert_eq!(pending[1], vec![3u8], "unattempted item should follow");
+    }
+
+    #[test]
+    fn test_flush_pending_all_success_drains_queue() {
+        let mock_server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let addr = mock_server.server_addr().to_ip().unwrap();
+        let server_url = format!("http://{}", addr);
+
+        let handle = {
+            let server = mock_server;
+            std::thread::spawn(move || {
+                for _ in 0..2 {
+                    if let Ok(req) = server.recv() {
+                        let resp = tiny_http::Response::from_string(r#"{"server_seq":1}"#)
+                            .with_status_code(200)
+                            .with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap(),
+                            );
+                        let _ = req.respond(resp);
+                    }
+                }
+            })
+        };
+
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let conn = Connection::open(tmp.path()).unwrap();
+        shellout_core::sync::ensure_sync_state_table(&conn).unwrap();
+        shellout_core::sync::save_next_seq(&conn, 0).unwrap();
+        drop(conn);
+
+        let next_seq = Arc::new(Mutex::new(0u64));
+        let client = reqwest::blocking::Client::new();
+        let mut pending = VecDeque::from(vec![vec![1u8], vec![2u8]]);
+
+        flush_pending(
+            &mut pending,
+            "test-device",
+            tmp.path(),
+            &next_seq,
+            &client,
+            &server_url,
+            "test-key",
+        );
+
+        handle.join().unwrap();
+
+        assert_eq!(*next_seq.lock().unwrap(), 2, "seq should advance by 2");
+        assert!(pending.is_empty(), "queue should be fully drained");
+    }
+
+    #[test]
+    fn test_flush_pending_409_advances_seq() {
+        let mock_server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let addr = mock_server.server_addr().to_ip().unwrap();
+        let server_url = format!("http://{}", addr);
+
+        let handle = {
+            let server = mock_server;
+            std::thread::spawn(move || {
+                if let Ok(req) = server.recv() {
+                    let resp = tiny_http::Response::from_string(r#"{"error":"conflict"}"#)
+                        .with_status_code(409);
+                    let _ = req.respond(resp);
+                }
+            })
+        };
+
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let conn = Connection::open(tmp.path()).unwrap();
+        shellout_core::sync::ensure_sync_state_table(&conn).unwrap();
+        shellout_core::sync::save_next_seq(&conn, 5).unwrap();
+        drop(conn);
+
+        let next_seq = Arc::new(Mutex::new(5u64));
+        let client = reqwest::blocking::Client::new();
+        let mut pending = VecDeque::from(vec![vec![1u8]]);
+
+        flush_pending(
+            &mut pending,
+            "test-device",
+            tmp.path(),
+            &next_seq,
+            &client,
+            &server_url,
+            "test-key",
+        );
+
+        handle.join().unwrap();
+
+        assert_eq!(*next_seq.lock().unwrap(), 6, "409 should still advance seq");
+        assert!(pending.is_empty(), "item should be drained on 409");
+    }
+
+    #[test]
+    fn test_flush_pending_no_persist_on_total_failure() {
+        let mock_server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let addr = mock_server.server_addr().to_ip().unwrap();
+        let server_url = format!("http://{}", addr);
+
+        let handle = {
+            let server = mock_server;
+            std::thread::spawn(move || {
+                if let Ok(req) = server.recv() {
+                    let resp = tiny_http::Response::from_string(r#"{"error":"fail"}"#)
+                        .with_status_code(500);
+                    let _ = req.respond(resp);
+                }
+            })
+        };
+
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        let conn = Connection::open(tmp.path()).unwrap();
+        shellout_core::sync::ensure_sync_state_table(&conn).unwrap();
+        shellout_core::sync::save_next_seq(&conn, 3).unwrap();
+        drop(conn);
+
+        let next_seq = Arc::new(Mutex::new(3u64));
+        let client = reqwest::blocking::Client::new();
+        let mut pending = VecDeque::from(vec![vec![1u8]]);
+
+        flush_pending(
+            &mut pending,
+            "test-device",
+            tmp.path(),
+            &next_seq,
+            &client,
+            &server_url,
+            "test-key",
+        );
+
+        handle.join().unwrap();
+
+        assert_eq!(
+            *next_seq.lock().unwrap(),
+            3,
+            "seq should NOT advance on failure"
+        );
+        assert_eq!(pending.len(), 1, "item should remain in queue");
+
+        // Verify persisted seq didn't change
+        let conn = Connection::open(tmp.path()).unwrap();
+        let persisted = shellout_core::sync::load_next_seq(&conn).unwrap();
+        assert_eq!(
+            persisted, 3,
+            "persisted seq should not change on total failure"
+        );
     }
 }
