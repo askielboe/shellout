@@ -76,31 +76,6 @@ pub fn save_next_seq(conn: &Connection, seq: u64) -> Result<(), DbError> {
     Ok(())
 }
 
-/// Loads the last-applied sequence for a peer device.
-pub fn load_last_applied_seq(conn: &Connection, peer_id: &str) -> Result<u64, DbError> {
-    let key = format!("{}_last_applied", peer_id);
-    let val: Option<String> = conn
-        .query_row(
-            "SELECT value FROM sync_state WHERE key = ?1",
-            [&key],
-            |row| row.get(0),
-        )
-        .ok();
-
-    Ok(val.and_then(|s| s.parse().ok()).unwrap_or(0))
-}
-
-/// Saves the last-applied sequence for a peer device.
-pub fn save_last_applied_seq(conn: &Connection, peer_id: &str, seq: u64) -> Result<(), DbError> {
-    let key = format!("{}_last_applied", peer_id);
-    conn.execute(
-        "INSERT OR REPLACE INTO sync_state (key, value) VALUES (?1, ?2)",
-        rusqlite::params![key, seq.to_string()],
-    )
-    .map_err(query_err)?;
-    Ok(())
-}
-
 /// Generates a UUID v4 using cryptographically secure random bytes.
 fn uuid_v4() -> String {
     let mut bytes = [0u8; 16];
@@ -179,16 +154,6 @@ mod tests {
         assert_eq!(load_next_seq(&conn).unwrap(), 1);
         save_next_seq(&conn, 42).unwrap();
         assert_eq!(load_next_seq(&conn).unwrap(), 42);
-    }
-
-    #[test]
-    fn test_last_applied_seq_persistence() {
-        let conn = Connection::open_in_memory().unwrap();
-        ensure_sync_state_table(&conn).unwrap();
-
-        assert_eq!(load_last_applied_seq(&conn, "peer-1").unwrap(), 0);
-        save_last_applied_seq(&conn, "peer-1", 5).unwrap();
-        assert_eq!(load_last_applied_seq(&conn, "peer-1").unwrap(), 5);
     }
 
     #[test]

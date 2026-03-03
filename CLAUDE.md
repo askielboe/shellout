@@ -8,8 +8,7 @@ Personal finance transaction viewer and categorizer.
 cargo build --release          # Build
 ./target/release/shellout      # Run TUI (view transactions)
 ./target/release/shellout import <file.json>  # Import transactions
-./target/release/shellout export              # Export baseline to iCloud Drive for iOS sync
-cargo test --workspace         # Run unit tests (TUI + shellout-core)
+cargo test --workspace         # Run unit tests (TUI + shellout-core + shellout-server)
 just coverage                  # Generate coverage report
 just mutants                   # Run mutation testing
 just ios-ffi                   # Build shellout-core for iOS + generate Swift bindings
@@ -17,9 +16,10 @@ just ios-ffi                   # Build shellout-core for iOS + generate Swift bi
 
 ## Architecture
 
-The project is a Cargo workspace with two members:
-- `shellout` (root) — TUI binary application
+The project is a Cargo workspace with three members:
+- `shellout-tui` — TUI binary application
 - `shellout-core` — Shared library crate with budget calculations, all write operations, fuzzy matching, category suggestion, and recurring detection, exposed to iOS via UniFFI
+- `shellout-server` — HTTP REST API server (Axum) for sync and data access
 
 ```
 shellout-core/    # Shared library (Rust + UniFFI for iOS FFI)
@@ -31,9 +31,32 @@ shellout-core/    # Shared library (Rust + UniFFI for iOS FFI)
     month_utils.rs  # Month parsing, increment, decrement, months_between
     stats.rs        # Category statistics (averages, monthly data)
     db.rs           # All SQLite operations (reads + writes), sync changeset capture, UniFFI exports
+    sync.rs         # Sync helpers: device ID, sequence tracking, changeset apply
     matching.rs     # Fuzzy matching (fuzzy_score, payee_similarity) using nucleo-matcher
     suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
     recurring.rs    # Recurring transaction detection and pattern matching
+shellout-server/  # HTTP REST API server (Axum)
+  src/
+    main.rs         # CLI entry point (serve, init, seed subcommands)
+    lib.rs          # Library entry point
+    config.rs       # Environment-based configuration (SHELLOUT_DB_PATH, SHELLOUT_API_KEY, SHELLOUT_BIND)
+    state.rs        # Shared application state (DB connection, config)
+    auth.rs         # Bearer token authentication middleware
+    error.rs        # API error types
+    spiir.rs        # Server-side Spiir bank sync
+    routes/
+      mod.rs        # Route aggregation
+      health.rs     # Health check endpoint
+      sync.rs       # Sync endpoints: push, pull, baseline, spiir
+      budget_view.rs # Budget view data endpoint
+      transactions.rs # Transaction CRUD endpoints
+      budgets.rs    # Budget CRUD endpoints
+      categories.rs # Category management endpoints
+      schedules.rs  # Schedule CRUD endpoints
+      targets.rs    # Category target endpoints
+      accounts.rs   # Account management endpoints
+      settings.rs   # Settings endpoints
+shellout-tui/     # TUI binary application
 src/
   main.rs         # CLI entry point, argument parsing
   models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
@@ -48,9 +71,8 @@ src/
   recurring.rs    # Re-exports RecurringDetector/RecurringSuggestion from shellout-core
   sync/           # Sync modules
     mod.rs        # Re-exports, module structure
-    spiir.rs      # Spiir HTTP sync - login, transaction download
-    manager.rs    # SyncManager - changeset capture, background writer, apply incoming
-    protocol.rs   # iCloud Drive file I/O, device ID, sequence tracking
+    spiir.rs      # Spiir sync status display (relative time formatting)
+    manager.rs    # SyncManager - changeset capture, HTTP push/pull to server
   notification.rs # User-facing notifications (warnings/errors in footer)
   logging.rs      # File logging with tracing
   status.rs       # StatusMessage enum for footer feedback messages
@@ -117,16 +139,12 @@ ios/                # iOS companion app (SwiftUI)
   ShelloutCore.xcframework  # Compiled Rust library for iOS (gitignored)
   ShelloutBudget/
     ShelloutBudgetApp.swift   # App entry point
-    ShelloutBudgetApp.swift   # App entry point
-    ContentView.swift         # Root view (database file picker)
+    ContentView.swift         # Root view (server connection setup, baseline download)
     BudgetListView.swift      # Budget category list with month navigation, budget editing
     CoreBridge.swift          # Bridge between local Swift types and Rust FFI
-    SyncService.swift         # iCloud Drive sync: polling, changeset apply, device identity
-    BudgetCalculator.swift    # Legacy Swift calculations (used by SPM tests)
-    DatabaseReader.swift      # SQLite database reader
+    SyncService.swift         # HTTP sync: push changesets to server, pull from server
     Models.swift              # Data models (Transaction, CategorySum, etc.)
   ShelloutBudgetTests/
-    BudgetCalculatorTests.swift # Unit tests for budget calculator
     ModelTests.swift            # Unit tests for data models
 scripts/
   build-ios.sh      # Cross-compile shellout-core for iOS + generate Swift bindings
@@ -138,13 +156,39 @@ A SwiftUI companion app in the `ios/` directory that displays and edits budget d
 
 - **Platform**: iOS 17+ / macOS 14+
 - **Language**: Swift 5.10, SwiftUI
-- **Database access**: Uses security-scoped bookmarks to access the shared SQLite database
+- **Database access**: Downloads baseline database from server on first launch
 - **Build**: Run `just ios-ffi` first, then open `ios/ShelloutBudget.xcodeproj` in Xcode
 - **FFI**: Budget calculations, all write operations, fuzzy matching, category suggestion, and recurring detection use the shared Rust library (`shellout-core`) via UniFFI. `CoreBridge.swift` converts between local Swift types and FFI types.
-- **Budget editing**: Swipe left on a category to set/edit its budget. Budget changes are written via `shellout-core` FFI and produce iCloud sync changesets.
-- **Sync**: Bidirectional via iCloud Drive changesets. `SyncService.swift` manages device identity, polling for peer changesets, and applying them. Each device has a unique `deviceId` stored in `sync_state`.
-- **Tests**: `swift test --package-path ios` (tests the legacy Swift BudgetCalculator — to be removed once FFI integration is validated)
+- **Budget editing**: Swipe left on a category to set/edit its budget. Changesets pushed to server via HTTP.
+- **Sync**: Bidirectional via HTTP push/pull to `shellout-server`. `SyncService.swift` manages device identity, polling for server changesets, and applying them. Each device has a unique `deviceId` stored in `sync_state`.
+- **Tests**: `swift test --package-path ios` (unit tests for data models)
 - **Key pattern**: All core logic (budget calculations, write operations, fuzzy matching, category suggestion, recurring detection) lives in `shellout-core` (Rust), shared between TUI and iOS via UniFFI. Only one implementation to maintain.
+
+## Shellout Server
+
+An HTTP REST API server in the `shellout-server/` directory that provides sync and data access for all clients.
+
+- **Framework**: Axum with Tower middleware (CORS, tracing, auth)
+- **Auth**: Bearer token (`SHELLOUT_API_KEY` environment variable)
+- **Database**: Same SQLite schema as the TUI, configured via `SHELLOUT_DB_PATH`
+- **Config**: Environment variables — `SHELLOUT_DB_PATH` (default `./shellout.db`), `SHELLOUT_API_KEY` (required), `SHELLOUT_BIND` (default `0.0.0.0:3000`)
+- **CLI subcommands**: `serve` (start server), `init --db-path <path>` (create DB + generate API key), `seed --source <path>` (copy existing DB as server DB)
+
+### Sync Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/sync/push` | POST | Push a changeset from a client device |
+| `/api/v1/sync/pull` | GET | Pull changesets since a given sequence number |
+| `/api/v1/sync/baseline` | GET | Download a full database snapshot |
+| `/api/v1/sync/spiir` | POST | Trigger server-side Spiir bank sync |
+
+### Running the Server
+
+```bash
+cargo run -p shellout-server -- init --db-path ./shellout.db  # First-time setup
+SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-server  # Start
+```
 
 ## Data Storage
 
@@ -154,8 +198,7 @@ A SwiftUI companion app in the `ios/` directory that displays and edits budget d
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
 - `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
-- `sync_state` table stores device ID, sequence numbers, and peer tracking for iCloud sync
-- iCloud sync directory: `~/Library/Mobile Documents/com~apple~CloudDocs/Shellout/sync/`
+- `sync_state` table stores device ID and sequence numbers for HTTP sync
 
 ## Key Bindings (TUI)
 
@@ -533,8 +576,7 @@ Unit tests cover core business logic (1157 tests across both crates):
 - **components/budget/**: Month extraction, category sums calculation, budget view navigation, rollover, archived account filtering
 - **components/settings.rs**: Date validation, editing state management
 - **sync/spiir.rs**: CSRF token extraction, relative time formatting, sync state management
-- **sync/manager.rs**: Session capture, changeset round-trip (insert/update/delete)
-- **sync/protocol.rs**: Changeset file I/O, baseline export, device ID/seq persistence, peer dirs
+- **sync/manager.rs**: Session capture, HTTP push/pull, changeset round-trip (insert/update/delete)
 - **notification.rs**: Notification levels, TTL, queue management, expiration
 - **app/**: Category panel navigation, transaction selection
 - **modals/**: Input handling, navigation, and action dispatch for all modal dialogs

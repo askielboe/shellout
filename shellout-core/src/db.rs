@@ -1,6 +1,4 @@
 use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::path::Path;
 
 use rusqlite::Connection;
 use rusqlite::OptionalExtension;
@@ -1333,28 +1331,8 @@ pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>, DbError> {
 }
 
 // ---------------------------------------------------------------------------
-// Sync helpers (delegates to crate::sync)
+// Sync changeset capture
 // ---------------------------------------------------------------------------
-
-use crate::sync::{load_next_seq, load_or_create_device_id, save_next_seq};
-
-/// Writes a changeset file to the device's sync directory.
-fn write_changeset(
-    sync_dir: &Path,
-    device_id: &str,
-    seq: u64,
-    bytes: &[u8],
-) -> Result<(), DbError> {
-    let device_dir = sync_dir.join(device_id);
-    fs::create_dir_all(&device_dir).map_err(|e| DbError::QueryFailed {
-        message: format!("Failed to create sync dir: {}", e),
-    })?;
-    let filename = format!("{:010}.changeset", seq);
-    fs::write(device_dir.join(&filename), bytes).map_err(|e| DbError::QueryFailed {
-        message: format!("Failed to write changeset: {}", e),
-    })?;
-    Ok(())
-}
 
 /// Executes a write operation within a SQLite session, capturing changes as a binary changeset.
 ///
@@ -1385,59 +1363,107 @@ where
     Ok((result, changeset))
 }
 
-/// Executes a budget write operation with optional sync changeset capture.
-fn with_sync<F>(conn: &Connection, sync_dir: Option<&str>, f: F) -> Result<(), DbError>
-where
-    F: FnOnce(&Connection) -> Result<(), DbError>,
-{
-    if let Some(dir) = sync_dir {
-        let ((), changeset) = capture_changeset(conn, f)?;
-        if let Some(bytes) = changeset {
-            let device_id = load_or_create_device_id(conn)?;
-            let seq = load_next_seq(conn)?;
-            write_changeset(Path::new(dir), &device_id, seq, &bytes)?;
-            save_next_seq(conn, seq + 1)?;
-        }
-        Ok(())
-    } else {
-        f(conn)
-    }
-}
-
 // ---------------------------------------------------------------------------
-// UniFFI exports for budget writes
+// UniFFI exports for changeset-returning writes (used by iOS HTTP sync)
 // ---------------------------------------------------------------------------
 
-/// Saves a budget allowance with optional sync changeset generation.
+/// Saves a budget allowance and returns the raw changeset bytes (if any rows changed).
 #[uniffi::export]
-pub fn save_budget_with_sync(
+pub fn save_budget_returning_changeset(
     db_path: String,
-    sync_dir: Option<String>,
     category: String,
     month: String,
     amount: String,
-) -> Result<(), DbError> {
+) -> Result<Option<Vec<u8>>, DbError> {
     let conn = open_readwrite(&db_path)?;
     let decimal_amount = Decimal::from_str(&amount).map_err(|e| DbError::QueryFailed {
         message: format!("Invalid amount '{}': {}", amount, e),
     })?;
-    with_sync(&conn, sync_dir.as_deref(), |conn| {
+    let ((), changeset) = capture_changeset(&conn, |conn| {
         save_budget(conn, &category, &month, decimal_amount)
-    })
+    })?;
+    Ok(changeset)
 }
 
-/// Deletes a budget allowance with optional sync changeset generation.
+/// Deletes a budget allowance and returns the raw changeset bytes (if any rows changed).
 #[uniffi::export]
-pub fn delete_budget_with_sync(
+pub fn delete_budget_returning_changeset(
     db_path: String,
-    sync_dir: Option<String>,
     category: String,
     month: String,
-) -> Result<(), DbError> {
+) -> Result<Option<Vec<u8>>, DbError> {
     let conn = open_readwrite(&db_path)?;
-    with_sync(&conn, sync_dir.as_deref(), |conn| {
-        delete_budget(conn, &category, &month)
-    })
+    let ((), changeset) = capture_changeset(&conn, |conn| delete_budget(conn, &category, &month))?;
+    Ok(changeset)
+}
+
+/// Applies a binary changeset to the database.
+///
+/// Delegates to `sync::apply_changeset()` with REPLACE conflict resolution.
+/// Used by iOS to apply changesets pulled from the HTTP server.
+#[uniffi::export]
+pub fn apply_changeset_to_db(db_path: String, changeset: Vec<u8>) -> Result<(), DbError> {
+    let conn = open_readwrite(&db_path)?;
+    crate::sync::apply_changeset(&conn, &changeset)
+}
+
+// ---------------------------------------------------------------------------
+// UniFFI exports for device ID and sequence tracking (used by iOS HTTP sync)
+// ---------------------------------------------------------------------------
+
+/// Loads (or creates) the device ID from the sync_state table.
+#[uniffi::export]
+pub fn load_device_id(db_path: String) -> Result<String, DbError> {
+    let conn = open_readwrite(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    crate::sync::load_or_create_device_id(&conn)
+}
+
+/// Loads the next sequence number for this device.
+#[uniffi::export]
+pub fn load_next_seq_ffi(db_path: String) -> Result<i64, DbError> {
+    let conn = open_readonly(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    let seq = crate::sync::load_next_seq(&conn)?;
+    Ok(seq as i64)
+}
+
+/// Saves the next sequence number for this device.
+#[uniffi::export]
+pub fn save_next_seq_ffi(db_path: String, seq: i64) -> Result<(), DbError> {
+    let conn = open_readwrite(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    crate::sync::save_next_seq(&conn, seq as u64)
+}
+
+/// Loads the server pull cursor (last server sequence seen during pull).
+/// Reads "server_last_seq" from sync_state, defaults to 0.
+#[uniffi::export]
+pub fn load_server_seq(db_path: String) -> Result<i64, DbError> {
+    let conn = open_readonly(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    let val: Option<String> = conn
+        .query_row(
+            "SELECT value FROM sync_state WHERE key = 'server_last_seq'",
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+    Ok(val.and_then(|s| s.parse().ok()).unwrap_or(0))
+}
+
+/// Saves the server pull cursor (last server sequence seen during pull).
+/// Writes "server_last_seq" to sync_state.
+#[uniffi::export]
+pub fn save_server_seq(db_path: String, seq: i64) -> Result<(), DbError> {
+    let conn = open_readwrite(&db_path)?;
+    crate::sync::ensure_sync_state_table(&conn)?;
+    conn.execute(
+        "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('server_last_seq', ?1)",
+        [seq.to_string()],
+    )
+    .map_err(query_err)?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -2216,55 +2242,5 @@ mod tests {
                 || !budgets.contains_key("2025-06")
                 || !budgets["2025-06"].contains_key("Food")
         );
-    }
-
-    // -- with_sync tests --
-
-    #[test]
-    fn test_with_sync_none_just_executes() {
-        let conn = setup_test_db();
-        with_sync(&conn, None, |conn| {
-            save_budget(conn, "Food", "2025-06", dec!(500))
-        })
-        .unwrap();
-
-        let budgets = load_all_budgets(&conn).unwrap();
-        assert_eq!(budgets["2025-06"]["Food"], dec!(500));
-    }
-
-    #[test]
-    fn test_with_sync_writes_changeset() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let db_path = dir.path().join("test.db");
-        let sync_dir = dir.path().join("sync");
-
-        let conn = Connection::open(&db_path).unwrap();
-        init_test_db(&conn);
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-        )
-        .unwrap();
-
-        with_sync(&conn, Some(sync_dir.to_str().unwrap()), |conn| {
-            save_budget(conn, "Food", "2025-06", dec!(500))
-        })
-        .unwrap();
-
-        // Verify a changeset file was written
-        let device_id: String = conn
-            .query_row(
-                "SELECT value FROM sync_state WHERE key = 'device_id'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-
-        let device_dir = sync_dir.join(&device_id);
-        assert!(device_dir.exists());
-        let files: Vec<_> = fs::read_dir(&device_dir).unwrap().collect();
-        assert_eq!(files.len(), 1);
-
-        // Verify seq was incremented
-        assert_eq!(load_next_seq(&conn).unwrap(), 2);
     }
 }
