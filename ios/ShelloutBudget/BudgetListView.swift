@@ -181,6 +181,7 @@ struct TransactionCategorySheet: View {
                 Section {
                     HStack {
                         TextField("Category", text: $categoryText)
+                            .autocorrectionDisabled()
                             #if os(iOS)
                             .textInputAutocapitalization(.words)
                             #endif
@@ -640,6 +641,7 @@ struct BulkCategorySheet: View {
                 Section {
                     HStack {
                         TextField("Category", text: $categoryText)
+                            .autocorrectionDisabled()
                             #if os(iOS)
                             .textInputAutocapitalization(.words)
                             #endif
