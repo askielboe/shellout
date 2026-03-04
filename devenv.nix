@@ -1,5 +1,5 @@
 { pkgs, ... }: {
-  cachix.enable = false;
+  cachix.enable = true;
 
   languages.rust = {
     enable = true;
