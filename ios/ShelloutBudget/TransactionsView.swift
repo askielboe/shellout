@@ -52,6 +52,33 @@ struct TransactionsView: View {
                             Toggle(isOn: $viewModel.showOnlyUncleared) {
                                 Label("Uncleared Only", systemImage: "checkmark.circle")
                             }
+                            Menu {
+                                Button {
+                                    viewModel.selectedAccount = nil
+                                } label: {
+                                    if viewModel.selectedAccount == nil {
+                                        Label("All Accounts", systemImage: "checkmark")
+                                    } else {
+                                        Text("All Accounts")
+                                    }
+                                }
+                                ForEach(viewModel.availableAccounts, id: \.self) { account in
+                                    Button {
+                                        viewModel.selectedAccount = account
+                                    } label: {
+                                        if viewModel.selectedAccount == account {
+                                            Label(account, systemImage: "checkmark")
+                                        } else {
+                                            Text(account)
+                                        }
+                                    }
+                                }
+                            } label: {
+                                Label(
+                                    viewModel.selectedAccount ?? "All Accounts",
+                                    systemImage: "building.columns"
+                                )
+                            }
                             Button("Disconnect", role: .destructive, action: onReset)
                         } label: {
                             Image(systemName: "ellipsis.circle")
@@ -128,7 +155,28 @@ struct TransactionsView: View {
                                 .contentShape(Rectangle())
                             } else {
                                 NavigationLink {
-                                    TransactionDetailView(transaction: transaction)
+                                    TransactionDetailView(
+                                        transaction: transaction,
+                                        allCategories: viewModel.allCategories,
+                                        onCategorize: { newCategory in
+                                            viewModel.categorizeTransaction(
+                                                transactionId: transaction.id,
+                                                category: newCategory
+                                            )
+                                        },
+                                        onToggleCleared: {
+                                            viewModel.setTransactionCleared(
+                                                transactionId: transaction.id,
+                                                cleared: !transaction.cleared
+                                            )
+                                        },
+                                        onToggleNextMonth: {
+                                            viewModel.setTransactionNextMonth(
+                                                transactionId: transaction.id,
+                                                nextMonth: !transaction.nextMonth
+                                            )
+                                        }
+                                    )
                                 } label: {
                                     transactionRow(transaction)
                                 }
@@ -269,13 +317,34 @@ struct TransactionsView: View {
 /// Detail view for a single transaction.
 struct TransactionDetailView: View {
     let transaction: Transaction
+    let allCategories: [String]
+    let onCategorize: (String) -> Void
+    let onToggleCleared: () -> Void
+    let onToggleNextMonth: () -> Void
+
+    @State private var showCategorySheet = false
 
     var body: some View {
         Form {
             Section {
                 detailRow(label: "Payee", value: transaction.description)
                 detailRow(label: "Date", value: String(transaction.date.prefix(10)))
-                detailRow(label: "Category", value: transaction.displayCategory)
+                Button {
+                    showCategorySheet = true
+                } label: {
+                    HStack {
+                        Text("Category")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(transaction.displayCategory)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 detailRow(label: "Account", value: transaction.accountName)
             }
 
@@ -286,8 +355,15 @@ struct TransactionDetailView: View {
             }
 
             Section("Flags") {
-                detailRow(label: "Cleared", value: transaction.cleared ? "Yes" : "No")
-                detailRow(label: "Next Month", value: transaction.nextMonth ? "Yes" : "No")
+                Toggle("Cleared", isOn: Binding(
+                    get: { transaction.cleared },
+                    set: { _ in onToggleCleared() }
+                ))
+
+                Toggle("Next Month", isOn: Binding(
+                    get: { transaction.nextMonth },
+                    set: { _ in onToggleNextMonth() }
+                ))
             }
 
             Section {
@@ -298,6 +374,14 @@ struct TransactionDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .sheet(isPresented: $showCategorySheet) {
+            TransactionCategorySheet(
+                transaction: transaction,
+                allCategories: allCategories
+            ) { newCategory in
+                onCategorize(newCategory)
+            }
+        }
     }
 
     private func detailRow(label: String, value: String, color: Color = .secondary) -> some View {

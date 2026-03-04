@@ -104,6 +104,16 @@ final class SyncService: SyncServiceProtocol, @unchecked Sendable {
         _ = try await performRequest(request)
     }
 
+    /// Updates next-month flag for a transaction on the server.
+    func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws {
+        let request = try buildRequest(
+            method: "PATCH",
+            path: "/api/v1/transactions/\(encodePathSegment(transactionId))/next-month",
+            body: ["next_month": nextMonth]
+        )
+        _ = try await performRequest(request)
+    }
+
     // MARK: - Private: Request Building
 
     /// Builds an authenticated URLRequest with optional JSON body.

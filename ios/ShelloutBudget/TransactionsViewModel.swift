@@ -14,6 +14,7 @@ final class TransactionsViewModel {
     var selectedMonth: String = currentMonth()
     var searchText: String = ""
     var showOnlyUncleared: Bool = false
+    var selectedAccount: String?
     var editingTransaction: Transaction?
 
     // Non-destructive error alert for mutations
@@ -58,6 +59,18 @@ final class TransactionsViewModel {
         }
     }
 
+    /// Unique account names from loaded transactions, sorted alphabetically.
+    var availableAccounts: [String] {
+        let names = Set(
+            transactions
+                .map { $0.accountName.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        )
+        return names.sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+    }
+
     // MARK: - Filtered & Grouped
 
     func computeFilteredTransactions() -> [Transaction] {
@@ -87,6 +100,10 @@ final class TransactionsViewModel {
 
     func matchesActiveFilters(_ transaction: Transaction) -> Bool {
         if showOnlyUncleared && transaction.cleared {
+            return false
+        }
+
+        if let account = selectedAccount, transaction.accountName != account {
             return false
         }
 
@@ -179,6 +196,29 @@ final class TransactionsViewModel {
                 try await syncService.updateTransactionCleared(
                     transactionId: transactionId,
                     cleared: cleared
+                )
+                loadData()
+            } catch {
+                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
+                    transactions[revertIdx] = original
+                }
+                mutationError = error.localizedDescription
+            }
+        }
+    }
+
+    func setTransactionNextMonth(transactionId: String, nextMonth: Bool) {
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
+        let original = transactions[idx]
+
+        // Optimistic update
+        transactions[idx] = original.withNextMonth(nextMonth)
+
+        Task {
+            do {
+                try await syncService.updateTransactionNextMonth(
+                    transactionId: transactionId,
+                    nextMonth: nextMonth
                 )
                 loadData()
             } catch {

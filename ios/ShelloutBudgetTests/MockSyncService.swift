@@ -14,6 +14,7 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     var deleteBudgetError: Error?
     var updateCategoryError: Error?
     var updateClearedError: Error?
+    var updateNextMonthError: Error?
     var validateConnectionResult: String?
 
     // MARK: - Call tracking
@@ -22,6 +23,7 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     var deletedBudgets: [(category: String, month: String)] = []
     var categorizedTransactions: [(id: String, category: String)] = []
     var clearedTransactions: [(id: String, cleared: Bool)] = []
+    var nextMonthTransactions: [(id: String, nextMonth: Bool)] = []
     var fetchedMonths: [String] = []
     var validateConnectionCalled = false
 
@@ -64,6 +66,13 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     func updateTransactionCleared(transactionId: String, cleared: Bool) async throws {
         clearedTransactions.append((id: transactionId, cleared: cleared))
         if let error = updateClearedError {
+            throw error
+        }
+    }
+
+    func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws {
+        nextMonthTransactions.append((id: transactionId, nextMonth: nextMonth))
+        if let error = updateNextMonthError {
             throw error
         }
     }

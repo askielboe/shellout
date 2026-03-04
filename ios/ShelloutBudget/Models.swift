@@ -100,6 +100,16 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
         )
     }
 
+    /// Returns a copy with the nextMonth flag changed.
+    func withNextMonth(_ nextMonth: Bool) -> Transaction {
+        Transaction(
+            id: id, accountName: accountName, date: date,
+            description: description, categoryName: categoryName,
+            userCategory: userCategory, amount: amount, balance: balance,
+            currency: currency, cleared: cleared, nextMonth: nextMonth
+        )
+    }
+
     /// Returns true if this transaction is on or after the budget start date.
     func isOnOrAfter(budgetStartDate: String?) -> Bool {
         guard let start = budgetStartDate else { return true }

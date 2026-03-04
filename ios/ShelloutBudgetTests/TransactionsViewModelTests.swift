@@ -317,6 +317,68 @@ final class TransactionsViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isSelectMode)
     }
 
+    // MARK: - Account filter
+
+    func testAvailableAccountsReturnsSortedUniqueNames() async {
+        let txs = [
+            makeTx(id: "1", account: "Savings"),
+            makeTx(id: "2", account: "Checking"),
+            makeTx(id: "3", account: "Savings"),  // duplicate
+            makeTx(id: "4", account: "Business"),
+        ]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        XCTAssertEqual(vm.availableAccounts, ["Business", "Checking", "Savings"])
+    }
+
+    func testFilterBySelectedAccount() async {
+        let txs = [
+            makeTx(id: "1", date: "2025-06-15", account: "Checking"),
+            makeTx(id: "2", date: "2025-06-14", account: "Savings"),
+            makeTx(id: "3", date: "2025-06-13", account: "Checking"),
+        ]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        vm.selectedMonth = "2025-06"
+        await vm.performLoad()
+
+        vm.selectedAccount = "Checking"
+        let filtered = vm.computeFilteredTransactions()
+        XCTAssertEqual(filtered.count, 2)
+        XCTAssertTrue(filtered.allSatisfy { $0.accountName == "Checking" })
+    }
+
+    func testFilterByAccountNilShowsAll() async {
+        let txs = [
+            makeTx(id: "1", date: "2025-06-15", account: "Checking"),
+            makeTx(id: "2", date: "2025-06-14", account: "Savings"),
+        ]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        vm.selectedMonth = "2025-06"
+        await vm.performLoad()
+
+        vm.selectedAccount = nil
+        let filtered = vm.computeFilteredTransactions()
+        XCTAssertEqual(filtered.count, 2)
+    }
+
+    func testFilterByAccountCombinesWithSearchText() async {
+        let txs = [
+            makeTx(id: "1", date: "2025-06-15", description: "NETTO", account: "Checking"),
+            makeTx(id: "2", date: "2025-06-14", description: "NETTO", account: "Savings"),
+            makeTx(id: "3", date: "2025-06-13", description: "Amazon", account: "Checking"),
+        ]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        vm.selectedMonth = "2025-06"
+        await vm.performLoad()
+
+        vm.selectedAccount = "Checking"
+        vm.searchText = "NETTO"
+        let filtered = vm.computeFilteredTransactions()
+        XCTAssertEqual(filtered.count, 1)
+        XCTAssertEqual(filtered[0].id, "1")
+    }
+
     // MARK: - Month navigation
 
     func testMonthNavigationChangesMonth() async {

@@ -159,8 +159,10 @@ A pure SwiftUI + HTTP thin client in the `ios/` directory. All data access and m
 - **Budget editing**: Swipe left on a category to set/edit its budget via `PUT /api/v1/budgets/{category}/{month}`
 - **Architecture**: `SyncService.swift` is an HTTP client wrapping the server API. Swift `Codable` models decode JSON responses (snake_case keys, string-encoded Decimals from `rust_decimal`).
 - **Tests**: `swift test --package-path ios` (unit tests for data models)
-- **Optimistic UI updates**: All mutations apply changes to local state immediately, fire HTTP in the background, and revert on failure. This is a core design principle — the UI must never block on network round-trips. Use `Transaction.withUserCategory()`, `Transaction.withCleared()`, `CategorySum.withBudget()` to create modified copies. Connection errors show non-destructive alerts without replacing page content.
+- **Optimistic UI updates**: All mutations apply changes to local state immediately, fire HTTP in the background, and revert on failure. This is a core design principle — the UI must never block on network round-trips. Use `Transaction.withUserCategory()`, `Transaction.withCleared()`, `Transaction.withNextMonth()`, `CategorySum.withBudget()` to create modified copies. Connection errors show non-destructive alerts without replacing page content.
 - **Multi-select**: Both `TransactionsView` and `CategoryTransactionsView` support edit mode with bulk Categorize/Approve/Unapprove actions. Bulk operations follow the same optimistic pattern.
+- **Tap targets**: When using `Button` with `.buttonStyle(.plain)` in Lists/Forms, always add `.contentShape(Rectangle())` to the label so the entire row is tappable, not just the text/image subviews.
+- **Boolean flags**: Use native SwiftUI `Toggle` for boolean fields in Forms — it's more idiomatic and provides full-row tap area automatically.
 
 ## Shellout Server
 

@@ -22,4 +22,7 @@ protocol SyncServiceProtocol: Sendable {
 
     /// Updates cleared status for a transaction on the server.
     func updateTransactionCleared(transactionId: String, cleared: Bool) async throws
+
+    /// Updates next-month flag for a transaction on the server.
+    func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws
 }
