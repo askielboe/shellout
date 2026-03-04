@@ -68,14 +68,6 @@ impl TransactionRepository for SqliteRepository {
 }
 
 impl CategoryRepository for SqliteRepository {
-    fn load_categories(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_categories)
-    }
-
-    fn load_payees(&self) -> Result<Vec<String>> {
-        self.with_connection(db::load_payees)
-    }
-
     fn unassign_category(&self, category: &str) -> Result<Vec<String>> {
         self.with_connection(|conn| db::unassign_category(conn, category))
     }

@@ -7,14 +7,6 @@ pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     Ok(shellout_core::db::load_all_transactions(conn)?)
 }
 
-pub fn load_categories(conn: &Connection) -> Result<Vec<String>> {
-    Ok(shellout_core::db::load_categories(conn)?)
-}
-
-pub fn load_payees(conn: &Connection) -> Result<Vec<String>> {
-    Ok(shellout_core::db::load_payees(conn)?)
-}
-
 pub fn update_user_category(conn: &Connection, transaction_id: &str, category: &str) -> Result<()> {
     shellout_core::db::update_user_category(conn, transaction_id, category)
         .map_err(|e| color_eyre::eyre::eyre!("{e}"))

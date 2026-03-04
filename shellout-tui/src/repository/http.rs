@@ -138,7 +138,6 @@ fn check_status(resp: &reqwest::blocking::Response) -> Result<()> {
 
 #[derive(Deserialize)]
 struct CategoriesResponse {
-    categories: Vec<String>,
     hidden: Vec<String>,
     ignored: Vec<String>,
     inflow: Vec<String>,
@@ -225,15 +224,6 @@ impl TransactionRepository for HttpRepository {
 // --- CategoryRepository ---
 
 impl CategoryRepository for HttpRepository {
-    fn load_categories(&self) -> Result<Vec<String>> {
-        let resp: CategoriesResponse = self.get("/api/v1/categories")?;
-        Ok(resp.categories)
-    }
-
-    fn load_payees(&self) -> Result<Vec<String>> {
-        self.get("/api/v1/payees")
-    }
-
     fn unassign_category(&self, category: &str) -> Result<Vec<String>> {
         let resp: serde_json::Value =
             self.delete(&format!("/api/v1/categories/{}", urlenc(category)))?;

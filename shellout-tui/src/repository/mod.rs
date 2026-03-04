@@ -39,8 +39,6 @@ pub trait TransactionRepository {
 }
 
 pub trait CategoryRepository {
-    fn load_categories(&self) -> Result<Vec<String>>;
-    fn load_payees(&self) -> Result<Vec<String>>;
     fn unassign_category(&self, category: &str) -> Result<Vec<String>>;
     fn reassign_category(&self, old: &str, new: &str) -> Result<Vec<String>>;
     fn rename_category(&self, old: &str, new: &str) -> Result<Vec<String>>;

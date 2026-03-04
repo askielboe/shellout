@@ -127,14 +127,6 @@ impl TransactionRepository for MockRepository {
 }
 
 impl CategoryRepository for MockRepository {
-    fn load_categories(&self) -> Result<Vec<String>> {
-        Ok(self.categories.borrow().clone())
-    }
-
-    fn load_payees(&self) -> Result<Vec<String>> {
-        Ok(self.payees.borrow().clone())
-    }
-
     fn unassign_category(&self, category: &str) -> Result<Vec<String>> {
         let mut transactions = self.transactions.borrow_mut();
         let mut affected = Vec::new();
