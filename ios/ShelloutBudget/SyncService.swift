@@ -26,7 +26,7 @@ final class SyncService {
     /// Returns nil on success, or an error message on failure.
     func validateConnection() async -> String? {
         do {
-            let url = try buildURL(path: "/api/v1/health")
+            let url = try buildURL(path: "/health")
             var request = URLRequest(url: url)
             request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
 
