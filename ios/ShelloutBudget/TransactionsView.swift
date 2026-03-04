@@ -48,16 +48,14 @@ struct TransactionsView: View {
                                 viewModel.isSelectMode = true
                             }
                         }
-                    }
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    Menu {
-                        Toggle(isOn: $viewModel.showOnlyUncleared) {
-                            Label("Uncleared Only", systemImage: "checkmark.circle")
+                        Menu {
+                            Toggle(isOn: $viewModel.showOnlyUncleared) {
+                                Label("Uncleared Only", systemImage: "checkmark.circle")
+                            }
+                            Button("Disconnect", role: .destructive, action: onReset)
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
                         }
-                        Button("Disconnect", role: .destructive, action: onReset)
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
                     }
                 }
             }

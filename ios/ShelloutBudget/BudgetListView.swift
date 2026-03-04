@@ -373,6 +373,7 @@ struct BudgetEditorSheet: View {
                 Text(formatAmount(amount))
                     .monospacedDigit()
             }
+            .contentShape(Rectangle())
         }
     }
 
