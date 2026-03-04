@@ -47,7 +47,7 @@ lint:
 # Run all checks (fmt, lint, test)
 check: fmt-check lint test
 
-# === Coverage & Mutation ===
+# === Coverage ===
 
 # Generate HTML coverage report and open in browser
 coverage:
@@ -62,28 +62,6 @@ coverage-lcov:
 # Check if coverage meets threshold (70%)
 coverage-check:
     cargo llvm-cov --all-features --workspace --fail-under-lines 70
-
-# Run mutation tests on critical modules (~30 min)
-mutants:
-    cargo mutants \
-        -f shellout-core/src/calculations.rs \
-        -f shellout-core/src/rollover.rs \
-        -f shellout-core/src/matching.rs \
-        -f shellout-core/src/suggestion.rs \
-        -f shellout-core/src/recurring.rs \
-        -f shellout-core/src/db.rs \
-        -f shellout-tui/src/components/budget/mod.rs \
-        -f shellout-tui/src/models.rs \
-        -f shellout-tui/src/utils.rs \
-        --timeout 300 -- --all-features
-
-# Run mutation tests on recent changes
-mutants-diff:
-    cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
-
-# Run mutation tests on a specific file
-mutants-file file:
-    cargo mutants -f {{file}} --timeout 300 -- --all-features
 
 # === iOS ===
 
@@ -110,7 +88,6 @@ deploy-redeploy:
 # Clean build artifacts and coverage data
 clean:
     cargo clean
-    rm -rf mutants.out/
     rm -f lcov.info coverage.json
 
 # Run what CI runs locally

@@ -69,10 +69,10 @@ cargo build --release
 ./target/release/shellout
 ```
 
-Optionally install development tools (coverage, mutation testing):
+Optionally install coverage tools:
 
 ```bash
-just setup
+cargo install cargo-llvm-cov
 ```
 
 ## Usage
@@ -254,8 +254,6 @@ just test             # Run tests
 just check            # Format + lint + test
 just coverage         # HTML coverage report
 just coverage-check   # Verify 70% threshold
-just mutants          # Mutation testing on critical modules
-just mutants-diff     # Mutation testing on recent changes
 just clean            # Remove build artifacts
 ```
 
@@ -280,7 +278,7 @@ src/
 
 The `flake.nix` provides:
 
-- **`devShells.default`** -- Development shell with Rust toolchain, `just`, `cargo-llvm-cov`, `cargo-mutants`, and `rust-analyzer`. Enter with `nix develop` or via direnv.
+- **`devShells.default`** -- Development shell with Rust toolchain, `just`, `cargo-llvm-cov`, and `rust-analyzer`. Enter with `nix develop` or via direnv.
 - **`packages.default`** -- Builds the `shellout` binary. Run `nix build` to produce `./result/bin/shellout`.
 
 ### CI
@@ -288,7 +286,6 @@ The `flake.nix` provides:
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | `coverage.yml` | Push / PR | Coverage report + 70% threshold |
-| `mutation.yml` | Weekly / PR / Manual | Mutation testing for test quality |
 
 ## Troubleshooting
 

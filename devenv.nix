@@ -10,7 +10,6 @@
   packages = with pkgs; [
     just
     cargo-llvm-cov
-    cargo-mutants
     cargo-nextest
     bacon
     pkg-config

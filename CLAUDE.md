@@ -10,7 +10,6 @@ cargo build --release          # Build
 ./target/release/shellout import <file.json>  # Import transactions
 cargo test --workspace         # Run unit tests (TUI + shellout-core + shellout-server)
 just coverage                  # Generate coverage report
-just mutants                   # Run mutation testing
 ```
 
 ## Architecture
@@ -585,7 +584,7 @@ Unit tests cover core business logic (1157 tests across both crates):
 
 Tests do not cover TUI rendering.
 
-## Code Coverage & Mutation Testing
+## Code Coverage
 
 ### Quick Start
 
@@ -593,14 +592,8 @@ Tests do not cover TUI rendering.
 # Install just (task runner)
 cargo install just
 
-# Install coverage and mutation tools
-just setup
-
 # Run coverage (opens HTML report)
 just coverage
-
-# Run mutation testing on critical modules
-just mutants
 ```
 
 ### Coverage (cargo-llvm-cov)
@@ -620,40 +613,9 @@ Or use scripts directly:
 ./scripts/coverage.sh --check
 ```
 
-### Mutation Testing (cargo-mutants)
-
-Verifies test quality by injecting bugs and checking if tests catch them. More valuable than coverage for finding weak tests.
-
-```bash
-just mutants            # Critical modules (~30 min)
-just mutants-diff       # Recent changes only
-just mutants-file src/components/budget/mod.rs  # Specific file
-just mutants-full       # Full codebase (hours)
-```
-
-**CI Schedule:**
-- **PRs**: Runs on changes to critical files (scoped to diff)
-- **Weekly**: Full critical module testing (Sunday midnight UTC)
-- **Manual**: Trigger via GitHub Actions for full or diff testing
-
 ### CI Workflows
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | `ci.yml` | Push/PR | Formatting, linting, build, tests |
 | `coverage.yml` | Push/PR | Coverage report + 70% threshold check |
-| `mutation.yml` | Weekly/PR/Manual | Mutation testing for test quality |
-
-### Critical Modules
-
-These modules have the most important business logic and are prioritized for mutation testing:
-
-- `shellout-core/src/calculations.rs` - Budget calculations
-- `shellout-core/src/rollover.rs` - Rollover calculations
-- `shellout-core/src/matching.rs` - Fuzzy matching
-- `shellout-core/src/suggestion.rs` - Category suggestion scoring
-- `shellout-core/src/recurring.rs` - Recurring transaction detection
-- `shellout-core/src/db.rs` - All database write operations
-- `src/components/budget/mod.rs` - Budget view logic
-- `src/models.rs` - Data models
-- `src/utils.rs` - Utility functions

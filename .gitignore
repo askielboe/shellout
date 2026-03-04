@@ -6,9 +6,6 @@ spiir_export.json
 lcov.info
 coverage.json
 
-# Mutation testing output
-mutants.out/
-
 # Nix / devenv
 result
 .devenv
