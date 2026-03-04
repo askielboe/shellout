@@ -20,6 +20,8 @@
     xcodegen
   ];
 
+  languages.swift.enable = true;
+
   enterShell = ''
     echo "shellout dev environment loaded"
     echo "  rust   : $(rustc --version)"
