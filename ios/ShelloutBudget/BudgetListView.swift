@@ -90,6 +90,14 @@ struct BudgetListView: View {
                                 onSetTransactionCleared: { transactionId, cleared in
                                     viewModel.setTransactionCleared(transactionId: transactionId, cleared: cleared)
                                 },
+                                onBulkCategorize: { category in
+                                    viewModel.bulkCategorize(category: category)
+                                },
+                                onBulkSetCleared: { cleared in
+                                    viewModel.bulkSetCleared(cleared: cleared)
+                                },
+                                selectedTransactionIds: $viewModel.selectedTransactionIds,
+                                isSelectMode: $viewModel.isSelectMode,
                                 onEditBudget: viewModel.inflowCategories.contains(item.category) ? nil : {
                                     viewModel.beginEditBudget(category: item.category)
                                 }
@@ -171,11 +179,23 @@ struct TransactionCategorySheet: View {
                 }
 
                 Section {
-                    TextField("Category", text: $categoryText)
-                        #if os(iOS)
-                        .textInputAutocapitalization(.words)
-                        #endif
-                        .focused($isFocused)
+                    HStack {
+                        TextField("Category", text: $categoryText)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.words)
+                            #endif
+                            .focused($isFocused)
+
+                        if !categoryText.isEmpty {
+                            Button {
+                                categoryText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 } header: {
                     Text("Category")
                 } footer: {
@@ -185,9 +205,14 @@ struct TransactionCategorySheet: View {
                 if !filteredCategories.isEmpty {
                     Section("Existing") {
                         ForEach(filteredCategories, id: \.self) { name in
-                            Button(name) {
+                            Button {
                                 categoryText = name
+                            } label: {
+                                Text(name)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -276,8 +301,14 @@ struct BudgetEditorSheet: View {
             Form {
                 Section("Assistive") {
                     assistiveButton(label: "Needed", amount: assistiveOptions.needed)
-                    if let lastMonth = assistiveOptions.lastMonth {
-                        assistiveButton(label: "Last month", amount: lastMonth)
+                    if assistiveOptions.lastMonthLoaded {
+                        assistiveButton(label: "Last month", amount: assistiveOptions.lastMonth)
+                    } else {
+                        HStack {
+                            Text("Last month")
+                            Spacer()
+                            ProgressView()
+                        }
                     }
                     assistiveButton(label: "Avg (12mo)", amount: assistiveOptions.avg12Months)
                 }
@@ -365,9 +396,14 @@ struct CategoryTransactionsView: View {
     let allCategories: [String]
     let onCategorizeTransaction: (String, String) -> Void
     let onSetTransactionCleared: (String, Bool) -> Void
+    let onBulkCategorize: (String) -> Void
+    let onBulkSetCleared: (Bool) -> Void
+    @Binding var selectedTransactionIds: Set<String>
+    @Binding var isSelectMode: Bool
     let onEditBudget: (() -> Void)?
 
     @State private var editingTransaction: Transaction?
+    @State private var showBulkCategorySheet: Bool = false
 
     var body: some View {
         List {
@@ -414,31 +450,45 @@ struct CategoryTransactionsView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(transactions) { t in
-                        Button {
-                            editingTransaction = t
-                        } label: {
-                            transactionRow(t)
-                        }
-                        .buttonStyle(.plain)
-                        .contentShape(Rectangle())
-                        .swipeActions(edge: .trailing) {
+                        if isSelectMode {
+                            Button {
+                                toggleSelection(t.id)
+                            } label: {
+                                HStack {
+                                    Image(systemName: selectedTransactionIds.contains(t.id) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selectedTransactionIds.contains(t.id) ? .blue : .secondary)
+                                    transactionRow(t)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .contentShape(Rectangle())
+                        } else {
                             Button {
                                 editingTransaction = t
                             } label: {
-                                Label("Category", systemImage: "tag")
+                                transactionRow(t)
                             }
-                            .tint(.blue)
-                        }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            Button {
-                                onSetTransactionCleared(t.id, !t.cleared)
-                            } label: {
-                                Label(
-                                    t.cleared ? "Uncheck" : "Check",
-                                    systemImage: t.cleared ? "xmark.circle" : "checkmark.circle"
-                                )
+                            .buttonStyle(.plain)
+                            .contentShape(Rectangle())
+                            .swipeActions(edge: .trailing) {
+                                Button {
+                                    editingTransaction = t
+                                } label: {
+                                    Label("Category", systemImage: "tag")
+                                }
+                                .tint(.blue)
                             }
-                            .tint(t.cleared ? .orange : .green)
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                Button {
+                                    onSetTransactionCleared(t.id, !t.cleared)
+                                } label: {
+                                    Label(
+                                        t.cleared ? "Uncheck" : "Check",
+                                        systemImage: t.cleared ? "xmark.circle" : "checkmark.circle"
+                                    )
+                                }
+                                .tint(t.cleared ? .orange : .green)
+                            }
                         }
                     }
                 }
@@ -452,10 +502,87 @@ struct CategoryTransactionsView: View {
                 onCategorizeTransaction(transaction.id, newCategory)
             }
         }
+        .sheet(isPresented: $showBulkCategorySheet) {
+            BulkCategorySheet(
+                allCategories: allCategories,
+                selectedCount: selectedTransactionIds.count
+            ) { newCategory in
+                onBulkCategorize(newCategory)
+            }
+        }
         .navigationTitle(category)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if !transactions.isEmpty {
+                    Button(isSelectMode ? "Done" : "Edit") {
+                        if isSelectMode {
+                            isSelectMode = false
+                            selectedTransactionIds.removeAll()
+                        } else {
+                            isSelectMode = true
+                        }
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if isSelectMode && !selectedTransactionIds.isEmpty {
+                bulkActionBar
+            }
+        }
+        .onChange(of: isSelectMode) { _, newValue in
+            if !newValue {
+                selectedTransactionIds.removeAll()
+            }
+        }
+    }
+
+    private var bulkActionBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack {
+                Button {
+                    showBulkCategorySheet = true
+                } label: {
+                    Label("Categorize", systemImage: "tag")
+                }
+
+                Spacer()
+
+                Button {
+                    onBulkSetCleared(true)
+                } label: {
+                    Label("Approve", systemImage: "checkmark.circle")
+                }
+
+                Spacer()
+
+                Button {
+                    onBulkSetCleared(false)
+                } label: {
+                    Label("Unapprove", systemImage: "xmark.circle")
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+
+            Text("\(selectedTransactionIds.count) selected")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+        }
+        .background(.bar)
+    }
+
+    private func toggleSelection(_ id: String) {
+        if selectedTransactionIds.contains(id) {
+            selectedTransactionIds.remove(id)
+        } else {
+            selectedTransactionIds.insert(id)
+        }
     }
 
     private func transactionRow(_ t: Transaction) -> some View {
@@ -491,5 +618,102 @@ struct CategoryTransactionsView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Bulk Category Sheet
+
+/// Sheet for choosing a category when bulk-categorizing selected transactions.
+struct BulkCategorySheet: View {
+    let allCategories: [String]
+    let selectedCount: Int
+    let onSave: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var categoryText: String = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        TextField("Category", text: $categoryText)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.words)
+                            #endif
+                            .focused($isFocused)
+
+                        if !categoryText.isEmpty {
+                            Button {
+                                categoryText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } header: {
+                    Text("Category for \(selectedCount) transaction(s)")
+                }
+
+                if !filteredCategories.isEmpty {
+                    Section("Existing") {
+                        ForEach(filteredCategories, id: \.self) { name in
+                            Button {
+                                categoryText = name
+                            } label: {
+                                Text(name)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Set Category")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(trimmedCategoryText)
+                        dismiss()
+                    }
+                    .disabled(trimmedCategoryText.isEmpty)
+                }
+            }
+            .onAppear {
+                isFocused = true
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var trimmedCategoryText: String {
+        categoryText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var filteredCategories: [String] {
+        let sorted = allCategories.sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+
+        let query = trimmedCategoryText
+        if query.isEmpty {
+            return Array(sorted.prefix(40))
+        }
+
+        return Array(
+            sorted
+                .filter { $0.localizedCaseInsensitiveContains(query) }
+                .prefix(40)
+        )
     }
 }

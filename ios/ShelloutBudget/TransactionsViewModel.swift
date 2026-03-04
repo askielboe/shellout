@@ -19,6 +19,10 @@ final class TransactionsViewModel {
     // Non-destructive error alert for mutations
     var mutationError: String?
 
+    // Multi-select state
+    var isSelectMode: Bool = false
+    var selectedTransactionIds: Set<String> = []
+
     // MARK: - Private
 
     private let syncService: any SyncServiceProtocol
@@ -133,11 +137,17 @@ final class TransactionsViewModel {
         loadData()
     }
 
-    // MARK: - Transaction Mutations
+    // MARK: - Transaction Mutations (Optimistic)
 
     func categorizeTransaction(transactionId: String, category: String) {
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else { return }
+
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
+        let original = transactions[idx]
+
+        // Optimistic update
+        transactions[idx] = original.withUserCategory(trimmedCategory)
 
         Task {
             do {
@@ -145,14 +155,25 @@ final class TransactionsViewModel {
                     transactionId: transactionId,
                     category: trimmedCategory
                 )
+                // Background refresh for server-computed values
                 loadData()
             } catch {
+                // Revert on failure
+                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
+                    transactions[revertIdx] = original
+                }
                 mutationError = error.localizedDescription
             }
         }
     }
 
     func setTransactionCleared(transactionId: String, cleared: Bool) {
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
+        let original = transactions[idx]
+
+        // Optimistic update
+        transactions[idx] = original.withCleared(cleared)
+
         Task {
             do {
                 try await syncService.updateTransactionCleared(
@@ -161,8 +182,111 @@ final class TransactionsViewModel {
                 )
                 loadData()
             } catch {
+                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
+                    transactions[revertIdx] = original
+                }
                 mutationError = error.localizedDescription
             }
+        }
+    }
+
+    // MARK: - Multi-Select
+
+    func toggleSelection(_ id: String) {
+        if selectedTransactionIds.contains(id) {
+            selectedTransactionIds.remove(id)
+        } else {
+            selectedTransactionIds.insert(id)
+        }
+    }
+
+    func selectAll(from filtered: [Transaction]) {
+        selectedTransactionIds = Set(filtered.map(\.id))
+    }
+
+    func clearSelection() {
+        selectedTransactionIds.removeAll()
+    }
+
+    func exitSelectMode() {
+        isSelectMode = false
+        clearSelection()
+    }
+
+    func bulkCategorize(category: String) {
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedCategory.isEmpty else { return }
+
+        let ids = selectedTransactionIds
+        // Snapshot originals for revert
+        var originals: [String: Transaction] = [:]
+        for id in ids {
+            guard let idx = transactions.firstIndex(where: { $0.id == id }) else { continue }
+            originals[id] = transactions[idx]
+            transactions[idx] = transactions[idx].withUserCategory(trimmedCategory)
+        }
+
+        exitSelectMode()
+
+        Task {
+            var failedIds: [String] = []
+            for id in ids {
+                do {
+                    try await syncService.updateTransactionCategory(
+                        transactionId: id,
+                        category: trimmedCategory
+                    )
+                } catch {
+                    failedIds.append(id)
+                }
+            }
+            if !failedIds.isEmpty {
+                // Revert failed ones
+                for id in failedIds {
+                    if let original = originals[id],
+                       let idx = transactions.firstIndex(where: { $0.id == id }) {
+                        transactions[idx] = original
+                    }
+                }
+                mutationError = "Failed to categorize \(failedIds.count) transaction(s)"
+            }
+            loadData()
+        }
+    }
+
+    func bulkSetCleared(cleared: Bool) {
+        let ids = selectedTransactionIds
+        var originals: [String: Transaction] = [:]
+        for id in ids {
+            guard let idx = transactions.firstIndex(where: { $0.id == id }) else { continue }
+            originals[id] = transactions[idx]
+            transactions[idx] = transactions[idx].withCleared(cleared)
+        }
+
+        exitSelectMode()
+
+        Task {
+            var failedIds: [String] = []
+            for id in ids {
+                do {
+                    try await syncService.updateTransactionCleared(
+                        transactionId: id,
+                        cleared: cleared
+                    )
+                } catch {
+                    failedIds.append(id)
+                }
+            }
+            if !failedIds.isEmpty {
+                for id in failedIds {
+                    if let original = originals[id],
+                       let idx = transactions.firstIndex(where: { $0.id == id }) {
+                        transactions[idx] = original
+                    }
+                }
+                mutationError = "Failed to update \(failedIds.count) transaction(s)"
+            }
+            loadData()
         }
     }
 

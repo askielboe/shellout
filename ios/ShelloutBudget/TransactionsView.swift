@@ -5,6 +5,8 @@ struct TransactionsView: View {
     @State private var viewModel: TransactionsViewModel
     let onReset: () -> Void
 
+    @State private var showBulkCategorySheet: Bool = false
+
     init(syncService: any SyncServiceProtocol, onReset: @escaping () -> Void) {
         _viewModel = State(initialValue: TransactionsViewModel(syncService: syncService))
         self.onReset = onReset
@@ -33,8 +35,19 @@ struct TransactionsView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: viewModel.nextMonth) {
-                        Image(systemName: "chevron.right")
+                    HStack {
+                        if !viewModel.isSelectMode {
+                            Button(action: viewModel.nextMonth) {
+                                Image(systemName: "chevron.right")
+                            }
+                        }
+                        Button(viewModel.isSelectMode ? "Done" : "Edit") {
+                            if viewModel.isSelectMode {
+                                viewModel.exitSelectMode()
+                            } else {
+                                viewModel.isSelectMode = true
+                            }
+                        }
                     }
                 }
                 ToolbarItem(placement: .secondaryAction) {
@@ -55,6 +68,14 @@ struct TransactionsView: View {
                     allCategories: viewModel.allCategories
                 ) { newCategory in
                     viewModel.categorizeTransaction(transactionId: transaction.id, category: newCategory)
+                }
+            }
+            .sheet(isPresented: $showBulkCategorySheet) {
+                BulkCategorySheet(
+                    allCategories: viewModel.allCategories,
+                    selectedCount: viewModel.selectedTransactionIds.count
+                ) { newCategory in
+                    viewModel.bulkCategorize(category: newCategory)
                 }
             }
             .refreshable { await viewModel.performLoad() }
@@ -81,58 +102,117 @@ struct TransactionsView: View {
         let net = filtered.reduce(Decimal.zero) { $0 + $1.amount }
         let grouped = viewModel.computeGrouped(filtered)
 
-        return List {
-            Section {
-                summaryRow(label: "Transactions", value: "\(filtered.count)", color: .primary)
-                summaryRow(label: "Inflow", value: formatAmount(inflow), color: amountColor(inflow))
-                summaryRow(label: "Outflow", value: formatAmount(outflow), color: amountColor(outflow))
-                summaryRow(label: "Net", value: formatAmount(net), color: amountColor(net))
-            }
+        return VStack(spacing: 0) {
+            List {
+                if !viewModel.isSelectMode {
+                    Section {
+                        summaryRow(label: "Transactions", value: "\(filtered.count)", color: .primary)
+                        summaryRow(label: "Inflow", value: formatAmount(inflow), color: amountColor(inflow))
+                        summaryRow(label: "Outflow", value: formatAmount(outflow), color: amountColor(outflow))
+                        summaryRow(label: "Net", value: formatAmount(net), color: amountColor(net))
+                    }
+                }
 
-            ForEach(grouped, id: \.day) { group in
-                Section(header: Text(formatDayTitle(group.day))) {
-                    ForEach(group.items, id: \.id) { transaction in
-                        NavigationLink {
-                            TransactionDetailView(transaction: transaction)
-                        } label: {
-                            transactionRow(transaction)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button {
-                                viewModel.editingTransaction = transaction
-                            } label: {
-                                Label("Category", systemImage: "tag")
+                ForEach(grouped, id: \.day) { group in
+                    Section(header: Text(formatDayTitle(group.day))) {
+                        ForEach(group.items, id: \.id) { transaction in
+                            if viewModel.isSelectMode {
+                                Button {
+                                    viewModel.toggleSelection(transaction.id)
+                                } label: {
+                                    HStack {
+                                        Image(systemName: viewModel.selectedTransactionIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(viewModel.selectedTransactionIds.contains(transaction.id) ? .blue : .secondary)
+                                        transactionRow(transaction)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .contentShape(Rectangle())
+                            } else {
+                                NavigationLink {
+                                    TransactionDetailView(transaction: transaction)
+                                } label: {
+                                    transactionRow(transaction)
+                                }
+                                .swipeActions(edge: .trailing) {
+                                    Button {
+                                        viewModel.editingTransaction = transaction
+                                    } label: {
+                                        Label("Category", systemImage: "tag")
+                                    }
+                                    .tint(.blue)
+                                }
+                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                    Button {
+                                        viewModel.setTransactionCleared(
+                                            transactionId: transaction.id,
+                                            cleared: !transaction.cleared
+                                        )
+                                    } label: {
+                                        Label(
+                                            transaction.cleared ? "Uncheck" : "Check",
+                                            systemImage: transaction.cleared ? "xmark.circle" : "checkmark.circle"
+                                        )
+                                    }
+                                    .tint(transaction.cleared ? .orange : .green)
+                                }
                             }
-                            .tint(.blue)
-                        }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            Button {
-                                viewModel.setTransactionCleared(
-                                    transactionId: transaction.id,
-                                    cleared: !transaction.cleared
-                                )
-                            } label: {
-                                Label(
-                                    transaction.cleared ? "Uncheck" : "Check",
-                                    systemImage: transaction.cleared ? "xmark.circle" : "checkmark.circle"
-                                )
-                            }
-                            .tint(transaction.cleared ? .orange : .green)
                         }
                     }
                 }
-            }
 
-            if filtered.isEmpty {
-                Section {
-                    Text("No transactions for this month")
-                        .foregroundStyle(.secondary)
+                if filtered.isEmpty {
+                    Section {
+                        Text("No transactions for this month")
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
+            #if os(iOS)
+            .listStyle(.insetGrouped)
+            #endif
+
+            if viewModel.isSelectMode && !viewModel.selectedTransactionIds.isEmpty {
+                bulkActionBar
+            }
         }
-        #if os(iOS)
-        .listStyle(.insetGrouped)
-        #endif
+    }
+
+    private var bulkActionBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack {
+                Button {
+                    showBulkCategorySheet = true
+                } label: {
+                    Label("Categorize", systemImage: "tag")
+                }
+
+                Spacer()
+
+                Button {
+                    viewModel.bulkSetCleared(cleared: true)
+                } label: {
+                    Label("Approve", systemImage: "checkmark.circle")
+                }
+
+                Spacer()
+
+                Button {
+                    viewModel.bulkSetCleared(cleared: false)
+                } label: {
+                    Label("Unapprove", systemImage: "xmark.circle")
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+
+            Text("\(viewModel.selectedTransactionIds.count) selected")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+        }
+        .background(.bar)
     }
 
     private func transactionRow(_ transaction: Transaction) -> some View {

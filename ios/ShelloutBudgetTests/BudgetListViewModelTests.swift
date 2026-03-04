@@ -44,6 +44,7 @@ final class BudgetListViewModelTests: XCTestCase {
         date: String = "2025-06-15",
         category: String = "Food",
         amount: Decimal = -50,
+        cleared: Bool = false,
         nextMonth: Bool = false
     ) -> Transaction {
         Transaction(
@@ -51,7 +52,7 @@ final class BudgetListViewModelTests: XCTestCase {
             description: "Test", categoryName: category,
             userCategory: nil, amount: amount,
             balance: 100, currency: "DKK",
-            cleared: false, nextMonth: nextMonth
+            cleared: cleared, nextMonth: nextMonth
         )
     }
 
@@ -132,38 +133,67 @@ final class BudgetListViewModelTests: XCTestCase {
         XCTAssertNil(vm.errorMessage)
     }
 
-    // MARK: - saveBudget
+    // MARK: - saveBudget (optimistic)
 
-    func testSaveBudgetCallsServiceAndReloads() async {
-        mock.budgetViewData = makeBudgetViewData()
+    func testSaveBudgetOptimisticallyUpdatesCategorySums() async {
+        let sums = [makeSum(category: "Food", budget: nil)]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
         vm.selectedMonth = "2025-06"
 
         vm.saveBudget(category: "Food", amount: 500)
-        // Let the Task run
+
+        // Budget should be updated optimistically before HTTP completes
+        XCTAssertEqual(vm.categorySums.first(where: { $0.category == "Food" })?.budget, 500)
+    }
+
+    func testSaveBudgetCallsServiceAndReloads() async {
+        let sums = [makeSum(category: "Food")]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
+        vm.selectedMonth = "2025-06"
+
+        vm.saveBudget(category: "Food", amount: 500)
         try? await Task.sleep(for: .milliseconds(50))
 
         XCTAssertEqual(mock.savedBudgets.count, 1)
         XCTAssertEqual(mock.savedBudgets[0].category, "Food")
         XCTAssertEqual(mock.savedBudgets[0].month, "2025-06")
         XCTAssertEqual(mock.savedBudgets[0].amount, 500)
-        // loadData was called after save (fetch count > 0)
         XCTAssertTrue(mock.fetchedMonths.count >= 1)
     }
 
     func testSaveBudgetErrorSetsMutationError() async {
+        let sums = [makeSum(category: "Food", budget: 200)]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
         mock.saveBudgetError = SyncError.serverError(statusCode: 500, body: "fail")
 
         vm.saveBudget(category: "Food", amount: 500)
         try? await Task.sleep(for: .milliseconds(50))
 
         XCTAssertNotNil(vm.mutationError)
+        // Should revert to original budget
+        XCTAssertEqual(vm.categorySums.first(where: { $0.category == "Food" })?.budget, 200)
         XCTAssertNil(vm.errorMessage, "Mutation errors should not replace page content")
     }
 
-    // MARK: - deleteBudget
+    // MARK: - deleteBudget (optimistic)
+
+    func testDeleteBudgetOptimisticallyNullsBudget() async {
+        let sums = [makeSum(category: "Food", budget: 500)]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
+
+        vm.deleteBudget(category: "Food")
+
+        XCTAssertNil(vm.categorySums.first(where: { $0.category == "Food" })?.budget)
+    }
 
     func testDeleteBudgetCallsServiceAndReloads() async {
-        mock.budgetViewData = makeBudgetViewData()
+        let sums = [makeSum(category: "Food", budget: 500)]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
         vm.selectedMonth = "2025-06"
 
         vm.deleteBudget(category: "Food")
@@ -174,18 +204,31 @@ final class BudgetListViewModelTests: XCTestCase {
         XCTAssertTrue(mock.fetchedMonths.count >= 1)
     }
 
-    // MARK: - categorizeTransaction
+    // MARK: - categorizeTransaction (optimistic)
 
     func testCategorizeTransactionTrimsWhitespace() async {
         vm.categorizeTransaction(transactionId: "tx1", category: "   ")
         try? await Task.sleep(for: .milliseconds(50))
 
-        // Empty/whitespace-only should be rejected
         XCTAssertTrue(mock.categorizedTransactions.isEmpty)
     }
 
+    func testCategorizeTransactionOptimisticallyUpdatesLocal() async {
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.categorizeTransaction(transactionId: "tx1", category: "Food")
+
+        // Optimistic: local state updated immediately
+        XCTAssertEqual(vm.transactions.first(where: { $0.id == "tx1" })?.userCategory, "Food")
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? false)
+    }
+
     func testCategorizeTransactionCallsService() async {
-        mock.budgetViewData = makeBudgetViewData()
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
 
         vm.categorizeTransaction(transactionId: "tx1", category: "Food")
         try? await Task.sleep(for: .milliseconds(50))
@@ -195,16 +238,82 @@ final class BudgetListViewModelTests: XCTestCase {
         XCTAssertEqual(mock.categorizedTransactions[0].category, "Food")
     }
 
-    // MARK: - setTransactionCleared
+    func testCategorizeTransactionRevertsOnError() async {
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+        mock.updateCategoryError = SyncError.serverError(statusCode: 500, body: "fail")
 
-    func testSetTransactionClearedErrorSetsMutationError() async {
+        vm.categorizeTransaction(transactionId: "tx1", category: "Food")
+        try? await Task.sleep(for: .milliseconds(50))
+
+        // Should revert
+        XCTAssertNil(vm.transactions.first(where: { $0.id == "tx1" })?.userCategory)
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    // MARK: - setTransactionCleared (optimistic)
+
+    func testSetClearedOptimisticallyUpdatesLocal() async {
+        let txs = [makeTx(id: "tx1", cleared: false)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.setTransactionCleared(transactionId: "tx1", cleared: true)
+
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? false)
+    }
+
+    func testSetClearedRevertsOnError() async {
+        let txs = [makeTx(id: "tx1", cleared: false)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
         mock.updateClearedError = SyncError.serverError(statusCode: 500, body: "fail")
 
         vm.setTransactionCleared(transactionId: "tx1", cleared: true)
         try? await Task.sleep(for: .milliseconds(50))
 
+        // Should revert
+        XCTAssertFalse(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? true)
         XCTAssertNotNil(vm.mutationError)
         XCTAssertNil(vm.errorMessage)
+    }
+
+    // MARK: - Multi-select
+
+    func testToggleSelection() {
+        vm.toggleSelection("tx1")
+        XCTAssertTrue(vm.selectedTransactionIds.contains("tx1"))
+
+        vm.toggleSelection("tx1")
+        XCTAssertFalse(vm.selectedTransactionIds.contains("tx1"))
+    }
+
+    func testExitSelectModeClearsSelection() {
+        vm.isSelectMode = true
+        vm.selectedTransactionIds = ["tx1", "tx2"]
+
+        vm.exitSelectMode()
+
+        XCTAssertFalse(vm.isSelectMode)
+        XCTAssertTrue(vm.selectedTransactionIds.isEmpty)
+    }
+
+    func testBulkSetClearedOptimisticallyUpdates() async {
+        let txs = [makeTx(id: "tx1", cleared: false), makeTx(id: "tx2", cleared: false)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.isSelectMode = true
+        vm.selectedTransactionIds = ["tx1", "tx2"]
+        vm.bulkSetCleared(cleared: true)
+
+        // Optimistic: both updated
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? false)
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx2" })?.cleared ?? false)
+        // Select mode exited
+        XCTAssertFalse(vm.isSelectMode)
+        XCTAssertTrue(vm.selectedTransactionIds.isEmpty)
     }
 
     // MARK: - sections
@@ -328,7 +437,7 @@ final class BudgetListViewModelTests: XCTestCase {
         XCTAssertEqual(vm.editingCategory, "Food")
         XCTAssertEqual(vm.editBudgetText, "500")
         XCTAssertEqual(vm.editAssistiveOptions.avg12Months, 300)
-        // lastMonth is nil until async load completes
-        XCTAssertNil(vm.editAssistiveOptions.lastMonth)
+        // lastMonth not yet loaded
+        XCTAssertFalse(vm.editAssistiveOptions.lastMonthLoaded)
     }
 }

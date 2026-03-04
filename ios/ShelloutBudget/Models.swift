@@ -80,6 +80,26 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
         }
     }
 
+    /// Returns a copy with the user category changed (also sets cleared to true).
+    func withUserCategory(_ category: String) -> Transaction {
+        Transaction(
+            id: id, accountName: accountName, date: date,
+            description: description, categoryName: categoryName,
+            userCategory: category, amount: amount, balance: balance,
+            currency: currency, cleared: true, nextMonth: nextMonth
+        )
+    }
+
+    /// Returns a copy with the cleared flag changed.
+    func withCleared(_ cleared: Bool) -> Transaction {
+        Transaction(
+            id: id, accountName: accountName, date: date,
+            description: description, categoryName: categoryName,
+            userCategory: userCategory, amount: amount, balance: balance,
+            currency: currency, cleared: cleared, nextMonth: nextMonth
+        )
+    }
+
     /// Returns true if this transaction is on or after the budget start date.
     func isOnOrAfter(budgetStartDate: String?) -> Bool {
         guard let start = budgetStartDate else { return true }
@@ -239,6 +259,18 @@ struct CategorySum: Codable, Equatable, Sendable {
         self.targetNeeded = targetNeeded
         self.allCleared = allCleared
         self.avg12mSpending = avg12mSpending
+    }
+
+    /// Returns a copy with the budget changed.
+    func withBudget(_ budget: Decimal?) -> CategorySum {
+        CategorySum(
+            category: category, rollover: rollover, inflow: inflow,
+            outflow: outflow, budget: budget, scheduledDue: scheduledDue,
+            scheduledSavingsNeeded: scheduledSavingsNeeded,
+            scheduledSavingsAccumulated: scheduledSavingsAccumulated,
+            targetNeeded: targetNeeded, allCleared: allCleared,
+            avg12mSpending: avg12mSpending
+        )
     }
 
     var net: Decimal {

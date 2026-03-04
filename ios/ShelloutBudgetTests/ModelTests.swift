@@ -89,6 +89,28 @@ final class TransactionTests: XCTestCase {
         let tx = makeTx(date: "2024-11-30", nextMonth: true)
         XCTAssertFalse(tx.isOnOrAfter(budgetStartDate: "2025-01-01"))
     }
+
+    // MARK: - Copy helpers
+
+    func testWithUserCategorySetsFieldAndCleared() {
+        let tx = makeTx(categoryName: "Original", userCategory: nil, cleared: false)
+        let copy = tx.withUserCategory("NewCat")
+        XCTAssertEqual(copy.userCategory, "NewCat")
+        XCTAssertTrue(copy.cleared)
+        // Other fields preserved
+        XCTAssertEqual(copy.id, tx.id)
+        XCTAssertEqual(copy.amount, tx.amount)
+        XCTAssertEqual(copy.categoryName, "Original")
+    }
+
+    func testWithClearedPreservesOtherFields() {
+        let tx = makeTx(categoryName: "Food", userCategory: "Custom", cleared: false)
+        let copy = tx.withCleared(true)
+        XCTAssertTrue(copy.cleared)
+        XCTAssertEqual(copy.userCategory, "Custom")
+        XCTAssertEqual(copy.categoryName, "Food")
+        XCTAssertEqual(copy.id, tx.id)
+    }
 }
 
 // MARK: - Recurrence Tests
@@ -255,5 +277,21 @@ final class CategorySumTests: XCTestCase {
         let sum = makeSum(rollover: 100, inflow: 50)
         // balance = 100 + 50 = 150, obligations = 0
         XCTAssertEqual(sum.available, 150)
+    }
+
+    // MARK: - Copy helpers
+
+    func testWithBudgetSetsAmount() {
+        let sum = makeSum(budget: nil)
+        let copy = sum.withBudget(500)
+        XCTAssertEqual(copy.budget, 500)
+        XCTAssertEqual(copy.category, sum.category)
+        XCTAssertEqual(copy.rollover, sum.rollover)
+    }
+
+    func testWithBudgetNilClearsBudget() {
+        let sum = makeSum(budget: 500)
+        let copy = sum.withBudget(nil)
+        XCTAssertNil(copy.budget)
     }
 }

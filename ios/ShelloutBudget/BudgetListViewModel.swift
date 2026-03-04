@@ -3,12 +3,14 @@ import Foundation
 /// Options shown in the budget editor's assistive section.
 struct BudgetAssistiveOptions: Sendable {
     let needed: Decimal
-    let lastMonth: Decimal?
+    let lastMonth: Decimal
+    let lastMonthLoaded: Bool
     let avg12Months: Decimal
 
     static let empty = BudgetAssistiveOptions(
         needed: Decimal.zero,
-        lastMonth: nil,
+        lastMonth: Decimal.zero,
+        lastMonthLoaded: false,
         avg12Months: Decimal.zero
     )
 }
@@ -38,6 +40,10 @@ final class BudgetListViewModel {
 
     // Non-destructive error alert for mutations
     var mutationError: String?
+
+    // Multi-select state
+    var isSelectMode: Bool = false
+    var selectedTransactionIds: Set<String> = []
 
     // MARK: - Private
 
@@ -173,7 +179,8 @@ final class BudgetListViewModel {
             ?? sum.budget.map(decimalInputString) ?? ""
         editAssistiveOptions = BudgetAssistiveOptions(
             needed: latest.needed,
-            lastMonth: nil,
+            lastMonth: Decimal.zero,
+            lastMonthLoaded: false,
             avg12Months: latest.avg12mSpending ?? Decimal.zero
         )
         editingCategory = category
@@ -183,7 +190,8 @@ final class BudgetListViewModel {
             guard editingCategory == category else { return }
             editAssistiveOptions = BudgetAssistiveOptions(
                 needed: latest.needed,
-                lastMonth: lastMonth,
+                lastMonth: lastMonth ?? Decimal.zero,
+                lastMonthLoaded: true,
                 avg12Months: latest.avg12mSpending ?? Decimal.zero
             )
         }
@@ -200,40 +208,91 @@ final class BudgetListViewModel {
 
     func saveBudget(category: String, amount: Decimal) {
         let month = selectedMonth
-        Task {
-            do {
-                try await syncService.saveBudget(
-                    category: category,
-                    month: month,
-                    amount: amount
-                )
-                loadData()
-            } catch {
-                mutationError = error.localizedDescription
+
+        // Optimistic update
+        if let idx = categorySums.firstIndex(where: { $0.category == category }) {
+            let original = categorySums[idx]
+            categorySums[idx] = original.withBudget(amount)
+
+            Task {
+                do {
+                    try await syncService.saveBudget(
+                        category: category,
+                        month: month,
+                        amount: amount
+                    )
+                    loadData()
+                } catch {
+                    if let revertIdx = categorySums.firstIndex(where: { $0.category == category }) {
+                        categorySums[revertIdx] = original
+                    }
+                    mutationError = error.localizedDescription
+                }
+            }
+        } else {
+            Task {
+                do {
+                    try await syncService.saveBudget(
+                        category: category,
+                        month: month,
+                        amount: amount
+                    )
+                    loadData()
+                } catch {
+                    mutationError = error.localizedDescription
+                }
             }
         }
     }
 
     func deleteBudget(category: String) {
         let month = selectedMonth
-        Task {
-            do {
-                try await syncService.deleteBudget(
-                    category: category,
-                    month: month
-                )
-                loadData()
-            } catch {
-                mutationError = error.localizedDescription
+
+        // Optimistic update
+        if let idx = categorySums.firstIndex(where: { $0.category == category }) {
+            let original = categorySums[idx]
+            categorySums[idx] = original.withBudget(nil)
+
+            Task {
+                do {
+                    try await syncService.deleteBudget(
+                        category: category,
+                        month: month
+                    )
+                    loadData()
+                } catch {
+                    if let revertIdx = categorySums.firstIndex(where: { $0.category == category }) {
+                        categorySums[revertIdx] = original
+                    }
+                    mutationError = error.localizedDescription
+                }
+            }
+        } else {
+            Task {
+                do {
+                    try await syncService.deleteBudget(
+                        category: category,
+                        month: month
+                    )
+                    loadData()
+                } catch {
+                    mutationError = error.localizedDescription
+                }
             }
         }
     }
 
-    // MARK: - Transaction Mutations
+    // MARK: - Transaction Mutations (Optimistic)
 
     func categorizeTransaction(transactionId: String, category: String) {
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else { return }
+
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
+        let original = transactions[idx]
+
+        // Optimistic update
+        transactions[idx] = original.withUserCategory(trimmedCategory)
 
         Task {
             do {
@@ -243,12 +302,21 @@ final class BudgetListViewModel {
                 )
                 loadData()
             } catch {
+                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
+                    transactions[revertIdx] = original
+                }
                 mutationError = error.localizedDescription
             }
         }
     }
 
     func setTransactionCleared(transactionId: String, cleared: Bool) {
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
+        let original = transactions[idx]
+
+        // Optimistic update
+        transactions[idx] = original.withCleared(cleared)
+
         Task {
             do {
                 try await syncService.updateTransactionCleared(
@@ -257,8 +325,109 @@ final class BudgetListViewModel {
                 )
                 loadData()
             } catch {
+                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
+                    transactions[revertIdx] = original
+                }
                 mutationError = error.localizedDescription
             }
+        }
+    }
+
+    // MARK: - Multi-Select
+
+    func toggleSelection(_ id: String) {
+        if selectedTransactionIds.contains(id) {
+            selectedTransactionIds.remove(id)
+        } else {
+            selectedTransactionIds.insert(id)
+        }
+    }
+
+    func selectAll(from transactions: [Transaction]) {
+        selectedTransactionIds = Set(transactions.map(\.id))
+    }
+
+    func clearSelection() {
+        selectedTransactionIds.removeAll()
+    }
+
+    func exitSelectMode() {
+        isSelectMode = false
+        clearSelection()
+    }
+
+    func bulkCategorize(category: String) {
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedCategory.isEmpty else { return }
+
+        let ids = selectedTransactionIds
+        var originals: [String: Transaction] = [:]
+        for id in ids {
+            guard let idx = transactions.firstIndex(where: { $0.id == id }) else { continue }
+            originals[id] = transactions[idx]
+            transactions[idx] = transactions[idx].withUserCategory(trimmedCategory)
+        }
+
+        exitSelectMode()
+
+        Task {
+            var failedIds: [String] = []
+            for id in ids {
+                do {
+                    try await syncService.updateTransactionCategory(
+                        transactionId: id,
+                        category: trimmedCategory
+                    )
+                } catch {
+                    failedIds.append(id)
+                }
+            }
+            if !failedIds.isEmpty {
+                for id in failedIds {
+                    if let original = originals[id],
+                       let idx = transactions.firstIndex(where: { $0.id == id }) {
+                        transactions[idx] = original
+                    }
+                }
+                mutationError = "Failed to categorize \(failedIds.count) transaction(s)"
+            }
+            loadData()
+        }
+    }
+
+    func bulkSetCleared(cleared: Bool) {
+        let ids = selectedTransactionIds
+        var originals: [String: Transaction] = [:]
+        for id in ids {
+            guard let idx = transactions.firstIndex(where: { $0.id == id }) else { continue }
+            originals[id] = transactions[idx]
+            transactions[idx] = transactions[idx].withCleared(cleared)
+        }
+
+        exitSelectMode()
+
+        Task {
+            var failedIds: [String] = []
+            for id in ids {
+                do {
+                    try await syncService.updateTransactionCleared(
+                        transactionId: id,
+                        cleared: cleared
+                    )
+                } catch {
+                    failedIds.append(id)
+                }
+            }
+            if !failedIds.isEmpty {
+                for id in failedIds {
+                    if let original = originals[id],
+                       let idx = transactions.firstIndex(where: { $0.id == id }) {
+                        transactions[idx] = original
+                    }
+                }
+                mutationError = "Failed to update \(failedIds.count) transaction(s)"
+            }
+            loadData()
         }
     }
 

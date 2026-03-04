@@ -167,10 +167,24 @@ final class TransactionsViewModelTests: XCTestCase {
         XCTAssertEqual(grouped[1].items.count, 1)
     }
 
-    // MARK: - Transaction mutations
+    // MARK: - Transaction mutations (optimistic)
+
+    func testCategorizeTransactionOptimisticallyUpdates() async {
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.categorizeTransaction(transactionId: "tx1", category: "Food")
+
+        // Optimistic: local state updated immediately
+        XCTAssertEqual(vm.transactions.first(where: { $0.id == "tx1" })?.userCategory, "Food")
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? false)
+    }
 
     func testCategorizeTransactionCallsServiceAndReloads() async {
-        mock.budgetViewData = makeBudgetViewData()
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
 
         vm.categorizeTransaction(transactionId: "tx1", category: "Food")
         try? await Task.sleep(for: .milliseconds(50))
@@ -181,6 +195,20 @@ final class TransactionsViewModelTests: XCTestCase {
         XCTAssertTrue(mock.fetchedMonths.count >= 1)
     }
 
+    func testCategorizeTransactionRevertsOnError() async {
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+        mock.updateCategoryError = SyncError.serverError(statusCode: 500, body: "fail")
+
+        vm.categorizeTransaction(transactionId: "tx1", category: "Food")
+        try? await Task.sleep(for: .milliseconds(50))
+
+        // Should revert
+        XCTAssertNil(vm.transactions.first(where: { $0.id == "tx1" })?.userCategory)
+        XCTAssertNotNil(vm.mutationError)
+    }
+
     func testCategorizeEmptyCategoryIsRejected() async {
         vm.categorizeTransaction(transactionId: "tx1", category: "  ")
         try? await Task.sleep(for: .milliseconds(50))
@@ -189,6 +217,9 @@ final class TransactionsViewModelTests: XCTestCase {
     }
 
     func testCategorizeErrorSetsMutationError() async {
+        let txs = [makeTx(id: "tx1", category: "Uncategorized")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
         mock.updateCategoryError = SyncError.serverError(statusCode: 500, body: "fail")
 
         vm.categorizeTransaction(transactionId: "tx1", category: "Food")
@@ -198,14 +229,92 @@ final class TransactionsViewModelTests: XCTestCase {
         XCTAssertNil(vm.errorMessage, "Mutation errors should not replace page content")
     }
 
-    func testSetClearedErrorSetsMutationError() async {
+    func testSetClearedOptimisticallyUpdates() async {
+        let txs = [makeTx(id: "tx1", cleared: false)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.setTransactionCleared(transactionId: "tx1", cleared: true)
+
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? false)
+    }
+
+    func testSetClearedRevertsOnError() async {
+        let txs = [makeTx(id: "tx1", cleared: false)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
         mock.updateClearedError = SyncError.serverError(statusCode: 500, body: "fail")
 
         vm.setTransactionCleared(transactionId: "tx1", cleared: true)
         try? await Task.sleep(for: .milliseconds(50))
 
+        // Should revert
+        XCTAssertFalse(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? true)
         XCTAssertNotNil(vm.mutationError)
         XCTAssertNil(vm.errorMessage)
+    }
+
+    // MARK: - Multi-select
+
+    func testToggleSelection() {
+        vm.toggleSelection("tx1")
+        XCTAssertTrue(vm.selectedTransactionIds.contains("tx1"))
+
+        vm.toggleSelection("tx1")
+        XCTAssertFalse(vm.selectedTransactionIds.contains("tx1"))
+    }
+
+    func testExitSelectModeClearsSelection() {
+        vm.isSelectMode = true
+        vm.selectedTransactionIds = ["tx1", "tx2"]
+
+        vm.exitSelectMode()
+
+        XCTAssertFalse(vm.isSelectMode)
+        XCTAssertTrue(vm.selectedTransactionIds.isEmpty)
+    }
+
+    func testSelectAll() async {
+        let txs = [makeTx(id: "1", date: "2025-06-15"), makeTx(id: "2", date: "2025-06-14")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        vm.selectedMonth = "2025-06"
+        await vm.performLoad()
+
+        let filtered = vm.computeFilteredTransactions()
+        vm.selectAll(from: filtered)
+
+        XCTAssertEqual(vm.selectedTransactionIds.count, 2)
+    }
+
+    func testBulkSetClearedOptimisticallyUpdates() async {
+        let txs = [makeTx(id: "tx1", cleared: false), makeTx(id: "tx2", cleared: false)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.isSelectMode = true
+        vm.selectedTransactionIds = ["tx1", "tx2"]
+        vm.bulkSetCleared(cleared: true)
+
+        // Optimistic: both updated immediately
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx1" })?.cleared ?? false)
+        XCTAssertTrue(vm.transactions.first(where: { $0.id == "tx2" })?.cleared ?? false)
+        // Select mode exited
+        XCTAssertFalse(vm.isSelectMode)
+        XCTAssertTrue(vm.selectedTransactionIds.isEmpty)
+    }
+
+    func testBulkCategorizeOptimisticallyUpdates() async {
+        let txs = [makeTx(id: "tx1", category: "A"), makeTx(id: "tx2", category: "B")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.isSelectMode = true
+        vm.selectedTransactionIds = ["tx1", "tx2"]
+        vm.bulkCategorize(category: "Food")
+
+        XCTAssertEqual(vm.transactions.first(where: { $0.id == "tx1" })?.userCategory, "Food")
+        XCTAssertEqual(vm.transactions.first(where: { $0.id == "tx2" })?.userCategory, "Food")
+        XCTAssertFalse(vm.isSelectMode)
     }
 
     // MARK: - Month navigation
