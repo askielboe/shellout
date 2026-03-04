@@ -228,7 +228,7 @@
 				BB7777777777777777777777 /* BudgetListViewModelTests.swift in Sources */,
 				133F0B32864DA39793882BC4 /* DecodingTests.swift in Sources */,
 				A8E26FE3EA1549E1320ED07C /* FormattingTests.swift in Sources */,
-				C9780FE3E3132C8B47065D7E /* HelperTests.swift in Sources */,
+				C2A2AC5CD23C21EDD4C6E7F5 /* HelperTests.swift in Sources */,
 				452CDC873D26CF236B18D893 /* ModelTests.swift in Sources */,
 				BB1111111111111111111111 /* MockSyncService.swift in Sources */,
 				BB3333333333333333333333 /* MockURLProtocol.swift in Sources */,
