@@ -316,13 +316,27 @@ struct TransactionsView: View {
 
 /// Detail view for a single transaction.
 struct TransactionDetailView: View {
-    let transaction: Transaction
+    @State private var transaction: Transaction
     let allCategories: [String]
     let onCategorize: (String) -> Void
     let onToggleCleared: () -> Void
     let onToggleNextMonth: () -> Void
 
     @State private var showCategorySheet = false
+
+    init(
+        transaction: Transaction,
+        allCategories: [String],
+        onCategorize: @escaping (String) -> Void,
+        onToggleCleared: @escaping () -> Void,
+        onToggleNextMonth: @escaping () -> Void
+    ) {
+        _transaction = State(initialValue: transaction)
+        self.allCategories = allCategories
+        self.onCategorize = onCategorize
+        self.onToggleCleared = onToggleCleared
+        self.onToggleNextMonth = onToggleNextMonth
+    }
 
     var body: some View {
         Form {
@@ -357,12 +371,18 @@ struct TransactionDetailView: View {
             Section("Flags") {
                 Toggle("Cleared", isOn: Binding(
                     get: { transaction.cleared },
-                    set: { _ in onToggleCleared() }
+                    set: { _ in
+                        transaction = transaction.withCleared(!transaction.cleared)
+                        onToggleCleared()
+                    }
                 ))
 
                 Toggle("Next Month", isOn: Binding(
                     get: { transaction.nextMonth },
-                    set: { _ in onToggleNextMonth() }
+                    set: { _ in
+                        transaction = transaction.withNextMonth(!transaction.nextMonth)
+                        onToggleNextMonth()
+                    }
                 ))
             }
 
@@ -379,6 +399,7 @@ struct TransactionDetailView: View {
                 transaction: transaction,
                 allCategories: allCategories
             ) { newCategory in
+                transaction = transaction.withUserCategory(newCategory)
                 onCategorize(newCategory)
             }
         }
