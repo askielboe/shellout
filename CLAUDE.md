@@ -313,6 +313,12 @@ Expects JSON array with PascalCase fields:
 
 IDs from JSON are used as primary keys. If missing, a deterministic hash is generated from date+amount+description+account.
 
+## Development Environment
+
+- Uses [devenv](https://devenv.sh) for Nix-based dev toolchain (Rust, just, cargo-llvm-cov, etc.)
+- `.envrc` detects git worktrees and reuses the main repo's devenv profile via PATH, avoiding slow re-evaluation
+- `~/.config/direnv/direnv.toml` whitelists the project and worktree paths for auto-trust
+
 ## Development Notes
 
 - Rust 2024 edition
