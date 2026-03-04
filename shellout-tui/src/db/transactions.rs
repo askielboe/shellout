@@ -1,16 +1,7 @@
-use std::path::PathBuf;
-
 use color_eyre::Result;
 use rusqlite::Connection;
 
 use crate::models::Transaction;
-
-pub fn import_transactions(conn: &Connection, path: &PathBuf) -> Result<(usize, usize)> {
-    let content = std::fs::read_to_string(path)?;
-    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
-    shellout_core::db::import_transactions(conn, content)
-        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
-}
 
 pub fn load_transactions(conn: &Connection) -> Result<Vec<Transaction>> {
     Ok(shellout_core::db::load_all_transactions(conn)?)

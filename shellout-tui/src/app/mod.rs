@@ -4,7 +4,6 @@ mod mouse;
 mod render;
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use color_eyre::Result;
@@ -35,7 +34,6 @@ use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
 use crate::sync::SyncState;
-use crate::sync::manager::SyncManager;
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
@@ -103,7 +101,6 @@ pub struct AppConfig {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
     pub last_sync: Option<chrono::DateTime<chrono::Local>>,
-    pub sync_manager: Option<Arc<SyncManager>>,
 }
 
 pub struct App {
@@ -145,7 +142,6 @@ pub struct App {
     pub(crate) navigation_history: NavigationHistory,
     pub(crate) component_areas: ComponentAreas,
     pub(crate) sync_state: SyncState,
-    sync_manager: Option<Arc<SyncManager>>,
     last_server_poll: Instant,
     spiir_sync_rx: Option<std::sync::mpsc::Receiver<color_eyre::Result<usize>>>,
     pub(crate) notification_queue: NotificationQueue,
@@ -207,7 +203,6 @@ impl App {
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
             sync_state: SyncState::with_last_sync(config.last_sync),
-            sync_manager: config.sync_manager,
             last_server_poll: Instant::now(),
             spiir_sync_rx: None,
             notification_queue: NotificationQueue::new(),
@@ -753,7 +748,7 @@ impl App {
         Ok(())
     }
 
-    /// Polls for Spiir sync completion and periodically pulls server changesets.
+    /// Polls for Spiir sync completion and periodically refreshes data from server.
     fn poll_server_sync(&mut self) {
         // Check if a background Spiir sync has completed
         if let Some(ref rx) = self.spiir_sync_rx {
@@ -764,19 +759,9 @@ impl App {
                         let _ = self.repo.save_last_sync(ts);
                     }
                     self.spiir_sync_rx = None;
-                    // Pull the new changesets from the server immediately
-                    if let Some(ref sm) = self.sync_manager {
-                        match sm.apply_incoming() {
-                            Ok(applied) if applied > 0 => {
-                                if let Err(e) = self.reload_after_sync() {
-                                    self.notify_error("Sync reload", e);
-                                }
-                            }
-                            Err(e) => {
-                                tracing::warn!(error = %e, "Failed to pull after Spiir sync");
-                            }
-                            _ => {}
-                        }
+                    // Reload data from server after Spiir sync
+                    if let Err(e) = self.reload_after_sync() {
+                        self.notify_error("Sync reload", e);
                     }
                     return;
                 }
@@ -795,26 +780,14 @@ impl App {
             }
         }
 
+        // Periodically refresh data from server
         if self.last_server_poll.elapsed() < Duration::from_secs(SERVER_POLL_SECS) {
             return;
         }
         self.last_server_poll = Instant::now();
 
-        let Some(ref sm) = self.sync_manager else {
-            return;
-        };
-
-        match sm.apply_incoming() {
-            Ok(0) => {}
-            Ok(applied) => {
-                tracing::info!(count = applied, "Applied server changesets");
-                if let Err(e) = self.reload_after_sync() {
-                    self.notify_error("Server sync reload", e);
-                }
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "Failed to pull server changesets");
-            }
+        if let Err(e) = self.reload_after_sync() {
+            tracing::warn!(error = %e, "Failed to refresh data from server");
         }
     }
 
@@ -841,27 +814,41 @@ impl App {
         self.notification_queue.push(Notification::warning(message));
     }
 
-    /// Triggers a Spiir bank sync via the server, then pulls the resulting changesets.
+    /// Triggers a Spiir bank sync via the server's sync endpoint.
     fn trigger_sync(&mut self) {
         if self.sync_state.is_syncing() {
             return;
         }
 
-        let Some(ref sm) = self.sync_manager else {
+        self.sync_state.set_syncing();
+
+        // Build a reqwest client to call the server's Spiir sync endpoint directly
+        let server_config = self.repo.load_server_config().ok().flatten();
+        let Some((url, api_key)) = server_config else {
+            self.sync_state
+                .set_error("No server configured".to_string());
             return;
         };
 
-        self.sync_state.set_syncing();
-        let sm = Arc::clone(sm);
         let (tx, rx) = std::sync::mpsc::channel();
 
         std::thread::spawn(move || {
-            let result = sm.trigger_spiir_sync();
+            let result = (|| -> color_eyre::Result<usize> {
+                let client = reqwest::blocking::Client::new();
+                let resp = client
+                    .post(format!("{}/api/v1/sync/spiir", url))
+                    .bearer_auth(&api_key)
+                    .json(&())
+                    .send()?;
+                if !resp.status().is_success() {
+                    color_eyre::eyre::bail!("Spiir sync failed: HTTP {}", resp.status());
+                }
+                let v: serde_json::Value = resp.json()?;
+                Ok(v.get("imported").and_then(|v| v.as_u64()).unwrap_or(0) as usize)
+            })();
             let _ = tx.send(result);
         });
 
-        // Poll for result in a non-blocking way — check next frame
-        // Store the receiver for polling
         self.spiir_sync_rx = Some(rx);
     }
 
@@ -1072,7 +1059,6 @@ mod tests {
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
             sync_state: SyncState::with_last_sync(None),
-            sync_manager: None,
             last_server_poll: Instant::now(),
             spiir_sync_rx: None,
             notification_queue: NotificationQueue::new(),

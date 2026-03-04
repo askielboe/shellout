@@ -1,7 +1,9 @@
 import Foundation
 
-/// A financial transaction record, mirroring the Rust `Transaction` struct.
-struct Transaction: Identifiable {
+/// A financial transaction record, decoded from the server's JSON response.
+///
+/// Decimal values arrive as strings from the Rust server (`rust_decimal` with `serde-with-str`).
+struct Transaction: Identifiable, Codable {
     let id: String
     let accountName: String
     let date: String          // YYYY-MM-DD
@@ -13,6 +15,47 @@ struct Transaction: Identifiable {
     let currency: String
     let cleared: Bool
     let nextMonth: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, date, description, amount, balance, currency, cleared
+        case accountName = "account_name"
+        case categoryName = "category_name"
+        case userCategory = "user_category"
+        case nextMonth = "next_month"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        accountName = try container.decode(String.self, forKey: .accountName)
+        date = try container.decode(String.self, forKey: .date)
+        description = try container.decode(String.self, forKey: .description)
+        categoryName = try container.decode(String.self, forKey: .categoryName)
+        userCategory = try container.decodeIfPresent(String.self, forKey: .userCategory)
+        amount = Self.decimalFromString(try container.decode(String.self, forKey: .amount))
+        balance = Self.decimalFromString(try container.decode(String.self, forKey: .balance))
+        currency = try container.decode(String.self, forKey: .currency)
+        cleared = try container.decode(Bool.self, forKey: .cleared)
+        nextMonth = try container.decode(Bool.self, forKey: .nextMonth)
+    }
+
+    init(
+        id: String, accountName: String, date: String, description: String,
+        categoryName: String, userCategory: String?, amount: Decimal,
+        balance: Decimal, currency: String, cleared: Bool, nextMonth: Bool
+    ) {
+        self.id = id
+        self.accountName = accountName
+        self.date = date
+        self.description = description
+        self.categoryName = categoryName
+        self.userCategory = userCategory
+        self.amount = amount
+        self.balance = balance
+        self.currency = currency
+        self.cleared = cleared
+        self.nextMonth = nextMonth
+    }
 
     /// Returns the effective category, preferring user override if set.
     var displayCategory: String {
@@ -46,6 +89,10 @@ struct Transaction: Identifiable {
         } else {
             return date >= start
         }
+    }
+
+    private static func decimalFromString(_ s: String) -> Decimal {
+        Decimal(string: s) ?? 0
     }
 }
 
@@ -133,8 +180,10 @@ struct CategoryTarget {
     let recurrence: Recurrence?
 }
 
-/// Aggregated budget data for a single category in a given month.
-struct CategorySum {
+/// Aggregated budget data for a single category in a given month, decoded from server JSON.
+///
+/// Decimal values arrive as strings from the Rust server.
+struct CategorySum: Codable {
     let category: String
     let rollover: Decimal
     let inflow: Decimal
@@ -147,6 +196,50 @@ struct CategorySum {
     let targetNeeded: Decimal
     let allCleared: Bool
     let avg12mSpending: Decimal?
+
+    enum CodingKeys: String, CodingKey {
+        case category, rollover, inflow, outflow, budget
+        case scheduledDue = "scheduled_due"
+        case scheduledSavingsNeeded = "scheduled_savings_needed"
+        case scheduledSavingsAccumulated = "scheduled_savings_accumulated"
+        case targetNeeded = "target_needed"
+        case allCleared = "all_cleared"
+        case avg12mSpending = "avg_12m_spending"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        category = try container.decode(String.self, forKey: .category)
+        rollover = Self.decimalFromString(try container.decode(String.self, forKey: .rollover))
+        inflow = Self.decimalFromString(try container.decode(String.self, forKey: .inflow))
+        outflow = Self.decimalFromString(try container.decode(String.self, forKey: .outflow))
+        budget = try container.decodeIfPresent(String.self, forKey: .budget).flatMap { Decimal(string: $0) }
+        scheduledDue = Self.decimalFromString(try container.decode(String.self, forKey: .scheduledDue))
+        scheduledSavingsNeeded = Self.decimalFromString(try container.decode(String.self, forKey: .scheduledSavingsNeeded))
+        scheduledSavingsAccumulated = Self.decimalFromString(try container.decode(String.self, forKey: .scheduledSavingsAccumulated))
+        targetNeeded = Self.decimalFromString(try container.decode(String.self, forKey: .targetNeeded))
+        allCleared = try container.decode(Bool.self, forKey: .allCleared)
+        avg12mSpending = try container.decodeIfPresent(String.self, forKey: .avg12mSpending).flatMap { Decimal(string: $0) }
+    }
+
+    init(
+        category: String, rollover: Decimal, inflow: Decimal, outflow: Decimal,
+        budget: Decimal?, scheduledDue: Decimal, scheduledSavingsNeeded: Decimal,
+        scheduledSavingsAccumulated: Decimal, targetNeeded: Decimal,
+        allCleared: Bool, avg12mSpending: Decimal?
+    ) {
+        self.category = category
+        self.rollover = rollover
+        self.inflow = inflow
+        self.outflow = outflow
+        self.budget = budget
+        self.scheduledDue = scheduledDue
+        self.scheduledSavingsNeeded = scheduledSavingsNeeded
+        self.scheduledSavingsAccumulated = scheduledSavingsAccumulated
+        self.targetNeeded = targetNeeded
+        self.allCleared = allCleared
+        self.avg12mSpending = avg12mSpending
+    }
 
     var net: Decimal {
         inflow - outflow
@@ -178,5 +271,30 @@ struct CategorySum {
             return bal
         }
         return max(bal - obligations, 0)
+    }
+
+    private static func decimalFromString(_ s: String) -> Decimal {
+        Decimal(string: s) ?? 0
+    }
+}
+
+/// All data needed to render the budget view for a single month, decoded from server JSON.
+struct BudgetViewData: Codable {
+    let categorySums: [CategorySum]
+    let categoryOrder: [String]
+    let hiddenCategories: [String]
+    let ignoredCategories: [String]
+    let inflowCategories: [String]
+    let transactions: [Transaction]
+    let budgetStartDate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case categorySums = "category_sums"
+        case categoryOrder = "category_order"
+        case hiddenCategories = "hidden_categories"
+        case ignoredCategories = "ignored_categories"
+        case inflowCategories = "inflow_categories"
+        case transactions
+        case budgetStartDate = "budget_start_date"
     }
 }

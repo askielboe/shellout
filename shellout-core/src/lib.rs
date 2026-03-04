@@ -10,7 +10,6 @@ pub mod suggestion;
 pub mod sync;
 
 use std::collections::HashMap;
-use std::str::FromStr;
 
 use rust_decimal::Decimal;
 
@@ -18,17 +17,7 @@ use calculations::{CategorySumsContext, calculate_monthly_totals, create_categor
 use models::{CategorySum, CategoryTarget, ScheduledTransaction, Transaction};
 use rollover::{RolloverResult, calculate_rollover_for_month};
 
-uniffi::setup_scaffolding!();
-
-// Bridge rust_decimal::Decimal as String across FFI (lossless conversion)
-uniffi::custom_type!(Decimal, String, {
-    remote,
-    lower: |d| d.to_string(),
-    try_lift: |s| Decimal::from_str(&s).map_err(|e| e.into()),
-});
-
 /// Result of calculating budget data for a single month.
-#[derive(uniffi::Record)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BudgetMonthResult {
     /// Per-category budget summaries
@@ -39,10 +28,8 @@ pub struct BudgetMonthResult {
 
 /// Calculates budget data for a single month.
 ///
-/// This is the primary entry point for consumers (e.g., iOS via FFI).
-/// It orchestrates monthly totals, rollovers, and category sums into
+/// Orchestrates monthly totals, rollovers, and category sums into
 /// a single call, returning per-category summaries and rollover data.
-#[uniffi::export]
 pub fn calculate_budget_for_month(
     transactions: Vec<Transaction>,
     archived_accounts: Vec<String>,

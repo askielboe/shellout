@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::routing::{delete, get, patch, post, put};
+use axum::routing::{delete, get, patch, post};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use shellout_core::db;
@@ -20,7 +20,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/categories/{name}/hidden", patch(toggle_hidden))
         .route("/api/v1/categories/{name}/ignored", patch(toggle_ignored))
         .route("/api/v1/categories/{name}/inflow", patch(toggle_inflow))
-        .route("/api/v1/categories/order", put(save_order))
+        .route("/api/v1/categories/order", get(get_order).put(save_order))
         .route(
             "/api/v1/categories/suggestions/{tx_id}",
             get(get_suggestions),
@@ -154,6 +154,12 @@ async fn toggle_inflow(
 #[derive(Deserialize)]
 struct OrderBody {
     order: Vec<String>,
+}
+
+async fn get_order(State(state): State<AppState>) -> Result<Json<Vec<String>>, ApiError> {
+    let conn = state.read_conn()?;
+    let order = db::load_category_order(&conn)?;
+    Ok(Json(order))
 }
 
 async fn save_order(

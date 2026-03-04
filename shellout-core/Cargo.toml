@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-crate-type = ["lib", "staticlib"]
 name = "shellout_core"
 
 [features]
@@ -17,13 +16,9 @@ rust_decimal_macros = { workspace = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 chrono = { workspace = true }
-uniffi = { workspace = true }
 rusqlite = { workspace = true }
 getrandom = { workspace = true }
 nucleo-matcher = { workspace = true }
-
-[build-dependencies]
-uniffi = { version = "0.29", features = ["build"] }
 
 [dev-dependencies]
 proptest = { workspace = true }

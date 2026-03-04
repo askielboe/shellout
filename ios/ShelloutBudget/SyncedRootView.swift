@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// Root tab view shown after the app has connected and initialized sync.
+/// Root tab view shown after the app has connected to the server.
 struct SyncedRootView: View {
-    let databaseURL: URL
     @ObservedObject var syncService: SyncService
     let onReset: () -> Void
 
     var body: some View {
         TabView {
             BudgetListView(
-                databaseURL: databaseURL,
                 syncService: syncService,
                 onReset: onReset
             )
@@ -18,7 +16,6 @@ struct SyncedRootView: View {
             }
 
             TransactionsView(
-                databaseURL: databaseURL,
                 syncService: syncService,
                 onReset: onReset
             )

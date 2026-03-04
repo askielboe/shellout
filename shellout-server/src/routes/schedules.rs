@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -35,6 +37,8 @@ pub fn router() -> Router<AppState> {
             "/api/v1/schedules/suggestions/{id}/ignore",
             post(ignore_suggestion),
         )
+        .route("/api/v1/schedules/matched", get(get_matched_ids))
+        .route("/api/v1/schedules/ignored", get(get_ignored_ids))
 }
 
 async fn list_schedules(
@@ -135,4 +139,16 @@ async fn ignore_suggestion(
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::ignore_recurring_suggestion(conn, &id))?;
     Ok(Json(json!({ "ok": true })))
+}
+
+async fn get_matched_ids(State(state): State<AppState>) -> Result<Json<HashSet<String>>, ApiError> {
+    let conn = state.read_conn()?;
+    let ids = db::load_matched_transaction_ids(&conn)?;
+    Ok(Json(ids))
+}
+
+async fn get_ignored_ids(State(state): State<AppState>) -> Result<Json<HashSet<String>>, ApiError> {
+    let conn = state.read_conn()?;
+    let ids = db::load_ignored_recurring_suggestions(&conn)?;
+    Ok(Json(ids))
 }

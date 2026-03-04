@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Displays budget categories grouped by headers, showing Available amounts.
 struct BudgetListView: View {
-    let databaseURL: URL
     @ObservedObject var syncService: SyncService
     let onReset: () -> Void
 
@@ -14,7 +13,7 @@ struct BudgetListView: View {
     @State private var transactions: [Transaction] = []
     @State private var allCategories: [String] = []
     @State private var errorMessage: String?
-    @State private var selectedMonth: String = CoreBridge.currentMonth()
+    @State private var selectedMonth: String = currentMonth()
 
     // Budget editing state
     @State private var editingCategory: String?
@@ -54,9 +53,6 @@ struct BudgetListView: View {
             }
             .refreshable { loadData() }
             .onAppear { loadData() }
-            .onChange(of: syncService.lastSyncDate) {
-                loadData()
-            }
             .sheet(item: $editingCategory) { category in
                 BudgetEditorSheet(
                     category: category,
@@ -155,15 +151,10 @@ struct BudgetListView: View {
     private func beginEditBudget(_ sum: CategorySum) {
         let category = sum.category
         let month = selectedMonth
-        let dbPath = databaseURL.path
-        let currentBudget = sum.budget
-        let needed = sum.needed
-        let avg12Months = sum.avg12mSpending ?? Decimal.zero
-        let initialText = currentBudget.map(decimalInputString) ?? ""
+        let initialText = sum.budget.map(decimalInputString) ?? ""
 
         Task.detached {
-            let lastMonth = loadLastMonthBudget(
-                dbPath: dbPath,
+            let lastMonth = await loadLastMonthBudget(
                 month: month,
                 category: category
             )
@@ -178,9 +169,9 @@ struct BudgetListView: View {
                 } else {
                     editBudgetText = initialText
                     editAssistiveOptions = BudgetAssistiveOptions(
-                        needed: needed,
+                        needed: sum.needed,
                         lastMonth: lastMonth,
-                        avg12Months: avg12Months
+                        avg12Months: sum.avg12mSpending ?? Decimal.zero
                     )
                 }
                 editingCategory = category
@@ -197,20 +188,11 @@ struct BudgetListView: View {
         categorySums.first { $0.category == category }?.budget
     }
 
-    private func monthBefore(_ month: String) -> String? {
-        guard let (year, monthNumber) = CoreBridge.parseMonth(month) else { return nil }
-        if monthNumber <= 1 {
-            return String(format: "%d-12", year - 1)
-        }
-        return String(format: "%d-%02d", year, monthNumber - 1)
-    }
-
-    private func loadLastMonthBudget(dbPath: String, month: String, category: String) -> Decimal? {
+    private func loadLastMonthBudget(month: String, category: String) async -> Decimal? {
         guard let previousMonth = monthBefore(month) else { return nil }
         do {
-            let data = try CoreBridge.loadBudgetData(dbPath: dbPath, month: previousMonth)
-            let sums = CoreBridge.convertCategorySums(data.categorySums)
-            return sums.first(where: { $0.category == category })?.budget
+            let data = try await syncService.fetchBudgetViewData(month: previousMonth)
+            return data.categorySums.first(where: { $0.category == category })?.budget
         } catch {
             return nil
         }
@@ -221,19 +203,14 @@ struct BudgetListView: View {
     }
 
     private func saveBudget(category: String, amount: Decimal) {
-        let dbPath = databaseURL.path
         let month = selectedMonth
         Task.detached {
             do {
-                let changeset = try CoreBridge.saveBudget(
-                    dbPath: dbPath,
+                try await syncService.saveBudget(
                     category: category,
                     month: month,
                     amount: amount
                 )
-                if let changeset {
-                    try await syncService.push(changeset: changeset)
-                }
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
@@ -243,18 +220,13 @@ struct BudgetListView: View {
     }
 
     private func deleteBudget(category: String) {
-        let dbPath = databaseURL.path
         let month = selectedMonth
         Task.detached {
             do {
-                let changeset = try CoreBridge.deleteBudget(
-                    dbPath: dbPath,
+                try await syncService.deleteBudget(
                     category: category,
                     month: month
                 )
-                if let changeset {
-                    try await syncService.push(changeset: changeset)
-                }
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
@@ -273,7 +245,6 @@ struct BudgetListView: View {
                     transactionId: transactionId,
                     category: trimmedCategory
                 )
-                _ = await syncService.pull()
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
@@ -289,7 +260,6 @@ struct BudgetListView: View {
                     transactionId: transactionId,
                     cleared: cleared
                 )
-                _ = await syncService.pull()
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
@@ -310,17 +280,16 @@ struct BudgetListView: View {
     // MARK: - Data Loading
 
     private func loadData() {
-        let dbPath = databaseURL.path
         let month = selectedMonth
         Task.detached {
             do {
-                let data = try CoreBridge.loadBudgetData(dbPath: dbPath, month: month)
-                let sums = CoreBridge.convertCategorySums(data.categorySums)
+                let data = try await syncService.fetchBudgetViewData(month: month)
+                let sums = data.categorySums
                 let order = data.categoryOrder
                 let hidden = Set(data.hiddenCategories)
                 let ignored = Set(data.ignoredCategories)
                 let inflow = Set(data.inflowCategories)
-                let txns = CoreBridge.convertTransactions(data.transactions)
+                let txns = data.transactions
                 let categories = buildAllCategories(
                     categoryOrder: order,
                     categorySums: sums,
@@ -431,7 +400,7 @@ struct BudgetListView: View {
     // MARK: - Month Navigation
 
     private var monthTitle: String {
-        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else {
+        guard let (year, month) = parseMonth(selectedMonth) else {
             return selectedMonth
         }
         let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
@@ -441,7 +410,7 @@ struct BudgetListView: View {
     }
 
     private func previousMonth() {
-        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else { return }
+        guard let (year, month) = parseMonth(selectedMonth) else { return }
         if month <= 1 {
             selectedMonth = String(format: "%d-12", year - 1)
         } else {
@@ -451,7 +420,7 @@ struct BudgetListView: View {
     }
 
     private func nextMonth() {
-        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else { return }
+        guard let (year, month) = parseMonth(selectedMonth) else { return }
         if month >= 12 {
             selectedMonth = String(format: "%d-01", year + 1)
         } else {
@@ -650,7 +619,7 @@ struct BudgetEditorSheet: View {
                 } header: {
                     Text("Manual budget for \(category)")
                 } footer: {
-                    Text("Use +/− prefix for relative changes (for example, +100 or -50).")
+                    Text("Use +/\u{2212} prefix for relative changes (for example, +100 or -50).")
                 }
 
                 Section {
@@ -906,4 +875,34 @@ struct CategoryTransactionsView: View {
         if rounded > 0 { return .green }
         return .primary
     }
+}
+
+// MARK: - Month Helpers
+
+/// Returns the current month as "YYYY-MM".
+func currentMonth() -> String {
+    let now = Date()
+    let cal = Calendar.current
+    let y = cal.component(.year, from: now)
+    let m = cal.component(.month, from: now)
+    return String(format: "%d-%02d", y, m)
+}
+
+/// Parse a month string "YYYY-MM" into (year, month) components.
+func parseMonth(_ m: String) -> (Int, Int)? {
+    let parts = m.split(separator: "-")
+    guard parts.count >= 2,
+          let year = Int(parts[0]),
+          let month = Int(parts[1])
+    else { return nil }
+    return (year, month)
+}
+
+/// Returns the month before the given month string.
+func monthBefore(_ month: String) -> String? {
+    guard let (year, monthNumber) = parseMonth(month) else { return nil }
+    if monthNumber <= 1 {
+        return String(format: "%d-12", year - 1)
+    }
+    return String(format: "%d-%02d", year, monthNumber - 1)
 }

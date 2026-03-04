@@ -96,17 +96,6 @@ pub fn save_server_setting(conn: &Connection, key: &str, value: Option<&str>) ->
     Ok(())
 }
 
-pub fn load_server_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
-    let full_key = format!("server_{}", key);
-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = ?1")?;
-    let result = stmt.query_row(params![full_key], |row| row.get::<_, Option<String>>(0));
-    match result {
-        Ok(value) => Ok(value),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-        Err(e) => Err(e.into()),
-    }
-}
-
 pub fn save_last_sync(conn: &Connection, timestamp: chrono::DateTime<chrono::Local>) -> Result<()> {
     let ts_str = timestamp.to_rfc3339();
     conn.execute(
@@ -114,22 +103,6 @@ pub fn save_last_sync(conn: &Connection, timestamp: chrono::DateTime<chrono::Loc
         params![ts_str],
     )?;
     Ok(())
-}
-
-pub fn load_last_sync(conn: &Connection) -> Result<Option<chrono::DateTime<chrono::Local>>> {
-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'last_sync'")?;
-    let result: std::result::Result<String, _> = stmt.query_row([], |row| row.get(0));
-    match result {
-        Ok(ts_str) => {
-            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&ts_str) {
-                Ok(Some(dt.with_timezone(&chrono::Local)))
-            } else {
-                Ok(None)
-            }
-        }
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-        Err(e) => Err(e.into()),
-    }
 }
 
 pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>> {

@@ -10,19 +10,8 @@ pub use schedules::*;
 pub use settings::*;
 pub use transactions::*;
 
-use std::path::PathBuf;
-
 use color_eyre::Result;
-use directories::ProjectDirs;
 use rusqlite::Connection;
-
-pub fn get_db_path() -> Result<PathBuf> {
-    let proj_dirs = ProjectDirs::from("", "", "shellout")
-        .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
-    let data_dir = proj_dirs.data_dir();
-    std::fs::create_dir_all(data_dir)?;
-    Ok(data_dir.join("transactions.db"))
-}
 
 pub fn init_db(conn: &Connection) -> Result<()> {
     shellout_core::db::init_db(conn).map_err(|e| color_eyre::eyre::eyre!("{e}"))

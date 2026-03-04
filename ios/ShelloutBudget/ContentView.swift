@@ -23,12 +23,11 @@ struct ContentView: View {
         Group {
             switch mode {
             case .loading:
-                ProgressView("Setting up...")
+                ProgressView("Connecting...")
                     .task { await initialize() }
             case .synced:
                 if let syncService {
                     SyncedRootView(
-                        databaseURL: shelloutLocalDBURL(),
                         syncService: syncService,
                         onReset: resetToConfiguration
                     )
@@ -45,15 +44,15 @@ struct ContentView: View {
            let savedKey = KeychainHelper.loadAPIKey() {
             let config = SyncConfig(serverURL: savedURL, apiKey: savedKey)
             let service = SyncService(config: config)
-            syncService = service
 
-            if let error = await service.setup() {
+            if let error = await service.validateConnection() {
+                syncService = nil
                 errorMessage = error
                 mode = .configure
                 return
             }
 
-            service.start()
+            syncService = service
             mode = .synced
             return
         }
@@ -73,7 +72,7 @@ struct ContentView: View {
                 .font(.title)
                 .fontWeight(.semibold)
 
-            Text("Enter your shellout-server URL and API key to sync.")
+            Text("Enter your shellout-server URL and API key to connect.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -130,9 +129,8 @@ struct ContentView: View {
 
         let config = SyncConfig(serverURL: serverURL, apiKey: apiKey)
         let service = SyncService(config: config)
-        syncService = service
 
-        if let error = await service.setup() {
+        if let error = await service.validateConnection() {
             errorMessage = error
             isConnecting = false
             return
@@ -142,22 +140,17 @@ struct ContentView: View {
         UserDefaults.standard.set(serverURL, forKey: "serverURL")
         KeychainHelper.saveAPIKey(apiKey)
 
-        service.start()
+        syncService = service
         isConnecting = false
         mode = .synced
     }
 
     private func resetToConfiguration() {
-        syncService?.stop()
         syncService = nil
 
         // Clear saved config
         UserDefaults.standard.removeObject(forKey: "serverURL")
         KeychainHelper.deleteAPIKey()
-
-        // Delete the local database
-        let localDB = shelloutLocalDBURL()
-        try? FileManager.default.removeItem(at: localDB)
 
         errorMessage = nil
         serverURL = ""

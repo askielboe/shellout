@@ -7,7 +7,7 @@ use crate::month_utils::months_between;
 use crate::stats::calculate_category_stats;
 
 /// Result of scheduled savings calculation.
-#[derive(Debug, PartialEq, uniffi::Record)]
+#[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScheduledSavingsResult {
     /// Amount needed to save this month

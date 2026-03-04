@@ -2,14 +2,13 @@ import SwiftUI
 
 /// Lists transactions for the selected month with search and quick totals.
 struct TransactionsView: View {
-    let databaseURL: URL
     @ObservedObject var syncService: SyncService
     let onReset: () -> Void
 
     @State private var transactions: [Transaction] = []
     @State private var allCategories: [String] = []
     @State private var errorMessage: String?
-    @State private var selectedMonth: String = CoreBridge.currentMonth()
+    @State private var selectedMonth: String = currentMonth()
     @State private var searchText: String = ""
     @State private var showOnlyUncleared: Bool = false
     @State private var editingTransaction: Transaction?
@@ -63,9 +62,6 @@ struct TransactionsView: View {
             }
             .refreshable { loadData() }
             .onAppear { loadData() }
-            .onChange(of: syncService.lastSyncDate) {
-                loadData()
-            }
         }
     }
 
@@ -125,7 +121,7 @@ struct TransactionsView: View {
     }
 
     private var monthTitle: String {
-        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else {
+        guard let (year, month) = parseMonth(selectedMonth) else {
             return selectedMonth
         }
         let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
@@ -254,7 +250,7 @@ struct TransactionsView: View {
     }
 
     private func previousMonth() {
-        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else { return }
+        guard let (year, month) = parseMonth(selectedMonth) else { return }
         if month <= 1 {
             selectedMonth = String(format: "%d-12", year - 1)
         } else {
@@ -264,7 +260,7 @@ struct TransactionsView: View {
     }
 
     private func nextMonth() {
-        guard let (year, month) = CoreBridge.parseMonth(selectedMonth) else { return }
+        guard let (year, month) = parseMonth(selectedMonth) else { return }
         if month >= 12 {
             selectedMonth = String(format: "%d-01", year + 1)
         } else {
@@ -284,12 +280,11 @@ struct TransactionsView: View {
     }
 
     private func loadData() {
-        let dbPath = databaseURL.path
         let month = selectedMonth
         Task.detached {
             do {
-                let data = try CoreBridge.loadBudgetData(dbPath: dbPath, month: month)
-                let txns = CoreBridge.convertTransactions(data.transactions)
+                let data = try await syncService.fetchBudgetViewData(month: month)
+                let txns = data.transactions
                 let categories = buildAllCategories(transactions: txns)
                 await MainActor.run {
                     transactions = txns
@@ -315,7 +310,6 @@ struct TransactionsView: View {
                     transactionId: transactionId,
                     category: trimmedCategory
                 )
-                _ = await syncService.pull()
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }
@@ -331,7 +325,6 @@ struct TransactionsView: View {
                     transactionId: transactionId,
                     cleared: cleared
                 )
-                _ = await syncService.pull()
             } catch {
                 let msg = error.localizedDescription
                 await MainActor.run { errorMessage = msg }

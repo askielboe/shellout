@@ -11,24 +11,25 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 color-eyre = "0.6"
-rusqlite = { workspace = true, features = ["buildtime_bindgen"] }
 directories = "5"
 rust_decimal = { workspace = true }
 rust_decimal_macros = { workspace = true }
 nucleo-matcher = { workspace = true }
 unicode-width = "0.2"
 reqwest = { workspace = true, features = ["blocking", "json"] }
-base64 = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tracing-appender = "0.2"
-getrandom = { workspace = true }
+toml = "0.8"
 
 [[bin]]
 name = "shellout"
 path = "src/main.rs"
 
 [dev-dependencies]
+rusqlite = { workspace = true, features = ["buildtime_bindgen"] }
+base64 = { workspace = true }
+getrandom = { workspace = true }
 tempfile = { workspace = true }
 proptest = { workspace = true }
 tiny_http = "0.12"

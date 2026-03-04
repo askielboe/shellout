@@ -1,9 +1,13 @@
+pub mod http;
 #[cfg(test)]
 mod mock;
+#[cfg(test)]
 mod sqlite;
 
+pub use http::HttpRepository;
 #[cfg(test)]
 pub use mock::MockRepository;
+#[cfg(test)]
 pub use sqlite::SqliteRepository;
 
 use std::collections::{HashMap, HashSet};
@@ -95,9 +99,7 @@ pub trait SettingsRepository {
     fn save_buffer_target(&self, value: Option<&str>) -> Result<()>;
     fn load_server_config(&self) -> Result<Option<(String, String)>>;
     fn save_server_setting(&self, key: &str, value: Option<&str>) -> Result<()>;
-    fn load_server_setting(&self, key: &str) -> Result<Option<String>>;
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()>;
-    fn load_last_sync(&self) -> Result<Option<DateTime<Local>>>;
 }
 
 pub trait Repository:

@@ -1,6 +1,8 @@
 mod action;
 mod app;
 mod components;
+mod config;
+#[cfg(test)]
 mod db;
 mod filter;
 mod history;
@@ -23,19 +25,17 @@ mod test_utils;
 mod tui;
 mod utils;
 
+use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use color_eyre::Result;
-use rusqlite::Connection;
 
 use app::{App, AppConfig};
-use db::{get_db_path, import_transactions, init_db};
+use config::LocalConfig;
 use repository::{
-    AccountRepository, BudgetRepository, CategoryRepository, ScheduleRepository,
-    SettingsRepository, SqliteRepository, TransactionRepository,
+    AccountRepository, BudgetRepository, CategoryRepository, HttpRepository, ScheduleRepository,
+    SettingsRepository, TransactionRepository,
 };
-use sync::manager::SyncManager;
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -51,9 +51,21 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(|s| s.as_str());
 
-    let db_path = get_db_path()?;
-    let conn = Connection::open(&db_path)?;
-    init_db(&conn)?;
+    // Load local config
+    let config = LocalConfig::load()?;
+
+    let (server_url, api_key) = match config.server_config() {
+        Some((url, key)) => (url.to_string(), key.to_string()),
+        None => {
+            eprintln!("No server configured. Add server_url and server_api_key to:");
+            eprintln!("  {}", LocalConfig::path()?.display());
+            eprintln!();
+            eprintln!("Example:");
+            eprintln!("  server_url = \"http://localhost:3000\"");
+            eprintln!("  server_api_key = \"your-api-key\"");
+            std::process::exit(1);
+        }
+    };
 
     match command {
         Some("import") => {
@@ -61,47 +73,28 @@ fn main() -> Result<()> {
                 .get(2)
                 .ok_or_else(|| color_eyre::eyre::eyre!("Usage: shellout import <file>"))?;
             let path = PathBuf::from(file);
-            let (imported, skipped) = import_transactions(&conn, &path)?;
+            let json_body = fs::read_to_string(&path)?;
+            let repo = HttpRepository::new(server_url, api_key, config);
+            repo.health_check()?;
+            let (imported, skipped) = repo.import_transactions_raw(&json_body)?;
             println!(
                 "Imported {} transactions ({} duplicates skipped)",
                 imported, skipped
             );
-            println!("Database: {}", db_path.display());
         }
         Some("view") | None => {
-            drop(conn);
+            let last_sync = config.last_sync_time();
+            let server_url_setting = config.server_url.clone();
+            let server_api_key_setting = config.server_api_key.clone();
+            let repo = HttpRepository::new(server_url, api_key, config);
 
-            let tmp_repo = SqliteRepository::new(db_path.clone());
-            let server_config = tmp_repo.load_server_config()?;
-            let server_url_setting = tmp_repo.load_server_setting("url")?;
-            let server_api_key_setting = tmp_repo.load_server_setting("api_key")?;
-            let last_sync = tmp_repo.load_last_sync()?;
-            drop(tmp_repo);
+            // Health check
+            if let Err(e) = repo.health_check() {
+                eprintln!("Cannot connect to server: {}", e);
+                std::process::exit(1);
+            }
 
-            let sync_manager = if let Some((url, api_key)) = server_config {
-                match SyncManager::new(db_path.clone(), url, api_key) {
-                    Ok(sm) => {
-                        let sm = Arc::new(sm);
-                        if let Err(e) = sm.apply_incoming() {
-                            eprintln!("Warning: failed to apply incoming sync: {}", e);
-                        }
-                        Some(sm)
-                    }
-                    Err(e) => {
-                        eprintln!("Warning: sync disabled ({})", e);
-                        None
-                    }
-                }
-            } else {
-                None
-            };
-
-            let repo = if let Some(ref sm) = sync_manager {
-                SqliteRepository::with_sync(db_path, Arc::clone(sm))
-            } else {
-                SqliteRepository::new(db_path)
-            };
-
+            // Load all initial data from server
             let transactions = repo.load_transactions()?;
 
             if transactions.is_empty() {
@@ -139,7 +132,6 @@ fn main() -> Result<()> {
                 budget_start_date,
                 buffer_target,
                 last_sync,
-                sync_manager,
             });
             if let Some(ref mut settings) = app.settings_view {
                 settings.set_server_config(server_url_setting, server_api_key_setting);

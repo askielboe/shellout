@@ -5,36 +5,6 @@ options:
     iOS: "17.0"
   xcodeVersion: "16.0"
 targets:
-  ShelloutCore:
-    type: framework
-    platform: iOS
-    sources:
-      - path: Generated/shellout_core.swift
-    dependencies:
-      - framework: ShelloutCore.xcframework
-        embed: false
-    preBuildScripts:
-      - name: Build shellout-core (Rust)
-        script: |
-          cd "$SRCROOT/.."
-          ./scripts/build-ios.sh --sim
-        inputFiles:
-          - $(SRCROOT)/../shellout-core/src/lib.rs
-          - $(SRCROOT)/../shellout-core/src/models.rs
-          - $(SRCROOT)/../shellout-core/src/calculations.rs
-          - $(SRCROOT)/../shellout-core/src/rollover.rs
-          - $(SRCROOT)/../shellout-core/src/month_utils.rs
-          - $(SRCROOT)/../shellout-core/src/stats.rs
-          - $(SRCROOT)/../shellout-core/src/db.rs
-          - $(SRCROOT)/../shellout-core/src/sync.rs
-        outputFiles:
-          - $(SRCROOT)/Generated/shellout_core.swift
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: true
-        SWIFT_VERSION: "5.10"
-        DEFINES_MODULE: true
-        PRODUCT_MODULE_NAME: ShelloutCore
   ShelloutBudget:
     type: application
     platform: iOS
@@ -47,8 +17,6 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Shellout
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.10"
-    dependencies:
-      - target: ShelloutCore
   ShelloutBudgetTests:
     type: bundle.unit-test
     platform: iOS

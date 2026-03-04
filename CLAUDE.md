@@ -11,26 +11,25 @@ cargo build --release          # Build
 cargo test --workspace         # Run unit tests (TUI + shellout-core + shellout-server)
 just coverage                  # Generate coverage report
 just mutants                   # Run mutation testing
-just ios-ffi                   # Build shellout-core for iOS + generate Swift bindings
 ```
 
 ## Architecture
 
 The project is a Cargo workspace with three members:
-- `shellout-tui` — TUI binary application
-- `shellout-core` — Shared library crate with budget calculations, all write operations, fuzzy matching, category suggestion, and recurring detection, exposed to iOS via UniFFI
-- `shellout-server` — HTTP REST API server (Axum) for sync and data access
+- `shellout-tui` — TUI binary application (HTTP thin client, requires running shellout-server)
+- `shellout-core` — Shared library crate with budget calculations, DB operations, fuzzy matching, category suggestion, and recurring detection
+- `shellout-server` — HTTP REST API server (Axum) for data access, sync, and all storage
 
 ```
-shellout-core/    # Shared library (Rust + UniFFI for iOS FFI)
+shellout-core/    # Shared library (Rust)
   src/
-    lib.rs          # Entry point, UniFFI scaffolding, calculate_budget_for_month()
+    lib.rs          # Entry point, calculate_budget_for_month()
     models.rs       # Transaction, CategorySum, Recurrence, etc. (shared types)
     calculations.rs # Monthly totals, scheduled savings, category sums
     rollover.rs     # Per-category rollover across months
     month_utils.rs  # Month parsing, increment, decrement, months_between
     stats.rs        # Category statistics (averages, monthly data)
-    db.rs           # All SQLite operations (reads + writes), sync changeset capture, UniFFI exports
+    db.rs           # All SQLite operations (reads + writes), sync changeset capture
     sync.rs         # Sync helpers: device ID, sequence tracking, changeset apply
     matching.rs     # Fuzzy matching (fuzzy_score, payee_similarity) using nucleo-matcher
     suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
@@ -56,9 +55,10 @@ shellout-server/  # HTTP REST API server (Axum)
       targets.rs    # Category target endpoints
       accounts.rs   # Account management endpoints
       settings.rs   # Settings endpoints
-shellout-tui/     # TUI binary application
+shellout-tui/     # TUI binary application (HTTP thin client)
 src/
-  main.rs         # CLI entry point, argument parsing
+  main.rs         # CLI entry point, loads config, creates HttpRepository, runs app
+  config.rs       # Local TOML config (~/.config/shellout/config.toml)
   models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
   action.rs       # Action enum for state changes
   state.rs        # Application state
@@ -72,7 +72,6 @@ src/
   sync/           # Sync modules
     mod.rs        # Re-exports, module structure
     spiir.rs      # Spiir sync status display (relative time formatting)
-    manager.rs    # SyncManager - changeset capture, HTTP push/pull to server
   notification.rs # User-facing notifications (warnings/errors in footer)
   logging.rs      # File logging with tracing
   status.rs       # StatusMessage enum for footer feedback messages
@@ -80,9 +79,8 @@ src/
   utils.rs        # Re-exports from shellout-core + TUI formatting/styles
   test_utils.rs   # Test utilities (test-only)
   proptests.rs    # Property-based tests (test-only)
-  db/             # SQLite operations (modular structure)
+  db/             # SQLite operations (test-only, gated behind #[cfg(test)])
     mod.rs        # init_db, get_db_path, delegations to shellout-core, tests
-    helpers.rs    # Private helpers (decimal conversion)
     accounts.rs   # Delegations to shellout-core for account operations
     budgets.rs    # Delegations to shellout-core for budget/category operations
     schedules.rs  # Delegations to shellout-core for schedule operations
@@ -90,7 +88,8 @@ src/
     transactions.rs # Delegations to shellout-core + TUI-only import_transactions
   repository/     # Repository traits and implementations
     mod.rs        # Trait definitions (TransactionRepository, etc.)
-    sqlite.rs     # SQLite implementation delegating to db/
+    http.rs       # HTTP implementation calling shellout-server REST API
+    sqlite.rs     # SQLite implementation for tests (test-only)
     mock.rs       # In-memory mock for testing (test-only)
   components/     # UI components
     mod.rs        # Component trait and exports
@@ -132,37 +131,32 @@ src/
       search.rs   # Search/filter actions
   bin/
     spiir_probe.rs # Spiir API probe utility
-ios/                # iOS companion app (SwiftUI)
+ios/                # iOS companion app (SwiftUI, pure HTTP client)
   Package.swift     # SPM package definition (for tests)
   project.yml       # Xcode project generation config
-  Generated/        # UniFFI-generated Swift bindings (gitignored, run just ios-ffi)
-  ShelloutCore.xcframework  # Compiled Rust library for iOS (gitignored)
   ShelloutBudget/
     ShelloutBudgetApp.swift   # App entry point
-    ContentView.swift         # Root view (server connection setup, baseline download)
+    ContentView.swift         # Root view (server connection setup)
     BudgetListView.swift      # Budget category list with month navigation, budget editing
-    CoreBridge.swift          # Bridge between local Swift types and Rust FFI
-    SyncService.swift         # HTTP sync: push changesets to server, pull from server
-    Models.swift              # Data models (Transaction, CategorySum, etc.)
+    TransactionsView.swift    # Transaction list with search and filtering
+    SyncedRootView.swift      # Tab view root after connection
+    SyncService.swift         # HTTP client for shellout-server REST API
+    Models.swift              # Data models with Codable (Transaction, CategorySum, BudgetViewData)
   ShelloutBudgetTests/
     ModelTests.swift            # Unit tests for data models
-scripts/
-  build-ios.sh      # Cross-compile shellout-core for iOS + generate Swift bindings
 ```
 
 ## iOS Companion App (ShelloutBudget)
 
-A SwiftUI companion app in the `ios/` directory that displays and edits budget data from the same SQLite database used by the TUI.
+A pure SwiftUI + HTTP thin client in the `ios/` directory. All data access and mutations go through `shellout-server`'s REST API — no local database, no Rust FFI.
 
 - **Platform**: iOS 17+ / macOS 14+
 - **Language**: Swift 5.10, SwiftUI
-- **Database access**: Downloads baseline database from server on first launch
-- **Build**: Run `just ios-ffi` first, then open `ios/ShelloutBudget.xcodeproj` in Xcode
-- **FFI**: Budget calculations, all write operations, fuzzy matching, category suggestion, and recurring detection use the shared Rust library (`shellout-core`) via UniFFI. `CoreBridge.swift` converts between local Swift types and FFI types.
-- **Budget editing**: Swipe left on a category to set/edit its budget. Changesets pushed to server via HTTP.
-- **Sync**: Bidirectional via HTTP push/pull to `shellout-server`. `SyncService.swift` manages device identity, polling for server changesets, and applying them. Each device has a unique `deviceId` stored in `sync_state`.
+- **Data access**: All reads via `GET /api/v1/budget-view/{month}`, writes via REST endpoints
+- **Build**: Run `xcodegen generate` in the `ios/` directory, then open `ios/ShelloutBudget.xcodeproj` in Xcode. No Rust toolchain required.
+- **Budget editing**: Swipe left on a category to set/edit its budget via `PUT /api/v1/budgets/{category}/{month}`
+- **Architecture**: `SyncService.swift` is an HTTP client wrapping the server API. Swift `Codable` models decode JSON responses (snake_case keys, string-encoded Decimals from `rust_decimal`).
 - **Tests**: `swift test --package-path ios` (unit tests for data models)
-- **Key pattern**: All core logic (budget calculations, write operations, fuzzy matching, category suggestion, recurring detection) lives in `shellout-core` (Rust), shared between TUI and iOS via UniFFI. Only one implementation to maintain.
 
 ## Shellout Server
 
@@ -192,13 +186,14 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 
 ## Data Storage
 
-- Database: `~/Library/Application Support/shellout/transactions.db` (macOS)
+- **Server database**: `~/Library/Application Support/shellout/transactions.db` (macOS, managed by shellout-server)
+- **TUI config**: `~/.config/shellout/config.toml` (server URL, API key, panel sizes, Spiir credentials)
 - Logs: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling)
 - Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `next_month`
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
 - `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
-- `sync_state` table stores device ID and sequence numbers for HTTP sync
+- The TUI has no local database — all data is fetched from shellout-server via HTTP
 
 ## Key Bindings (TUI)
 

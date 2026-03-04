@@ -426,22 +426,9 @@ impl SettingsRepository for MockRepository {
         Ok(())
     }
 
-    fn load_server_setting(&self, key: &str) -> Result<Option<String>> {
-        let config = self.server_config.borrow();
-        match (key, config.as_ref()) {
-            ("url", Some((u, _))) => Ok(Some(u.clone())),
-            ("api_key", Some((_, k))) => Ok(Some(k.clone())),
-            _ => Ok(None),
-        }
-    }
-
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
         *self.last_sync.borrow_mut() = Some(ts);
         Ok(())
-    }
-
-    fn load_last_sync(&self) -> Result<Option<DateTime<Local>>> {
-        Ok(*self.last_sync.borrow())
     }
 }
 

@@ -6,7 +6,7 @@ use rust_decimal_macros::dec;
 /// Represents a single transaction with its metadata, categorization,
 /// and approval status. The `user_category` field stores manual overrides
 /// while `category_name` preserves the original imported category.
-#[derive(Clone, uniffi::Record)]
+#[derive(Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Transaction {
     pub id: String,
@@ -71,7 +71,7 @@ impl Transaction {
 ///
 /// `Monthly(day)` specifies the day of month (1-31), while `MonthlyLast`
 /// always schedules on the last day of each month.
-#[derive(Clone, Copy, PartialEq, Debug, uniffi::Enum)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Recurrence {
     Once,
@@ -263,7 +263,7 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
 /// A recurring or one-time scheduled transaction.
 ///
 /// Used for budgeting obligations and matching against actual transactions.
-#[derive(Clone, uniffi::Record)]
+#[derive(Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScheduledTransaction {
     pub id: String,
@@ -280,7 +280,7 @@ pub struct ScheduledTransaction {
 ///
 /// Tracks progress toward a goal amount by a target date.
 /// Can be one-time (default) or recurring (monthly, quarterly, etc.).
-#[derive(Clone, uniffi::Record)]
+#[derive(Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CategoryTarget {
     pub id: String,
@@ -296,7 +296,7 @@ pub struct CategoryTarget {
 }
 
 /// Obligation funding status for a budget category.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, uniffi::Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ObligationStatus {
     Green,
@@ -319,7 +319,7 @@ impl ObligationStatus {
 }
 
 /// Per-category budget summary for a single month.
-#[derive(Clone, Debug, uniffi::Record)]
+#[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CategorySum {
     pub category: String,
@@ -413,7 +413,7 @@ impl CategorySum {
 }
 
 /// A monthly data point for sparkline visualization.
-#[derive(Debug, Clone, uniffi::Record)]
+#[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MonthlyDataPoint {
     /// Month string (YYYY-MM)
@@ -425,7 +425,7 @@ pub struct MonthlyDataPoint {
 }
 
 /// Stats for a budget category across time periods.
-#[derive(Debug, Clone, uniffi::Record)]
+#[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CategoryStats {
     /// Average spending across all time
@@ -441,7 +441,7 @@ pub struct CategoryStats {
 }
 
 /// A bank account with its current balance.
-#[derive(Debug, Clone, uniffi::Record)]
+#[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Account {
     /// Account display name.

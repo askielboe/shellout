@@ -632,11 +632,7 @@ impl App {
                 ViewMode::Settings => " Enter: edit | x: clear | ^Q: quit",
             }
         };
-        let sync_status = if self.sync_manager.is_some() {
-            Some(&self.sync_state.status)
-        } else {
-            None
-        };
+        let sync_status = Some(&self.sync_state.status);
         let status_message = match &self.status_message {
             crate::status::StatusMessage::None => None,
             msg => Some(msg),

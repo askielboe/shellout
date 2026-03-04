@@ -35,6 +35,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/v1/transactions/rename-payee", post(rename_payee))
         .route("/api/v1/transactions/import", post(import_transactions))
+        .route("/api/v1/payees", get(list_payees))
 }
 
 async fn list_transactions(
@@ -177,6 +178,12 @@ async fn rename_payee(
     let affected =
         state.with_write(|conn| db::rename_payee(conn, &body.old_payee, &body.new_payee))?;
     Ok(Json(json!({ "ok": true, "affected_ids": affected })))
+}
+
+async fn list_payees(State(state): State<AppState>) -> Result<Json<Vec<String>>, ApiError> {
+    let conn = state.read_conn()?;
+    let payees = db::load_payees(&conn)?;
+    Ok(Json(payees))
 }
 
 async fn import_transactions(

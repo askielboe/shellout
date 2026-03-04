@@ -23,15 +23,18 @@ pub fn router() -> Router<AppState> {
 struct SettingsResponse {
     budget_start_date: Option<String>,
     folded_headers: Vec<String>,
+    buffer_target: Option<String>,
 }
 
 async fn get_settings(State(state): State<AppState>) -> Result<Json<SettingsResponse>, ApiError> {
     let conn = state.read_conn()?;
     let budget_start_date = db::load_budget_start_date(&conn)?;
     let folded_headers = db::load_folded_headers(&conn)?;
+    let buffer_target = db::load_buffer_target(&conn)?;
     Ok(Json(SettingsResponse {
         budget_start_date,
         folded_headers,
+        buffer_target,
     }))
 }
 
@@ -60,6 +63,9 @@ async fn set_setting(
                 ApiError::BadRequest("value is required for unfolded_headers".into())
             })?;
             state.with_write(|conn| db::unfold_header(conn, header))?;
+        }
+        "buffer_target" => {
+            state.with_write(|conn| db::save_buffer_target(conn, body.value.as_deref()))?;
         }
         _ => {
             return Err(ApiError::BadRequest(format!("Unknown setting: {}", key)));

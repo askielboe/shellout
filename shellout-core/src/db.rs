@@ -30,7 +30,7 @@ pub const SYNCED_TABLES: &[&str] = &[
 ];
 
 /// Errors that can occur during database operations.
-#[derive(Debug, uniffi::Error)]
+#[derive(Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum DbError {
     OpenFailed { message: String },
@@ -49,7 +49,6 @@ impl std::fmt::Display for DbError {
 impl std::error::Error for DbError {}
 
 /// All data needed to render the budget view for a single month.
-#[derive(uniffi::Record)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BudgetViewData {
     /// Per-category budget summaries for the requested month.
@@ -70,10 +69,8 @@ pub struct BudgetViewData {
 
 /// Loads all budget view data for a given month from the database.
 ///
-/// This is the primary FFI entry point for the iOS app. It opens the database
-/// read-only, runs all queries, computes budget data, and returns everything
-/// the view needs in a single call.
-#[uniffi::export]
+/// Opens the database read-only, runs all queries, computes budget data,
+/// and returns everything the view needs in a single call.
 pub fn load_budget_view_data(db_path: String, month: String) -> Result<BudgetViewData, DbError> {
     let conn = open_readonly(&db_path)?;
 
@@ -1360,6 +1357,37 @@ pub fn save_budget_start_date(conn: &Connection, date: Option<&str>) -> Result<(
     Ok(())
 }
 
+/// Loads the buffer target value from settings.
+pub fn load_buffer_target(conn: &Connection) -> Result<Option<String>, DbError> {
+    let mut stmt = conn
+        .prepare("SELECT text_value FROM settings WHERE key = 'buffer_target'")
+        .map_err(query_err)?;
+    let result = stmt.query_row([], |row| row.get::<_, Option<String>>(0));
+    match result {
+        Ok(value) => Ok(value),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(query_err(e)),
+    }
+}
+
+/// Saves the buffer target value to settings.
+pub fn save_buffer_target(conn: &Connection, value: Option<&str>) -> Result<(), DbError> {
+    match value {
+        Some(v) if !v.is_empty() => {
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('buffer_target', 0, ?1)",
+                rusqlite::params![v],
+            )
+            .map_err(query_err)?;
+        }
+        _ => {
+            conn.execute("DELETE FROM settings WHERE key = 'buffer_target'", [])
+                .map_err(query_err)?;
+        }
+    }
+    Ok(())
+}
+
 /// Loads folded headers from the database.
 pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>, DbError> {
     load_string_set(conn, "folded_headers", "header_name")
@@ -1396,136 +1424,6 @@ where
         None
     };
     Ok((result, changeset))
-}
-
-// ---------------------------------------------------------------------------
-// UniFFI exports for changeset-returning writes (used by iOS HTTP sync)
-// ---------------------------------------------------------------------------
-
-/// Saves a budget allowance and returns the raw changeset bytes (if any rows changed).
-#[uniffi::export]
-pub fn save_budget_returning_changeset(
-    db_path: String,
-    category: String,
-    month: String,
-    amount: String,
-) -> Result<Option<Vec<u8>>, DbError> {
-    let conn = open_readwrite(&db_path)?;
-    let decimal_amount = Decimal::from_str(&amount).map_err(|e| DbError::QueryFailed {
-        message: format!("Invalid amount '{}': {}", amount, e),
-    })?;
-    let ((), changeset) = capture_changeset(&conn, |conn| {
-        save_budget(conn, &category, &month, decimal_amount)
-    })?;
-    Ok(changeset)
-}
-
-/// Deletes a budget allowance and returns the raw changeset bytes (if any rows changed).
-#[uniffi::export]
-pub fn delete_budget_returning_changeset(
-    db_path: String,
-    category: String,
-    month: String,
-) -> Result<Option<Vec<u8>>, DbError> {
-    let conn = open_readwrite(&db_path)?;
-    let ((), changeset) = capture_changeset(&conn, |conn| delete_budget(conn, &category, &month))?;
-    Ok(changeset)
-}
-
-/// Applies a binary changeset to the database.
-///
-/// Delegates to `sync::apply_changeset()` with REPLACE conflict resolution.
-/// Used by iOS to apply changesets pulled from the HTTP server.
-#[uniffi::export]
-pub fn apply_changeset_to_db(db_path: String, changeset: Vec<u8>) -> Result<(), DbError> {
-    let conn = open_readwrite(&db_path)?;
-    crate::sync::apply_changeset(&conn, &changeset)
-}
-
-// ---------------------------------------------------------------------------
-// UniFFI exports for device ID and sequence tracking (used by iOS HTTP sync)
-// ---------------------------------------------------------------------------
-
-/// Loads (or creates) the device ID from the sync_state table.
-#[uniffi::export]
-pub fn load_device_id(db_path: String) -> Result<String, DbError> {
-    let conn = open_readwrite(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    crate::sync::load_or_create_device_id(&conn)
-}
-
-/// Loads the next sequence number for this device.
-#[uniffi::export]
-pub fn load_next_seq_ffi(db_path: String) -> Result<i64, DbError> {
-    let conn = open_readonly(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    let seq = crate::sync::load_next_seq(&conn)?;
-    Ok(seq as i64)
-}
-
-/// Saves the next sequence number for this device.
-#[uniffi::export]
-pub fn save_next_seq_ffi(db_path: String, seq: i64) -> Result<(), DbError> {
-    let conn = open_readwrite(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    crate::sync::save_next_seq(&conn, seq as u64)
-}
-
-/// Loads the server pull cursor (last server sequence seen during pull).
-/// Reads "server_last_seq" from sync_state, defaults to 0.
-#[uniffi::export]
-pub fn load_server_seq(db_path: String) -> Result<i64, DbError> {
-    let conn = open_readonly(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    let val: Option<String> = conn
-        .query_row(
-            "SELECT value FROM sync_state WHERE key = 'server_last_seq'",
-            [],
-            |row| row.get(0),
-        )
-        .ok();
-    Ok(val.and_then(|s| s.parse().ok()).unwrap_or(0))
-}
-
-/// Saves the server pull cursor (last server sequence seen during pull).
-/// Writes "server_last_seq" to sync_state.
-#[uniffi::export]
-pub fn save_server_seq(db_path: String, seq: i64) -> Result<(), DbError> {
-    let conn = open_readwrite(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    conn.execute(
-        "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('server_last_seq', ?1)",
-        [seq.to_string()],
-    )
-    .map_err(query_err)?;
-    Ok(())
-}
-
-/// Clears device identity (device_id and next_seq) from the sync_state table.
-///
-/// Call this after downloading a baseline database to ensure this device
-/// generates its own unique identity instead of inheriting one from the source.
-#[uniffi::export]
-pub fn clear_sync_identity(db_path: String) -> Result<(), DbError> {
-    let conn = open_readwrite(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    conn.execute(
-        "DELETE FROM sync_state WHERE key IN ('device_id', 'next_seq')",
-        [],
-    )
-    .map_err(query_err)?;
-    Ok(())
-}
-
-/// Writes a specific device ID to the sync_state table.
-///
-/// Used by iOS to persist a per-install device ID (from UserDefaults) into
-/// the database after baseline downloads or DB resets.
-#[uniffi::export]
-pub fn save_device_id(db_path: String, device_id: String) -> Result<(), DbError> {
-    let conn = open_readwrite(&db_path)?;
-    crate::sync::ensure_sync_state_table(&conn)?;
-    crate::sync::save_device_id(&conn, &device_id)
 }
 
 // ---------------------------------------------------------------------------
