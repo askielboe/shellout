@@ -44,7 +44,7 @@ struct BudgetListView: View {
             .refreshable { await viewModel.performLoad() }
             .onAppear { viewModel.loadData() }
             .onDisappear { viewModel.cancelLoad() }
-            .sheet(item: $viewModel.editingCategory) { category in
+            .sheet(item: $viewModel.editingCategory) { (category: String) in
                 BudgetEditorSheet(
                     category: category,
                     month: viewModel.selectedMonth,

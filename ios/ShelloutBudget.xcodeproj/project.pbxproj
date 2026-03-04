@@ -21,6 +21,14 @@
 		CAA8BA482976D5B0874B555B /* SyncedRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4B4228D05D4797F11610D9 /* SyncedRootView.swift */; };
 		E7D05C5C33E15F78238EF640 /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 215442577D138DBF1BA9DC2F /* SyncService.swift */; };
 		F5449DE316112DD1D08DE19E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9524A1C45BF95353A796E70C /* Models.swift */; };
+		AA1111111111111111111111 /* SyncServiceProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2222222222222222222222 /* SyncServiceProtocol.swift */; };
+		AA3333333333333333333333 /* BudgetListViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4444444444444444444444 /* BudgetListViewModel.swift */; };
+		AA5555555555555555555555 /* TransactionsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6666666666666666666666 /* TransactionsViewModel.swift */; };
+		BB1111111111111111111111 /* MockSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2222222222222222222222 /* MockSyncService.swift */; };
+		BB3333333333333333333333 /* MockURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4444444444444444444444 /* MockURLProtocol.swift */; };
+		BB5555555555555555555555 /* SyncServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6666666666666666666666 /* SyncServiceTests.swift */; };
+		BB7777777777777777777777 /* BudgetListViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8888888888888888888888 /* BudgetListViewModelTests.swift */; };
+		BB9999999999999999999999 /* TransactionsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAAAAAAAAAAAAAAAAAAAAAA /* TransactionsViewModelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,16 +58,29 @@
 		BB67115FC86BB5FB6A771D1A /* DecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecodingTests.swift; sourceTree = "<group>"; };
 		C9780FE3E3132C8B47065D7E /* HelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperTests.swift; sourceTree = "<group>"; };
 		DF4B4228D05D4797F11610D9 /* SyncedRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncedRootView.swift; sourceTree = "<group>"; };
+		AA2222222222222222222222 /* SyncServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncServiceProtocol.swift; sourceTree = "<group>"; };
+		AA4444444444444444444444 /* BudgetListViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetListViewModel.swift; sourceTree = "<group>"; };
+		AA6666666666666666666666 /* TransactionsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsViewModel.swift; sourceTree = "<group>"; };
+		BB2222222222222222222222 /* MockSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockSyncService.swift; sourceTree = "<group>"; };
+		BB4444444444444444444444 /* MockURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockURLProtocol.swift; sourceTree = "<group>"; };
+		BB6666666666666666666666 /* SyncServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncServiceTests.swift; sourceTree = "<group>"; };
+		BB8888888888888888888888 /* BudgetListViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetListViewModelTests.swift; sourceTree = "<group>"; };
+		BBAAAAAAAAAAAAAAAAAAAAAA /* TransactionsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsViewModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
 		036FA51140109C690B1A43CB /* ShelloutBudgetTests */ = {
 			isa = PBXGroup;
 			children = (
+				BB8888888888888888888888 /* BudgetListViewModelTests.swift */,
 				BB67115FC86BB5FB6A771D1A /* DecodingTests.swift */,
 				7F3FBB0A759018E14165C4B4 /* FormattingTests.swift */,
 				C9780FE3E3132C8B47065D7E /* HelperTests.swift */,
 				398788D57FCB5DDD15DD89E9 /* ModelTests.swift */,
+				BB2222222222222222222222 /* MockSyncService.swift */,
+				BB4444444444444444444444 /* MockURLProtocol.swift */,
+				BB6666666666666666666666 /* SyncServiceTests.swift */,
+				BBAAAAAAAAAAAAAAAAAAAAAA /* TransactionsViewModelTests.swift */,
 			);
 			path = ShelloutBudgetTests;
 			sourceTree = "<group>";
@@ -87,6 +108,7 @@
 			children = (
 				AD638B11A650499757E1D13B /* Assets.xcassets */,
 				1D427AE74210C311699D9966 /* BudgetListView.swift */,
+				AA4444444444444444444444 /* BudgetListViewModel.swift */,
 				0DA8B30480B77E97FA5AF094 /* ContentView.swift */,
 				43B4A079EC421802EB833AAE /* Formatting.swift */,
 				2D7F3F00FC775BC366945796 /* Helpers.swift */,
@@ -94,7 +116,9 @@
 				76F17CA9FAFFFD51DD901576 /* ShelloutBudgetApp.swift */,
 				DF4B4228D05D4797F11610D9 /* SyncedRootView.swift */,
 				215442577D138DBF1BA9DC2F /* SyncService.swift */,
+				AA2222222222222222222222 /* SyncServiceProtocol.swift */,
 				3A8A39A07049219B28B8ADCE /* TransactionsView.swift */,
+				AA6666666666666666666666 /* TransactionsViewModel.swift */,
 			);
 			path = ShelloutBudget;
 			sourceTree = "<group>";
@@ -183,14 +207,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				3D59326576E7A7C94D050A4C /* BudgetListView.swift in Sources */,
+				AA3333333333333333333333 /* BudgetListViewModel.swift in Sources */,
 				001B0FE6655BED94330815A7 /* ContentView.swift in Sources */,
 				5DDB33B383FF9D287D1E856D /* Formatting.swift in Sources */,
 				39B0DEA83164A13D096098C2 /* Helpers.swift in Sources */,
 				F5449DE316112DD1D08DE19E /* Models.swift in Sources */,
 				295E240CF448FFC5E491209C /* ShelloutBudgetApp.swift in Sources */,
 				E7D05C5C33E15F78238EF640 /* SyncService.swift in Sources */,
+				AA1111111111111111111111 /* SyncServiceProtocol.swift in Sources */,
 				CAA8BA482976D5B0874B555B /* SyncedRootView.swift in Sources */,
 				57896A60CE7A7729D03ECA51 /* TransactionsView.swift in Sources */,
+				AA5555555555555555555555 /* TransactionsViewModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,10 +225,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BB7777777777777777777777 /* BudgetListViewModelTests.swift in Sources */,
 				133F0B32864DA39793882BC4 /* DecodingTests.swift in Sources */,
 				A8E26FE3EA1549E1320ED07C /* FormattingTests.swift in Sources */,
-				C2A2AC5CD23C21EDD4C6E7F5 /* HelperTests.swift in Sources */,
+				C9780FE3E3132C8B47065D7E /* HelperTests.swift in Sources */,
 				452CDC873D26CF236B18D893 /* ModelTests.swift in Sources */,
+				BB1111111111111111111111 /* MockSyncService.swift in Sources */,
+				BB3333333333333333333333 /* MockURLProtocol.swift in Sources */,
+				BB5555555555555555555555 /* SyncServiceTests.swift in Sources */,
+				BB9999999999999999999999 /* TransactionsViewModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
