@@ -3,7 +3,7 @@ import Foundation
 /// A financial transaction record, decoded from the server's JSON response.
 ///
 /// Decimal values arrive as strings from the Rust server (`rust_decimal` with `serde-with-str`).
-struct Transaction: Identifiable, Codable {
+struct Transaction: Identifiable, Codable, Equatable, Sendable {
     let id: String
     let accountName: String
     let date: String          // YYYY-MM-DD
@@ -183,7 +183,7 @@ struct CategoryTarget {
 /// Aggregated budget data for a single category in a given month, decoded from server JSON.
 ///
 /// Decimal values arrive as strings from the Rust server.
-struct CategorySum: Codable {
+struct CategorySum: Codable, Equatable, Sendable {
     let category: String
     let rollover: Decimal
     let inflow: Decimal
@@ -279,7 +279,7 @@ struct CategorySum: Codable {
 }
 
 /// All data needed to render the budget view for a single month, decoded from server JSON.
-struct BudgetViewData: Codable {
+struct BudgetViewData: Codable, Sendable {
     let categorySums: [CategorySum]
     let categoryOrder: [String]
     let hiddenCategories: [String]

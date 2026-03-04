@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Displays budget categories grouped by headers, showing Available amounts.
 struct BudgetListView: View {
-    @ObservedObject var syncService: SyncService
+    var syncService: SyncService
     let onReset: () -> Void
 
     @State private var categorySums: [CategorySum] = []
@@ -19,6 +19,9 @@ struct BudgetListView: View {
     @State private var editingCategory: String?
     @State private var editBudgetText: String = ""
     @State private var editAssistiveOptions: BudgetAssistiveOptions = .empty
+
+    // Task cancellation
+    @State private var loadTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -51,8 +54,9 @@ struct BudgetListView: View {
                     Button("Disconnect", action: onReset)
                 }
             }
-            .refreshable { loadData() }
+            .refreshable { await performLoad() }
             .onAppear { loadData() }
+            .onDisappear { loadTask?.cancel() }
             .sheet(item: $editingCategory) { category in
                 BudgetEditorSheet(
                     category: category,
@@ -153,29 +157,27 @@ struct BudgetListView: View {
         let month = selectedMonth
         let initialText = sum.budget.map(decimalInputString) ?? ""
 
-        Task.detached {
+        Task {
             let lastMonth = await loadLastMonthBudget(
                 month: month,
                 category: category
             )
-            await MainActor.run {
-                if let latest = categorySums.first(where: { $0.category == category }) {
-                    editBudgetText = latest.budget.map(decimalInputString) ?? initialText
-                    editAssistiveOptions = BudgetAssistiveOptions(
-                        needed: latest.needed,
-                        lastMonth: lastMonth,
-                        avg12Months: latest.avg12mSpending ?? Decimal.zero
-                    )
-                } else {
-                    editBudgetText = initialText
-                    editAssistiveOptions = BudgetAssistiveOptions(
-                        needed: sum.needed,
-                        lastMonth: lastMonth,
-                        avg12Months: sum.avg12mSpending ?? Decimal.zero
-                    )
-                }
-                editingCategory = category
+            if let latest = categorySums.first(where: { $0.category == category }) {
+                editBudgetText = latest.budget.map(decimalInputString) ?? initialText
+                editAssistiveOptions = BudgetAssistiveOptions(
+                    needed: latest.needed,
+                    lastMonth: lastMonth,
+                    avg12Months: latest.avg12mSpending ?? Decimal.zero
+                )
+            } else {
+                editBudgetText = initialText
+                editAssistiveOptions = BudgetAssistiveOptions(
+                    needed: sum.needed,
+                    lastMonth: lastMonth,
+                    avg12Months: sum.avg12mSpending ?? Decimal.zero
+                )
             }
+            editingCategory = category
         }
     }
 
@@ -204,34 +206,32 @@ struct BudgetListView: View {
 
     private func saveBudget(category: String, amount: Decimal) {
         let month = selectedMonth
-        Task.detached {
+        Task {
             do {
                 try await syncService.saveBudget(
                     category: category,
                     month: month,
                     amount: amount
                 )
+                loadData()
             } catch {
-                let msg = error.localizedDescription
-                await MainActor.run { errorMessage = msg }
+                errorMessage = error.localizedDescription
             }
-            await MainActor.run { loadData() }
         }
     }
 
     private func deleteBudget(category: String) {
         let month = selectedMonth
-        Task.detached {
+        Task {
             do {
                 try await syncService.deleteBudget(
                     category: category,
                     month: month
                 )
+                loadData()
             } catch {
-                let msg = error.localizedDescription
-                await MainActor.run { errorMessage = msg }
+                errorMessage = error.localizedDescription
             }
-            await MainActor.run { loadData() }
         }
     }
 
@@ -239,32 +239,30 @@ struct BudgetListView: View {
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else { return }
 
-        Task.detached {
+        Task {
             do {
                 try await syncService.updateTransactionCategory(
                     transactionId: transactionId,
                     category: trimmedCategory
                 )
+                loadData()
             } catch {
-                let msg = error.localizedDescription
-                await MainActor.run { errorMessage = msg }
+                errorMessage = error.localizedDescription
             }
-            await MainActor.run { loadData() }
         }
     }
 
     private func setTransactionCleared(transactionId: String, cleared: Bool) {
-        Task.detached {
+        Task {
             do {
                 try await syncService.updateTransactionCleared(
                     transactionId: transactionId,
                     cleared: cleared
                 )
+                loadData()
             } catch {
-                let msg = error.localizedDescription
-                await MainActor.run { errorMessage = msg }
+                errorMessage = error.localizedDescription
             }
-            await MainActor.run { loadData() }
         }
     }
 
@@ -280,37 +278,31 @@ struct BudgetListView: View {
     // MARK: - Data Loading
 
     private func loadData() {
+        loadTask?.cancel()
+        loadTask = Task { await performLoad() }
+    }
+
+    private func performLoad() async {
         let month = selectedMonth
-        Task.detached {
-            do {
-                let data = try await syncService.fetchBudgetViewData(month: month)
-                let sums = data.categorySums
-                let order = data.categoryOrder
-                let hidden = Set(data.hiddenCategories)
-                let ignored = Set(data.ignoredCategories)
-                let inflow = Set(data.inflowCategories)
-                let txns = data.transactions
-                let categories = buildAllCategories(
-                    categoryOrder: order,
-                    categorySums: sums,
-                    transactions: txns
-                )
-                await MainActor.run {
-                    categorySums = sums
-                    categoryOrder = order
-                    hiddenCategories = hidden
-                    ignoredCategories = ignored
-                    inflowCategories = inflow
-                    transactions = txns
-                    allCategories = categories
-                    errorMessage = nil
-                }
-            } catch {
-                let msg = error.localizedDescription
-                await MainActor.run {
-                    errorMessage = msg
-                }
-            }
+        do {
+            let data = try await syncService.fetchBudgetViewData(month: month)
+            guard !Task.isCancelled else { return }
+            let categories = buildAllCategories(
+                categoryOrder: data.categoryOrder,
+                categorySums: data.categorySums,
+                transactions: data.transactions
+            )
+            categorySums = data.categorySums
+            categoryOrder = data.categoryOrder
+            hiddenCategories = Set(data.hiddenCategories)
+            ignoredCategories = Set(data.ignoredCategories)
+            inflowCategories = Set(data.inflowCategories)
+            transactions = data.transactions
+            allCategories = categories
+            errorMessage = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -404,9 +396,7 @@ struct BudgetListView: View {
             return selectedMonth
         }
         let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM yyyy"
-        return formatter.string(from: date)
+        return Formatters.monthYear.string(from: date)
     }
 
     private func previousMonth() {
@@ -427,29 +417,6 @@ struct BudgetListView: View {
             selectedMonth = String(format: "%d-%02d", year, month + 1)
         }
         loadData()
-    }
-
-    // MARK: - Formatting
-
-    private func formatAmount(_ value: Decimal) -> String {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
-    }
-
-    private func amountColor(_ value: Decimal) -> Color {
-        var val = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        if rounded < 0 { return .red }
-        if rounded > 0 { return .green }
-        return .primary
     }
 }
 
@@ -557,23 +524,11 @@ struct TransactionCategorySheet: View {
                 .foregroundStyle(.secondary)
         }
     }
-
-    private func formatAmount(_ value: Decimal) -> String {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
-    }
 }
 
 // MARK: - Budget Editor Sheet
 
-struct BudgetAssistiveOptions {
+struct BudgetAssistiveOptions: Sendable {
     let needed: Decimal
     let lastMonth: Decimal?
     let avg12Months: Decimal
@@ -673,34 +628,6 @@ struct BudgetEditorSheet: View {
         }
     }
 
-    private func resolveManualAmount(_ input: String, currentBudget: Decimal) -> Decimal? {
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-
-        if text.hasPrefix("+") {
-            let deltaText = String(text.dropFirst())
-            guard let delta = Decimal(string: deltaText) else { return nil }
-            return currentBudget + delta
-        }
-        if text.hasPrefix("-"), text.count > 1 {
-            let deltaText = String(text.dropFirst())
-            guard let delta = Decimal(string: deltaText) else { return nil }
-            return currentBudget - delta
-        }
-        return Decimal(string: text)
-    }
-
-    private func formatAmount(_ value: Decimal) -> String {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
-    }
 }
 
 // MARK: - String + Identifiable for sheet binding
@@ -825,7 +752,7 @@ struct CategoryTransactionsView: View {
                     .foregroundStyle(amountColor(t.amount))
             }
             HStack {
-                Text(formatDate(t.date))
+                Text(String(t.date.prefix(10)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if !t.accountName.isEmpty {
@@ -848,61 +775,5 @@ struct CategoryTransactionsView: View {
             }
         }
     }
-
-    private func formatDate(_ dateStr: String) -> String {
-        // Date is "YYYY-MM-DDT..." — show just the day
-        let prefix = String(dateStr.prefix(10))
-        return prefix
-    }
-
-    private func formatAmount(_ value: Decimal) -> String {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
-    }
-
-    private func amountColor(_ value: Decimal) -> Color {
-        var val = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        if rounded < 0 { return .red }
-        if rounded > 0 { return .green }
-        return .primary
-    }
 }
 
-// MARK: - Month Helpers
-
-/// Returns the current month as "YYYY-MM".
-func currentMonth() -> String {
-    let now = Date()
-    let cal = Calendar.current
-    let y = cal.component(.year, from: now)
-    let m = cal.component(.month, from: now)
-    return String(format: "%d-%02d", y, m)
-}
-
-/// Parse a month string "YYYY-MM" into (year, month) components.
-func parseMonth(_ m: String) -> (Int, Int)? {
-    let parts = m.split(separator: "-")
-    guard parts.count >= 2,
-          let year = Int(parts[0]),
-          let month = Int(parts[1])
-    else { return nil }
-    return (year, month)
-}
-
-/// Returns the month before the given month string.
-func monthBefore(_ month: String) -> String? {
-    guard let (year, monthNumber) = parseMonth(month) else { return nil }
-    if monthNumber <= 1 {
-        return String(format: "%d-12", year - 1)
-    }
-    return String(format: "%d-%02d", year, monthNumber - 1)
-}

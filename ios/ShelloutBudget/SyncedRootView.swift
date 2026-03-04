@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Root tab view shown after the app has connected to the server.
 struct SyncedRootView: View {
-    @ObservedObject var syncService: SyncService
+    var syncService: SyncService
     let onReset: () -> Void
 
     var body: some View {

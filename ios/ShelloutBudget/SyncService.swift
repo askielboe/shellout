@@ -1,8 +1,7 @@
 import Foundation
-import Combine
 
 /// Configuration for connecting to the shellout-server.
-struct SyncConfig {
+struct SyncConfig: Sendable {
     let serverURL: String
     let apiKey: String
 }
@@ -11,8 +10,10 @@ struct SyncConfig {
 ///
 /// All data access and mutations go through the server's REST API.
 /// No local database or Rust FFI required.
-final class SyncService: ObservableObject {
-    @Published var syncError: String?
+@MainActor
+@Observable
+final class SyncService {
+    var syncError: String?
 
     private let config: SyncConfig
 
@@ -155,7 +156,7 @@ final class SyncService: ObservableObject {
     // MARK: - Private
 
     /// Builds a URL from the server config with an optional path and query items.
-    private func buildURL(path: String, query: [URLQueryItem]? = nil) throws -> URL {
+    private nonisolated func buildURL(path: String, query: [URLQueryItem]? = nil) throws -> URL {
         var base = config.serverURL
         // Ensure no trailing slash
         while base.hasSuffix("/") { base = String(base.dropLast()) }

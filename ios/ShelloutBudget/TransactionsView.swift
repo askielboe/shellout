@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Lists transactions for the selected month with search and quick totals.
 struct TransactionsView: View {
-    @ObservedObject var syncService: SyncService
+    var syncService: SyncService
     let onReset: () -> Void
 
     @State private var transactions: [Transaction] = []
@@ -12,6 +12,9 @@ struct TransactionsView: View {
     @State private var searchText: String = ""
     @State private var showOnlyUncleared: Bool = false
     @State private var editingTransaction: Transaction?
+
+    // Task cancellation
+    @State private var loadTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -60,21 +63,30 @@ struct TransactionsView: View {
                     categorizeTransaction(transactionId: transaction.id, category: newCategory)
                 }
             }
-            .refreshable { loadData() }
+            .refreshable { await performLoad() }
             .onAppear { loadData() }
+            .onDisappear { loadTask?.cancel() }
         }
     }
 
     private var transactionsList: some View {
-        List {
+        // Compute filtered transactions once, then derive all summary values
+        // from it. Avoids re-evaluating the filter+sort chain per consumer.
+        let filtered = computeFilteredTransactions()
+        let inflow = filtered.reduce(Decimal.zero) { $0 + ($1.amount > 0 ? $1.amount : 0) }
+        let outflow = filtered.reduce(Decimal.zero) { $0 + ($1.amount < 0 ? $1.amount : 0) }
+        let net = filtered.reduce(Decimal.zero) { $0 + $1.amount }
+        let grouped = computeGrouped(filtered)
+
+        return List {
             Section {
-                summaryRow(label: "Transactions", value: "\(filteredTransactions.count)", color: .primary)
-                summaryRow(label: "Inflow", value: formatAmount(monthInflow), color: amountColor(monthInflow))
-                summaryRow(label: "Outflow", value: formatAmount(monthOutflow), color: amountColor(monthOutflow))
-                summaryRow(label: "Net", value: formatAmount(monthNet), color: amountColor(monthNet))
+                summaryRow(label: "Transactions", value: "\(filtered.count)", color: .primary)
+                summaryRow(label: "Inflow", value: formatAmount(inflow), color: amountColor(inflow))
+                summaryRow(label: "Outflow", value: formatAmount(outflow), color: amountColor(outflow))
+                summaryRow(label: "Net", value: formatAmount(net), color: amountColor(net))
             }
 
-            ForEach(groupedTransactions, id: \.day) { group in
+            ForEach(grouped, id: \.day) { group in
                 Section(header: Text(formatDayTitle(group.day))) {
                     ForEach(group.items, id: \.id) { transaction in
                         NavigationLink {
@@ -108,7 +120,7 @@ struct TransactionsView: View {
                 }
             }
 
-            if filteredTransactions.isEmpty {
+            if filtered.isEmpty {
                 Section {
                     Text("No transactions for this month")
                         .foregroundStyle(.secondary)
@@ -125,16 +137,10 @@ struct TransactionsView: View {
             return selectedMonth
         }
         let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM yyyy"
-        return formatter.string(from: date)
+        return Formatters.monthYear.string(from: date)
     }
 
-    private var filteredTransactions: [Transaction] {
-        monthTransactions.filter(matchesActiveFilters)
-    }
-
-    private var monthTransactions: [Transaction] {
+    private func computeFilteredTransactions() -> [Transaction] {
         transactions
             .filter { $0.effectiveMonth == selectedMonth }
             .sorted { lhs, rhs in
@@ -143,26 +149,11 @@ struct TransactionsView: View {
                 }
                 return lhs.date > rhs.date
             }
+            .filter(matchesActiveFilters)
     }
 
-    private var monthInflow: Decimal {
-        filteredTransactions.reduce(0) { partialResult, tx in
-            partialResult + (tx.amount > 0 ? tx.amount : 0)
-        }
-    }
-
-    private var monthOutflow: Decimal {
-        filteredTransactions.reduce(0) { partialResult, tx in
-            partialResult + (tx.amount < 0 ? tx.amount : 0)
-        }
-    }
-
-    private var monthNet: Decimal {
-        filteredTransactions.reduce(0) { $0 + $1.amount }
-    }
-
-    private var groupedTransactions: [(day: String, items: [Transaction])] {
-        let grouped = Dictionary(grouping: filteredTransactions) { transaction in
+    private func computeGrouped(_ filtered: [Transaction]) -> [(day: String, items: [Transaction])] {
+        let grouped = Dictionary(grouping: filtered) { transaction in
             String(transaction.date.prefix(10))
         }
 
@@ -170,13 +161,7 @@ struct TransactionsView: View {
             .keys
             .sorted(by: >)
             .map { day in
-                let items = grouped[day]?.sorted { lhs, rhs in
-                    if lhs.date == rhs.date {
-                        return lhs.id > rhs.id
-                    }
-                    return lhs.date > rhs.date
-                } ?? []
-                return (day: day, items: items)
+                (day: day, items: grouped[day] ?? [])
             }
     }
 
@@ -270,33 +255,29 @@ struct TransactionsView: View {
     }
 
     private func formatDayTitle(_ day: String) -> String {
-        let parser = DateFormatter()
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let date = parser.date(from: day) else { return day }
-
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEE d MMM"
-        return formatter.string(from: date)
+        guard let date = Formatters.dayParser.date(from: day) else { return day }
+        return Formatters.dayTitle.string(from: date)
     }
 
+    // MARK: - Data Loading
+
     private func loadData() {
+        loadTask?.cancel()
+        loadTask = Task { await performLoad() }
+    }
+
+    private func performLoad() async {
         let month = selectedMonth
-        Task.detached {
-            do {
-                let data = try await syncService.fetchBudgetViewData(month: month)
-                let txns = data.transactions
-                let categories = buildAllCategories(transactions: txns)
-                await MainActor.run {
-                    transactions = txns
-                    allCategories = categories
-                    errorMessage = nil
-                }
-            } catch {
-                let msg = error.localizedDescription
-                await MainActor.run {
-                    errorMessage = msg
-                }
-            }
+        do {
+            let data = try await syncService.fetchBudgetViewData(month: month)
+            guard !Task.isCancelled else { return }
+            let categories = buildAllCategories(transactions: data.transactions)
+            transactions = data.transactions
+            allCategories = categories
+            errorMessage = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -304,32 +285,30 @@ struct TransactionsView: View {
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else { return }
 
-        Task.detached {
+        Task {
             do {
                 try await syncService.updateTransactionCategory(
                     transactionId: transactionId,
                     category: trimmedCategory
                 )
+                loadData()
             } catch {
-                let msg = error.localizedDescription
-                await MainActor.run { errorMessage = msg }
+                errorMessage = error.localizedDescription
             }
-            await MainActor.run { loadData() }
         }
     }
 
     private func setTransactionCleared(transactionId: String, cleared: Bool) {
-        Task.detached {
+        Task {
             do {
                 try await syncService.updateTransactionCleared(
                     transactionId: transactionId,
                     cleared: cleared
                 )
+                loadData()
             } catch {
-                let msg = error.localizedDescription
-                await MainActor.run { errorMessage = msg }
+                errorMessage = error.localizedDescription
             }
-            await MainActor.run { loadData() }
         }
     }
 
@@ -342,27 +321,6 @@ struct TransactionsView: View {
         return names.sorted {
             $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
-    }
-
-    private func formatAmount(_ value: Decimal) -> String {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
-    }
-
-    private func amountColor(_ value: Decimal) -> Color {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        if rounded < 0 { return .red }
-        if rounded > 0 { return .green }
-        return .primary
     }
 }
 
@@ -408,26 +366,5 @@ struct TransactionDetailView: View {
                 .multilineTextAlignment(.trailing)
                 .foregroundStyle(color)
         }
-    }
-
-    private func formatAmount(_ value: Decimal) -> String {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        let normalized = rounded == 0 || rounded.isZero ? Decimal.zero : rounded
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: normalized as NSDecimalNumber) ?? "0.00"
-    }
-
-    private func amountColor(_ value: Decimal) -> Color {
-        var rounded = Decimal()
-        var val = value
-        NSDecimalRound(&rounded, &val, 2, .plain)
-        if rounded < 0 { return .red }
-        if rounded > 0 { return .green }
-        return .primary
     }
 }
