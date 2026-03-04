@@ -36,11 +36,6 @@ pub trait TransactionRepository {
     fn set_next_month_bulk(&self, ids: &[&str], next_month: bool) -> Result<()>;
     /// Rename payee across all matching transactions. Returns affected transaction IDs.
     fn rename_payee(&self, old: &str, new: &str) -> Result<Vec<String>>;
-    /// Get candidate transactions for matching against a scheduled transaction.
-    fn get_candidate_transactions(
-        &self,
-        schedule: &ScheduledTransaction,
-    ) -> Result<Vec<Transaction>>;
 }
 
 pub trait CategoryRepository {

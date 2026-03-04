@@ -1,7 +1,10 @@
+use chrono::NaiveDate;
 use color_eyre::Result;
+use rust_decimal::prelude::ToPrimitive;
 
 use crate::action::Action;
 use crate::modals::{ConfirmModal, ScheduleEditorModal, TransactionMatcherModal};
+use crate::models::Transaction;
 use crate::status::StatusMessage;
 
 use super::super::{ActiveModal, App, Focus};
@@ -55,7 +58,13 @@ impl App {
                 if let Some(ref schedule_view) = self.schedule_view
                     && let Some(schedule) = schedule_view.selected()
                 {
-                    let candidates = self.repo.get_candidate_transactions(schedule)?;
+                    let matched_ids = self.repo.load_matched_transaction_ids()?;
+                    let candidates = find_candidate_transactions(
+                        &self.all_transactions,
+                        schedule,
+                        &matched_ids,
+                        &self.archived_account_names,
+                    );
                     self.active_modal = ActiveModal::TransactionMatcher(
                         TransactionMatcherModal::new(schedule.id.clone(), candidates),
                     );
@@ -144,4 +153,49 @@ impl App {
         self.set_status(StatusMessage::success("Transaction matched"));
         Ok(())
     }
+}
+
+/// Filters cached transactions to find candidates for matching against a schedule.
+///
+/// Applies the same criteria as the database query: excludes already-matched and
+/// archived-account transactions, filters by amount tolerance (±10%, min ±1.0),
+/// sorts by date proximity to the schedule's next date, and limits to 50 results.
+fn find_candidate_transactions(
+    all_transactions: &[Transaction],
+    schedule: &shellout_core::models::ScheduledTransaction,
+    matched_ids: &std::collections::HashSet<String>,
+    archived_account_names: &[String],
+) -> Vec<Transaction> {
+    let amount = schedule.amount.to_f64().unwrap_or(0.0);
+    let tolerance = (amount.abs() * 0.1).max(1.0);
+    let min_amount = amount - tolerance;
+    let max_amount = amount + tolerance;
+
+    let schedule_date = NaiveDate::parse_from_str(&schedule.next_date, "%Y-%m-%d").ok();
+
+    let mut candidates: Vec<_> = all_transactions
+        .iter()
+        .filter(|t| {
+            if matched_ids.contains(&t.id) {
+                return false;
+            }
+            if archived_account_names.contains(&t.account_name) {
+                return false;
+            }
+            let tx_amount = t.amount.to_f64().unwrap_or(0.0);
+            (min_amount..=max_amount).contains(&tx_amount)
+        })
+        .cloned()
+        .collect();
+
+    if let Some(sched_date) = schedule_date {
+        candidates.sort_by_key(|t| {
+            NaiveDate::parse_from_str(&t.date[..10.min(t.date.len())], "%Y-%m-%d")
+                .map(|d| (d - sched_date).num_days().unsigned_abs())
+                .unwrap_or(u64::MAX)
+        });
+    }
+
+    candidates.truncate(50);
+    candidates
 }

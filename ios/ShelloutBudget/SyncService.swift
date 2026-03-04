@@ -10,16 +10,18 @@ struct SyncConfig: Sendable {
 ///
 /// All data access and mutations go through the server's REST API.
 /// No local database or Rust FFI required.
-@MainActor
-@Observable
-final class SyncService {
-    var syncError: String?
-
+final class SyncService: SyncServiceProtocol, @unchecked Sendable {
     private let config: SyncConfig
+    private let session: URLSession
 
     /// Creates a SyncService that communicates via HTTP to the shellout-server.
-    init(config: SyncConfig) {
+    ///
+    /// - Parameters:
+    ///   - config: Server URL and API key.
+    ///   - session: URLSession to use for requests (default: `.shared`). Pass a custom session for testing.
+    init(config: SyncConfig, session: URLSession = .shared) {
         self.config = config
+        self.session = session
     }
 
     /// Validates the connection by fetching the health endpoint.
@@ -30,7 +32,7 @@ final class SyncService {
             var request = URLRequest(url: url)
             request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
 
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (_, response) = try await session.data(for: request)
 
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
                 let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -48,7 +50,7 @@ final class SyncService {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw SyncError.invalidResponse
         }
@@ -58,14 +60,12 @@ final class SyncService {
         }
 
         let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try decoder.decode(BudgetViewData.self, from: data)
     }
 
     /// Saves a budget amount for a category and month on the server.
     func saveBudget(category: String, month: String, amount: Decimal) async throws {
-        let encodedCategory = category.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? category
-        let url = try buildURL(path: "/api/v1/budgets/\(encodedCategory)/\(month)")
+        let url = try buildURL(path: "/api/v1/budgets/\(encodePathSegment(category))/\(month)")
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -74,7 +74,7 @@ final class SyncService {
             "amount": "\(amount)",
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw SyncError.invalidResponse
         }
@@ -86,13 +86,12 @@ final class SyncService {
 
     /// Deletes a budget for a category and month on the server.
     func deleteBudget(category: String, month: String) async throws {
-        let encodedCategory = category.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? category
-        let url = try buildURL(path: "/api/v1/budgets/\(encodedCategory)/\(month)")
+        let url = try buildURL(path: "/api/v1/budgets/\(encodePathSegment(category))/\(month)")
         var request = URLRequest(url: url)
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw SyncError.invalidResponse
         }
@@ -111,8 +110,7 @@ final class SyncService {
             throw SyncError.invalidCategory
         }
 
-        let encodedTransactionId = transactionId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? transactionId
-        let url = try buildURL(path: "/api/v1/transactions/\(encodedTransactionId)/category")
+        let url = try buildURL(path: "/api/v1/transactions/\(encodePathSegment(transactionId))/category")
         var request = URLRequest(url: url)
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -121,7 +119,7 @@ final class SyncService {
             "category": trimmedCategory,
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw SyncError.invalidResponse
         }
@@ -133,8 +131,7 @@ final class SyncService {
 
     /// Updates cleared status for a transaction on the server.
     func updateTransactionCleared(transactionId: String, cleared: Bool) async throws {
-        let encodedTransactionId = transactionId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? transactionId
-        let url = try buildURL(path: "/api/v1/transactions/\(encodedTransactionId)/cleared")
+        let url = try buildURL(path: "/api/v1/transactions/\(encodePathSegment(transactionId))/cleared")
         var request = URLRequest(url: url)
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -143,7 +140,7 @@ final class SyncService {
             "cleared": cleared,
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw SyncError.invalidResponse
         }
@@ -154,6 +151,22 @@ final class SyncService {
     }
 
     // MARK: - Private
+
+    /// Character set for encoding a single URL path segment.
+    ///
+    /// Unlike `.urlPathAllowed`, this set does NOT include `/`, ensuring that
+    /// values containing slashes are properly percent-encoded rather than
+    /// creating extra path segments (which would cause 404s).
+    nonisolated private static let pathSegmentAllowed: CharacterSet = {
+        var cs = CharacterSet.urlPathAllowed
+        cs.remove(charactersIn: "/")
+        return cs
+    }()
+
+    /// Percent-encodes a value for use as a single URL path segment.
+    private nonisolated func encodePathSegment(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: Self.pathSegmentAllowed) ?? value
+    }
 
     /// Builds a URL from the server config with an optional path and query items.
     private nonisolated func buildURL(path: String, query: [URLQueryItem]? = nil) throws -> URL {

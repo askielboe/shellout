@@ -2,50 +2,44 @@ import SwiftUI
 
 /// Lists transactions for the selected month with search and quick totals.
 struct TransactionsView: View {
-    var syncService: SyncService
+    @State private var viewModel: TransactionsViewModel
     let onReset: () -> Void
 
-    @State private var transactions: [Transaction] = []
-    @State private var allCategories: [String] = []
-    @State private var errorMessage: String?
-    @State private var selectedMonth: String = currentMonth()
-    @State private var searchText: String = ""
-    @State private var showOnlyUncleared: Bool = false
-    @State private var editingTransaction: Transaction?
-
-    // Task cancellation
-    @State private var loadTask: Task<Void, Never>?
+    init(syncService: any SyncServiceProtocol, onReset: @escaping () -> Void) {
+        _viewModel = State(initialValue: TransactionsViewModel(syncService: syncService))
+        self.onReset = onReset
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let errorMessage {
+                if let errorMessage = viewModel.errorMessage {
                     ContentUnavailableView {
                         Label("Error", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(errorMessage)
                     } actions: {
-                        Button("Retry") { loadData() }
+                        Button("Retry") { viewModel.loadData() }
                     }
                 } else {
                     transactionsList
                 }
             }
-            .navigationTitle(monthTitle)
+            .navigationTitle(viewModel.monthTitle)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button(action: previousMonth) {
+                    Button(action: viewModel.previousMonth) {
                         Image(systemName: "chevron.left")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: nextMonth) {
+                    Button(action: viewModel.nextMonth) {
                         Image(systemName: "chevron.right")
                     }
                 }
                 ToolbarItem(placement: .secondaryAction) {
                     Menu {
-                        Toggle(isOn: $showOnlyUncleared) {
+                        Toggle(isOn: $viewModel.showOnlyUncleared) {
                             Label("Uncleared Only", systemImage: "checkmark.circle")
                         }
                         Button("Disconnect", role: .destructive, action: onReset)
@@ -54,29 +48,38 @@ struct TransactionsView: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "Search payee, category, account")
-            .sheet(item: $editingTransaction) { transaction in
+            .searchable(text: $viewModel.searchText, prompt: "Search payee, category, account")
+            .sheet(item: $viewModel.editingTransaction) { transaction in
                 TransactionCategorySheet(
                     transaction: transaction,
-                    allCategories: allCategories
+                    allCategories: viewModel.allCategories
                 ) { newCategory in
-                    categorizeTransaction(transactionId: transaction.id, category: newCategory)
+                    viewModel.categorizeTransaction(transactionId: transaction.id, category: newCategory)
                 }
             }
-            .refreshable { await performLoad() }
-            .onAppear { loadData() }
-            .onDisappear { loadTask?.cancel() }
+            .refreshable { await viewModel.performLoad() }
+            .onAppear { viewModel.loadData() }
+            .onDisappear { viewModel.cancelLoad() }
+            .alert(
+                "Error",
+                isPresented: Binding(
+                    get: { viewModel.mutationError != nil },
+                    set: { if !$0 { viewModel.mutationError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(viewModel.mutationError ?? "")
+            }
         }
     }
 
     private var transactionsList: some View {
-        // Compute filtered transactions once, then derive all summary values
-        // from it. Avoids re-evaluating the filter+sort chain per consumer.
-        let filtered = computeFilteredTransactions()
+        let filtered = viewModel.computeFilteredTransactions()
         let inflow = filtered.reduce(Decimal.zero) { $0 + ($1.amount > 0 ? $1.amount : 0) }
         let outflow = filtered.reduce(Decimal.zero) { $0 + ($1.amount < 0 ? $1.amount : 0) }
         let net = filtered.reduce(Decimal.zero) { $0 + $1.amount }
-        let grouped = computeGrouped(filtered)
+        let grouped = viewModel.computeGrouped(filtered)
 
         return List {
             Section {
@@ -96,7 +99,7 @@ struct TransactionsView: View {
                         }
                         .swipeActions(edge: .trailing) {
                             Button {
-                                editingTransaction = transaction
+                                viewModel.editingTransaction = transaction
                             } label: {
                                 Label("Category", systemImage: "tag")
                             }
@@ -104,7 +107,7 @@ struct TransactionsView: View {
                         }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             Button {
-                                setTransactionCleared(
+                                viewModel.setTransactionCleared(
                                     transactionId: transaction.id,
                                     cleared: !transaction.cleared
                                 )
@@ -130,61 +133,6 @@ struct TransactionsView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         #endif
-    }
-
-    private var monthTitle: String {
-        guard let (year, month) = parseMonth(selectedMonth) else {
-            return selectedMonth
-        }
-        let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
-        return Formatters.monthYear.string(from: date)
-    }
-
-    private func computeFilteredTransactions() -> [Transaction] {
-        transactions
-            .filter { $0.effectiveMonth == selectedMonth }
-            .sorted { lhs, rhs in
-                if lhs.date == rhs.date {
-                    return lhs.id > rhs.id
-                }
-                return lhs.date > rhs.date
-            }
-            .filter(matchesActiveFilters)
-    }
-
-    private func computeGrouped(_ filtered: [Transaction]) -> [(day: String, items: [Transaction])] {
-        let grouped = Dictionary(grouping: filtered) { transaction in
-            String(transaction.date.prefix(10))
-        }
-
-        return grouped
-            .keys
-            .sorted(by: >)
-            .map { day in
-                (day: day, items: grouped[day] ?? [])
-            }
-    }
-
-    private func matchesActiveFilters(_ transaction: Transaction) -> Bool {
-        if showOnlyUncleared && transaction.cleared {
-            return false
-        }
-
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else {
-            return true
-        }
-
-        let normalizedQuery = query.lowercased()
-        let searchable = [
-            transaction.description,
-            transaction.displayCategory,
-            transaction.accountName,
-            transaction.currency,
-            "\(transaction.amount)",
-        ].map { $0.lowercased() }
-
-        return searchable.contains { $0.contains(normalizedQuery) }
     }
 
     private func transactionRow(_ transaction: Transaction) -> some View {
@@ -234,93 +182,9 @@ struct TransactionsView: View {
         }
     }
 
-    private func previousMonth() {
-        guard let (year, month) = parseMonth(selectedMonth) else { return }
-        if month <= 1 {
-            selectedMonth = String(format: "%d-12", year - 1)
-        } else {
-            selectedMonth = String(format: "%d-%02d", year, month - 1)
-        }
-        loadData()
-    }
-
-    private func nextMonth() {
-        guard let (year, month) = parseMonth(selectedMonth) else { return }
-        if month >= 12 {
-            selectedMonth = String(format: "%d-01", year + 1)
-        } else {
-            selectedMonth = String(format: "%d-%02d", year, month + 1)
-        }
-        loadData()
-    }
-
     private func formatDayTitle(_ day: String) -> String {
         guard let date = Formatters.dayParser.date(from: day) else { return day }
         return Formatters.dayTitle.string(from: date)
-    }
-
-    // MARK: - Data Loading
-
-    private func loadData() {
-        loadTask?.cancel()
-        loadTask = Task { await performLoad() }
-    }
-
-    private func performLoad() async {
-        let month = selectedMonth
-        do {
-            let data = try await syncService.fetchBudgetViewData(month: month)
-            guard !Task.isCancelled else { return }
-            let categories = buildAllCategories(transactions: data.transactions)
-            transactions = data.transactions
-            allCategories = categories
-            errorMessage = nil
-        } catch {
-            guard !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func categorizeTransaction(transactionId: String, category: String) {
-        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedCategory.isEmpty else { return }
-
-        Task {
-            do {
-                try await syncService.updateTransactionCategory(
-                    transactionId: transactionId,
-                    category: trimmedCategory
-                )
-                loadData()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func setTransactionCleared(transactionId: String, cleared: Bool) {
-        Task {
-            do {
-                try await syncService.updateTransactionCleared(
-                    transactionId: transactionId,
-                    cleared: cleared
-                )
-                loadData()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func buildAllCategories(transactions: [Transaction]) -> [String] {
-        let names = Set(
-            transactions
-                .map { $0.displayCategory.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-        )
-        return names.sorted {
-            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
-        }
     }
 }
 

@@ -297,4 +297,15 @@ struct BudgetViewData: Codable, Sendable {
         case transactions
         case budgetStartDate = "budget_start_date"
     }
+
+    /// Empty instance for use in tests.
+    static let empty = BudgetViewData(
+        categorySums: [],
+        categoryOrder: [],
+        hiddenCategories: [],
+        ignoredCategories: [],
+        inflowCategories: [],
+        transactions: [],
+        budgetStartDate: nil
+    )
 }

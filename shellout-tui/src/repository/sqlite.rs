@@ -65,13 +65,6 @@ impl TransactionRepository for SqliteRepository {
     fn rename_payee(&self, old: &str, new: &str) -> Result<Vec<String>> {
         self.with_connection(|conn| db::rename_payee(conn, old, new))
     }
-
-    fn get_candidate_transactions(
-        &self,
-        schedule: &ScheduledTransaction,
-    ) -> Result<Vec<Transaction>> {
-        self.with_connection(|conn| db::get_candidate_transactions(conn, schedule))
-    }
 }
 
 impl CategoryRepository for SqliteRepository {

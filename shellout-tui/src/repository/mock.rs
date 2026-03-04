@@ -124,19 +124,6 @@ impl TransactionRepository for MockRepository {
         }
         Ok(affected)
     }
-
-    fn get_candidate_transactions(
-        &self,
-        schedule: &ScheduledTransaction,
-    ) -> Result<Vec<Transaction>> {
-        let transactions = self.transactions.borrow();
-        let candidates: Vec<_> = transactions
-            .iter()
-            .filter(|t| t.description == schedule.description)
-            .cloned()
-            .collect();
-        Ok(candidates)
-    }
 }
 
 impl CategoryRepository for MockRepository {

@@ -13,11 +13,9 @@ let package = Package(
                 "ShelloutBudgetApp.swift",
                 "ContentView.swift",
                 "BudgetListView.swift",
-            ],
-            sources: [
-                "Models.swift",
-                "Formatting.swift",
-                "Helpers.swift",
+                "TransactionsView.swift",
+                "SyncedRootView.swift",
+                "Assets.xcassets",
             ]
         ),
         .testTarget(

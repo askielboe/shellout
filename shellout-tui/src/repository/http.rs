@@ -214,15 +214,6 @@ impl TransactionRepository for HttpRepository {
         )?;
         Ok(extract_affected_ids(&resp))
     }
-
-    fn get_candidate_transactions(
-        &self,
-        _schedule: &ScheduledTransaction,
-    ) -> Result<Vec<Transaction>> {
-        // Candidate filtering is done client-side on cached transactions.
-        // This is a no-op; the caller filters from all_transactions in memory.
-        Ok(vec![])
-    }
 }
 
 // --- CategoryRepository ---

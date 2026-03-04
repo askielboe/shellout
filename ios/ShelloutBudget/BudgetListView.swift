@@ -2,51 +2,38 @@ import SwiftUI
 
 /// Displays budget categories grouped by headers, showing Available amounts.
 struct BudgetListView: View {
-    var syncService: SyncService
+    @State private var viewModel: BudgetListViewModel
     let onReset: () -> Void
 
-    @State private var categorySums: [CategorySum] = []
-    @State private var categoryOrder: [String] = []
-    @State private var hiddenCategories: Set<String> = []
-    @State private var ignoredCategories: Set<String> = []
-    @State private var inflowCategories: Set<String> = []
-    @State private var transactions: [Transaction] = []
-    @State private var allCategories: [String] = []
-    @State private var errorMessage: String?
-    @State private var selectedMonth: String = currentMonth()
-
-    // Budget editing state
-    @State private var editingCategory: String?
-    @State private var editBudgetText: String = ""
-    @State private var editAssistiveOptions: BudgetAssistiveOptions = .empty
-
-    // Task cancellation
-    @State private var loadTask: Task<Void, Never>?
+    init(syncService: any SyncServiceProtocol, onReset: @escaping () -> Void) {
+        _viewModel = State(initialValue: BudgetListViewModel(syncService: syncService))
+        self.onReset = onReset
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let errorMessage {
+                if let errorMessage = viewModel.errorMessage {
                     ContentUnavailableView {
                         Label("Error", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(errorMessage)
                     } actions: {
-                        Button("Retry") { loadData() }
+                        Button("Retry") { viewModel.loadData() }
                     }
                 } else {
                     budgetList
                 }
             }
-            .navigationTitle(monthTitle)
+            .navigationTitle(viewModel.monthTitle)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button(action: previousMonth) {
+                    Button(action: viewModel.previousMonth) {
                         Image(systemName: "chevron.left")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: nextMonth) {
+                    Button(action: viewModel.nextMonth) {
                         Image(systemName: "chevron.right")
                     }
                 }
@@ -54,19 +41,30 @@ struct BudgetListView: View {
                     Button("Disconnect", action: onReset)
                 }
             }
-            .refreshable { await performLoad() }
-            .onAppear { loadData() }
-            .onDisappear { loadTask?.cancel() }
-            .sheet(item: $editingCategory) { category in
+            .refreshable { await viewModel.performLoad() }
+            .onAppear { viewModel.loadData() }
+            .onDisappear { viewModel.cancelLoad() }
+            .sheet(item: $viewModel.editingCategory) { category in
                 BudgetEditorSheet(
                     category: category,
-                    month: selectedMonth,
-                    currentBudget: budgetForCategory(category),
-                    initialText: editBudgetText,
-                    assistiveOptions: editAssistiveOptions,
-                    onSave: { amount in saveBudget(category: category, amount: amount) },
-                    onDelete: { deleteBudget(category: category) }
+                    month: viewModel.selectedMonth,
+                    currentBudget: viewModel.budgetForCategory(category),
+                    initialText: viewModel.editBudgetText,
+                    assistiveOptions: $viewModel.editAssistiveOptions,
+                    onSave: { amount in viewModel.saveBudget(category: category, amount: amount) },
+                    onDelete: { viewModel.deleteBudget(category: category) }
                 )
+            }
+            .alert(
+                "Error",
+                isPresented: Binding(
+                    get: { viewModel.mutationError != nil },
+                    set: { if !$0 { viewModel.mutationError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(viewModel.mutationError ?? "")
             }
         }
     }
@@ -75,34 +73,34 @@ struct BudgetListView: View {
 
     private var budgetList: some View {
         List {
-            ForEach(sections, id: \.header) { section in
+            ForEach(viewModel.sections, id: \.header) { section in
                 Section(header: Text(section.header)) {
                     ForEach(section.items, id: \.category) { item in
                         NavigationLink {
                             CategoryTransactionsView(
                                 category: item.category,
-                                month: selectedMonth,
-                                transactions: transactionsForCategory(item.category),
+                                month: viewModel.selectedMonth,
+                                transactions: viewModel.transactionsForCategory(item.category),
                                 sum: item,
-                                isInflow: inflowCategories.contains(item.category),
-                                allCategories: allCategories,
+                                isInflow: viewModel.inflowCategories.contains(item.category),
+                                allCategories: viewModel.allCategories,
                                 onCategorizeTransaction: { transactionId, newCategory in
-                                    categorizeTransaction(transactionId: transactionId, category: newCategory)
+                                    viewModel.categorizeTransaction(transactionId: transactionId, category: newCategory)
                                 },
                                 onSetTransactionCleared: { transactionId, cleared in
-                                    setTransactionCleared(transactionId: transactionId, cleared: cleared)
+                                    viewModel.setTransactionCleared(transactionId: transactionId, cleared: cleared)
                                 },
-                                onEditBudget: inflowCategories.contains(item.category) ? nil : {
-                                    beginEditBudget(category: item.category)
+                                onEditBudget: viewModel.inflowCategories.contains(item.category) ? nil : {
+                                    viewModel.beginEditBudget(category: item.category)
                                 }
                             )
                         } label: {
                             categoryRow(item)
                         }
                         .swipeActions(edge: .trailing) {
-                            if !inflowCategories.contains(item.category) {
+                            if !viewModel.inflowCategories.contains(item.category) {
                                 Button {
-                                    beginEditBudget(item)
+                                    viewModel.beginEditBudget(item)
                                 } label: {
                                     Label("Budget", systemImage: "dollarsign.circle")
                                 }
@@ -119,8 +117,8 @@ struct BudgetListView: View {
     }
 
     private func categoryRow(_ sum: CategorySum) -> some View {
-        let isInflow = inflowCategories.contains(sum.category)
-        let isIgnored = ignoredCategories.contains(sum.category)
+        let isInflow = viewModel.inflowCategories.contains(sum.category)
+        let isIgnored = viewModel.ignoredCategories.contains(sum.category)
 
         return HStack {
             if isInflow {
@@ -148,275 +146,6 @@ struct BudgetListView: View {
                 }
             }
         }
-    }
-
-    // MARK: - Budget Editing
-
-    private func beginEditBudget(_ sum: CategorySum) {
-        let category = sum.category
-        let month = selectedMonth
-        let initialText = sum.budget.map(decimalInputString) ?? ""
-
-        Task {
-            let lastMonth = await loadLastMonthBudget(
-                month: month,
-                category: category
-            )
-            if let latest = categorySums.first(where: { $0.category == category }) {
-                editBudgetText = latest.budget.map(decimalInputString) ?? initialText
-                editAssistiveOptions = BudgetAssistiveOptions(
-                    needed: latest.needed,
-                    lastMonth: lastMonth,
-                    avg12Months: latest.avg12mSpending ?? Decimal.zero
-                )
-            } else {
-                editBudgetText = initialText
-                editAssistiveOptions = BudgetAssistiveOptions(
-                    needed: sum.needed,
-                    lastMonth: lastMonth,
-                    avg12Months: sum.avg12mSpending ?? Decimal.zero
-                )
-            }
-            editingCategory = category
-        }
-    }
-
-    private func beginEditBudget(category: String) {
-        guard let sum = categorySums.first(where: { $0.category == category }) else { return }
-        beginEditBudget(sum)
-    }
-
-    private func budgetForCategory(_ category: String) -> Decimal? {
-        categorySums.first { $0.category == category }?.budget
-    }
-
-    private func loadLastMonthBudget(month: String, category: String) async -> Decimal? {
-        guard let previousMonth = monthBefore(month) else { return nil }
-        do {
-            let data = try await syncService.fetchBudgetViewData(month: previousMonth)
-            return data.categorySums.first(where: { $0.category == category })?.budget
-        } catch {
-            return nil
-        }
-    }
-
-    private func decimalInputString(_ value: Decimal) -> String {
-        NSDecimalNumber(decimal: value).stringValue
-    }
-
-    private func saveBudget(category: String, amount: Decimal) {
-        let month = selectedMonth
-        Task {
-            do {
-                try await syncService.saveBudget(
-                    category: category,
-                    month: month,
-                    amount: amount
-                )
-                loadData()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func deleteBudget(category: String) {
-        let month = selectedMonth
-        Task {
-            do {
-                try await syncService.deleteBudget(
-                    category: category,
-                    month: month
-                )
-                loadData()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func categorizeTransaction(transactionId: String, category: String) {
-        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedCategory.isEmpty else { return }
-
-        Task {
-            do {
-                try await syncService.updateTransactionCategory(
-                    transactionId: transactionId,
-                    category: trimmedCategory
-                )
-                loadData()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func setTransactionCleared(transactionId: String, cleared: Bool) {
-        Task {
-            do {
-                try await syncService.updateTransactionCleared(
-                    transactionId: transactionId,
-                    cleared: cleared
-                )
-                loadData()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    // MARK: - Transaction Filtering
-
-    private func transactionsForCategory(_ category: String) -> [Transaction] {
-        transactions.filter { t in
-            t.displayCategory == category && t.effectiveMonth == selectedMonth
-        }
-        .sorted { $0.date > $1.date }
-    }
-
-    // MARK: - Data Loading
-
-    private func loadData() {
-        loadTask?.cancel()
-        loadTask = Task { await performLoad() }
-    }
-
-    private func performLoad() async {
-        let month = selectedMonth
-        do {
-            let data = try await syncService.fetchBudgetViewData(month: month)
-            guard !Task.isCancelled else { return }
-            let categories = buildAllCategories(
-                categoryOrder: data.categoryOrder,
-                categorySums: data.categorySums,
-                transactions: data.transactions
-            )
-            categorySums = data.categorySums
-            categoryOrder = data.categoryOrder
-            hiddenCategories = Set(data.hiddenCategories)
-            ignoredCategories = Set(data.ignoredCategories)
-            inflowCategories = Set(data.inflowCategories)
-            transactions = data.transactions
-            allCategories = categories
-            errorMessage = nil
-        } catch {
-            guard !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func buildAllCategories(
-        categoryOrder: [String],
-        categorySums: [CategorySum],
-        transactions: [Transaction]
-    ) -> [String] {
-        var names = Set<String>()
-
-        for entry in categoryOrder where !entry.hasPrefix("=") {
-            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                names.insert(trimmed)
-            }
-        }
-        for sum in categorySums {
-            let trimmed = sum.category.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                names.insert(trimmed)
-            }
-        }
-        for transaction in transactions {
-            let trimmed = transaction.displayCategory.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                names.insert(trimmed)
-            }
-        }
-
-        return names.sorted {
-            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
-        }
-    }
-
-    // MARK: - Sections from category_order
-
-    struct BudgetSection: Identifiable {
-        let header: String
-        let items: [CategorySum]
-        var id: String { header }
-    }
-
-    /// Build sections from category_order. Headers are prefixed with `=`.
-    private var sections: [BudgetSection] {
-        let sumsByCategory = Dictionary(
-            categorySums.map { ($0.category, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-
-        var result: [BudgetSection] = []
-        var currentHeader = "Uncategorized"
-        var currentItems: [CategorySum] = []
-        var placedCategories = Set<String>()
-
-        for entry in categoryOrder {
-            if entry.hasPrefix("=") {
-                // Flush previous section
-                if !currentItems.isEmpty {
-                    result.append(BudgetSection(header: currentHeader, items: currentItems))
-                    currentItems = []
-                }
-                currentHeader = String(entry.dropFirst())
-            } else {
-                if hiddenCategories.contains(entry) { continue }
-                if let sum = sumsByCategory[entry] {
-                    currentItems.append(sum)
-                    placedCategories.insert(entry)
-                }
-            }
-        }
-        // Flush final section
-        if !currentItems.isEmpty {
-            result.append(BudgetSection(header: currentHeader, items: currentItems))
-        }
-
-        // Add unplaced categories
-        let unplaced = categorySums.filter {
-            !placedCategories.contains($0.category) && !hiddenCategories.contains($0.category)
-        }
-        if !unplaced.isEmpty {
-            result.append(BudgetSection(header: "Other", items: unplaced))
-        }
-
-        return result
-    }
-
-    // MARK: - Month Navigation
-
-    private var monthTitle: String {
-        guard let (year, month) = parseMonth(selectedMonth) else {
-            return selectedMonth
-        }
-        let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
-        return Formatters.monthYear.string(from: date)
-    }
-
-    private func previousMonth() {
-        guard let (year, month) = parseMonth(selectedMonth) else { return }
-        if month <= 1 {
-            selectedMonth = String(format: "%d-12", year - 1)
-        } else {
-            selectedMonth = String(format: "%d-%02d", year, month - 1)
-        }
-        loadData()
-    }
-
-    private func nextMonth() {
-        guard let (year, month) = parseMonth(selectedMonth) else { return }
-        if month >= 12 {
-            selectedMonth = String(format: "%d-01", year + 1)
-        } else {
-            selectedMonth = String(format: "%d-%02d", year, month + 1)
-        }
-        loadData()
     }
 }
 
@@ -528,25 +257,13 @@ struct TransactionCategorySheet: View {
 
 // MARK: - Budget Editor Sheet
 
-struct BudgetAssistiveOptions: Sendable {
-    let needed: Decimal
-    let lastMonth: Decimal?
-    let avg12Months: Decimal
-
-    static let empty = BudgetAssistiveOptions(
-        needed: Decimal.zero,
-        lastMonth: nil,
-        avg12Months: Decimal.zero
-    )
-}
-
 /// Sheet for editing a category's budget amount.
 struct BudgetEditorSheet: View {
     let category: String
     let month: String
     let currentBudget: Decimal?
     let initialText: String
-    let assistiveOptions: BudgetAssistiveOptions
+    @Binding var assistiveOptions: BudgetAssistiveOptions
     let onSave: (Decimal) -> Void
     let onDelete: () -> Void
 
@@ -776,4 +493,3 @@ struct CategoryTransactionsView: View {
         }
     }
 }
-
