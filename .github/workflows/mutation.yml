@@ -22,13 +22,11 @@ on:
   pull_request:
     branches: [main, master]
     paths:
-      - "src/components/budget/**"
-      - "src/suggestion.rs"
-      - "src/recurring.rs"
-      - "src/picker.rs"
-      - "src/models.rs"
-      - "src/utils.rs"
-      - "src/db/**"
+      - "shellout-tui/src/components/budget/**"
+      - "shellout-core/src/**"
+      - "shellout-tui/src/models.rs"
+      - "shellout-tui/src/utils.rs"
+      - "shellout-tui/src/db/**"
 
 env:
   CARGO_TERM_COLOR: always
@@ -53,25 +51,14 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-mutants-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run mutation tests on PR diff
         run: |
-          # Get the base branch
           BASE_SHA=${{ github.event.pull_request.base.sha }}
-
-          # Run mutation testing only on changed files
-          nix develop -c cargo mutants --in-diff ${BASE_SHA}..HEAD --timeout 300 -- --all-features
+          nix develop --impure -c cargo mutants --in-diff ${BASE_SHA}..HEAD --timeout 300 -- --all-features
+        env:
+          RUSTC_WRAPPER: sccache
         continue-on-error: true
 
       - name: Upload mutation results
@@ -101,30 +88,24 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-mutants-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run mutation tests on critical modules
         run: |
-          nix develop -c cargo mutants \
-            -f src/components/budget/mod.rs \
-            -f src/suggestion.rs \
-            -f src/recurring.rs \
-            -f src/picker.rs \
-            -f src/models.rs \
-            -f src/utils.rs \
-            -f src/components/budget/calculations.rs \
+          nix develop --impure -c cargo mutants \
+            -f shellout-core/src/calculations.rs \
+            -f shellout-core/src/rollover.rs \
+            -f shellout-core/src/matching.rs \
+            -f shellout-core/src/suggestion.rs \
+            -f shellout-core/src/recurring.rs \
+            -f shellout-core/src/db.rs \
+            -f shellout-tui/src/components/budget/mod.rs \
+            -f shellout-tui/src/models.rs \
+            -f shellout-tui/src/utils.rs \
             --timeout 300 \
             -- --all-features
+        env:
+          RUSTC_WRAPPER: sccache
 
       - name: Upload mutation results
         uses: actions/upload-artifact@v4
@@ -177,24 +158,16 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-mutants-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run full mutation tests
         run: |
-          nix develop -c cargo mutants \
+          nix develop --impure -c cargo mutants \
             --timeout 300 \
             --jobs 2 \
             -- --all-features
+        env:
+          RUSTC_WRAPPER: sccache
 
       - name: Upload mutation results
         uses: actions/upload-artifact@v4
@@ -258,22 +231,13 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-mutants-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-mutants-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run mutation tests on recent changes
         run: |
-          # Test mutations in the last 5 commits
-          nix develop -c cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
+          nix develop --impure -c cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
+        env:
+          RUSTC_WRAPPER: sccache
 
       - name: Upload mutation results
         uses: actions/upload-artifact@v4

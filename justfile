@@ -1,18 +1,14 @@
 # Justfile for shellout development tasks
-# Install just: cargo install just
-# Run: just <recipe>
 
 # Default recipe: show available commands
 default:
     @just --list
 
-# Run all tests
-test:
-    cargo test
+# === Development ===
 
-# Run tests with output
-test-verbose:
-    cargo test -- --nocapture
+# Watch mode with bacon (check + clippy + test)
+dev:
+    bacon
 
 # Build release binary
 build:
@@ -25,6 +21,16 @@ run:
 # Run the server
 server:
     cargo run -p shellout-server
+
+# === Quality ===
+
+# Run all tests
+test:
+    cargo nextest run
+
+# Run tests with output
+test-verbose:
+    cargo nextest run --no-capture
 
 # Format code
 fmt:
@@ -41,41 +47,43 @@ lint:
 # Run all checks (fmt, lint, test)
 check: fmt-check lint test
 
-# === Coverage ===
+# === Coverage & Mutation ===
 
 # Generate HTML coverage report and open in browser
 coverage:
-    ./scripts/coverage.sh --html
+    cargo llvm-cov --all-features --workspace --html
+    @echo "Report: target/llvm-cov/html/index.html"
+    @open target/llvm-cov/html/index.html 2>/dev/null || xdg-open target/llvm-cov/html/index.html 2>/dev/null || true
 
 # Generate LCOV coverage report (for CI)
 coverage-lcov:
-    ./scripts/coverage.sh --lcov
+    cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
 
 # Check if coverage meets threshold (70%)
 coverage-check:
-    ./scripts/coverage.sh --check
-
-# Print coverage summary
-coverage-summary:
-    ./scripts/coverage.sh --summary
-
-# === Mutation Testing ===
+    cargo llvm-cov --all-features --workspace --fail-under-lines 70
 
 # Run mutation tests on critical modules (~30 min)
 mutants:
-    ./scripts/mutants.sh --critical
-
-# Run mutation tests on entire codebase (slow, hours)
-mutants-full:
-    ./scripts/mutants.sh --full
+    cargo mutants \
+        -f shellout-core/src/calculations.rs \
+        -f shellout-core/src/rollover.rs \
+        -f shellout-core/src/matching.rs \
+        -f shellout-core/src/suggestion.rs \
+        -f shellout-core/src/recurring.rs \
+        -f shellout-core/src/db.rs \
+        -f shellout-tui/src/components/budget/mod.rs \
+        -f shellout-tui/src/models.rs \
+        -f shellout-tui/src/utils.rs \
+        --timeout 300 -- --all-features
 
 # Run mutation tests on recent changes
 mutants-diff:
-    ./scripts/mutants.sh --diff
+    cargo mutants --in-diff HEAD~5..HEAD --timeout 300 -- --all-features
 
 # Run mutation tests on a specific file
 mutants-file file:
-    ./scripts/mutants.sh --file {{file}}
+    cargo mutants -f {{file}} --timeout 300 -- --all-features
 
 # === iOS ===
 
@@ -103,15 +111,21 @@ ios-xcode:
 ios-export:
     cargo run --release -p shellout-tui --bin shellout -- export
 
-# === Setup ===
+# === Deploy ===
 
-# Install development tools
-setup:
-    @echo "Installing development tools..."
-    cargo install cargo-llvm-cov
-    cargo install --locked cargo-mutants
-    rustup component add llvm-tools-preview
-    @echo "Done! Tools installed."
+# Build, push, and deploy shellout-server to k3s
+deploy version='':
+    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build-deploy "{{version}}"; else just shellout-build-deploy; fi
+
+# Build and push shellout-server image only
+deploy-build version='':
+    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build "{{version}}"; else just shellout-build; fi
+
+# Redeploy shellout-server with current image
+deploy-redeploy:
+    @cd ../k3s && just shellout-redeploy
+
+# === Housekeeping ===
 
 # Clean build artifacts and coverage data
 clean:
@@ -119,22 +133,6 @@ clean:
     rm -rf mutants.out/
     rm -f lcov.info coverage.json
 
-# === CI simulation ===
-
-# Run what CI runs (coverage + threshold check)
+# Run what CI runs locally
 ci: check coverage-check
     @echo "CI checks passed!"
-
-# === k3s wrappers ===
-
-# Build/push shellout-server image via ../k3s justfile
-k3s-shellout-build version='':
-    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build "{{version}}"; else just shellout-build; fi
-
-# Redeploy shellout-server via ../k3s justfile
-k3s-shellout-redeploy:
-    @cd ../k3s && just shellout-redeploy
-
-# Build/push and deploy shellout-server via ../k3s justfile
-k3s-shellout-build-deploy version='':
-    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build-deploy "{{version}}"; else just shellout-build-deploy; fi

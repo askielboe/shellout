@@ -25,20 +25,12 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-coverage-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-coverage-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Generate coverage report
-        run: nix develop -c cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
+        run: nix develop --impure -c cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
+        env:
+          RUSTC_WRAPPER: sccache
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
@@ -48,7 +40,9 @@ jobs:
           verbose: true
 
       - name: Generate HTML report
-        run: nix develop -c cargo llvm-cov --all-features --workspace --html
+        run: nix develop --impure -c cargo llvm-cov --all-features --workspace --html
+        env:
+          RUSTC_WRAPPER: sccache
 
       - name: Upload HTML coverage report
         uses: actions/upload-artifact@v4
@@ -72,17 +66,9 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-coverage-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-coverage-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Check coverage threshold (70% line coverage)
-        run: nix develop -c cargo llvm-cov --all-features --workspace --fail-under-lines 70
+        run: nix develop --impure -c cargo llvm-cov --all-features --workspace --fail-under-lines 70
+        env:
+          RUSTC_WRAPPER: sccache

@@ -25,7 +25,7 @@ jobs:
         uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Check formatting
-        run: nix develop -c cargo fmt -- --check
+        run: nix develop --impure -c cargo fmt -- --check
 
   clippy:
     name: Lint
@@ -40,20 +40,12 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-clippy-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run clippy
-        run: nix develop -c cargo clippy --all-features -- -D warnings
+        run: nix develop --impure -c cargo clippy --all-features -- -D warnings
+        env:
+          RUSTC_WRAPPER: sccache
 
   test:
     name: Test
@@ -68,17 +60,9 @@ jobs:
       - name: Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-test-
-            ${{ runner.os }}-cargo-
+      - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run tests
-        run: nix develop -c cargo test
+        run: nix develop --impure -c cargo nextest run
+        env:
+          RUSTC_WRAPPER: sccache

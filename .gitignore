@@ -9,8 +9,11 @@ coverage.json
 # Mutation testing output
 mutants.out/
 
-# Nix
+# Nix / devenv
 result
+.devenv
+.devenv.flake.nix
+devenv.lock
 
 # direnv
 .direnv
