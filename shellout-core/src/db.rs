@@ -93,9 +93,17 @@ pub fn load_budget_view_data(db_path: String, month: String) -> Result<BudgetVie
         targets,
         inflow_categories.clone(),
         budget_start_date.clone(),
-        month,
+        month.clone(),
         current_month(),
     );
+
+    // Only return transactions for the requested month to keep the response small.
+    // The full transaction list was needed for calculate_budget_for_month (rollovers etc.)
+    // but clients only display the current month's transactions.
+    let month_transactions = transactions
+        .into_iter()
+        .filter(|t| t.effective_month() == month)
+        .collect();
 
     Ok(BudgetViewData {
         category_sums: result.category_sums,
@@ -103,7 +111,7 @@ pub fn load_budget_view_data(db_path: String, month: String) -> Result<BudgetVie
         hidden_categories,
         ignored_categories,
         inflow_categories,
-        transactions,
+        transactions: month_transactions,
         budget_start_date,
     })
 }

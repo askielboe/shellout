@@ -292,21 +292,28 @@ final class BudgetListViewModelTests: XCTestCase {
 
     // MARK: - transactionsForCategory
 
-    func testTransactionsFilteredByEffectiveMonth() async {
-        let txThisMonth = makeTx(id: "1", date: "2025-06-15", category: "Food")
-        let txNextMonthFlag = makeTx(id: "2", date: "2025-06-28", category: "Food", nextMonth: true)
-        let txDifferentMonth = makeTx(id: "3", date: "2025-05-15", category: "Food")
+    func testTransactionsFilteredByCategory() async {
+        // Server already filters by month; client only filters by category
+        let txFood = makeTx(id: "1", date: "2025-06-15", category: "Food")
+        let txRent = makeTx(id: "2", date: "2025-06-20", category: "Rent")
+        let txFood2 = makeTx(id: "3", date: "2025-06-10", category: "Food")
 
         mock.budgetViewData = makeBudgetViewData(
-            transactions: [txThisMonth, txNextMonthFlag, txDifferentMonth]
+            transactions: [txFood, txRent, txFood2]
         )
 
         vm.selectedMonth = "2025-06"
         await vm.performLoad()
 
         let filtered = vm.transactionsForCategory("Food")
-        XCTAssertEqual(filtered.count, 1)
+        XCTAssertEqual(filtered.count, 2)
+        // Sorted by date descending
         XCTAssertEqual(filtered[0].id, "1")
+        XCTAssertEqual(filtered[1].id, "3")
+
+        let rentFiltered = vm.transactionsForCategory("Rent")
+        XCTAssertEqual(rentFiltered.count, 1)
+        XCTAssertEqual(rentFiltered[0].id, "2")
     }
 
     // MARK: - beginEditBudget

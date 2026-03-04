@@ -265,10 +265,10 @@ final class BudgetListViewModel {
     // MARK: - Transaction Filtering
 
     func transactionsForCategory(_ category: String) -> [Transaction] {
-        transactions.filter { t in
-            t.displayCategory == category && t.effectiveMonth == selectedMonth
-        }
-        .sorted { $0.date > $1.date }
+        // Server already filters transactions to the selected month,
+        // so we only need to filter by category here.
+        transactions.filter { $0.displayCategory == category }
+            .sorted { $0.date > $1.date }
     }
 
     // MARK: - Private Helpers
