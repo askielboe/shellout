@@ -1,5 +1,3 @@
-use color_eyre::Result;
-
 use crate::action::{Action, UndoAction};
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
 use crate::modals::{
@@ -8,11 +6,12 @@ use crate::modals::{
 };
 use crate::status::StatusMessage;
 use crate::utils::calculate_category_stats;
+use crate::write_queue::WriteOp;
 
 use super::super::{ActiveModal, App, ViewMode};
 
 impl App {
-    pub(crate) fn handle_budget_action(&mut self, action: Action) -> Result<()> {
+    pub(crate) fn handle_budget_action(&mut self, action: Action) {
         match action {
             Action::OpenHeaderEditor => {
                 self.active_modal =
@@ -39,8 +38,8 @@ impl App {
                         budget.delete_header(&self.all_transactions, &self.archived_account_names)
                 {
                     self.category_order = budget.category_order.clone();
-                    self.save_category_order()?;
-                    self.save_folded_header(&deleted_header, false)?;
+                    self.save_category_order();
+                    self.save_folded_header(&deleted_header, false);
                     self.set_status(StatusMessage::success("Header deleted"));
                 }
             }
@@ -64,23 +63,42 @@ impl App {
                 );
             }
             Action::DeleteCategoryReassign(old_category, new_category) => {
-                let affected_ids = self.repo.reassign_category(&old_category, &new_category)?;
+                // Compute affected IDs locally
+                let affected_ids: Vec<String> = self
+                    .all_transactions
+                    .iter()
+                    .filter(|t| t.display_category() == old_category)
+                    .map(|t| t.id.clone())
+                    .collect();
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_category.clone());
                     }
                 }
-                self.finalize_category_deletion(&old_category)?;
+                self.enqueue_write(WriteOp::ReassignCategory {
+                    old_category: old_category.clone(),
+                    new_category,
+                });
+                self.finalize_category_deletion(&old_category);
                 self.set_status(StatusMessage::success("Category deleted"));
             }
             Action::DeleteCategoryUnassign(category) => {
-                let affected_ids = self.repo.unassign_category(&category)?;
+                // Compute affected IDs locally
+                let affected_ids: Vec<String> = self
+                    .all_transactions
+                    .iter()
+                    .filter(|t| t.display_category() == category)
+                    .map(|t| t.id.clone())
+                    .collect();
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = None;
                     }
                 }
-                self.finalize_category_deletion(&category)?;
+                self.enqueue_write(WriteOp::UnassignCategory {
+                    category: category.clone(),
+                });
+                self.finalize_category_deletion(&category);
                 self.set_status(StatusMessage::success("Category deleted"));
             }
             Action::OpenBudgetEditor => {
@@ -129,7 +147,11 @@ impl App {
                         &self.all_transactions,
                         &self.archived_account_names,
                     );
-                    self.repo.save_budget(&category, &month, amount)?;
+                    self.enqueue_write(WriteOp::SaveBudget {
+                        category: category.clone(),
+                        month: month.clone(),
+                        amount,
+                    });
                     self.push_undo(UndoAction::SetBudget {
                         category,
                         month,
@@ -151,7 +173,10 @@ impl App {
                         &self.all_transactions,
                         &self.archived_account_names,
                     );
-                    self.repo.delete_budget(&category, &month)?;
+                    self.enqueue_write(WriteOp::DeleteBudget {
+                        category: category.clone(),
+                        month: month.clone(),
+                    });
                     if old_amount.is_some() {
                         self.push_undo(UndoAction::SetBudget {
                             category,
@@ -194,7 +219,11 @@ impl App {
                         );
                     }
                     for (category, amount) in &assignments {
-                        self.repo.save_budget(category, &month, *amount)?;
+                        self.enqueue_write(WriteOp::SaveBudget {
+                            category: category.clone(),
+                            month: month.clone(),
+                            amount: *amount,
+                        });
                     }
                     let undo_actions: Vec<_> = old_values
                         .into_iter()
@@ -238,8 +267,15 @@ impl App {
                     created_at: chrono::Local::now().format("%Y-%m-%d").to_string(),
                     recurrence,
                 };
-                self.repo.save_target(&target)?;
-                self.reload_targets();
+                self.enqueue_write(WriteOp::SaveTarget {
+                    target: target.clone(),
+                });
+                // Update targets locally
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.targets.retain(|t| t.id != target.id);
+                    budget.targets.push(target);
+                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+                }
                 let msg = if recurrence.is_some() {
                     "Recurring target saved"
                 } else {
@@ -249,8 +285,12 @@ impl App {
             }
             Action::DeleteTarget(category) => {
                 let id = format!("target-{}", category);
-                self.repo.delete_target(&id)?;
-                self.reload_targets();
+                self.enqueue_write(WriteOp::DeleteTarget { id: id.clone() });
+                // Update targets locally
+                if let Some(ref mut budget) = self.budget_view {
+                    budget.targets.retain(|t| t.id != id);
+                    budget.refresh(&self.all_transactions, &self.archived_account_names);
+                }
                 self.set_status(StatusMessage::success("Target deleted"));
             }
             Action::ToggleHidden => {
@@ -263,7 +303,7 @@ impl App {
                         &self.archived_account_names,
                     );
                     self.hidden_categories = budget.hidden_categories.clone();
-                    self.save_hidden_category(&category, is_now_hidden)?;
+                    self.save_hidden_category(&category, is_now_hidden);
                 }
             }
             Action::ToggleIgnored => {
@@ -278,9 +318,9 @@ impl App {
                     );
                     self.ignored_categories = budget.ignored_categories.clone();
                     self.hidden_categories = budget.hidden_categories.clone();
-                    self.save_ignored_category(&category, is_now_ignored)?;
+                    self.save_ignored_category(&category, is_now_ignored);
                     if was_hidden && is_now_ignored {
-                        self.save_hidden_category(&category, false)?;
+                        self.save_hidden_category(&category, false);
                     }
                 }
             }
@@ -294,7 +334,7 @@ impl App {
                         &self.archived_account_names,
                     );
                     self.inflow_categories = budget.inflow_categories.clone();
-                    self.save_inflow_category(&category, is_now_inflow)?;
+                    self.save_inflow_category(&category, is_now_inflow);
                 }
             }
             Action::ToggleCategoryPanel => {
@@ -328,14 +368,14 @@ impl App {
                         &self.all_transactions,
                         &self.archived_account_names,
                     );
-                    self.save_folded_header(&header, is_now_folded)?;
+                    self.save_folded_header(&header, is_now_folded);
                 }
             }
             Action::ApproveCategoryTransactions => {
                 let indices = self.category_panel_transaction_indices();
 
                 if indices.is_empty() {
-                    return Ok(());
+                    return;
                 }
 
                 let any_uncleared = indices
@@ -362,8 +402,10 @@ impl App {
                     .collect();
 
                 if !ids.is_empty() {
-                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                    self.repo.set_cleared_bulk(&id_refs, new_cleared)?;
+                    self.enqueue_write(WriteOp::SetClearedBulk {
+                        ids: ids.clone(),
+                        cleared: new_cleared,
+                    });
                     for &idx in &indices {
                         self.all_transactions[idx].cleared = new_cleared;
                     }
@@ -382,10 +424,9 @@ impl App {
             }
             _ => {}
         }
-        Ok(())
     }
 
-    fn finalize_category_deletion(&mut self, category: &str) -> Result<()> {
+    fn finalize_category_deletion(&mut self, category: &str) {
         if let Some(ref mut budget) = self.budget_view {
             budget.delete_category(
                 category,
@@ -396,6 +437,6 @@ impl App {
             self.hidden_categories = budget.hidden_categories.clone();
             self.ignored_categories = budget.ignored_categories.clone();
         }
-        self.save_category_order()
+        self.save_category_order();
     }
 }

@@ -1,12 +1,11 @@
-use color_eyre::Result;
-
 use crate::action::Action;
 use crate::components::budget::DEFAULT_VISIBLE_MONTHS;
+use crate::write_queue::WriteOp;
 
 use super::super::{App, Focus, ViewMode};
 
 impl App {
-    pub(crate) fn handle_navigation_action(&mut self, action: Action) -> Result<()> {
+    pub(crate) fn handle_navigation_action(&mut self, action: Action) {
         match action {
             Action::ClosePanel => {
                 if self.focus == Focus::CategoryPanel {
@@ -75,11 +74,13 @@ impl App {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.move_down(&self.all_transactions, &self.archived_account_names);
                         self.category_order = budget.category_order.clone();
-                        self.save_category_order()?;
+                        self.save_category_order();
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_down() {
-                        self.repo.save_order(&self.account_panel.get_order())?;
+                        self.enqueue_write(WriteOp::SaveAccountOrder {
+                            accounts: self.account_panel.get_order(),
+                        });
                     }
                     self.update_filter();
                 }
@@ -89,37 +90,43 @@ impl App {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.move_up(&self.all_transactions, &self.archived_account_names);
                         self.category_order = budget.category_order.clone();
-                        self.save_category_order()?;
+                        self.save_category_order();
                     }
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_up() {
-                        self.repo.save_order(&self.account_panel.get_order())?;
+                        self.enqueue_write(WriteOp::SaveAccountOrder {
+                            accounts: self.account_panel.get_order(),
+                        });
                     }
                     self.update_filter();
                 }
             }
             _ => {}
         }
-        Ok(())
     }
 
-    pub(crate) fn handle_archive_action(&mut self) -> Result<()> {
+    pub(crate) fn handle_archive_action(&mut self) {
         if self.focus != Focus::Accounts {
-            return Ok(());
+            return;
         }
         let Some(account_name) = self.account_panel.selected_account().map(|s| s.to_string())
         else {
-            return Ok(());
+            return;
         };
         if self.archived_account_names.contains(&account_name) {
-            self.repo.set_archived(&account_name, false)?;
+            self.enqueue_write(WriteOp::SetArchived {
+                account: account_name.clone(),
+                archived: false,
+            });
             self.archived_account_names.retain(|n| n != &account_name);
             self.account_panel.unarchive_selected();
         } else {
-            self.repo.set_archived(&account_name, true)?;
+            self.enqueue_write(WriteOp::SetArchived {
+                account: account_name.clone(),
+                archived: true,
+            });
             self.archived_account_names.push(account_name);
             self.account_panel.archive_selected();
         }
-        Ok(())
     }
 }

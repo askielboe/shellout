@@ -3,7 +3,8 @@ mod keys;
 mod mouse;
 mod render;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use color_eyre::Result;
@@ -34,6 +35,7 @@ use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
 use crate::sync::SyncState;
+use crate::write_queue::{BackgroundWriter, ReloadData, WriteOp, execute_write_via_repo};
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
@@ -101,6 +103,9 @@ pub struct AppConfig {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
     pub last_sync: Option<chrono::DateTime<chrono::Local>>,
+    pub writer: Option<BackgroundWriter>,
+    pub matched_ids: HashSet<String>,
+    pub ignored_suggestions: HashSet<String>,
 }
 
 pub struct App {
@@ -146,6 +151,10 @@ pub struct App {
     spiir_sync_rx: Option<std::sync::mpsc::Receiver<color_eyre::Result<usize>>>,
     pub(crate) notification_queue: NotificationQueue,
     pub(crate) status_message: StatusMessage,
+    writer: Option<BackgroundWriter>,
+    reload_rx: Option<mpsc::Receiver<color_eyre::Result<ReloadData>>>,
+    pub(crate) matched_ids_cache: HashSet<String>,
+    pub(crate) ignored_suggestions_cache: HashSet<String>,
 }
 
 impl App {
@@ -207,6 +216,10 @@ impl App {
             spiir_sync_rx: None,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
+            writer: config.writer,
+            reload_rx: None,
+            matched_ids_cache: config.matched_ids,
+            ignored_suggestions_cache: config.ignored_suggestions,
         };
 
         s.detect_recurring_suggestions();
@@ -221,16 +234,187 @@ impl App {
             return;
         };
 
-        let matched_ids = self.repo.load_matched_transaction_ids().unwrap_or_default();
-        let ignored_ids = self.repo.load_ignored_suggestions().unwrap_or_default();
-
-        let detector =
-            RecurringDetector::new(&self.all_transactions, matched_ids, &schedules, ignored_ids);
+        let detector = RecurringDetector::new(
+            &self.all_transactions,
+            self.matched_ids_cache.clone(),
+            &schedules,
+            self.ignored_suggestions_cache.clone(),
+        );
         let (suggestions, ignored) = detector.detect();
 
         if let Some(ref mut schedule_view) = self.schedule_view {
             schedule_view.set_suggestions(suggestions, ignored);
         }
+    }
+
+    /// Enqueues a write operation for background execution.
+    /// Falls back to synchronous execution when no BackgroundWriter is available (tests).
+    pub(crate) fn enqueue_write(&mut self, op: WriteOp) {
+        if let Some(ref writer) = self.writer {
+            writer.enqueue(op);
+        } else if let Err(e) = execute_write_via_repo(self.repo.as_ref(), op) {
+            self.notify_error("Write failed", e);
+        }
+    }
+
+    /// Drains errors from the background writer and pushes them as notifications.
+    fn drain_write_errors(&mut self) {
+        if let Some(ref writer) = self.writer {
+            for err in writer.drain_errors() {
+                self.notification_queue
+                    .push(Notification::error_with_context(&err.context, err.message));
+            }
+        }
+    }
+
+    /// Triggers a background reload of all data from the server.
+    /// Skips if writes are pending or a reload is already in-flight.
+    fn trigger_background_reload(&mut self) {
+        // Don't reload while writes are in-flight (would overwrite optimistic state)
+        if self.writer.as_ref().is_some_and(|w| w.has_pending()) {
+            return;
+        }
+        // Don't start another reload if one is already in-flight
+        if self.reload_rx.is_some() {
+            return;
+        }
+
+        let server_config = self.repo.load_server_config().ok().flatten();
+        let Some((url, api_key)) = server_config else {
+            return;
+        };
+
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = (|| -> color_eyre::Result<ReloadData> {
+                let client = reqwest::blocking::Client::builder()
+                    .connect_timeout(Duration::from_secs(5))
+                    .timeout(Duration::from_secs(30))
+                    .build()?;
+
+                let get = |path: &str| -> color_eyre::Result<reqwest::blocking::Response> {
+                    let resp = client
+                        .get(format!("{}{}", url, path))
+                        .bearer_auth(&api_key)
+                        .send()?;
+                    if !resp.status().is_success() {
+                        color_eyre::eyre::bail!("HTTP {}", resp.status());
+                    }
+                    Ok(resp)
+                };
+
+                let transactions: Vec<Transaction> = get("/api/v1/transactions")?.json()?;
+                let budgets: HashMap<String, HashMap<String, Decimal>> =
+                    get("/api/v1/budgets")?.json()?;
+                let targets: Vec<CategoryTarget> = get("/api/v1/targets")?.json()?;
+                let schedules: Vec<ScheduledTransaction> = get("/api/v1/schedules")?.json()?;
+                let matched_ids: HashSet<String> = get("/api/v1/schedules/matched")?.json()?;
+                let ignored_suggestions: HashSet<String> =
+                    get("/api/v1/schedules/ignored")?.json()?;
+
+                Ok(ReloadData {
+                    transactions,
+                    budgets,
+                    targets,
+                    schedules,
+                    matched_ids,
+                    ignored_suggestions,
+                })
+            })();
+            let _ = tx.send(result);
+        });
+
+        self.reload_rx = Some(rx);
+    }
+
+    /// Checks if a background reload has completed and applies the data.
+    fn check_reload_complete(&mut self) {
+        let Some(ref rx) = self.reload_rx else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.reload_rx = None;
+                return;
+            }
+        };
+        self.reload_rx = None;
+
+        // Discard if writes became pending while reload was in-flight
+        if self.writer.as_ref().is_some_and(|w| w.has_pending()) {
+            return;
+        }
+
+        match result {
+            Ok(data) => self.apply_reload(data),
+            Err(e) => {
+                tracing::warn!(error = %e, "Background reload failed");
+            }
+        }
+    }
+
+    /// Applies reload data to local state.
+    fn apply_reload(&mut self, data: ReloadData) {
+        self.all_transactions = data.transactions;
+        let len = self.all_transactions.len();
+        self.filtered_indices = (0..len).collect();
+        self.transactions_view = TransactionsView::new(len);
+        self.matched_ids_cache = data.matched_ids;
+        self.ignored_suggestions_cache = data.ignored_suggestions;
+
+        // Update budgets directly from reload data
+        if let Some(ref mut budget) = self.budget_view {
+            budget.update_budgets(
+                data.budgets,
+                &self.all_transactions,
+                &self.archived_account_names,
+            );
+            budget.update_targets(
+                data.targets,
+                &self.all_transactions,
+                &self.archived_account_names,
+            );
+        }
+
+        // Refresh schedules
+        if let Some(ref mut schedule_view) = self.schedule_view {
+            schedule_view.refresh(data.schedules);
+        }
+
+        self.update_filter();
+        self.detect_recurring_suggestions();
+    }
+
+    /// Derives unique categories from in-memory transactions + category_order.
+    pub(crate) fn derived_categories(&self) -> Vec<String> {
+        let mut categories: Vec<String> = self
+            .all_transactions
+            .iter()
+            .map(|t| t.display_category().to_string())
+            .collect();
+        // Include categories from category_order that may not have transactions
+        for cat in &self.category_order {
+            if !cat.starts_with("---") {
+                categories.push(cat.clone());
+            }
+        }
+        categories.sort();
+        categories.dedup();
+        categories
+    }
+
+    /// Derives unique payees from in-memory transactions.
+    pub(crate) fn derived_payees(&self) -> Vec<String> {
+        let mut payees: Vec<String> = self
+            .all_transactions
+            .iter()
+            .map(|t| t.description.clone())
+            .collect();
+        payees.sort();
+        payees.dedup();
+        payees
     }
 
     pub(crate) fn update_filter(&mut self) {
@@ -366,35 +550,38 @@ impl App {
         }
     }
 
-    pub(crate) fn reload_targets(&mut self) {
-        let targets = self.load_targets();
-        if let Some(ref mut budget) = self.budget_view {
-            budget.update_targets(
-                targets,
-                &self.all_transactions,
-                &self.archived_account_names,
-            );
-        }
+    pub(crate) fn save_category_order(&mut self) {
+        self.enqueue_write(WriteOp::SaveCategoryOrder {
+            categories: self.category_order.clone(),
+        });
     }
 
-    pub(crate) fn save_category_order(&self) -> Result<()> {
-        self.repo.save_category_order(&self.category_order)
+    pub(crate) fn save_hidden_category(&mut self, category: &str, hidden: bool) {
+        self.enqueue_write(WriteOp::SetHidden {
+            category: category.to_string(),
+            hidden,
+        });
     }
 
-    pub(crate) fn save_hidden_category(&self, category: &str, hidden: bool) -> Result<()> {
-        self.repo.set_hidden(category, hidden)
+    pub(crate) fn save_ignored_category(&mut self, category: &str, ignored: bool) {
+        self.enqueue_write(WriteOp::SetIgnored {
+            category: category.to_string(),
+            ignored,
+        });
     }
 
-    pub(crate) fn save_ignored_category(&self, category: &str, ignored: bool) -> Result<()> {
-        self.repo.set_ignored(category, ignored)
+    pub(crate) fn save_folded_header(&mut self, header: &str, folded: bool) {
+        self.enqueue_write(WriteOp::SetFolded {
+            header: header.to_string(),
+            folded,
+        });
     }
 
-    pub(crate) fn save_folded_header(&self, header: &str, folded: bool) -> Result<()> {
-        self.repo.set_folded(header, folded)
-    }
-
-    pub(crate) fn save_inflow_category(&self, category: &str, is_inflow: bool) -> Result<()> {
-        self.repo.set_inflow(category, is_inflow)
+    pub(crate) fn save_inflow_category(&mut self, category: &str, is_inflow: bool) {
+        self.enqueue_write(WriteOp::SetInflow {
+            category: category.to_string(),
+            is_inflow,
+        });
     }
 
     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
@@ -683,6 +870,8 @@ impl App {
             terminal.draw(|frame| self.draw(frame))?;
 
             self.poll_server_sync();
+            self.drain_write_errors();
+            self.check_reload_complete();
             self.notification_queue.tick();
             self.clear_expired_status();
 
@@ -759,10 +948,8 @@ impl App {
                         let _ = self.repo.save_last_sync(ts);
                     }
                     self.spiir_sync_rx = None;
-                    // Reload data from server after Spiir sync
-                    if let Err(e) = self.reload_after_sync() {
-                        self.notify_error("Sync reload", e);
-                    }
+                    // Trigger background reload after Spiir sync
+                    self.trigger_background_reload();
                     return;
                 }
                 Ok(Err(e)) => {
@@ -780,27 +967,12 @@ impl App {
             }
         }
 
-        // Periodically refresh data from server
+        // Periodically refresh data from server (non-blocking)
         if self.last_server_poll.elapsed() < Duration::from_secs(SERVER_POLL_SECS) {
             return;
         }
         self.last_server_poll = Instant::now();
-
-        if let Err(e) = self.reload_after_sync() {
-            tracing::warn!(error = %e, "Failed to refresh data from server");
-        }
-    }
-
-    /// Reloads all data after applying server changesets.
-    fn reload_after_sync(&mut self) -> Result<()> {
-        self.all_transactions = self.repo.load_transactions()?;
-        let len = self.all_transactions.len();
-        self.filtered_indices = (0..len).collect();
-        self.transactions_view = TransactionsView::new(len);
-        self.update_filter();
-        self.reload_budgets();
-        self.detect_recurring_suggestions();
-        Ok(())
+        self.trigger_background_reload();
     }
 
     /// Adds an error notification with context.
@@ -1063,6 +1235,10 @@ mod tests {
             spiir_sync_rx: None,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
+            writer: None,
+            reload_rx: None,
+            matched_ids_cache: HashSet::new(),
+            ignored_suggestions_cache: HashSet::new(),
         }
     }
 

@@ -9,6 +9,7 @@ use color_eyre::Result;
 
 use crate::action::{Action, UndoAction};
 use crate::modals::{budget_help, keybindings_help};
+use crate::write_queue::WriteOp;
 
 use super::{ActiveModal, App};
 
@@ -27,10 +28,10 @@ impl App {
             | Action::FocusRight
             | Action::MoveDown
             | Action::MoveUp => {
-                self.handle_navigation_action(action)?;
+                self.handle_navigation_action(action);
             }
 
-            Action::ToggleArchive => self.handle_archive_action()?,
+            Action::ToggleArchive => self.handle_archive_action(),
 
             Action::OpenCategoryPicker
             | Action::OpenCategoryPickerBulk
@@ -44,7 +45,7 @@ impl App {
             | Action::OpenCategoryPickerForTransaction(_)
             | Action::ToggleClearedForTransaction(_)
             | Action::ToggleNextMonthForTransaction(_) => {
-                self.handle_category_action(action)?;
+                self.handle_category_action(action);
             }
 
             Action::OpenHeaderEditor
@@ -70,7 +71,7 @@ impl App {
             | Action::ToggleFold
             | Action::GoToCurrentMonth
             | Action::ApproveCategoryTransactions => {
-                self.handle_budget_action(action)?;
+                self.handle_budget_action(action);
             }
 
             Action::OpenScheduleEditor
@@ -83,11 +84,11 @@ impl App {
             | Action::OpenTransactionMatcher
             | Action::MatchTransaction(_, _)
             | Action::IgnoreRecurringSuggestion(_) => {
-                self.handle_schedule_action(action)?;
+                self.handle_schedule_action(action);
             }
 
             Action::OpenSimilarTransactions | Action::NavigateToTransaction(_) => {
-                self.handle_search_action(action)?;
+                self.handle_search_action(action);
             }
 
             Action::OpenHelp => {
@@ -99,15 +100,15 @@ impl App {
             }
 
             Action::SaveBudgetStartDate(date) => {
-                self.handle_save_budget_start_date(date)?;
+                self.handle_save_budget_start_date(date);
             }
 
             Action::SaveBufferTarget(value) => {
-                self.handle_save_buffer_target(value)?;
+                self.handle_save_buffer_target(value);
             }
 
             Action::SaveServerSetting(key, value) => {
-                self.handle_save_server_setting(key, value)?;
+                self.handle_save_server_setting(key, value);
             }
 
             Action::OpenRenameHeader(_)
@@ -118,15 +119,15 @@ impl App {
             | Action::RenamePayee(_, _)
             | Action::OpenRenameSchedulePayee(_)
             | Action::RenameSchedulePayee(_, _) => {
-                self.handle_rename_action(action)?;
+                self.handle_rename_action(action);
             }
 
             Action::Undo => {
-                self.execute_undo()?;
+                self.execute_undo();
             }
 
             Action::Redo => {
-                self.execute_redo()?;
+                self.execute_redo();
             }
 
             Action::JumpBack => {
@@ -151,25 +152,23 @@ impl App {
         Ok(false)
     }
 
-    fn execute_undo(&mut self) -> Result<()> {
+    fn execute_undo(&mut self) {
         let Some(undo_action) = self.undo_stack.pop() else {
-            return Ok(());
+            return;
         };
-        let redo_action = self.apply_undo_action(&undo_action)?;
+        let redo_action = self.apply_undo_action(&undo_action);
         self.redo_stack.push(redo_action);
-        Ok(())
     }
 
-    fn execute_redo(&mut self) -> Result<()> {
+    fn execute_redo(&mut self) {
         let Some(redo_action) = self.redo_stack.pop() else {
-            return Ok(());
+            return;
         };
-        let undo_action = self.apply_undo_action(&redo_action)?;
+        let undo_action = self.apply_undo_action(&redo_action);
         self.undo_stack.push(undo_action);
-        Ok(())
     }
 
-    fn apply_undo_action(&mut self, undo_action: &UndoAction) -> Result<UndoAction> {
+    fn apply_undo_action(&mut self, undo_action: &UndoAction) -> UndoAction {
         match undo_action {
             UndoAction::SetCategory {
                 transaction_id,
@@ -181,7 +180,10 @@ impl App {
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.user_category.clone());
                 let cat = old_category.as_deref().unwrap_or("");
-                self.repo.update_user_category(transaction_id, cat)?;
+                self.enqueue_write(WriteOp::UpdateUserCategory {
+                    id: transaction_id.clone(),
+                    category: cat.to_string(),
+                });
                 if let Some(tx) = self
                     .all_transactions
                     .iter_mut()
@@ -192,10 +194,10 @@ impl App {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.refresh(&self.all_transactions, &self.archived_account_names);
                 }
-                Ok(UndoAction::SetCategory {
+                UndoAction::SetCategory {
                     transaction_id: transaction_id.clone(),
                     old_category: current.flatten(),
-                })
+                }
             }
             UndoAction::SetCleared {
                 transaction_id,
@@ -207,7 +209,10 @@ impl App {
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.cleared)
                     .unwrap_or(false);
-                self.repo.set_cleared(transaction_id, *old_cleared)?;
+                self.enqueue_write(WriteOp::SetCleared {
+                    id: transaction_id.clone(),
+                    cleared: *old_cleared,
+                });
                 if let Some(tx) = self
                     .all_transactions
                     .iter_mut()
@@ -215,10 +220,10 @@ impl App {
                 {
                     tx.cleared = *old_cleared;
                 }
-                Ok(UndoAction::SetCleared {
+                UndoAction::SetCleared {
                     transaction_id: transaction_id.clone(),
                     old_cleared: current,
-                })
+                }
             }
             UndoAction::SetNextMonth {
                 transaction_id,
@@ -230,7 +235,10 @@ impl App {
                     .find(|t| t.id == *transaction_id)
                     .map(|t| t.next_month)
                     .unwrap_or(false);
-                self.repo.set_next_month(transaction_id, *old_next_month)?;
+                self.enqueue_write(WriteOp::SetNextMonth {
+                    id: transaction_id.clone(),
+                    next_month: *old_next_month,
+                });
                 if let Some(tx) = self
                     .all_transactions
                     .iter_mut()
@@ -238,10 +246,10 @@ impl App {
                 {
                     tx.next_month = *old_next_month;
                 }
-                Ok(UndoAction::SetNextMonth {
+                UndoAction::SetNextMonth {
                     transaction_id: transaction_id.clone(),
                     old_next_month: current,
-                })
+                }
             }
             UndoAction::SetBudget {
                 category,
@@ -255,7 +263,11 @@ impl App {
                     .and_then(|m| m.get(category))
                     .copied();
                 if let Some(amount) = old_amount {
-                    self.repo.save_budget(category, month, *amount)?;
+                    self.enqueue_write(WriteOp::SaveBudget {
+                        category: category.clone(),
+                        month: month.clone(),
+                        amount: *amount,
+                    });
                     if let Some(ref mut budget) = self.budget_view {
                         budget
                             .all_budgets
@@ -264,7 +276,10 @@ impl App {
                             .insert(category.clone(), *amount);
                     }
                 } else {
-                    self.repo.delete_budget(category, month)?;
+                    self.enqueue_write(WriteOp::DeleteBudget {
+                        category: category.clone(),
+                        month: month.clone(),
+                    });
                     if let Some(ref mut budget) = self.budget_view
                         && let Some(m) = budget.all_budgets.get_mut(month)
                     {
@@ -274,19 +289,19 @@ impl App {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.refresh(&self.all_transactions, &self.archived_account_names);
                 }
-                Ok(UndoAction::SetBudget {
+                UndoAction::SetBudget {
                     category: category.clone(),
                     month: month.clone(),
                     old_amount: current,
-                })
+                }
             }
             UndoAction::Batch(actions) => {
                 let mut inverse_actions = Vec::new();
                 for action in actions.iter().rev() {
-                    inverse_actions.push(self.apply_undo_action(action)?);
+                    inverse_actions.push(self.apply_undo_action(action));
                 }
                 inverse_actions.reverse();
-                Ok(UndoAction::Batch(inverse_actions))
+                UndoAction::Batch(inverse_actions)
             }
         }
     }
@@ -310,13 +325,11 @@ impl App {
         }
     }
 
-    pub(crate) fn load_categories_or_empty(&mut self) -> Vec<String> {
-        let result = self.repo.load_categories();
-        self.unwrap_or_warn(result, "Failed to load categories")
+    pub(crate) fn load_categories_or_empty(&self) -> Vec<String> {
+        self.derived_categories()
     }
 
-    pub(crate) fn load_payees_or_empty(&mut self) -> Vec<String> {
-        let result = self.repo.load_payees();
-        self.unwrap_or_warn(result, "Failed to load payees")
+    pub(crate) fn load_payees_or_empty(&self) -> Vec<String> {
+        self.derived_payees()
     }
 }

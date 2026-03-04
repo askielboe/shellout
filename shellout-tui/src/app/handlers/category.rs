@@ -1,9 +1,8 @@
-use color_eyre::Result;
-
 use crate::action::{Action, UndoAction};
 use crate::modals::CategoryPickerModal;
 use crate::models::Transaction;
 use crate::status::StatusMessage;
+use crate::write_queue::WriteOp;
 
 use super::super::{ActiveModal, App, Focus};
 
@@ -13,12 +12,7 @@ enum ToggleField {
 }
 
 impl App {
-    fn toggle_field_db_and_undo(
-        &mut self,
-        id: &str,
-        old_value: bool,
-        field: ToggleField,
-    ) -> Result<()> {
+    fn toggle_field_db_and_undo(&mut self, id: &str, old_value: bool, field: ToggleField) {
         let new_value = !old_value;
         match field {
             ToggleField::Cleared => {
@@ -26,17 +20,22 @@ impl App {
                     transaction_id: id.to_string(),
                     old_cleared: old_value,
                 });
-                self.repo.set_cleared(id, new_value)?;
+                self.enqueue_write(WriteOp::SetCleared {
+                    id: id.to_string(),
+                    cleared: new_value,
+                });
             }
             ToggleField::NextMonth => {
                 self.push_undo(UndoAction::SetNextMonth {
                     transaction_id: id.to_string(),
                     old_next_month: old_value,
                 });
-                self.repo.set_next_month(id, new_value)?;
+                self.enqueue_write(WriteOp::SetNextMonth {
+                    id: id.to_string(),
+                    next_month: new_value,
+                });
             }
         }
-        Ok(())
     }
 
     fn toggle_field_bulk(
@@ -44,10 +43,10 @@ impl App {
         field: ToggleField,
         get_field: fn(&Transaction) -> bool,
         set_field: fn(&mut Transaction, bool),
-    ) -> Result<()> {
+    ) {
         let selected_indices = self.get_selected_all_indices();
         if selected_indices.is_empty() {
-            return Ok(());
+            return;
         }
 
         let any_false = selected_indices
@@ -77,27 +76,29 @@ impl App {
             .iter()
             .map(|&idx| self.all_transactions[idx].id.clone())
             .collect();
-        let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
 
         match field {
-            ToggleField::Cleared => self.repo.set_cleared_bulk(&id_refs, new_value)?,
-            ToggleField::NextMonth => self.repo.set_next_month_bulk(&id_refs, new_value)?,
+            ToggleField::Cleared => self.enqueue_write(WriteOp::SetClearedBulk {
+                ids,
+                cleared: new_value,
+            }),
+            ToggleField::NextMonth => self.enqueue_write(WriteOp::SetNextMonthBulk {
+                ids,
+                next_month: new_value,
+            }),
         }
 
         for &idx in &selected_indices {
             set_field(&mut self.all_transactions[idx], new_value);
         }
-        Ok(())
     }
 
-    pub(crate) fn handle_category_action(&mut self, action: Action) -> Result<()> {
+    pub(crate) fn handle_category_action(&mut self, action: Action) {
         match action {
-            Action::OpenCategoryPicker => self.open_category_picker(None)?,
-            Action::OpenCategoryPickerForTransaction(idx) => {
-                self.open_category_picker(Some(idx))?
-            }
+            Action::OpenCategoryPicker => self.open_category_picker(None),
+            Action::OpenCategoryPickerForTransaction(idx) => self.open_category_picker(Some(idx)),
             Action::OpenCategoryPickerBulk => {
-                let categories = self.repo.load_categories()?;
+                let categories = self.load_categories_or_empty();
                 let first_tx = if self.focus == Focus::CategoryPanel {
                     self.category_panel_selected_transaction()
                 } else {
@@ -109,7 +110,7 @@ impl App {
                     &self.all_transactions,
                 ));
             }
-            Action::ApplyCategory(category) => self.apply_category(&category)?,
+            Action::ApplyCategory(category) => self.apply_category(&category),
             Action::ApplyCategoryBulk(category) => {
                 let selected_indices = self.get_selected_all_indices();
                 let count = selected_indices.len();
@@ -127,9 +128,11 @@ impl App {
                         .iter()
                         .map(|&idx| self.all_transactions[idx].id.clone())
                         .collect();
-                    let id_refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
-                    self.repo.update_user_category_bulk(&id_refs, &category)?;
-                    self.repo.set_cleared_bulk(&id_refs, true)?;
+                    self.enqueue_write(WriteOp::UpdateUserCategoryBulk {
+                        ids: ids.clone(),
+                        category: category.clone(),
+                    });
+                    self.enqueue_write(WriteOp::SetClearedBulk { ids, cleared: true });
                     for &idx in &selected_indices {
                         self.all_transactions[idx].user_category = Some(category.clone());
                         self.all_transactions[idx].cleared = true;
@@ -142,25 +145,25 @@ impl App {
                 self.refresh_budget_view();
                 self.active_modal = ActiveModal::None;
             }
-            Action::ToggleCleared => self.toggle_cleared_selected()?,
-            Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx)?,
+            Action::ToggleCleared => self.toggle_cleared_selected(),
+            Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx),
             Action::ToggleClearedBulk => {
                 let count = self.get_selected_all_indices().len();
-                self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v)?;
+                self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v);
                 if count > 0 {
                     self.set_status(StatusMessage::success(format!("{} approved", count)));
                 }
                 self.refresh_budget_view();
             }
-            Action::ToggleNextMonth => self.toggle_next_month_selected()?,
-            Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx)?,
+            Action::ToggleNextMonth => self.toggle_next_month_selected(),
+            Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx),
             Action::ToggleNextMonthBulk => {
                 let count = self.get_selected_all_indices().len();
                 self.toggle_field_bulk(
                     ToggleField::NextMonth,
                     |t| t.next_month,
                     |t, v| t.next_month = v,
-                )?;
+                );
                 if count > 0 {
                     self.set_status(StatusMessage::success(format!(
                         "{} next month toggled",
@@ -175,11 +178,10 @@ impl App {
             }
             _ => {}
         }
-        Ok(())
     }
 
-    fn open_category_picker(&mut self, target_idx: Option<usize>) -> Result<()> {
-        let categories = self.repo.load_categories()?;
+    fn open_category_picker(&mut self, target_idx: Option<usize>) {
+        let categories = self.load_categories_or_empty();
 
         let current_tx = match target_idx {
             Some(idx) => self.all_transactions.get(idx).cloned(),
@@ -195,24 +197,22 @@ impl App {
             current_tx.as_ref(),
             &self.all_transactions,
         ));
-        Ok(())
     }
 
-    fn apply_category(&mut self, category: &str) -> Result<()> {
+    fn apply_category(&mut self, category: &str) {
         if let Some(idx) = self.category_picker_target_index.take() {
-            self.apply_category_to_index(idx, category)?;
+            self.apply_category_to_index(idx, category);
             self.sync_similar_transactions_modal(idx);
         } else if self.focus == Focus::CategoryPanel {
-            self.apply_category_to_category_panel(category)?;
+            self.apply_category_to_category_panel(category);
         } else {
-            self.apply_category_to_selected(category)?;
+            self.apply_category_to_selected(category);
         }
         self.active_modal = ActiveModal::None;
         self.set_status(StatusMessage::success("Category updated"));
-        Ok(())
     }
 
-    fn apply_category_to_index(&mut self, idx: usize, category: &str) -> Result<()> {
+    fn apply_category_to_index(&mut self, idx: usize, category: &str) {
         let undo_data = self
             .all_transactions
             .get(idx)
@@ -222,15 +222,17 @@ impl App {
                 transaction_id: id.clone(),
                 old_category,
             });
-            self.repo.update_user_category(&id, category)?;
-            self.repo.set_cleared(&id, true)?;
+            self.enqueue_write(WriteOp::UpdateUserCategory {
+                id: id.clone(),
+                category: category.to_string(),
+            });
+            self.enqueue_write(WriteOp::SetCleared { id, cleared: true });
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
         self.refresh_budget_view();
-        Ok(())
     }
 
     fn refresh_budget_view(&mut self) {
@@ -240,7 +242,7 @@ impl App {
         self.reset_category_panel();
     }
 
-    fn apply_category_to_category_panel(&mut self, category: &str) -> Result<()> {
+    fn apply_category_to_category_panel(&mut self, category: &str) {
         let undo_data = self
             .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.user_category.clone()));
@@ -249,18 +251,20 @@ impl App {
                 transaction_id: id.clone(),
                 old_category,
             });
-            self.repo.update_user_category(&id, category)?;
-            self.repo.set_cleared(&id, true)?;
+            self.enqueue_write(WriteOp::UpdateUserCategory {
+                id: id.clone(),
+                category: category.to_string(),
+            });
+            self.enqueue_write(WriteOp::SetCleared { id, cleared: true });
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
         self.refresh_budget_view();
-        Ok(())
     }
 
-    fn apply_category_to_selected(&mut self, category: &str) -> Result<()> {
+    fn apply_category_to_selected(&mut self, category: &str) {
         let undo_data = self
             .selected_transaction()
             .map(|t| (t.id.clone(), t.user_category.clone()));
@@ -269,27 +273,30 @@ impl App {
                 transaction_id: id.clone(),
                 old_category,
             });
-            self.repo.update_user_category(&id, category)?;
-            self.repo.set_cleared(&id, true)?;
+            self.enqueue_write(WriteOp::UpdateUserCategory {
+                id: id.clone(),
+                category: category.to_string(),
+            });
+            self.enqueue_write(WriteOp::SetCleared { id, cleared: true });
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
         self.refresh_budget_view();
-        Ok(())
     }
 
-    fn toggle_cleared_selected(&mut self) -> Result<()> {
+    fn toggle_cleared_selected(&mut self) {
         if self.focus == Focus::CategoryPanel {
-            return self.toggle_cleared_category_panel();
+            self.toggle_cleared_category_panel();
+            return;
         }
         let was_cleared = self.selected_transaction().map(|t| t.cleared);
         if let Some((id, old_cleared)) = self
             .selected_transaction()
             .map(|t| (t.id.clone(), t.cleared))
         {
-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
+            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared);
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
@@ -301,10 +308,9 @@ impl App {
             "Approved"
         };
         self.set_status(StatusMessage::success(msg));
-        Ok(())
     }
 
-    fn toggle_cleared_category_panel(&mut self) -> Result<()> {
+    fn toggle_cleared_category_panel(&mut self) {
         let was_cleared = self
             .category_panel_selected_transaction()
             .map(|t| t.cleared);
@@ -312,7 +318,7 @@ impl App {
             .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.cleared))
         {
-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
+            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared);
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
@@ -324,17 +330,16 @@ impl App {
             "Approved"
         };
         self.set_status(StatusMessage::success(msg));
-        Ok(())
     }
 
-    fn toggle_cleared_for_index(&mut self, idx: usize) -> Result<()> {
+    fn toggle_cleared_for_index(&mut self, idx: usize) {
         let was_cleared = self.all_transactions.get(idx).map(|t| t.cleared);
         if let Some((id, old_cleared)) = self
             .all_transactions
             .get(idx)
             .map(|t| (t.id.clone(), t.cleared))
         {
-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared)?;
+            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared);
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.cleared = !transaction.cleared;
@@ -347,19 +352,19 @@ impl App {
             "Approved"
         };
         self.set_status(StatusMessage::success(msg));
-        Ok(())
     }
 
-    fn toggle_next_month_selected(&mut self) -> Result<()> {
+    fn toggle_next_month_selected(&mut self) {
         if self.focus == Focus::CategoryPanel {
-            return self.toggle_next_month_category_panel();
+            self.toggle_next_month_category_panel();
+            return;
         }
         let was_next_month = self.selected_transaction().map(|t| t.next_month);
         if let Some((id, old_next_month)) = self
             .selected_transaction()
             .map(|t| (t.id.clone(), t.next_month))
         {
-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth);
         }
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
@@ -371,10 +376,9 @@ impl App {
             "Next month on"
         };
         self.set_status(StatusMessage::success(msg));
-        Ok(())
     }
 
-    fn toggle_next_month_category_panel(&mut self) -> Result<()> {
+    fn toggle_next_month_category_panel(&mut self) {
         let was_next_month = self
             .category_panel_selected_transaction()
             .map(|t| t.next_month);
@@ -382,7 +386,7 @@ impl App {
             .category_panel_selected_transaction()
             .map(|t| (t.id.clone(), t.next_month))
         {
-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth);
         }
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
@@ -394,17 +398,16 @@ impl App {
             "Next month on"
         };
         self.set_status(StatusMessage::success(msg));
-        Ok(())
     }
 
-    fn toggle_next_month_for_index(&mut self, idx: usize) -> Result<()> {
+    fn toggle_next_month_for_index(&mut self, idx: usize) {
         let was_next_month = self.all_transactions.get(idx).map(|t| t.next_month);
         if let Some((id, old_next_month)) = self
             .all_transactions
             .get(idx)
             .map(|t| (t.id.clone(), t.next_month))
         {
-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth)?;
+            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth);
         }
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.next_month = !transaction.next_month;
@@ -417,7 +420,6 @@ impl App {
             "Next month on"
         };
         self.set_status(StatusMessage::success(msg));
-        Ok(())
     }
 
     pub(crate) fn sync_similar_transactions_modal(&mut self, idx: usize) {

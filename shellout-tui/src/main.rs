@@ -24,6 +24,7 @@ mod sync;
 mod test_utils;
 mod tui;
 mod utils;
+mod write_queue;
 
 use std::fs;
 use std::io::{self, Write};
@@ -37,6 +38,7 @@ use repository::{
     AccountRepository, BudgetRepository, CategoryRepository, HttpRepository, ScheduleRepository,
     SettingsRepository, TransactionRepository,
 };
+use write_queue::BackgroundWriter;
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -143,7 +145,7 @@ fn main() -> Result<()> {
             let last_sync = config.last_sync_time();
             let server_url_setting = config.server_url.clone();
             let server_api_key_setting = config.server_api_key.clone();
-            let repo = HttpRepository::new(server_url, api_key, config);
+            let repo = HttpRepository::new(server_url.clone(), api_key.clone(), config);
 
             // Health check
             if let Err(e) = repo.health_check() {
@@ -172,6 +174,11 @@ fn main() -> Result<()> {
             let panel_sizes = repo.load_panel_sizes()?;
             let budget_start_date = repo.load_budget_start_date()?;
             let buffer_target = repo.load_buffer_target()?;
+            let matched_ids = repo.load_matched_transaction_ids().unwrap_or_default();
+            let ignored_suggestions = repo.load_ignored_suggestions().unwrap_or_default();
+
+            // Create background writer for non-blocking HTTP writes
+            let writer = BackgroundWriter::new(server_url, api_key);
 
             let mut app = App::new(AppConfig {
                 repo: Box::new(repo),
@@ -189,6 +196,9 @@ fn main() -> Result<()> {
                 budget_start_date,
                 buffer_target,
                 last_sync,
+                writer: Some(writer),
+                matched_ids,
+                ignored_suggestions,
             });
             if let Some(ref mut settings) = app.settings_view {
                 settings.set_server_config(server_url_setting, server_api_key_setting);

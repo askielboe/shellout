@@ -56,9 +56,7 @@ impl App {
                         | TextEditorKind::RenameSchedulePayee(_) => {}
                     }
                     self.category_order = budget.category_order.clone();
-                    if let Err(e) = self.save_category_order() {
-                        self.notify_error("Failed to save category order", e);
-                    }
+                    self.save_category_order();
                 }
                 self.active_modal = ActiveModal::None;
                 Ok(false)

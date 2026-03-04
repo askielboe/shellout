@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 use chrono::{DateTime, Local};
 use color_eyre::Result;
@@ -26,8 +27,13 @@ pub struct HttpRepository {
 impl HttpRepository {
     /// Creates a new HTTP repository.
     pub fn new(base_url: String, api_key: String, config: LocalConfig) -> Self {
+        let client = Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(30))
+            .build()
+            .expect("failed to build HTTP client");
         Self {
-            client: Client::new(),
+            client,
             base_url,
             api_key,
             config: RefCell::new(config),

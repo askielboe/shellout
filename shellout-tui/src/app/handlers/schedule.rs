@@ -1,16 +1,16 @@
 use chrono::NaiveDate;
-use color_eyre::Result;
 use rust_decimal::prelude::ToPrimitive;
 
 use crate::action::Action;
 use crate::modals::{ConfirmModal, ScheduleEditorModal, TransactionMatcherModal};
 use crate::models::Transaction;
 use crate::status::StatusMessage;
+use crate::write_queue::WriteOp;
 
 use super::super::{ActiveModal, App, Focus};
 
 impl App {
-    pub(crate) fn handle_schedule_action(&mut self, action: Action) -> Result<()> {
+    pub(crate) fn handle_schedule_action(&mut self, action: Action) {
         match action {
             Action::OpenScheduleEditor => {
                 let categories = self.load_categories_or_empty();
@@ -33,7 +33,7 @@ impl App {
                 }
             }
             Action::SaveSchedule => {
-                self.save_schedule()?;
+                self.save_schedule();
             }
             Action::ConfirmDeleteSchedule => {
                 if let Some(ref schedule_view) = self.schedule_view
@@ -50,7 +50,7 @@ impl App {
                 if let Some(ref mut schedule_view) = self.schedule_view
                     && let Some(id) = schedule_view.delete_selected()
                 {
-                    self.repo.delete_schedule(&id)?;
+                    self.enqueue_write(WriteOp::DeleteSchedule { id });
                     self.set_status(StatusMessage::success("Schedule deleted"));
                 }
             }
@@ -58,11 +58,10 @@ impl App {
                 if let Some(ref schedule_view) = self.schedule_view
                     && let Some(schedule) = schedule_view.selected()
                 {
-                    let matched_ids = self.repo.load_matched_transaction_ids()?;
                     let candidates = find_candidate_transactions(
                         &self.all_transactions,
                         schedule,
-                        &matched_ids,
+                        &self.matched_ids_cache,
                         &self.archived_account_names,
                     );
                     self.active_modal = ActiveModal::TransactionMatcher(
@@ -71,7 +70,7 @@ impl App {
                 }
             }
             Action::MatchTransaction(schedule_id, transaction_id) => {
-                self.match_transaction(&schedule_id, &transaction_id)?;
+                self.match_transaction(&schedule_id, &transaction_id);
             }
             Action::OpenScheduleEditorFromSuggestion => {
                 let suggestion = self
@@ -101,7 +100,8 @@ impl App {
                 }
             }
             Action::IgnoreRecurringSuggestion(suggestion_id) => {
-                self.repo.ignore_suggestion(&suggestion_id)?;
+                self.ignored_suggestions_cache.insert(suggestion_id.clone());
+                self.enqueue_write(WriteOp::IgnoreSuggestion { suggestion_id });
                 if let Some(ref mut schedule_view) = self.schedule_view {
                     schedule_view.ignore_selected_suggestion();
                 }
@@ -109,49 +109,92 @@ impl App {
             }
             _ => {}
         }
-        Ok(())
     }
 
-    fn save_schedule(&mut self) -> Result<()> {
-        let ActiveModal::ScheduleEditor(ref editor) = self.active_modal else {
-            return Ok(());
+    fn save_schedule(&mut self) {
+        let (schedule, is_edit) = {
+            let ActiveModal::ScheduleEditor(ref editor) = self.active_modal else {
+                return;
+            };
+            let Some(schedule) = editor.to_scheduled_transaction() else {
+                return;
+            };
+            (schedule, editor.id.is_some())
         };
-        let Some(schedule) = editor.to_scheduled_transaction() else {
-            return Ok(());
-        };
-        self.repo.save_schedule(&schedule)?;
+        self.enqueue_write(WriteOp::SaveSchedule {
+            schedule: schedule.clone(),
+        });
         if let Some(ref mut schedule_view) = self.schedule_view {
-            if editor.id.is_some() {
-                let schedules = self.repo.load_schedules()?;
-                schedule_view.refresh(schedules);
+            if is_edit {
+                // Update existing schedule in local list
+                if let Some(existing) = schedule_view
+                    .schedules
+                    .iter_mut()
+                    .find(|s| s.id == schedule.id)
+                {
+                    *existing = schedule;
+                }
             } else {
                 schedule_view.add(schedule);
             }
         }
         self.detect_recurring_suggestions();
         self.set_status(StatusMessage::success("Schedule saved"));
-        Ok(())
     }
 
-    fn match_transaction(&mut self, schedule_id: &str, transaction_id: &str) -> Result<()> {
-        self.repo.save_match(schedule_id, transaction_id)?;
+    fn match_transaction(&mut self, schedule_id: &str, transaction_id: &str) {
+        self.matched_ids_cache.insert(transaction_id.to_string());
 
-        if let Some(ref schedule_view) = self.schedule_view
-            && let Some(schedule) = schedule_view.schedules.iter().find(|s| s.id == schedule_id)
-        {
-            if let Some(next_date) = schedule.recurrence.calculate_next_date(&schedule.next_date) {
-                self.repo.update_next_date(schedule_id, &next_date)?;
-            } else {
-                self.repo.delete_schedule(schedule_id)?;
+        // Compute what needs to happen to the schedule before borrowing self mutably
+        enum ScheduleUpdate {
+            Advance(String),
+            Delete,
+        }
+        let update = self.schedule_view.as_ref().and_then(|sv| {
+            sv.schedules
+                .iter()
+                .find(|s| s.id == schedule_id)
+                .map(|schedule| {
+                    match schedule.recurrence.calculate_next_date(&schedule.next_date) {
+                        Some(next_date) => ScheduleUpdate::Advance(next_date),
+                        None => ScheduleUpdate::Delete,
+                    }
+                })
+        });
+
+        self.enqueue_write(WriteOp::SaveMatch {
+            schedule_id: schedule_id.to_string(),
+            transaction_id: transaction_id.to_string(),
+        });
+
+        if let Some(update) = update {
+            match update {
+                ScheduleUpdate::Advance(next_date) => {
+                    self.enqueue_write(WriteOp::UpdateNextDate {
+                        id: schedule_id.to_string(),
+                        next_date: next_date.clone(),
+                    });
+                    if let Some(ref mut schedule_view) = self.schedule_view {
+                        if let Some(schedule) = schedule_view
+                            .schedules
+                            .iter_mut()
+                            .find(|s| s.id == schedule_id)
+                        {
+                            schedule.next_date = next_date;
+                        }
+                    }
+                }
+                ScheduleUpdate::Delete => {
+                    self.enqueue_write(WriteOp::DeleteSchedule {
+                        id: schedule_id.to_string(),
+                    });
+                    if let Some(ref mut schedule_view) = self.schedule_view {
+                        schedule_view.schedules.retain(|s| s.id != schedule_id);
+                    }
+                }
             }
         }
-
-        if let Some(ref mut schedule_view) = self.schedule_view {
-            let schedules = self.repo.load_schedules()?;
-            schedule_view.refresh(schedules);
-        }
         self.set_status(StatusMessage::success("Transaction matched"));
-        Ok(())
     }
 }
 

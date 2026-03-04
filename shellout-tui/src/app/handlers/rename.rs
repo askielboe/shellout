@@ -1,13 +1,12 @@
-use color_eyre::Result;
-
 use crate::action::Action;
 use crate::modals::{TextEditorKind, TextEditorModal};
 use crate::status::StatusMessage;
+use crate::write_queue::WriteOp;
 
 use super::super::{ActiveModal, App};
 
 impl App {
-    pub(crate) fn handle_rename_action(&mut self, action: Action) -> Result<()> {
+    pub(crate) fn handle_rename_action(&mut self, action: Action) {
         match action {
             Action::OpenRenameHeader(old_name) => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
@@ -24,10 +23,10 @@ impl App {
                     budget.rename_header(&old_name, &new_name);
                     self.category_order = budget.category_order.clone();
                 }
-                self.save_category_order()?;
+                self.save_category_order();
                 if was_folded {
-                    self.save_folded_header(&old_name, false)?;
-                    self.save_folded_header(&new_name, true)?;
+                    self.save_folded_header(&old_name, false);
+                    self.save_folded_header(&new_name, true);
                 }
                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
             }
@@ -37,12 +36,22 @@ impl App {
                 ));
             }
             Action::RenameCategory(old_name, new_name) => {
-                let affected_ids = self.repo.rename_category(&old_name, &new_name)?;
+                // Compute affected IDs locally
+                let affected_ids: Vec<String> = self
+                    .all_transactions
+                    .iter()
+                    .filter(|t| t.display_category() == old_name)
+                    .map(|t| t.id.clone())
+                    .collect();
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.user_category = Some(new_name.clone());
                     }
                 }
+                self.enqueue_write(WriteOp::RenameCategory {
+                    old_name: old_name.clone(),
+                    new_name: new_name.clone(),
+                });
                 if let Some(ref mut budget) = self.budget_view {
                     budget.rename_category(&old_name, &new_name);
                     budget.refresh(&self.all_transactions, &self.archived_account_names);
@@ -63,12 +72,22 @@ impl App {
                 ));
             }
             Action::RenamePayee(old_payee, new_payee) => {
-                let affected_ids = self.repo.rename_payee(&old_payee, &new_payee)?;
+                // Compute affected IDs locally
+                let affected_ids: Vec<String> = self
+                    .all_transactions
+                    .iter()
+                    .filter(|t| t.description == old_payee)
+                    .map(|t| t.id.clone())
+                    .collect();
                 for id in &affected_ids {
                     if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == *id) {
                         tx.description = new_payee.clone();
                     }
                 }
+                self.enqueue_write(WriteOp::RenamePayee {
+                    old_payee,
+                    new_payee: new_payee.clone(),
+                });
                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));
             }
             Action::OpenRenameSchedulePayee(old_payee) => {
@@ -77,7 +96,10 @@ impl App {
                 ));
             }
             Action::RenameSchedulePayee(old_payee, new_payee) => {
-                self.repo.rename_schedule_payee(&old_payee, &new_payee)?;
+                self.enqueue_write(WriteOp::RenameSchedulePayee {
+                    old_payee: old_payee.clone(),
+                    new_payee: new_payee.clone(),
+                });
                 if let Some(ref mut schedule_view) = self.schedule_view {
                     for schedule in &mut schedule_view.schedules {
                         if schedule.description == old_payee {
@@ -89,6 +111,5 @@ impl App {
             }
             _ => {}
         }
-        Ok(())
     }
 }
