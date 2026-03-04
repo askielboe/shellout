@@ -14,7 +14,7 @@ use crate::picker::fuzzy_score;
 use crate::state::AppState;
 use crate::suggestion::CategorySuggester;
 
-use super::{Modal, ModalResult, render_popup_frame};
+use super::{Modal, ModalResult, render_popup_frame_top};
 
 pub struct CategoryPickerModal {
     input: TextInput,
@@ -25,6 +25,7 @@ pub struct CategoryPickerModal {
     bulk: bool,
     reassign_from: Option<String>,
     create_new_selected: bool,
+    current_category: Option<String>,
 }
 
 impl CategoryPickerModal {
@@ -33,6 +34,17 @@ impl CategoryPickerModal {
         current_transaction: Option<&Transaction>,
         all_transactions: &[Transaction],
     ) -> Self {
+        let current_category = current_transaction
+            .map(|tx| {
+                let cat = tx.display_category();
+                if cat.is_empty() {
+                    None
+                } else {
+                    Some(cat.to_string())
+                }
+            })
+            .flatten();
+
         let suggester = if let Some(tx) = current_transaction {
             CategorySuggester::new(tx, all_transactions)
         } else {
@@ -55,6 +67,7 @@ impl CategoryPickerModal {
             bulk: false,
             reassign_from: None,
             create_new_selected: false,
+            current_category,
         }
     }
 
@@ -76,6 +89,7 @@ impl CategoryPickerModal {
             bulk: false,
             reassign_from: Some(old_category),
             create_new_selected: false,
+            current_category: None,
         }
     }
 
@@ -256,7 +270,7 @@ impl Modal for CategoryPickerModal {
         } else {
             Color::Cyan
         };
-        let inner = render_popup_frame(frame, area, 50, 15, title, border_color);
+        let inner = render_popup_frame_top(frame, area, 50, 15, title, border_color);
 
         let layout = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
 
@@ -297,7 +311,17 @@ impl Modal for CategoryPickerModal {
             .filtered
             .iter()
             .take(category_limit)
-            .map(|cat| ListItem::new(Line::from(cat.as_str())))
+            .map(|cat| {
+                let is_current = self.current_category.as_ref().is_some_and(|c| c == cat);
+                if is_current {
+                    ListItem::new(Line::from(vec![
+                        Span::styled("✓ ", Style::new().fg(Color::DarkGray)),
+                        Span::raw(cat.as_str()),
+                    ]))
+                } else {
+                    ListItem::new(Line::from(cat.as_str()))
+                }
+            })
             .collect();
 
         if has_create_option {
@@ -688,6 +712,47 @@ mod tests {
             }
             _ => panic!("Expected ApplyCategoryBulk action"),
         }
+    }
+
+    #[test]
+    fn test_current_category_set_from_transaction() {
+        let current = tx("Netto", "Groceries");
+        let modal = CategoryPickerModal::new(
+            vec!["Groceries".into(), "Transport".into()],
+            Some(&current),
+            &[],
+        );
+        assert_eq!(modal.current_category.as_deref(), Some("Groceries"));
+    }
+
+    #[test]
+    fn test_current_category_uses_user_category() {
+        let current = TestTransaction::new()
+            .description("Netto")
+            .category("original")
+            .user_category("Custom")
+            .account("Checking")
+            .amount(dec!(-100))
+            .build();
+        let modal = CategoryPickerModal::new(
+            vec!["Custom".into(), "original".into()],
+            Some(&current),
+            &[],
+        );
+        assert_eq!(modal.current_category.as_deref(), Some("Custom"));
+    }
+
+    #[test]
+    fn test_current_category_none_when_empty() {
+        let current = tx("Netto", "");
+        let modal = CategoryPickerModal::new(vec!["Groceries".into()], Some(&current), &[]);
+        assert_eq!(modal.current_category, None);
+    }
+
+    #[test]
+    fn test_current_category_none_when_no_transaction() {
+        let modal = CategoryPickerModal::new(vec!["Groceries".into()], None, &[]);
+        assert_eq!(modal.current_category, None);
     }
 
     #[test]
