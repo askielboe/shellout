@@ -30,12 +30,43 @@ pub fn render_popup_frame(
     title: &str,
     border_color: Color,
 ) -> Rect {
+    render_popup_frame_at(
+        frame,
+        area,
+        width,
+        height,
+        title,
+        border_color,
+        (area.height - height.min(area.height.saturating_sub(4))) / 2,
+    )
+}
+
+pub fn render_popup_frame_top(
+    frame: &mut Frame,
+    area: Rect,
+    width: u16,
+    height: u16,
+    title: &str,
+    border_color: Color,
+) -> Rect {
+    render_popup_frame_at(frame, area, width, height, title, border_color, 2)
+}
+
+fn render_popup_frame_at(
+    frame: &mut Frame,
+    area: Rect,
+    width: u16,
+    height: u16,
+    title: &str,
+    border_color: Color,
+    y: u16,
+) -> Rect {
     let popup_width = width.min(area.width.saturating_sub(4));
     let popup_height = height.min(area.height.saturating_sub(4));
 
     let popup_area = Rect {
         x: (area.width - popup_width) / 2,
-        y: (area.height - popup_height) / 2,
+        y: y.min(area.height.saturating_sub(popup_height)),
         width: popup_width,
         height: popup_height,
     };
