@@ -21,6 +21,18 @@ devenv.lock
 # Superset
 .superset/
 
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment / secrets
+.env
+.env.*
+
+# Transaction data exports
+*.csv
+
 # iOS
 **/xcuserdata/
 ios/.build/
