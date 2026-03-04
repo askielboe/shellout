@@ -430,9 +430,9 @@ struct CategoryTransactionsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .contentShape(Rectangle())
                     .disabled(onEditBudget == nil)
 
                     HStack {
