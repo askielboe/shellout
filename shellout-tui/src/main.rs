@@ -26,6 +26,7 @@ mod tui;
 mod utils;
 
 use std::fs;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use color_eyre::Result;
@@ -45,6 +46,70 @@ fn print_usage() {
     eprintln!("  view           View transactions in TUI (default)");
 }
 
+/// Reads a line from stdin, trimming whitespace.
+fn read_line() -> Result<String> {
+    let mut input = String::new();
+    io::stdin().read_line(&mut input)?;
+    Ok(input.trim().to_string())
+}
+
+/// Interactively prompts the user for server URL and API key when no server
+/// is configured. Validates the connection before saving.
+fn prompt_server_config(mut config: LocalConfig) -> Result<(String, String, LocalConfig)> {
+    const DEFAULT_URL: &str = "http://localhost:3000";
+
+    println!("No server configured. Let's set it up.\n");
+
+    loop {
+        print!("Server URL [{DEFAULT_URL}]: ");
+        io::stdout().flush()?;
+        let url_input = read_line()?;
+        let server_url = if url_input.is_empty() {
+            DEFAULT_URL.to_string()
+        } else {
+            url_input
+        };
+
+        print!("API Key: ");
+        io::stdout().flush()?;
+        let api_key = read_line()?;
+        if api_key.is_empty() {
+            println!("API key cannot be empty.\n");
+            continue;
+        }
+
+        print!("Connecting... ");
+        io::stdout().flush()?;
+
+        let temp_config = LocalConfig::default();
+        let repo = HttpRepository::new(server_url.clone(), api_key.clone(), temp_config);
+        match repo.health_check() {
+            Ok(()) => {
+                println!("✓ Connected!");
+                config.server_url = Some(server_url.clone());
+                config.server_api_key = Some(api_key.clone());
+                config.save()?;
+                println!(
+                    "Configuration saved to {}\n",
+                    LocalConfig::path()?.display()
+                );
+                return Ok((server_url, api_key, config));
+            }
+            Err(e) => {
+                println!("✗ Failed");
+                println!("Could not connect: {e}\n");
+                print!("Try again? [Y/n]: ");
+                io::stdout().flush()?;
+                let answer = read_line()?;
+                if answer.eq_ignore_ascii_case("n") {
+                    std::process::exit(1);
+                }
+                println!();
+            }
+        }
+    }
+}
+
 fn main() -> Result<()> {
     color_eyre::install()?;
 
@@ -54,17 +119,9 @@ fn main() -> Result<()> {
     // Load local config
     let config = LocalConfig::load()?;
 
-    let (server_url, api_key) = match config.server_config() {
-        Some((url, key)) => (url.to_string(), key.to_string()),
-        None => {
-            eprintln!("No server configured. Add server_url and server_api_key to:");
-            eprintln!("  {}", LocalConfig::path()?.display());
-            eprintln!();
-            eprintln!("Example:");
-            eprintln!("  server_url = \"http://localhost:3000\"");
-            eprintln!("  server_api_key = \"your-api-key\"");
-            std::process::exit(1);
-        }
+    let (server_url, api_key, config) = match config.server_config() {
+        Some((url, key)) => (url.to_string(), key.to_string(), config),
+        None => prompt_server_config(config)?,
     };
 
     match command {
