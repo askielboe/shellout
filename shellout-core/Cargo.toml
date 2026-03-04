@@ -2,6 +2,9 @@
 name = "shellout-core"
 version = "0.1.0"
 edition = "2024"
+description = "Core library for Shellout — budget calculations, DB operations, fuzzy matching, and recurring detection"
+license.workspace = true
+repository.workspace = true
 
 [lib]
 name = "shellout_core"

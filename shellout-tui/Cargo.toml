@@ -2,6 +2,9 @@
 name = "shellout-tui"
 version = "0.1.0"
 edition = "2024"
+description = "Terminal UI for Shellout — personal finance transaction viewer and budgeting tool"
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 shellout-core = { path = "../shellout-core", features = ["serde"] }

@@ -2,6 +2,9 @@
 name = "shellout-server"
 version = "0.1.0"
 edition = "2024"
+description = "HTTP REST API server for Shellout — data access, sync, and storage"
+license.workspace = true
+repository.workspace = true
 
 [lib]
 name = "shellout_server"

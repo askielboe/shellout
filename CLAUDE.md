@@ -2,22 +2,25 @@
 
 Personal finance transaction viewer and categorizer.
 
+See [README.md](README.md) for architecture overview and setup. See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow and code style.
+
 ## Quick Reference
 
 ```bash
 cargo build --release          # Build
-./target/release/shellout      # Run TUI (view transactions)
-./target/release/shellout import <file.json>  # Import transactions
 cargo test --workspace         # Run unit tests (TUI + shellout-core + shellout-server)
+just check                     # Format + lint + test
 just coverage                  # Generate coverage report
 ```
 
 ## Architecture
 
 The project is a Cargo workspace with three members:
-- `shellout-tui` — TUI binary application (HTTP thin client, requires running shellout-server)
-- `shellout-core` — Shared library crate with budget calculations, DB operations, fuzzy matching, category suggestion, and recurring detection
-- `shellout-server` — HTTP REST API server (Axum) for data access, sync, and all storage
+- `shellout-tui` -- TUI binary application (HTTP thin client, requires running shellout-server)
+- `shellout-core` -- Shared library crate with budget calculations, DB operations, fuzzy matching, category suggestion, and recurring detection
+- `shellout-server` -- HTTP REST API server (Axum) for data access, sync, and all storage
+
+## Project Layout
 
 ```
 shellout-core/    # Shared library (Rust)
@@ -55,81 +58,81 @@ shellout-server/  # HTTP REST API server (Axum)
       accounts.rs   # Account management endpoints
       settings.rs   # Settings endpoints
 shellout-tui/     # TUI binary application (HTTP thin client)
-src/
-  main.rs         # CLI entry point, loads config, creates HttpRepository, runs app
-  config.rs       # Local TOML config (~/.config/shellout/config.toml)
-  models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
-  action.rs       # Action enum for state changes
-  state.rs        # Application state
-  filter.rs       # Inline filter state for list views
-  input.rs        # Input handling utilities
-  navigation.rs   # Navigation utilities (mouse, scroll)
-  history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
-  picker.rs       # FuzzyPicker UI widget + re-exports fuzzy_score/payee_similarity from shellout-core
-  suggestion.rs   # Re-exports CategorySuggester from shellout-core
-  recurring.rs    # Re-exports RecurringDetector/RecurringSuggestion from shellout-core
-  sync/           # Sync modules
-    mod.rs        # Re-exports, module structure
-    spiir.rs      # Spiir sync status display (relative time formatting)
-  notification.rs # User-facing notifications (warnings/errors in footer)
-  logging.rs      # File logging with tracing
-  status.rs       # StatusMessage enum for footer feedback messages
-  tui.rs          # Terminal setup/restore
-  utils.rs        # Re-exports from shellout-core + TUI formatting/styles
-  test_utils.rs   # Test utilities (test-only)
-  proptests.rs    # Property-based tests (test-only)
-  db/             # SQLite operations (test-only, gated behind #[cfg(test)])
-    mod.rs        # init_db, get_db_path, delegations to shellout-core, tests
-    accounts.rs   # Delegations to shellout-core for account operations
-    budgets.rs    # Delegations to shellout-core for budget/category operations
-    schedules.rs  # Delegations to shellout-core for schedule operations
-    settings.rs   # TUI-only settings (panel sizes, sync config) + delegations for synced settings
-    transactions.rs # Delegations to shellout-core + TUI-only import_transactions
-  repository/     # Repository traits and implementations
-    mod.rs        # Trait definitions (TransactionRepository, etc.)
-    http.rs       # HTTP implementation calling shellout-server REST API
-    sqlite.rs     # SQLite implementation for tests (test-only)
-    mock.rs       # In-memory mock for testing (test-only)
-  components/     # UI components
-    mod.rs        # Component trait and exports
-    account_panel.rs # Account selection panel
-    transactions.rs  # Transaction list view
-    schedule.rs   # Scheduled transactions view
-    settings.rs   # Settings view
-    footer.rs     # Footer component
-    budget/       # Budget view (modular)
-      mod.rs      # BudgetView, category sums, month navigation
-      calculations.rs # Re-exports from shellout-core + TUI formatting/rendering helpers
-      rollover.rs # Re-exports from shellout-core
-  modals/         # Modal dialogs
-    mod.rs        # Modal management
-    category_picker.rs     # Category selection with fuzzy search
-    budget_editor.rs       # Edit budget amounts
-    bulk_budget_picker.rs  # Bulk budget assignment
-    target_editor.rs       # Edit category targets
-    schedule_editor.rs     # Edit scheduled transactions
-    transaction_matcher.rs # Match transactions to schedules
-    similar_transactions.rs # Similar transaction finder
-    text_editor.rs         # Generic text editor modal
-    confirm.rs             # Confirmation dialog
-    help.rs                # Keybindings help
-    scrollable_text.rs     # Scrollable text display
-    category_delete_picker.rs # Category deletion with reassignment
-  app/            # TUI application (modular structure)
-    mod.rs        # App struct, state, main loop
-    keys.rs       # Key binding definitions
-    mouse.rs      # Mouse event handling
-    render.rs     # UI rendering
-    handlers/     # Action handlers (modular)
-      mod.rs      # Handler dispatch
-      budget.rs   # Budget-related actions
-      category.rs # Category management actions
-      navigation.rs # Navigation actions
-      rename.rs   # Rename actions
-      schedule.rs # Schedule actions
-      search.rs   # Search/filter actions
-  bin/
-    spiir_probe.rs # Spiir API probe utility
+  src/
+    main.rs         # CLI entry point, loads config, creates HttpRepository, runs app
+    config.rs       # Local TOML config (~/.config/shellout/config.toml)
+    models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
+    action.rs       # Action enum for state changes
+    state.rs        # Application state
+    filter.rs       # Inline filter state for list views
+    input.rs        # Input handling utilities
+    navigation.rs   # Navigation utilities (mouse, scroll)
+    history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
+    picker.rs       # FuzzyPicker UI widget + re-exports fuzzy_score/payee_similarity from shellout-core
+    suggestion.rs   # Re-exports CategorySuggester from shellout-core
+    recurring.rs    # Re-exports RecurringDetector/RecurringSuggestion from shellout-core
+    sync/           # Sync modules
+      mod.rs        # Re-exports, module structure
+      spiir.rs      # Spiir sync status display (relative time formatting)
+    notification.rs # User-facing notifications (warnings/errors in footer)
+    logging.rs      # File logging with tracing
+    status.rs       # StatusMessage enum for footer feedback messages
+    tui.rs          # Terminal setup/restore
+    utils.rs        # Re-exports from shellout-core + TUI formatting/styles
+    test_utils.rs   # Test utilities (test-only)
+    proptests.rs    # Property-based tests (test-only)
+    db/             # SQLite operations (test-only, gated behind #[cfg(test)])
+      mod.rs        # init_db, get_db_path, delegations to shellout-core, tests
+      accounts.rs   # Delegations to shellout-core for account operations
+      budgets.rs    # Delegations to shellout-core for budget/category operations
+      schedules.rs  # Delegations to shellout-core for schedule operations
+      settings.rs   # TUI-only settings (panel sizes, sync config) + delegations for synced settings
+      transactions.rs # Delegations to shellout-core + TUI-only import_transactions
+    repository/     # Repository traits and implementations
+      mod.rs        # Trait definitions (TransactionRepository, etc.)
+      http.rs       # HTTP implementation calling shellout-server REST API
+      sqlite.rs     # SQLite implementation for tests (test-only)
+      mock.rs       # In-memory mock for testing (test-only)
+    components/     # UI components
+      mod.rs        # Component trait and exports
+      account_panel.rs # Account selection panel
+      transactions.rs  # Transaction list view
+      schedule.rs   # Scheduled transactions view
+      settings.rs   # Settings view
+      footer.rs     # Footer component
+      budget/       # Budget view (modular)
+        mod.rs      # BudgetView, category sums, month navigation
+        calculations.rs # Re-exports from shellout-core + TUI formatting/rendering helpers
+        rollover.rs # Re-exports from shellout-core
+    modals/         # Modal dialogs
+      mod.rs        # Modal management
+      category_picker.rs     # Category selection with fuzzy search
+      budget_editor.rs       # Edit budget amounts
+      bulk_budget_picker.rs  # Bulk budget assignment
+      target_editor.rs       # Edit category targets
+      schedule_editor.rs     # Edit scheduled transactions
+      transaction_matcher.rs # Match transactions to schedules
+      similar_transactions.rs # Similar transaction finder
+      text_editor.rs         # Generic text editor modal
+      confirm.rs             # Confirmation dialog
+      help.rs                # Keybindings help
+      scrollable_text.rs     # Scrollable text display
+      category_delete_picker.rs # Category deletion with reassignment
+    app/            # TUI application (modular structure)
+      mod.rs        # App struct, state, main loop
+      keys.rs       # Key binding definitions
+      mouse.rs      # Mouse event handling
+      render.rs     # UI rendering
+      handlers/     # Action handlers (modular)
+        mod.rs      # Handler dispatch
+        budget.rs   # Budget-related actions
+        category.rs # Category management actions
+        navigation.rs # Navigation actions
+        rename.rs   # Rename actions
+        schedule.rs # Schedule actions
+        search.rs   # Search/filter actions
+    bin/
+      spiir_probe.rs # Spiir API probe utility
 ios/                # iOS companion app (SwiftUI, pure HTTP client)
   Package.swift     # SPM package definition (for tests)
   project.yml       # Xcode project generation config
@@ -145,7 +148,7 @@ ios/                # iOS companion app (SwiftUI, pure HTTP client)
     ModelTests.swift            # Unit tests for data models
 ```
 
-## iOS Companion App (ShelloutBudget)
+## Development Notes
 
 A pure SwiftUI + HTTP thin client in the `ios/` directory. All data access and mutations go through `shellout-server`'s REST API — no local database, no Rust FFI.
 
@@ -185,6 +188,18 @@ cargo run -p shellout-server -- init --db-path ./shellout.db  # First-time setup
 SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-server  # Start
 ```
 
+- Rust 2024 edition
+- Uses ratatui for TUI, rusqlite for database
+- Imports are idempotent (INSERT OR IGNORE on ID)
+- Fuzzy search scores: prefix match > substring > character sequence
+- Account panel shows accounts with most recent balance, supports filtering
+- Archived accounts stored in `archived_accounts` table, shown in separate section
+- Custom account order stored in `account_order` table
+- **Always run `cargo fmt` before committing** to maintain consistent formatting
+- **Table header alignment**: Align column headers with their content (right-align numeric columns like Amount/Balance/Budget, left-align text columns like Payee/Category/Date)
+- **Never keep dead code around** - remove unused functions, methods, fields, and variants. Do not use `#[allow(dead_code)]` to suppress warnings.
+- **Reuse existing utilities** - Before writing new calculation logic, check `shellout-tui/src/utils.rs` for existing functions like `calculate_category_stats` (12-month averages), `calculate_average`, `last_n_average`, etc. The budget editor and details panel already use these.
+
 ## Data Storage
 
 - **Server database**: `~/Library/Application Support/shellout/transactions.db` (macOS, managed by shellout-server)
@@ -194,7 +209,7 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
 - `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
-- The TUI has no local database — all data is fetched from shellout-server via HTTP
+- The TUI has no local database -- all data is fetched from shellout-server via HTTP
 
 ## Key Bindings (TUI)
 
@@ -217,8 +232,8 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 | `A` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
 | `r` | Rename payee (changes payee name across all matching transactions) |
-| `Space` | Toggle approved status (✓) |
-| `m` | Toggle next month budget (→) |
+| `Space` | Toggle approved status |
+| `m` | Toggle next month budget |
 | `H` | Hide/show approved transactions |
 | `u` | Undo last change |
 | `Ctrl+r` | Redo last undone change |
@@ -228,7 +243,7 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 | `Ctrl+Q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |
-| `o` | Cycle sort column (Date → Payee → Category → Amount → Balance → Account) |
+| `o` | Cycle sort column (Date -> Payee -> Category -> Amount -> Balance -> Account) |
 | `O` | Toggle sort direction (ascending/descending) |
 
 ### Budget View
@@ -238,7 +253,7 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 | `J/K` | Move category/header up/down in list (persisted) |
 | `Ctrl+d/u` | Half-page down/up |
 | `gg/G` | Home/End |
-| `←/→` | Navigate left/right between months |
+| `left/right` | Navigate left/right between months |
 | `.` | Go to current month |
 | `Space` | Toggle approved status for all transactions in selected category |
 | `zz` | Center view on selected row |
@@ -290,11 +305,11 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 | `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
 | `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
-| `o` | Cycle sort column (Next Date → Payee → Category → Amount → Recurrence) |
+| `o` | Cycle sort column (Next Date -> Payee -> Category -> Amount -> Recurrence) |
 | `O` | Toggle sort direction (ascending/descending) |
 | `Ctrl+Q` | Quit |
 
-The schedule table shows a **Monthly Total** footer row that sums all scheduled transactions, accounting for their recurrence frequency (e.g., weekly transactions contribute ~4.33× their amount, yearly contribute 1/12).
+The schedule table shows a **Monthly Total** footer row that sums all scheduled transactions, accounting for their recurrence frequency (e.g., weekly transactions contribute ~4.33x their amount, yearly contribute 1/12).
 
 ### Settings View
 | Key | Action |
@@ -314,26 +329,6 @@ Expects JSON array with PascalCase fields:
 
 IDs from JSON are used as primary keys. If missing, a deterministic hash is generated from date+amount+description+account.
 
-## Development Environment
-
-- Uses [devenv](https://devenv.sh) for Nix-based dev toolchain (Rust, just, cargo-llvm-cov, etc.)
-- `.envrc` detects git worktrees and reuses the main repo's devenv profile via PATH, avoiding slow re-evaluation
-- `~/.config/direnv/direnv.toml` whitelists the project and worktree paths for auto-trust
-
-## Development Notes
-
-- Rust 2024 edition
-- Uses ratatui for TUI, rusqlite for database
-- Imports are idempotent (INSERT OR IGNORE on ID)
-- Fuzzy search scores: prefix match > substring > character sequence
-- Account panel shows accounts with most recent balance, supports filtering
-- Archived accounts stored in `archived_accounts` table, shown in separate section
-- Custom account order stored in `account_order` table
-- **Always run `cargo fmt` before committing** to maintain consistent formatting
-- **Table header alignment**: Align column headers with their content (right-align numeric columns like Amount/Balance/Budget, left-align text columns like Payee/Category/Date)
-- **Never keep dead code around** - remove unused functions, methods, fields, and variants. Do not use `#[allow(dead_code)]` to suppress warnings.
-- **Reuse existing utilities** - Before writing new calculation logic, check `src/utils.rs` for existing functions like `calculate_category_stats` (12-month averages), `calculate_average`, `last_n_average`, etc. The budget editor and details panel already use these.
-
 ## Budget View
 
 - Select "Budget" from the account panel to view spending by category and month
@@ -341,8 +336,8 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 - Categories display columns in this order: Budget, Activity, Obligations, Available
 - Excludes archived accounts from calculations
 - Categories sorted by net spending (highest first)
-- A checkmark (✓) appears to the left of a category name when all transactions in that category for the selected month have been approved
-- A checkmark (✓) appears to the left of a month name when all transactions in all categories for that month have been approved
+- A checkmark appears to the left of a category name when all transactions in that category for the selected month have been approved
+- A checkmark appears to the left of a month name when all transactions in all categories for that month have been approved
 
 ### Column Definitions
 
@@ -352,7 +347,7 @@ IDs from JSON are used as primary keys. If missing, a deterministic hash is gene
 | **Activity** | Net spending (Inflow - Outflow) | red < 0, white = 0, green > 0 |
 | **Obligations** | Money reserved for scheduled transactions and targets | grey |
 | **Available** | What you can freely spend (Balance - Obligations) | red < 0, white = 0, green > 0 |
-| **Status ●** | Funding status indicator (red/yellow/green based on whether needs are covered) | varies |
+| **Status** | Funding status indicator (red/yellow/green based on whether needs are covered) | varies |
 
 ### Key Concepts
 
@@ -373,14 +368,12 @@ Rollover from previous months is included in the balance, but obligations are su
 
 **Key distinction**: Rollover represents money already saved toward future payments. The savings calculation uses this to compute a catch-up rate, but the "needed" amount shows what you should budget *this month* to stay on track - it's not reduced by rollover because that would double-count the accumulated savings.
 
-This design helps you know exactly what you can sustainably spend, given your fixed commitments and flexible goals.
-
 ### Inflow Categories (Ready to Assign)
 
 Press `O` to mark a category as an inflow source. When marked:
-- The category shows a `↓` indicator next to its name
+- The category shows a down-arrow indicator next to its name
 - The Budget, Obligations, and Available columns show `-` (not tracked)
-- The status indicator (●) uses Activity color (green/red/white)
+- The status indicator uses Activity color (green/red/white)
 - Only positive transactions (inflows) from this category count towards the "Inflow" stat in the header
 - The category's balance rolls into the global rollover pool
 
@@ -393,196 +386,101 @@ The header shows aggregated totals for the selected month, split into left and r
 **Left side (inputs):**
 - **Inflow**: Total income across all categories (green)
 - **Overbudget**: Cumulative overbudget rolled over from previous months (red, only shown if > 0)
-  - When you budget more than your inflow in a month, the excess carries forward
-  - This debt reduces your "To Budget" amount until paid off by future surplus
 - **To Budget**: Amount available to assign this month = Inflow - Overbudget (colored green/red)
 - **Budget**: Total budgeted amount (or "-" if no budgets set)
-  - Shows ⚠ warning (yellow) when overbudgeted this month (Budget > To Budget)
-  - Overbudget amount shown in red: `(+123.45)`
 
 **Right side (status):**
 - **Overspent**: Sum of negative Available values (red, only shown when non-zero)
 
 **Buffer bar** (right-aligned, shown when terminal is wide enough):
-```
-Buffer: [██████▓▓▓▓░░░░░░░░░░░░░░░░░░░░] +1200
-         cyan  yellow  dark gray
-```
-- **Cyan** = Free buffer (`net_worth - total_available`) — money not available in any budget category
-- **Yellow** = Total available across categories — budgeted, unspent, not reserved for obligations
-- **Dark gray** = Remaining to target
-- Change number = budget forecast (`inflow - total_budget`): positive means money left to assign (green), negative means overbudgeted / depleting buffer (red)
-- Net worth is adjusted for `next_month` flags: transactions flagged as next month have their amounts subtracted from the month they're dated in, since they belong to the next month's budget
-
-### Budget
-
-Press `b` on a category to set a monthly budget. The budget amount affects the "Available" column. Budgets are month-specific.
+- Cyan = Free buffer (net_worth - total_available)
+- Yellow = Total available across categories
+- Dark gray = Remaining to target
+- Change number = budget forecast (inflow - total_budget)
 
 ### Bulk Budget Assignment
 
-Press `B` to open the bulk budget assignment picker. This allows you to quickly set budgets for all categories at once for the current month:
-
+Press `B` to open the bulk budget assignment picker:
 - **Assigned Last Month**: Copy all budget assignments from the previous month
 - **Average Assigned**: Use the average of all historical budget assignments for each category
-- **Needed**: Set each category's budget to its calculated "needed" amount (covers this month's savings obligations plus any uncovered scheduled payments)
+- **Needed**: Set each category's budget to its calculated "needed" amount
 - **Activity**: Set each category's budget to offset its activity, bringing Available to zero
-
-Use number keys `1-4` for quick selection or `j/k` to navigate and `Enter` to confirm.
 
 ### Category Targets
 
 Targets let you save toward a goal over time. Press `t` on a category to set:
 - **Target Amount**: The amount to save (e.g., 1200)
-- **Target Date**: When you want to reach the goal (YYYY-MM format) - required for one-time targets, optional for recurring
-- **Recurrence**: How often the target repeats (use ↑/↓ or j/k to cycle)
+- **Target Date**: When you want to reach the goal (YYYY-MM format)
+- **Recurrence**: How often the target repeats
 
-**Target Types:**
-
-| Type | Description | Monthly Obligation |
-|------|-------------|-------------------|
-| **One-time** | Save toward a specific date | Amount ÷ months remaining |
-| **Monthly** | Save this amount every month | Full amount |
-| **Every 2 months** | Save this amount every 2 months | Amount ÷ 2 |
-| **Quarterly** | Save this amount every quarter | Amount ÷ 3 |
-| **Every 6 months** | Save this amount every 6 months | Amount ÷ 6 |
-| **Yearly** | Save this amount every year | Amount ÷ 12 |
-
-For recurring targets, you can optionally set an end date. After that date, the target will no longer contribute to obligations.
-
-To delete a target, open the editor and clear the amount field (or set to 0), then press Enter.
+| Type | Monthly Obligation |
+|------|-------------------|
+| **One-time** | Amount / months remaining |
+| **Monthly** | Full amount |
+| **Every 2 months** | Amount / 2 |
+| **Quarterly** | Amount / 3 |
+| **Every 6 months** | Amount / 6 |
+| **Yearly** | Amount / 12 |
 
 ### Status Indicator
 
-A colored dot (●) appears at the end of each category row showing the funding status:
+A colored dot at the end of each category row showing funding status:
 - **Red**: Total balance can't cover this month's scheduled payments (scheduled_due)
 - **Yellow**: Can cover scheduled payments, but this month's budget + activity doesn't cover savings obligations
 - **Green**: This month's contribution (budget + net activity) fully covers savings obligations
 
-**Important**: The status indicator checks whether you've *budgeted enough this month* to stay on track, not whether your total balance covers obligations. This prevents the misleading situation where rollover from previous months makes the status appear green even when you haven't budgeted anything for the current month.
-
-Example: If you have a yearly $1200 payment and need to save $100/month:
-- Month 1: Budget $100 → Green (you budgeted what's needed)
-- Month 2 without budgeting: Yellow (rollover exists, but you haven't budgeted this month's $100)
-- Month 2 with $100 budget: Green (you budgeted this month's contribution)
+The status indicator checks whether you've *budgeted enough this month* to stay on track, not whether your total balance covers obligations.
 
 ### Category Details Panel
 
-Press `Enter` on a category to open the details panel on the right. The panel shows:
-
+Press `Enter` on a category to open the details panel:
 - **Stats**: Average spending over all time, 12 months, 6 months, and 3 months
 - **Spending History**: Sparkline visualization of the last 12 months
-- **Scheduled**: All scheduled transactions for this category, sorted by date. Future months' dates are shown in magenta.
-- **Target**: For one-time targets, shows progress towards the goal with a visual progress bar. For recurring targets, shows the recurrence pattern and monthly equivalent amount.
-- **Obligations Breakdown**: Shows the components of Obligations (scheduled due, scheduled savings, target savings)
-- **Transactions**: List of transactions in this category for the selected month (includes transactions dated in this month that were moved to next month's budget)
+- **Scheduled**: All scheduled transactions for this category
+- **Target**: Progress towards goal (one-time) or recurrence pattern (recurring)
+- **Obligations Breakdown**: Components of Obligations (scheduled due, scheduled savings, target savings)
+- **Transactions**: List of transactions in this category for the selected month
 
-When a **header** is selected (instead of a category), the panel shows aggregated statistics for all categories under that header:
-- Stats and sparkline are aggregated across all categories in the header
-- Scheduled transactions from all categories are combined
-- Obligations breakdown shows the sum across all categories
-- Instead of transactions, a list of categories is shown with their activity and available amounts
-
-## Status Indicators
-
-- ` ` (blank): Unapproved transaction
-- `✓`: Approved - transaction has been reviewed and categorized
-- `→`: Next month - counts in following month's budget
+When a **header** is selected, the panel shows aggregated statistics for all categories under that header.
 
 ## Category Suggestions
 
-When pressing `c` to categorize a transaction, the picker shows smart suggestions based on historical data:
-
+When pressing `c` to categorize a transaction, the picker shows smart suggestions:
 - **Scoring factors**: Payee similarity (60%), account match (20%), amount similarity (10%), recency (10%)
 - **Grey placeholder**: Shows the top suggestion when input is empty
 - **Immediate accept**: Press Enter with empty input to accept the suggestion
 - **Search reranking**: Typing filters and reranks suggestions (search term gets 3x weight)
-- **Create new category**: When typing, a "+ Create: <text>" option appears at the bottom of the list. Navigate down to select it and press Enter to create a new category with your search term.
+- **Create new category**: When typing, a "+ Create: <text>" option appears at the bottom
 
-The suggester uses fuzzy matching (nucleo-matcher) to find similar payees, making it effective even when payee names vary slightly (e.g., "NETTO STORE 123" matches "Netto").
-
-## Similar Transactions
-
-Press `s` in the Transaction View to find transactions with similar payees to the selected one. The similar transactions modal shows:
-- Transactions ranked by payee similarity score
-- Status indicators (approved, next month)
-- Date, amount, payee, and category for each transaction
-
-From the modal, you can:
-- Navigate with `j/k`
-- Change category with `c`
-- Toggle approved with `Space`
-- Toggle next month with `m`
-- Jump to the transaction with `Enter`
-
-This is useful for bulk categorization of similar transactions (e.g., all transactions from "NETTO").
+The suggester uses fuzzy matching (nucleo-matcher) to find similar payees.
 
 ## Recurring Transaction Detection
 
-The Schedule view automatically detects recurring transactions from your history and shows them as suggestions. Detection criteria:
+The Schedule view automatically detects recurring transactions:
 - Minimum 3 occurrences of the same payee within the past 12 months
 - Supported patterns: Weekly, Bi-weekly, Monthly, Quarterly, Yearly
-- Date tolerance: ±2-15 days depending on interval
+- Date tolerance: +/-2-15 days depending on interval
 - Shows confidence score based on interval regularity, amount consistency, and recency
 
-Suggestions appear in a separate section below scheduled transactions. Use `j/k` to navigate between sections, `Enter` to create a schedule from a suggestion, or `I` to ignore it. Ignored suggestions are shown at the bottom under an "Ignored" header with grey styling.
-
 ## Settings
-
-Select "Settings" from the account panel (below Schedule) to configure application settings.
 
 ### Budget Start Date
 
 Sets a cutoff date for budget calculations. When configured:
-- All transactions before this date are excluded from budget calculations (monthly totals, rollovers, category averages)
+- All transactions before this date are excluded from budget calculations
 - Exception: transactions marked "next month" are included if their effective month is on or after the start date's month
-- Transactions before the cutoff are displayed in grey in transaction views
-- Format: `YYYY-MM-DD` (e.g., `2025-01-01`)
-
-This is useful when:
-- Starting fresh with budgeting from a specific date
-- Ignoring historical data that doesn't reflect current spending patterns
-- Migrating from another budgeting system
-
-To clear the setting, press `x` or edit and submit an empty value.
-
-### Spiir Sync
-
-Shellout can sync transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service. Configure in Settings:
-
-- **Spiir Username**: Your Spiir login email
-- **Spiir Password**: Your Spiir password (stored in plain text in the database)
-
-Once configured, press `Ctrl+S` from any view to sync. The footer shows sync status:
-- `⠋ Syncing...` (animated spinner) - Sync in progress
-- `● 5m ago` (green dot) - Last sync successful, with relative timestamp
-- `● Sync failed` (red dot) - Sync error
-
-The sync process:
-1. Logs into mine.spiir.dk via HTTP (no browser required)
-2. Downloads all transactions as JSON
-3. Imports new transactions into the database (existing transactions are skipped)
+- Transactions before the cutoff are displayed in grey
+- Format: `YYYY-MM-DD`
 
 ## Testing
 
 Unit tests cover core business logic (1157 tests across both crates):
 
 **shellout-core** (181 tests):
-- **db.rs**: SQLite read/write operations, sync changeset capture, SYNCED_TABLES
-- **matching.rs**: Fuzzy matching algorithm, payee similarity scoring
-- **suggestion.rs**: Category suggestion scoring, payee matching, reranking with search
-- **recurring.rs**: Recurring transaction detection, pattern matching, fuzzy payee grouping
-- **calculations.rs**, **rollover.rs**, **stats.rs**, **month_utils.rs**, **models.rs**: Budget calculations, rollovers, statistics
+- db.rs, matching.rs, suggestion.rs, recurring.rs, calculations.rs, rollover.rs, stats.rs, month_utils.rs, models.rs
 
 **shellout (TUI)** (976 tests):
-- **picker.rs**: FuzzyPicker UI widget, filter behavior, navigation
-- **components/budget/**: Month extraction, category sums calculation, budget view navigation, rollover, archived account filtering
-- **components/settings.rs**: Date validation, editing state management
-- **sync/spiir.rs**: CSRF token extraction, relative time formatting, sync state management
-- **sync/manager.rs**: Session capture, HTTP push/pull, changeset round-trip (insert/update/delete)
-- **notification.rs**: Notification levels, TTL, queue management, expiration
-- **app/**: Category panel navigation, transaction selection
-- **modals/**: Input handling, navigation, and action dispatch for all modal dialogs
-- **db/**: Integration tests for delegated operations (budget, schedule, account, category CRUD)
+- picker.rs, components/budget/, components/settings.rs, sync/, notification.rs, app/, modals/, db/
 
 Tests do not cover TUI rendering.
 
@@ -621,3 +519,15 @@ Or use scripts directly:
 |----------|---------|---------|
 | `ci.yml` | Push/PR | Formatting, linting, build, tests |
 | `coverage.yml` | Push/PR | Coverage report + 70% threshold check |
+
+### Critical Modules (for mutation testing)
+
+- `shellout-core/src/calculations.rs` - Budget calculations
+- `shellout-core/src/rollover.rs` - Rollover calculations
+- `shellout-core/src/matching.rs` - Fuzzy matching
+- `shellout-core/src/suggestion.rs` - Category suggestion scoring
+- `shellout-core/src/recurring.rs` - Recurring transaction detection
+- `shellout-core/src/db.rs` - All database write operations
+- `shellout-tui/src/components/budget/mod.rs` - Budget view logic
+- `shellout-tui/src/models.rs` - Data models
+- `shellout-tui/src/utils.rs` - Utility functions
