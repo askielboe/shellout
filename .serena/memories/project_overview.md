@@ -1,40 +1,33 @@
 # Shellout - Project Overview
 
 ## Purpose
-Personal finance transaction viewer and categorizer TUI application. Allows users to:
-- Import bank transactions from JSON
-- View and navigate transactions
-- Categorize transactions with fuzzy search
-- Track spending by category in a budget view
-- Reconcile transactions against bank statements
-- Sync changes to iOS companion app via iCloud Drive (SQLite Session Extension changesets)
+Personal finance transaction viewer and categorizer. Three-tier architecture:
+- **shellout-server**: HTTP REST API server (Axum) for all data access, sync, and storage
+- **shellout-tui**: Terminal UI (ratatui) — HTTP thin client that talks to shellout-server
+- **shellout-core**: Shared Rust library with budget calculations, DB operations, fuzzy matching, category suggestion, recurring detection
+- **iOS app**: Pure SwiftUI companion app — HTTP thin client (no Rust FFI)
 
 ## Tech Stack
 - **Language**: Rust (2024 edition)
-- **TUI Framework**: ratatui 0.29 with crossterm 0.28
-- **Database**: SQLite via rusqlite 0.32
-- **Error Handling**: color-eyre 0.6
+- **TUI Framework**: ratatui with crossterm
+- **Server Framework**: Axum with Tower middleware
+- **Database**: SQLite via rusqlite (server-side only)
+- **Error Handling**: color-eyre
 - **Serialization**: serde + serde_json
-- **Date Handling**: chrono 0.4
+- **Date Handling**: chrono
 - **Money**: rust_decimal (never use f64 for money)
 - **Paths**: directories crate for platform-specific paths
 
 ## Platform
-- macOS (Darwin) - Rust TUI app
+- macOS (Darwin) - Rust TUI app + server
 - iOS - SwiftUI companion app (in `ios/` directory)
-- Database stored at: `~/Library/Application Support/shellout/transactions.db`
+- Server database at: `~/Library/Application Support/shellout/transactions.db`
 
 ## iOS App (ShelloutBudget)
 - **Location**: `ios/` directory
 - **Language**: Swift 5.10, SwiftUI
 - **Platform**: iOS 17+ / macOS 14+
-- **Purpose**: Budget viewer and editor companion app with bidirectional iCloud sync
-- **Files**:
-  - `ContentView.swift` — Root view with database file picker
-  - `BudgetListView.swift` — Budget categories list with month navigation, budget editing (swipe-to-edit)
-  - `CoreBridge.swift` — Bridge between local Swift types and Rust FFI (read + write operations)
-  - `SyncService.swift` — iCloud Drive sync: polling, changeset apply, device identity
-  - `BudgetCalculator.swift` — Legacy Swift calculations (used by SPM tests)
-  - `DatabaseReader.swift` — SQLite database reader
-  - `Models.swift` — Data models (Transaction, CategorySum, etc.)
-- **Key**: Uses security-scoped bookmarks for database access; reads and writes the same SQLite database as the TUI app via shellout-core FFI
+- **Purpose**: Budget viewer and editor companion app
+- **Data access**: All reads/writes via shellout-server HTTP REST API
+- **No local database, no Rust FFI** — pure HTTP thin client
+- **Build**: `xcodegen generate` in `ios/`, then open in Xcode

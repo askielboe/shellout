@@ -4,8 +4,7 @@
   languages.rust = {
     enable = true;
     channel = "stable";
-    targets = [ "aarch64-apple-ios" "aarch64-apple-ios-sim" ];
-    components = [ "rust-src" "rust-analyzer" "clippy" "llvm-tools" ];
+    components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" "llvm-tools" ];
   };
 
   packages = with pkgs; [
