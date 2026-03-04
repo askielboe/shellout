@@ -91,10 +91,6 @@ mutants-file file:
 ios-test:
     DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift test --package-path ios
 
-# Generate Xcode project (requires xcodegen)
-ios-xcode:
-    cd ios && xcodegen generate
-
 # === Deploy ===
 
 # Build, push, and deploy shellout-server to k3s
