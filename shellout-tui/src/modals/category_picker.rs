@@ -34,16 +34,14 @@ impl CategoryPickerModal {
         current_transaction: Option<&Transaction>,
         all_transactions: &[Transaction],
     ) -> Self {
-        let current_category = current_transaction
-            .map(|tx| {
-                let cat = tx.display_category();
-                if cat.is_empty() {
-                    None
-                } else {
-                    Some(cat.to_string())
-                }
-            })
-            .flatten();
+        let current_category = current_transaction.and_then(|tx| {
+            let cat = tx.display_category();
+            if cat.is_empty() {
+                None
+            } else {
+                Some(cat.to_string())
+            }
+        });
 
         let suggester = if let Some(tx) = current_transaction {
             CategorySuggester::new(tx, all_transactions)

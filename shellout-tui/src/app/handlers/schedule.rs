@@ -174,14 +174,13 @@ impl App {
                         id: schedule_id.to_string(),
                         next_date: next_date.clone(),
                     });
-                    if let Some(ref mut schedule_view) = self.schedule_view {
-                        if let Some(schedule) = schedule_view
+                    if let Some(ref mut schedule_view) = self.schedule_view
+                        && let Some(schedule) = schedule_view
                             .schedules
                             .iter_mut()
                             .find(|s| s.id == schedule_id)
-                        {
-                            schedule.next_date = next_date;
-                        }
+                    {
+                        schedule.next_date = next_date;
                     }
                 }
                 ScheduleUpdate::Delete => {
