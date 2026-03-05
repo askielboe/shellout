@@ -473,6 +473,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         }
     }
 

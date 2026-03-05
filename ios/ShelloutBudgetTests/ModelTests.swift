@@ -111,6 +111,29 @@ final class TransactionTests: XCTestCase {
         XCTAssertEqual(copy.categoryName, "Food")
         XCTAssertEqual(copy.id, tx.id)
     }
+
+    func testWithNotesPreservesOtherFields() {
+        let tx = makeTx(categoryName: "Food", userCategory: "Custom", cleared: true)
+        let copy = tx.withNotes("A note")
+        XCTAssertEqual(copy.notes, "A note")
+        XCTAssertEqual(copy.userCategory, "Custom")
+        XCTAssertEqual(copy.categoryName, "Food")
+        XCTAssertTrue(copy.cleared)
+        XCTAssertEqual(copy.id, tx.id)
+    }
+
+    func testWithNotesNilClearsNote() {
+        let tx = Transaction(
+            id: "1", accountName: "Checking", date: "2025-06-15",
+            description: "Test", categoryName: "Food",
+            userCategory: nil, amount: -50,
+            balance: 100, currency: "DKK",
+            cleared: false, nextMonth: false,
+            notes: "Existing note"
+        )
+        let copy = tx.withNotes(nil)
+        XCTAssertNil(copy.notes)
+    }
 }
 
 // MARK: - Recurrence Tests

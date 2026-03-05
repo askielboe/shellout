@@ -122,6 +122,14 @@ impl TransactionRepository for MockRepository {
         }
         Ok(affected)
     }
+
+    fn set_notes(&self, id: &str, notes: Option<&str>) -> Result<()> {
+        let mut transactions = self.transactions.borrow_mut();
+        if let Some(t) = transactions.iter_mut().find(|t| t.id == id) {
+            t.notes = notes.map(String::from);
+        }
+        Ok(())
+    }
 }
 
 impl CategoryRepository for MockRepository {

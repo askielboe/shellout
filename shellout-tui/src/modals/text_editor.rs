@@ -20,6 +20,7 @@ pub enum TextEditorKind {
     RenameCategory(String),
     RenamePayee(String),
     RenameSchedulePayee(String),
+    EditNote(String, String),
 }
 
 pub struct TextEditorModal {
@@ -38,6 +39,10 @@ impl TextEditorModal {
                 input.text = old.clone();
                 input.cursor_pos = old.chars().count();
             }
+            TextEditorKind::EditNote(_, current) => {
+                input.text = current.clone();
+                input.cursor_pos = current.chars().count();
+            }
             _ => {}
         }
         Self { input, kind }
@@ -51,6 +56,7 @@ impl TextEditorModal {
             TextEditorKind::RenameCategory(_) => " Rename Category ",
             TextEditorKind::RenamePayee(_) => " Rename Payee ",
             TextEditorKind::RenameSchedulePayee(_) => " Rename Payee ",
+            TextEditorKind::EditNote(_, _) => " Edit Note ",
         }
     }
 
@@ -60,7 +66,8 @@ impl TextEditorModal {
             TextEditorKind::Category
             | TextEditorKind::RenameCategory(_)
             | TextEditorKind::RenamePayee(_)
-            | TextEditorKind::RenameSchedulePayee(_) => 0,
+            | TextEditorKind::RenameSchedulePayee(_)
+            | TextEditorKind::EditNote(_, _) => 0,
         }
     }
 }
@@ -71,7 +78,12 @@ impl Modal for TextEditorModal {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
                 if self.input.text.is_empty() {
-                    ModalResult::Close
+                    match &self.kind {
+                        TextEditorKind::EditNote(id, _) => {
+                            ModalResult::Action(Action::SetNote(id.clone(), None))
+                        }
+                        _ => ModalResult::Close,
+                    }
                 } else {
                     let action = match &self.kind {
                         TextEditorKind::Header | TextEditorKind::Category => {
@@ -101,11 +113,23 @@ impl Modal for TextEditorModal {
                             }
                             Action::RenameSchedulePayee(old.clone(), self.input.text.clone())
                         }
+                        TextEditorKind::EditNote(id, old) => {
+                            if self.input.text == *old {
+                                return ModalResult::Close;
+                            }
+                            Action::SetNote(id.clone(), Some(self.input.text.clone()))
+                        }
                     };
                     ModalResult::Action(action)
                 }
             }
             _ => {
+                if matches!(self.kind, TextEditorKind::EditNote(_, _))
+                    && self.input.text.chars().count() >= 500
+                    && matches!(key.code, KeyCode::Char(_))
+                {
+                    return ModalResult::Continue;
+                }
                 self.input.handle_key(key.code);
                 ModalResult::Continue
             }
@@ -123,7 +147,8 @@ impl Modal for TextEditorModal {
             TextEditorKind::Category
             | TextEditorKind::RenameCategory(_)
             | TextEditorKind::RenamePayee(_)
-            | TextEditorKind::RenameSchedulePayee(_) => {
+            | TextEditorKind::RenameSchedulePayee(_)
+            | TextEditorKind::EditNote(_, _) => {
                 (self.input.text.clone(), Style::new().fg(Color::White))
             }
         };
@@ -154,6 +179,7 @@ impl Modal for TextEditorModal {
             TextEditorKind::RenamePayee(_) | TextEditorKind::RenameSchedulePayee(_) => {
                 " Edit payee name | Enter: rename | Esc: cancel"
             }
+            TextEditorKind::EditNote(_, _) => " Edit note | Enter: save | Esc: cancel",
         }
     }
 }

@@ -83,6 +83,7 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(&mut lines, "S", "Make recurring (create schedule)");
     add_key(&mut lines, "c", "Change category");
     add_key(&mut lines, "r", "Rename payee");
+    add_key(&mut lines, "e", "Edit note");
     add_key(&mut lines, "Space", "Toggle approved status (✓)");
     add_key(&mut lines, "m", "Toggle next month (→)");
     add_key(&mut lines, "v", "Toggle visual selection mode");

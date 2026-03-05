@@ -641,6 +641,11 @@ struct CategoryTransactionsView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
+                if t.notes != nil {
+                    Image(systemName: "note.text")
+                        .font(.caption)
+                        .foregroundStyle(.cyan)
+                }
             }
         }
     }

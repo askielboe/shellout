@@ -66,3 +66,12 @@ pub fn set_transactions_next_month_bulk(
     shellout_core::db::set_transactions_next_month_bulk(conn, ids, next_month)
         .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
+
+pub fn set_transaction_notes(
+    conn: &Connection,
+    transaction_id: &str,
+    notes: Option<&str>,
+) -> Result<()> {
+    shellout_core::db::set_transaction_notes(conn, transaction_id, notes)
+        .map_err(|e| color_eyre::eyre::eyre!("{e}"))
+}

@@ -20,6 +20,10 @@ pub enum UndoAction {
         transaction_id: String,
         old_next_month: bool,
     },
+    SetNote {
+        transaction_id: String,
+        old_notes: Option<String>,
+    },
     SetBudget {
         category: String,
         month: String,
@@ -117,6 +121,9 @@ pub enum Action {
     SaveBudgetStartDate(Option<String>),
     SaveBufferTarget(Option<String>),
     SaveServerSetting(String, Option<String>),
+
+    OpenEditNote(String),
+    SetNote(String, Option<String>),
 
     OpenRenameHeader(String),
     RenameHeader(String, String),

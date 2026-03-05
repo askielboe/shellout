@@ -114,6 +114,17 @@ final class SyncService: SyncServiceProtocol, @unchecked Sendable {
         _ = try await performRequest(request)
     }
 
+    /// Updates notes for a transaction on the server.
+    func updateTransactionNotes(transactionId: String, notes: String?) async throws {
+        let body: [String: Any] = ["notes": notes as Any]
+        let request = try buildRequest(
+            method: "PATCH",
+            path: "/api/v1/transactions/\(encodePathSegment(transactionId))/notes",
+            body: body
+        )
+        _ = try await performRequest(request)
+    }
+
     // MARK: - Schedules
 
     /// Fetches all scheduled transactions from the server.

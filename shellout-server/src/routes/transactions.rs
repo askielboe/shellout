@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
             "/api/v1/transactions/{id}/next-month",
             patch(update_next_month),
         )
+        .route("/api/v1/transactions/{id}/notes", patch(update_notes))
         .route(
             "/api/v1/transactions/bulk/category",
             post(bulk_update_category),
@@ -102,6 +103,20 @@ async fn update_next_month(
     Json(body): Json<NextMonthBody>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::set_transaction_next_month(conn, &id, body.next_month))?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct NotesBody {
+    notes: Option<String>,
+}
+
+async fn update_notes(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(body): Json<NotesBody>,
+) -> Result<Json<Value>, ApiError> {
+    state.with_write(|conn| db::set_transaction_notes(conn, &id, body.notes.as_deref()))?;
     Ok(Json(json!({ "ok": true })))
 }
 

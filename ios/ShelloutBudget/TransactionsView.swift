@@ -175,6 +175,12 @@ struct TransactionsView: View {
                                                 transactionId: transaction.id,
                                                 nextMonth: !transaction.nextMonth
                                             )
+                                        },
+                                        onUpdateNotes: { notes in
+                                            viewModel.setTransactionNotes(
+                                                transactionId: transaction.id,
+                                                notes: notes
+                                            )
                                         }
                                     )
                                 } label: {
@@ -294,6 +300,11 @@ struct TransactionsView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
+                if transaction.notes != nil {
+                    Image(systemName: "note.text")
+                        .font(.caption)
+                        .foregroundStyle(.cyan)
+                }
             }
         }
     }
@@ -321,8 +332,11 @@ struct TransactionDetailView: View {
     let onCategorize: (String) -> Void
     let onToggleCleared: () -> Void
     let onToggleNextMonth: () -> Void
+    var onUpdateNotes: ((String?) -> Void)?
 
     @State private var showCategorySheet = false
+    @State private var showNotesSheet = false
+    @State private var notesText: String = ""
 
     init(
         transaction: Transaction,
@@ -368,6 +382,22 @@ struct TransactionDetailView: View {
                 detailRow(label: "Currency", value: transaction.currency)
             }
 
+            Section("Notes") {
+                if let notes = transaction.notes, !notes.isEmpty {
+                    Text(notes)
+                        .foregroundStyle(.primary)
+                }
+                Button {
+                    notesText = transaction.notes ?? ""
+                    showNotesSheet = true
+                } label: {
+                    Label(
+                        transaction.notes != nil ? "Edit Note" : "Add Note",
+                        systemImage: "note.text"
+                    )
+                }
+            }
+
             Section("Flags") {
                 Toggle("Cleared", isOn: Binding(
                     get: { transaction.cleared },
@@ -402,6 +432,36 @@ struct TransactionDetailView: View {
                 transaction = transaction.withUserCategory(newCategory)
                 onCategorize(newCategory)
             }
+        }
+        .sheet(isPresented: $showNotesSheet) {
+            NavigationStack {
+                Form {
+                    TextField("Note", text: $notesText, axis: .vertical)
+                        .lineLimit(5...10)
+                        .onChange(of: notesText) { _, newValue in
+                            if newValue.count > 500 {
+                                notesText = String(newValue.prefix(500))
+                            }
+                        }
+                }
+                .navigationTitle("Edit Note")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showNotesSheet = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            let trimmed = notesText.trimmingCharacters(in: .whitespacesAndNewlines)
+                            onUpdateNotes?(trimmed.isEmpty ? nil : trimmed)
+                            showNotesSheet = false
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
         }
     }
 

@@ -53,7 +53,8 @@ impl App {
                         TextEditorKind::RenameHeader(_)
                         | TextEditorKind::RenameCategory(_)
                         | TextEditorKind::RenamePayee(_)
-                        | TextEditorKind::RenameSchedulePayee(_) => {}
+                        | TextEditorKind::RenameSchedulePayee(_)
+                        | TextEditorKind::EditNote(_, _) => {}
                     }
                     self.category_order = budget.category_order.clone();
                     self.save_category_order();
@@ -290,6 +291,13 @@ impl App {
                     Action::Noop
                 }
             }
+            KeyCode::Char('e') => {
+                if let Some(t) = self.selected_transaction() {
+                    Action::OpenEditNote(t.id.clone())
+                } else {
+                    Action::Noop
+                }
+            }
             KeyCode::Char('o') => {
                 let next_col = self.transactions_view.sort_column.next();
                 Action::CycleTransactionSort(next_col)
@@ -448,6 +456,13 @@ impl App {
                 }
             }
             KeyCode::Char('S') => Action::OpenScheduleEditorFromTransaction,
+            KeyCode::Char('e') => {
+                if let Some(t) = self.category_panel_selected_transaction() {
+                    Action::OpenEditNote(t.id.clone())
+                } else {
+                    Action::Noop
+                }
+            }
             _ => Action::Noop,
         }
     }
