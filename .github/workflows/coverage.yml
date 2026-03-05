@@ -19,16 +19,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+      - name: Install devenv
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
 
-      - name: Nix cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Generate coverage report
-        run: nix develop --impure -c cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
+        run: devenv shell -- cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
         env:
           RUSTC_WRAPPER: sccache
 
@@ -40,7 +43,7 @@ jobs:
           verbose: true
 
       - name: Generate HTML report
-        run: nix develop --impure -c cargo llvm-cov --all-features --workspace --html
+        run: devenv shell -- cargo llvm-cov --all-features --workspace --html
         env:
           RUSTC_WRAPPER: sccache
 
@@ -60,15 +63,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+      - name: Install devenv
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
 
-      - name: Nix cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Check coverage threshold (70% line coverage)
-        run: nix develop --impure -c cargo llvm-cov --all-features --workspace --fail-under-lines 70
+        run: devenv shell -- cargo llvm-cov --all-features --workspace --fail-under-lines 70
         env:
           RUSTC_WRAPPER: sccache

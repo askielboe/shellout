@@ -18,14 +18,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+      - name: Install devenv
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
 
-      - name: Nix cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
 
       - name: Check formatting
-        run: nix develop --impure -c cargo fmt -- --check
+        run: devenv shell -- cargo fmt -- --check
 
   clippy:
     name: Lint
@@ -34,16 +37,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+      - name: Install devenv
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
 
-      - name: Nix cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run clippy
-        run: nix develop --impure -c cargo clippy --all-features -- -D warnings
+        run: devenv shell -- cargo clippy --all-features -- -D warnings
         env:
           RUSTC_WRAPPER: sccache
 
@@ -54,15 +60,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+      - name: Install devenv
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
 
-      - name: Nix cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Install devenv
+        run: nix profile install nixpkgs#devenv
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run tests
-        run: nix develop --impure -c cargo nextest run
+        run: devenv shell -- cargo nextest run
         env:
           RUSTC_WRAPPER: sccache
