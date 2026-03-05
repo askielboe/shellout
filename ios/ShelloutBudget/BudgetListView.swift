@@ -73,6 +73,18 @@ struct BudgetListView: View {
 
     private var budgetList: some View {
         List {
+            if !viewModel.categorySums.isEmpty {
+                Section {
+                    statsRow("Income", value: viewModel.totalIncome, color: .green)
+                    statsRow("Activity", value: viewModel.totalActivity)
+                    if viewModel.hasBudgets {
+                        statsRow("Budgeted", value: viewModel.totalBudget)
+                        statsRow("To Assign", value: viewModel.budgetDiff)
+                    }
+                    statsRow("Available", value: viewModel.totalAvailable)
+                }
+            }
+
             ForEach(viewModel.sections, id: \.header) { section in
                 Section(header: Text(section.header)) {
                     ForEach(section.items, id: \.category) { item in
@@ -122,6 +134,17 @@ struct BudgetListView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         #endif
+    }
+
+    private func statsRow(_ label: String, value: Decimal, color: Color? = nil) -> some View {
+        HStack {
+            Text(label)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(formatAmount(value))
+                .monospacedDigit()
+                .foregroundStyle(color ?? amountColor(value))
+        }
     }
 
     private func categoryRow(_ sum: CategorySum) -> some View {

@@ -89,6 +89,63 @@ final class BudgetListViewModel {
         }
     }
 
+    // MARK: - Month Statistics
+
+    /// Non-ignored category sums for stats aggregation.
+    private var activeCategorySums: [CategorySum] {
+        categorySums.filter { !ignoredCategories.contains($0.category) }
+    }
+
+    /// Total income from inflow categories.
+    var totalIncome: Decimal {
+        activeCategorySums
+            .filter { inflowCategories.contains($0.category) }
+            .reduce(Decimal.zero) { $0 + $1.net }
+    }
+
+    /// Total spending activity from non-inflow categories.
+    var totalActivity: Decimal {
+        activeCategorySums
+            .filter { !inflowCategories.contains($0.category) }
+            .reduce(Decimal.zero) { $0 + $1.net }
+    }
+
+    /// Net = income + activity.
+    var totalNet: Decimal { totalIncome + totalActivity }
+
+    /// Sum of all budgets for non-inflow categories.
+    var totalBudget: Decimal {
+        activeCategorySums
+            .filter { !inflowCategories.contains($0.category) }
+            .reduce(Decimal.zero) { $0 + ($1.budget ?? Decimal.zero) }
+    }
+
+    /// Amount left to assign (positive) or overbudgeted (negative).
+    var budgetDiff: Decimal { totalIncome - totalBudget }
+
+    /// Sum of all obligations for non-inflow categories.
+    var totalObligations: Decimal {
+        activeCategorySums
+            .filter { !inflowCategories.contains($0.category) }
+            .reduce(Decimal.zero) { $0 + $1.obligations }
+    }
+
+    /// Sum of positive Available values across non-inflow categories.
+    var totalAvailable: Decimal {
+        activeCategorySums
+            .filter { !inflowCategories.contains($0.category) }
+            .reduce(Decimal.zero) { sum, cs in
+                cs.available > Decimal.zero ? sum + cs.available : sum
+            }
+    }
+
+    /// Whether any budgets have been set for this month.
+    var hasBudgets: Bool {
+        activeCategorySums
+            .filter { !inflowCategories.contains($0.category) }
+            .contains { $0.budget != nil }
+    }
+
     // MARK: - Sections
 
     struct BudgetSection: Identifiable {
