@@ -39,6 +39,7 @@ pub struct TestTransaction {
     currency: Option<String>,
     cleared: Option<bool>,
     next_month: Option<bool>,
+    notes: Option<String>,
 }
 
 #[cfg(test)]
@@ -115,6 +116,7 @@ impl TestTransaction {
             currency: self.currency.unwrap_or_else(|| "DKK".to_string()),
             cleared: self.cleared.unwrap_or(false),
             next_month: self.next_month.unwrap_or(false),
+            notes: self.notes,
         }
     }
 }

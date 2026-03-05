@@ -15,9 +15,10 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
     let currency: String
     let cleared: Bool
     let nextMonth: Bool
+    let notes: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, date, description, amount, balance, currency, cleared
+        case id, date, description, amount, balance, currency, cleared, notes
         case accountName = "account_name"
         case categoryName = "category_name"
         case userCategory = "user_category"
@@ -37,12 +38,14 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
         currency = try container.decode(String.self, forKey: .currency)
         cleared = try container.decode(Bool.self, forKey: .cleared)
         nextMonth = try container.decode(Bool.self, forKey: .nextMonth)
+        notes = try container.decodeIfPresent(String.self, forKey: .notes)
     }
 
     init(
         id: String, accountName: String, date: String, description: String,
         categoryName: String, userCategory: String?, amount: Decimal,
-        balance: Decimal, currency: String, cleared: Bool, nextMonth: Bool
+        balance: Decimal, currency: String, cleared: Bool, nextMonth: Bool,
+        notes: String? = nil
     ) {
         self.id = id
         self.accountName = accountName
@@ -55,6 +58,7 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
         self.currency = currency
         self.cleared = cleared
         self.nextMonth = nextMonth
+        self.notes = notes
     }
 
     /// Returns the effective category, preferring user override if set.
@@ -86,7 +90,8 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
             id: id, accountName: accountName, date: date,
             description: description, categoryName: categoryName,
             userCategory: category, amount: amount, balance: balance,
-            currency: currency, cleared: true, nextMonth: nextMonth
+            currency: currency, cleared: true, nextMonth: nextMonth,
+            notes: notes
         )
     }
 
@@ -96,7 +101,8 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
             id: id, accountName: accountName, date: date,
             description: description, categoryName: categoryName,
             userCategory: userCategory, amount: amount, balance: balance,
-            currency: currency, cleared: cleared, nextMonth: nextMonth
+            currency: currency, cleared: cleared, nextMonth: nextMonth,
+            notes: notes
         )
     }
 
@@ -106,7 +112,19 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
             id: id, accountName: accountName, date: date,
             description: description, categoryName: categoryName,
             userCategory: userCategory, amount: amount, balance: balance,
-            currency: currency, cleared: cleared, nextMonth: nextMonth
+            currency: currency, cleared: cleared, nextMonth: nextMonth,
+            notes: notes
+        )
+    }
+
+    /// Returns a copy with the notes changed.
+    func withNotes(_ notes: String?) -> Transaction {
+        Transaction(
+            id: id, accountName: accountName, date: date,
+            description: description, categoryName: categoryName,
+            userCategory: userCategory, amount: amount, balance: balance,
+            currency: currency, cleared: cleared, nextMonth: nextMonth,
+            notes: notes
         )
     }
 

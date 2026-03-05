@@ -36,6 +36,8 @@ pub trait TransactionRepository {
     fn set_next_month_bulk(&self, ids: &[&str], next_month: bool) -> Result<()>;
     /// Rename payee across all matching transactions. Returns affected transaction IDs.
     fn rename_payee(&self, old: &str, new: &str) -> Result<Vec<String>>;
+    /// Set the notes for a single transaction. Pass `None` to clear.
+    fn set_notes(&self, id: &str, notes: Option<&str>) -> Result<()>;
 }
 
 pub trait CategoryRepository {

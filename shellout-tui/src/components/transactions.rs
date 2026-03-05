@@ -49,6 +49,7 @@ impl TransactionSortColumn {
 pub struct ColumnVisibility {
     pub status: bool,
     pub next_month: bool,
+    pub notes: bool,
     pub date: bool,
     pub payee: bool,
     pub category: bool,
@@ -62,6 +63,7 @@ impl ColumnVisibility {
         Self {
             status: true,
             next_month: true,
+            notes: true,
             date: true,
             payee: true,
             category: true,
@@ -75,6 +77,7 @@ impl ColumnVisibility {
         Self {
             status: true,
             next_month: true,
+            notes: true,
             date: true,
             payee: true,
             category: false,
@@ -321,6 +324,10 @@ impl super::Component for TransactionsView {
             header_cells.push(Cell::from(""));
             widths.push(Constraint::Length(2));
         }
+        if cols.notes {
+            header_cells.push(Cell::from(""));
+            widths.push(Constraint::Length(2));
+        }
         if cols.date {
             header_cells.push(Cell::from(header_with_sort(
                 "Date",
@@ -434,6 +441,18 @@ impl super::Component for TransactionsView {
                         Cell::from(" ")
                     };
                     cells.push(next_month_cell);
+                }
+                if cols.notes {
+                    let notes_cell = if t.notes.is_some() {
+                        Cell::from("*").style(if should_grey_out {
+                            Style::new().fg(Color::DarkGray)
+                        } else {
+                            Style::new().fg(Color::Cyan)
+                        })
+                    } else {
+                        Cell::from(" ")
+                    };
+                    cells.push(notes_cell);
                 }
                 if cols.date {
                     cells.push(Cell::from(date.to_string()).style(base_style));

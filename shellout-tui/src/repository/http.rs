@@ -219,6 +219,14 @@ impl TransactionRepository for HttpRepository {
         )?;
         Ok(extract_affected_ids(&resp))
     }
+
+    fn set_notes(&self, id: &str, notes: Option<&str>) -> Result<()> {
+        self.patch_json(
+            &format!("/api/v1/transactions/{}/notes", urlenc(id)),
+            &serde_json::json!({ "notes": notes }),
+        )?;
+        Ok(())
+    }
 }
 
 // --- CategoryRepository ---

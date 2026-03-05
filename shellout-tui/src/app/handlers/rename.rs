@@ -1,4 +1,4 @@
-use crate::action::Action;
+use crate::action::{Action, UndoAction};
 use crate::modals::{TextEditorKind, TextEditorModal};
 use crate::status::StatusMessage;
 use crate::write_queue::WriteOp;
@@ -8,6 +8,40 @@ use super::super::{ActiveModal, App};
 impl App {
     pub(crate) fn handle_rename_action(&mut self, action: Action) {
         match action {
+            Action::OpenEditNote(id) => {
+                let current_notes = self
+                    .all_transactions
+                    .iter()
+                    .find(|t| t.id == id)
+                    .and_then(|t| t.notes.clone())
+                    .unwrap_or_default();
+                self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
+                    TextEditorKind::EditNote(id, current_notes),
+                ));
+            }
+            Action::SetNote(id, notes) => {
+                let old_notes = self
+                    .all_transactions
+                    .iter()
+                    .find(|t| t.id == id)
+                    .and_then(|t| t.notes.clone());
+                self.push_undo(UndoAction::SetNote {
+                    transaction_id: id.clone(),
+                    old_notes,
+                });
+                if let Some(tx) = self.all_transactions.iter_mut().find(|t| t.id == id) {
+                    tx.notes = notes.clone();
+                }
+                self.enqueue_write(WriteOp::SetNote {
+                    id,
+                    notes: notes.clone(),
+                });
+                if notes.is_some() {
+                    self.set_status(StatusMessage::success("Note saved".to_string()));
+                } else {
+                    self.set_status(StatusMessage::success("Note cleared".to_string()));
+                }
+            }
             Action::OpenRenameHeader(old_name) => {
                 self.active_modal = ActiveModal::TextEditor(TextEditorModal::new(
                     TextEditorKind::RenameHeader(old_name),

@@ -120,6 +120,10 @@ pub enum WriteOp {
     SaveBufferTarget {
         value: Option<String>,
     },
+    SetNote {
+        id: String,
+        notes: Option<String>,
+    },
 }
 
 impl WriteOp {
@@ -155,6 +159,7 @@ impl WriteOp {
             WriteOp::SaveAccountOrder { .. } => "Save account order",
             WriteOp::SaveBudgetStartDate { .. } => "Save budget start date",
             WriteOp::SaveBufferTarget { .. } => "Save buffer target",
+            WriteOp::SetNote { .. } => "Set note",
         }
     }
 }
@@ -584,6 +589,18 @@ fn execute_write(
                 .send()?;
             check_status(&resp)?;
         }
+        WriteOp::SetNote { id, notes } => {
+            let resp = client
+                .patch(format!(
+                    "{}/api/v1/transactions/{}/notes",
+                    base_url,
+                    urlenc(&id)
+                ))
+                .bearer_auth(api_key)
+                .json(&json!({ "notes": notes }))
+                .send()?;
+            check_status(&resp)?;
+        }
     }
     Ok(())
 }
@@ -664,6 +681,7 @@ pub fn execute_write_via_repo(repo: &dyn Repository, op: WriteOp) -> color_eyre:
         WriteOp::SaveAccountOrder { accounts } => repo.save_order(&accounts),
         WriteOp::SaveBudgetStartDate { date } => repo.save_budget_start_date(date.as_deref()),
         WriteOp::SaveBufferTarget { value } => repo.save_buffer_target(value.as_deref()),
+        WriteOp::SetNote { id, notes } => repo.set_notes(&id, notes.as_deref()),
     }
 }
 

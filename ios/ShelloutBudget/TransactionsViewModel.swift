@@ -230,6 +230,29 @@ final class TransactionsViewModel {
         }
     }
 
+    func setTransactionNotes(transactionId: String, notes: String?) {
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
+        let original = transactions[idx]
+
+        // Optimistic update
+        transactions[idx] = original.withNotes(notes)
+
+        Task {
+            do {
+                try await syncService.updateTransactionNotes(
+                    transactionId: transactionId,
+                    notes: notes
+                )
+                loadData()
+            } catch {
+                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
+                    transactions[revertIdx] = original
+                }
+                mutationError = error.localizedDescription
+            }
+        }
+    }
+
     // MARK: - Multi-Select
 
     func toggleSelection(_ id: String) {

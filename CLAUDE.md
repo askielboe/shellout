@@ -207,7 +207,7 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 - **Server database**: `~/Library/Application Support/shellout/transactions.db` (macOS, managed by shellout-server)
 - **TUI config**: `~/.config/shellout/config.toml` (server URL, API key, panel sizes, Spiir credentials)
 - Logs: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling)
-- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `next_month`
+- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `next_month`, `notes`
 - Original imported data preserved in `category_name`
 - User edits stored separately in `user_category`
 - `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
@@ -236,6 +236,7 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 | `r` | Rename payee (changes payee name across all matching transactions) |
 | `Space` | Toggle approved status |
 | `m` | Toggle next month budget |
+| `e` | Edit note |
 | `H` | Hide/show approved transactions |
 | `u` | Undo last change |
 | `Ctrl+r` | Redo last undone change |
@@ -284,6 +285,7 @@ SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-serv
 | `c` | Change category of selected transaction (bulk in visual mode) |
 | `Space` | Toggle approved status (bulk in visual mode) |
 | `m` | Toggle next month (bulk in visual mode) |
+| `e` | Edit note |
 | `S` | Make recurring (create schedule from transaction) |
 | `Enter` | Navigate to transaction in account view |
 | `h` | Return focus to budget categories |

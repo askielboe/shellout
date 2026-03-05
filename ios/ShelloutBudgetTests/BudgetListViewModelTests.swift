@@ -542,8 +542,8 @@ final class BudgetListViewModelTests: XCTestCase {
         ]
         mock.budgetViewData = makeBudgetViewData(
             categorySums: sums,
-            inflowCategories: ["Salary", "IgnoredIncome"],
-            ignoredCategories: ["IgnoredIncome", "IgnoredSpend"]
+            ignoredCategories: ["IgnoredIncome", "IgnoredSpend"],
+            inflowCategories: ["Salary", "IgnoredIncome"]
         )
         await vm.performLoad()
 

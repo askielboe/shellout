@@ -25,14 +25,16 @@ final class TransactionsViewModelTests: XCTestCase {
         amount: Decimal = -50,
         currency: String = "DKK",
         cleared: Bool = false,
-        nextMonth: Bool = false
+        nextMonth: Bool = false,
+        notes: String? = nil
     ) -> Transaction {
         Transaction(
             id: id, accountName: account, date: date,
             description: description, categoryName: category,
             userCategory: userCategory, amount: amount,
             balance: 100, currency: currency,
-            cleared: cleared, nextMonth: nextMonth
+            cleared: cleared, nextMonth: nextMonth,
+            notes: notes
         )
     }
 
@@ -390,5 +392,54 @@ final class TransactionsViewModelTests: XCTestCase {
 
         vm.nextMonth()
         XCTAssertEqual(vm.selectedMonth, "2025-06")
+    }
+
+    // MARK: - Notes mutations
+
+    func testSetNotesOptimisticallyUpdates() async {
+        let txs = [makeTx(id: "tx1", notes: nil)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.setTransactionNotes(transactionId: "tx1", notes: "Hello")
+
+        XCTAssertEqual(vm.transactions.first(where: { $0.id == "tx1" })?.notes, "Hello")
+    }
+
+    func testSetNotesRevertsOnError() async {
+        let txs = [makeTx(id: "tx1", notes: "Original")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+        mock.updateNotesError = SyncError.serverError(statusCode: 500, body: "fail")
+
+        vm.setTransactionNotes(transactionId: "tx1", notes: "New")
+        try? await Task.sleep(for: .milliseconds(50))
+
+        XCTAssertEqual(vm.transactions.first(where: { $0.id == "tx1" })?.notes, "Original")
+        XCTAssertNotNil(vm.mutationError)
+        XCTAssertNil(vm.errorMessage)
+    }
+
+    func testSetNotesClearsNote() async {
+        let txs = [makeTx(id: "tx1", notes: "Existing")]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.setTransactionNotes(transactionId: "tx1", notes: nil)
+
+        XCTAssertNil(vm.transactions.first(where: { $0.id == "tx1" })?.notes)
+    }
+
+    func testSetNotesCallsService() async {
+        let txs = [makeTx(id: "tx1", notes: nil)]
+        mock.budgetViewData = makeBudgetViewData(transactions: txs)
+        await vm.performLoad()
+
+        vm.setTransactionNotes(transactionId: "tx1", notes: "Test note")
+        try? await Task.sleep(for: .milliseconds(50))
+
+        XCTAssertEqual(mock.notesTransactions.count, 1)
+        XCTAssertEqual(mock.notesTransactions[0].id, "tx1")
+        XCTAssertEqual(mock.notesTransactions[0].notes, "Test note")
     }
 }

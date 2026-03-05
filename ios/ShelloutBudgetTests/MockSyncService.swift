@@ -15,6 +15,7 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     var updateCategoryError: Error?
     var updateClearedError: Error?
     var updateNextMonthError: Error?
+    var updateNotesError: Error?
     var validateConnectionResult: String?
 
     // Schedule responses
@@ -36,6 +37,7 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     var categorizedTransactions: [(id: String, category: String)] = []
     var clearedTransactions: [(id: String, cleared: Bool)] = []
     var nextMonthTransactions: [(id: String, nextMonth: Bool)] = []
+    var notesTransactions: [(id: String, notes: String?)] = []
     var fetchedMonths: [String] = []
     var validateConnectionCalled = false
 
@@ -95,6 +97,13 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws {
         nextMonthTransactions.append((id: transactionId, nextMonth: nextMonth))
         if let error = updateNextMonthError {
+            throw error
+        }
+    }
+
+    func updateTransactionNotes(transactionId: String, notes: String?) async throws {
+        notesTransactions.append((id: transactionId, notes: notes))
+        if let error = updateNotesError {
             throw error
         }
     }

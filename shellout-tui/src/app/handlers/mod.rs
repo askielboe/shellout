@@ -111,7 +111,9 @@ impl App {
                 self.handle_save_server_setting(key, value);
             }
 
-            Action::OpenRenameHeader(_)
+            Action::OpenEditNote(_)
+            | Action::SetNote(_, _)
+            | Action::OpenRenameHeader(_)
             | Action::RenameHeader(_, _)
             | Action::OpenRenameCategory(_)
             | Action::RenameCategory(_, _)
@@ -249,6 +251,31 @@ impl App {
                 UndoAction::SetNextMonth {
                     transaction_id: transaction_id.clone(),
                     old_next_month: current,
+                }
+            }
+            UndoAction::SetNote {
+                transaction_id,
+                old_notes,
+            } => {
+                let current = self
+                    .all_transactions
+                    .iter()
+                    .find(|t| t.id == *transaction_id)
+                    .and_then(|t| t.notes.clone());
+                self.enqueue_write(WriteOp::SetNote {
+                    id: transaction_id.clone(),
+                    notes: old_notes.clone(),
+                });
+                if let Some(tx) = self
+                    .all_transactions
+                    .iter_mut()
+                    .find(|t| t.id == *transaction_id)
+                {
+                    tx.notes = old_notes.clone();
+                }
+                UndoAction::SetNote {
+                    transaction_id: transaction_id.clone(),
+                    old_notes: current,
                 }
             }
             UndoAction::SetBudget {

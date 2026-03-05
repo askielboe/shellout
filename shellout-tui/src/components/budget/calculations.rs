@@ -1076,6 +1076,7 @@ mod tests {
             currency: "DKK".to_string(),
             cleared: false,
             next_month: false,
+            notes: None,
         }
     }
 

@@ -20,6 +20,8 @@ pub struct Transaction {
     pub currency: String,
     pub cleared: bool,
     pub next_month: bool,
+    /// Free-text note attached to this transaction.
+    pub notes: Option<String>,
 }
 
 impl Transaction {
@@ -513,6 +515,7 @@ impl JsonTransaction {
             currency: self.currency.unwrap_or_else(|| "DKK".into()),
             cleared: false,
             next_month: false,
+            notes: None,
         }
     }
 }

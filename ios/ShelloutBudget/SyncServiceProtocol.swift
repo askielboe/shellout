@@ -26,6 +26,9 @@ protocol SyncServiceProtocol: Sendable {
     /// Updates next-month flag for a transaction on the server.
     func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws
 
+    /// Updates notes for a transaction on the server.
+    func updateTransactionNotes(transactionId: String, notes: String?) async throws
+
     // MARK: - Schedules
 
     /// Fetches all scheduled transactions from the server.

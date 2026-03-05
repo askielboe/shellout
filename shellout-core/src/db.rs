@@ -280,6 +280,7 @@ pub fn init_db(conn: &Connection) -> Result<(), DbError> {
         "ALTER TABLE transactions ADD COLUMN next_month INTEGER NOT NULL DEFAULT 0",
         [],
     );
+    let _ = conn.execute("ALTER TABLE transactions ADD COLUMN notes TEXT", []);
     conn.execute(
         "CREATE TABLE IF NOT EXISTS folded_headers (
             header_name TEXT PRIMARY KEY
@@ -433,7 +434,7 @@ pub fn query_err(e: rusqlite::Error) -> DbError {
 ///
 /// Expects the row to have columns in standard order:
 /// id, account_name, date, description, category_name, user_category,
-/// amount, balance, currency, cleared, next_month.
+/// amount, balance, currency, cleared, next_month, notes.
 pub fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
     Ok(Transaction {
         id: row.get(0)?,
@@ -447,6 +448,7 @@ pub fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> 
         currency: row.get(8)?,
         cleared: row.get::<_, i32>(9)? != 0,
         next_month: row.get::<_, i32>(10)? != 0,
+        notes: row.get(11)?,
     })
 }
 
@@ -489,7 +491,7 @@ pub fn load_transactions(
 ) -> Result<Vec<Transaction>, DbError> {
     let sql = if archived_accounts.is_empty() {
         "SELECT id, account_name, date, description, category_name, user_category, \
-                amount, balance, currency, cleared, next_month \
+                amount, balance, currency, cleared, next_month, notes \
          FROM transactions ORDER BY date DESC, id DESC"
             .to_string()
     } else {
@@ -498,7 +500,7 @@ pub fn load_transactions(
             .join(", ");
         format!(
             "SELECT id, account_name, date, description, category_name, user_category, \
-                    amount, balance, currency, cleared, next_month \
+                    amount, balance, currency, cleared, next_month, notes \
              FROM transactions \
              WHERE account_name NOT IN ({}) \
              ORDER BY date DESC, id DESC",
@@ -525,7 +527,7 @@ pub fn load_all_transactions(conn: &Connection) -> Result<Vec<Transaction>, DbEr
     let mut stmt = conn
         .prepare(
             "SELECT id, account_name, date, description, category_name, user_category, \
-                    amount, balance, currency, cleared, next_month \
+                    amount, balance, currency, cleared, next_month, notes \
              FROM transactions ORDER BY date DESC, id DESC",
         )
         .map_err(query_err)?;
@@ -540,7 +542,7 @@ pub fn load_transaction_by_id(conn: &Connection, id: &str) -> Result<Option<Tran
     let mut stmt = conn
         .prepare(
             "SELECT id, account_name, date, description, category_name, user_category, \
-                    amount, balance, currency, cleared, next_month \
+                    amount, balance, currency, cleared, next_month, notes \
              FROM transactions WHERE id = ?1",
         )
         .map_err(query_err)?;
@@ -758,7 +760,7 @@ pub fn get_candidate_transactions(
     let mut stmt = conn
         .prepare(
             "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, \
-                    t.amount, t.balance, t.currency, t.cleared, t.next_month
+                    t.amount, t.balance, t.currency, t.cleared, t.next_month, t.notes
              FROM transactions t
              LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
              LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name
@@ -947,6 +949,40 @@ pub fn set_transactions_next_month_bulk(
     params.extend(ids.iter().map(|id| id as &dyn rusqlite::ToSql));
     conn.execute(&sql, rusqlite::params_from_iter(params))
         .map_err(query_err)?;
+    Ok(())
+}
+
+/// Sanitizes note text by stripping control characters (except newline),
+/// trimming whitespace, and truncating to 500 characters.
+///
+/// Returns `None` if the result is empty after sanitization.
+pub fn sanitize_notes(input: &str) -> Option<String> {
+    let cleaned: String = input
+        .chars()
+        .filter(|c| !c.is_control() || *c == '\n')
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let truncated: String = trimmed.chars().take(500).collect();
+    Some(truncated)
+}
+
+/// Sets the notes on a single transaction.
+///
+/// Pass `None` to clear the notes. Input is sanitized before writing.
+pub fn set_transaction_notes(
+    conn: &Connection,
+    transaction_id: &str,
+    notes: Option<&str>,
+) -> Result<(), DbError> {
+    let sanitized = notes.and_then(sanitize_notes);
+    conn.execute(
+        "UPDATE transactions SET notes = ?1 WHERE id = ?2",
+        rusqlite::params![sanitized, transaction_id],
+    )
+    .map_err(query_err)?;
     Ok(())
 }
 
@@ -1458,7 +1494,8 @@ mod tests {
                 balance REAL NOT NULL,
                 currency TEXT NOT NULL,
                 cleared INTEGER NOT NULL DEFAULT 0,
-                next_month INTEGER NOT NULL DEFAULT 0
+                next_month INTEGER NOT NULL DEFAULT 0,
+                notes TEXT
             );
             CREATE TABLE archived_accounts (
                 account_name TEXT PRIMARY KEY
@@ -2071,7 +2108,7 @@ mod tests {
         ).unwrap();
 
         let mut stmt = conn.prepare(
-            "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month FROM transactions"
+            "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month, notes FROM transactions"
         ).unwrap();
         let tx = stmt.query_row([], row_to_transaction).unwrap();
 

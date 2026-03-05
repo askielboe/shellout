@@ -24,6 +24,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert_eq!(transaction.display_category(), "custom");
     }
@@ -42,6 +43,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert_eq!(transaction.display_category(), "original");
     }
@@ -60,6 +62,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert!(transaction.is_on_or_after(None));
     }
@@ -78,6 +81,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert!(!transaction.is_on_or_after(Some("2025-01-01")));
     }
@@ -96,6 +100,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
     }
@@ -114,6 +119,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
     }
@@ -132,6 +138,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: true,
+            notes: None,
         };
         assert!(transaction.is_on_or_after(Some("2025-01-01")));
     }
@@ -150,6 +157,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: true,
+            notes: None,
         };
         assert!(!transaction.is_on_or_after(Some("2025-01-01")));
     }
@@ -447,6 +455,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: false,
+            notes: None,
         };
         assert_eq!(tx.effective_month(), "2025-06");
     }
@@ -465,6 +474,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: true,
+            notes: None,
         };
         assert_eq!(tx.effective_month(), "2025-07");
     }
@@ -483,6 +493,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: true,
+            notes: None,
         };
         assert_eq!(tx.effective_month(), "2026-01");
     }
@@ -501,6 +512,7 @@ mod tests {
             currency: "DKK".into(),
             cleared: false,
             next_month: true,
+            notes: None,
         };
         assert_eq!(tx.effective_month(), "2025-12");
     }
