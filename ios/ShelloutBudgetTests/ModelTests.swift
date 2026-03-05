@@ -295,3 +295,165 @@ final class CategorySumTests: XCTestCase {
         XCTAssertNil(copy.budget)
     }
 }
+
+// MARK: - Recurrence Codable Tests
+
+final class RecurrenceCodableTests: XCTestCase {
+
+    func testDecodeSimpleVariants() throws {
+        let cases: [(String, Recurrence)] = [
+            ("\"Once\"", .once),
+            ("\"Weekly\"", .weekly),
+            ("\"Biweekly\"", .biweekly),
+            ("\"MonthlyLast\"", .monthlyLast),
+            ("\"Bimonthly\"", .bimonthly),
+            ("\"Quarterly\"", .quarterly),
+            ("\"Semiannual\"", .semiannual),
+            ("\"Yearly\"", .yearly),
+        ]
+        for (json, expected) in cases {
+            let data = json.data(using: .utf8)!
+            let result = try JSONDecoder().decode(Recurrence.self, from: data)
+            XCTAssertEqual(result, expected, "Failed for JSON: \(json)")
+        }
+    }
+
+    func testDecodeMonthlyWithDay() throws {
+        let json = "{\"Monthly\": 15}".data(using: .utf8)!
+        let result = try JSONDecoder().decode(Recurrence.self, from: json)
+        XCTAssertEqual(result, .monthly(day: 15))
+    }
+
+    func testEncodeSimpleVariant() throws {
+        let data = try JSONEncoder().encode(Recurrence.weekly)
+        let str = String(data: data, encoding: .utf8)!
+        XCTAssertEqual(str, "\"Weekly\"")
+    }
+
+    func testEncodeMonthlyWithDay() throws {
+        let data = try JSONEncoder().encode(Recurrence.monthly(day: 25))
+        let str = String(data: data, encoding: .utf8)!
+        XCTAssertEqual(str, "{\"Monthly\":25}")
+    }
+
+    func testRoundTrip() throws {
+        let allCases: [Recurrence] = [
+            .once, .weekly, .biweekly, .monthly(day: 1), .monthly(day: 31),
+            .monthlyLast, .bimonthly, .quarterly, .semiannual, .yearly,
+        ]
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        for recurrence in allCases {
+            let data = try encoder.encode(recurrence)
+            let decoded = try decoder.decode(Recurrence.self, from: data)
+            XCTAssertEqual(decoded, recurrence, "Round-trip failed for \(recurrence)")
+        }
+    }
+}
+
+// MARK: - ScheduledTransaction Codable Tests
+
+final class ScheduledTransactionCodableTests: XCTestCase {
+
+    func testDecodeFromServerJSON() throws {
+        let json = """
+        {
+            "id": "sched-1",
+            "description": "Rent",
+            "category": "Housing",
+            "amount": "-1200.00",
+            "currency": "DKK",
+            "recurrence": {"Monthly": 1},
+            "next_date": "2026-04-01",
+            "created_at": "2026-01-15"
+        }
+        """.data(using: .utf8)!
+        let schedule = try JSONDecoder().decode(ScheduledTransaction.self, from: json)
+        XCTAssertEqual(schedule.id, "sched-1")
+        XCTAssertEqual(schedule.description, "Rent")
+        XCTAssertEqual(schedule.category, "Housing")
+        XCTAssertEqual(schedule.amount, Decimal(string: "-1200.00"))
+        XCTAssertEqual(schedule.currency, "DKK")
+        XCTAssertEqual(schedule.recurrence, .monthly(day: 1))
+        XCTAssertEqual(schedule.nextDate, "2026-04-01")
+        XCTAssertEqual(schedule.createdAt, "2026-01-15")
+    }
+
+    func testEncodeProducesStringDecimal() throws {
+        let schedule = ScheduledTransaction(
+            id: "s1", description: "Test", category: "Cat",
+            amount: -500, currency: "DKK",
+            recurrence: .weekly, nextDate: "2026-03-10", createdAt: "2026-01-01"
+        )
+        let data = try JSONEncoder().encode(schedule)
+        let dict = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        // Amount should be a string, not a number
+        XCTAssertTrue(dict["amount"] is String, "amount should be string-encoded")
+        XCTAssertEqual(dict["amount"] as? String, "-500")
+    }
+}
+
+// MARK: - RecurringSuggestion Codable Tests
+
+final class RecurringSuggestionCodableTests: XCTestCase {
+
+    func testDecodeFromServerJSON() throws {
+        let json = """
+        {
+            "id": "suggest-1",
+            "description": "Netflix",
+            "category": "Entertainment",
+            "mean_amount": "-99.00",
+            "amount_variance_pct": 0.5,
+            "recurrence": {"Monthly": 15},
+            "next_date": "2026-04-15",
+            "confidence": 85
+        }
+        """.data(using: .utf8)!
+        let suggestion = try JSONDecoder().decode(RecurringSuggestion.self, from: json)
+        XCTAssertEqual(suggestion.id, "suggest-1")
+        XCTAssertEqual(suggestion.description, "Netflix")
+        XCTAssertEqual(suggestion.meanAmount, Decimal(string: "-99.00"))
+        XCTAssertEqual(suggestion.amountVariancePct, 0.5)
+        XCTAssertEqual(suggestion.recurrence, .monthly(day: 15))
+        XCTAssertEqual(suggestion.confidence, 85)
+    }
+}
+
+// MARK: - calculateNextDate Tests
+
+final class CalculateNextDateTests: XCTestCase {
+
+    func testOnceReturnsNil() {
+        XCTAssertNil(calculateNextDate(after: "2026-03-15", recurrence: .once))
+    }
+
+    func testWeekly() {
+        XCTAssertEqual(calculateNextDate(after: "2026-03-01", recurrence: .weekly), "2026-03-08")
+    }
+
+    func testBiweekly() {
+        XCTAssertEqual(calculateNextDate(after: "2026-03-01", recurrence: .biweekly), "2026-03-15")
+    }
+
+    func testMonthlyWithDay() {
+        XCTAssertEqual(
+            calculateNextDate(after: "2026-03-15", recurrence: .monthly(day: 15)),
+            "2026-04-15"
+        )
+    }
+
+    func testMonthlyDay31InShortMonth() {
+        // April has 30 days, so day 31 should clamp to 30
+        let result = calculateNextDate(after: "2026-03-31", recurrence: .monthly(day: 31))
+        XCTAssertEqual(result, "2026-04-30")
+    }
+
+    func testQuarterly() {
+        XCTAssertEqual(calculateNextDate(after: "2026-01-15", recurrence: .quarterly), "2026-04-15")
+    }
+
+    func testYearly() {
+        XCTAssertEqual(calculateNextDate(after: "2026-03-15", recurrence: .yearly), "2027-03-15")
+    }
+}

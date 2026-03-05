@@ -25,4 +25,30 @@ protocol SyncServiceProtocol: Sendable {
 
     /// Updates next-month flag for a transaction on the server.
     func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws
+
+    // MARK: - Schedules
+
+    /// Fetches all scheduled transactions from the server.
+    func fetchSchedules() async throws -> [ScheduledTransaction]
+
+    /// Creates a new scheduled transaction on the server.
+    func createSchedule(_ schedule: ScheduledTransaction) async throws
+
+    /// Updates an existing scheduled transaction on the server.
+    func updateSchedule(_ schedule: ScheduledTransaction) async throws
+
+    /// Deletes a scheduled transaction by ID.
+    func deleteSchedule(id: String) async throws
+
+    /// Records a match between a schedule and a transaction.
+    func matchTransaction(scheduleId: String, transactionId: String) async throws
+
+    /// Fetches recurring suggestions (active and ignored).
+    func fetchSuggestions() async throws -> SuggestionsResponse
+
+    /// Ignores a recurring suggestion by ID.
+    func ignoreSuggestion(id: String) async throws
+
+    /// Fetches the set of transaction IDs already matched to schedules.
+    func fetchMatchedTransactionIds() async throws -> Set<String>
 }

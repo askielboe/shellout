@@ -22,6 +22,14 @@ struct SyncedRootView: View {
             .tabItem {
                 Label("Transactions", systemImage: "list.bullet.rectangle")
             }
+
+            SchedulesView(
+                syncService: syncService,
+                onReset: onReset
+            )
+            .tabItem {
+                Label("Schedules", systemImage: "calendar.badge.clock")
+            }
         }
     }
 }

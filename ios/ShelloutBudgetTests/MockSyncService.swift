@@ -17,6 +17,18 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     var updateNextMonthError: Error?
     var validateConnectionResult: String?
 
+    // Schedule responses
+    var schedulesData: [ScheduledTransaction] = []
+    var suggestionsData: SuggestionsResponse = SuggestionsResponse(suggestions: [], ignored: [])
+    var matchedTransactionIdsData: Set<String> = []
+    var fetchSchedulesError: Error?
+    var createScheduleError: Error?
+    var updateScheduleError: Error?
+    var deleteScheduleError: Error?
+    var matchTransactionError: Error?
+    var fetchSuggestionsError: Error?
+    var ignoreSuggestionError: Error?
+
     // MARK: - Call tracking
 
     var savedBudgets: [(category: String, month: String, amount: Decimal)] = []
@@ -26,6 +38,16 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
     var nextMonthTransactions: [(id: String, nextMonth: Bool)] = []
     var fetchedMonths: [String] = []
     var validateConnectionCalled = false
+
+    // Schedule call tracking
+    var createdSchedules: [ScheduledTransaction] = []
+    var updatedSchedules: [ScheduledTransaction] = []
+    var deletedScheduleIds: [String] = []
+    var matchedPairs: [(scheduleId: String, transactionId: String)] = []
+    var ignoredSuggestionIds: [String] = []
+    var fetchSchedulesCalled = false
+    var fetchSuggestionsCalled = false
+    var fetchMatchedIdsCalled = false
 
     // MARK: - Protocol conformance
 
@@ -75,5 +97,49 @@ final class MockSyncService: SyncServiceProtocol, @unchecked Sendable {
         if let error = updateNextMonthError {
             throw error
         }
+    }
+
+    // MARK: - Schedules
+
+    func fetchSchedules() async throws -> [ScheduledTransaction] {
+        fetchSchedulesCalled = true
+        if let error = fetchSchedulesError { throw error }
+        return schedulesData
+    }
+
+    func createSchedule(_ schedule: ScheduledTransaction) async throws {
+        createdSchedules.append(schedule)
+        if let error = createScheduleError { throw error }
+    }
+
+    func updateSchedule(_ schedule: ScheduledTransaction) async throws {
+        updatedSchedules.append(schedule)
+        if let error = updateScheduleError { throw error }
+    }
+
+    func deleteSchedule(id: String) async throws {
+        deletedScheduleIds.append(id)
+        if let error = deleteScheduleError { throw error }
+    }
+
+    func matchTransaction(scheduleId: String, transactionId: String) async throws {
+        matchedPairs.append((scheduleId: scheduleId, transactionId: transactionId))
+        if let error = matchTransactionError { throw error }
+    }
+
+    func fetchSuggestions() async throws -> SuggestionsResponse {
+        fetchSuggestionsCalled = true
+        if let error = fetchSuggestionsError { throw error }
+        return suggestionsData
+    }
+
+    func ignoreSuggestion(id: String) async throws {
+        ignoredSuggestionIds.append(id)
+        if let error = ignoreSuggestionError { throw error }
+    }
+
+    func fetchMatchedTransactionIds() async throws -> Set<String> {
+        fetchMatchedIdsCalled = true
+        return matchedTransactionIdsData
     }
 }

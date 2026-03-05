@@ -127,7 +127,10 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
 }
 
 /// Defines how often a scheduled transaction repeats.
-enum Recurrence: Equatable {
+///
+/// Codable implementation matches Rust serde's default enum serialization:
+/// simple variants as strings (`"Once"`, `"Weekly"`), `Monthly` as `{"Monthly": day}`.
+enum Recurrence: Equatable, Sendable {
     case once
     case weekly
     case biweekly
@@ -187,8 +190,72 @@ enum Recurrence: Equatable {
     }
 }
 
-/// A recurring or one-time scheduled transaction.
-struct ScheduledTransaction {
+extension Recurrence: Codable {
+    private static let stringToVariant: [String: Recurrence] = [
+        "Once": .once, "Weekly": .weekly, "Biweekly": .biweekly,
+        "MonthlyLast": .monthlyLast, "Bimonthly": .bimonthly,
+        "Quarterly": .quarterly, "Semiannual": .semiannual, "Yearly": .yearly,
+    ]
+
+    private static let variantToString: [String] = [
+        "Once", "Weekly", "Biweekly", "MonthlyLast",
+        "Bimonthly", "Quarterly", "Semiannual", "Yearly",
+    ]
+
+    init(from decoder: Decoder) throws {
+        // Try keyed container first for {"Monthly": 15}
+        if let dictContainer = try? decoder.container(keyedBy: MonthlyCodingKey.self),
+           let day = try? dictContainer.decode(Int.self, forKey: .monthly) {
+            self = .monthly(day: day)
+            return
+        }
+
+        // Try simple string variant: "Once", "Weekly", etc.
+        let container = try decoder.singleValueContainer()
+        let str = try container.decode(String.self)
+        if let value = Self.stringToVariant[str] {
+            self = value
+            return
+        }
+
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unknown Recurrence: \(str)")
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        switch self {
+        case .monthly(let day):
+            var container = encoder.container(keyedBy: MonthlyCodingKey.self)
+            try container.encode(day, forKey: .monthly)
+        default:
+            var container = encoder.singleValueContainer()
+            let label: String = {
+                switch self {
+                case .once: return "Once"
+                case .weekly: return "Weekly"
+                case .biweekly: return "Biweekly"
+                case .monthlyLast: return "MonthlyLast"
+                case .bimonthly: return "Bimonthly"
+                case .quarterly: return "Quarterly"
+                case .semiannual: return "Semiannual"
+                case .yearly: return "Yearly"
+                case .monthly: return "Monthly" // unreachable, handled above
+                }
+            }()
+            try container.encode(label)
+        }
+    }
+
+    private enum MonthlyCodingKey: String, CodingKey {
+        case monthly = "Monthly"
+    }
+}
+
+/// A recurring or one-time scheduled transaction, decoded from server JSON.
+///
+/// Decimal values arrive as strings from the Rust server (`rust_decimal` with `serde-with-str`).
+struct ScheduledTransaction: Identifiable, Codable, Equatable, Sendable {
     let id: String
     let description: String
     let category: String
@@ -197,6 +264,111 @@ struct ScheduledTransaction {
     let recurrence: Recurrence
     let nextDate: String       // YYYY-MM-DD
     let createdAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, description, category, amount, currency, recurrence
+        case nextDate = "next_date"
+        case createdAt = "created_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        description = try container.decode(String.self, forKey: .description)
+        category = try container.decode(String.self, forKey: .category)
+        amount = Self.decimalFromString(try container.decode(String.self, forKey: .amount))
+        currency = try container.decode(String.self, forKey: .currency)
+        recurrence = try container.decode(Recurrence.self, forKey: .recurrence)
+        nextDate = try container.decode(String.self, forKey: .nextDate)
+        createdAt = try container.decode(String.self, forKey: .createdAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(description, forKey: .description)
+        try container.encode(category, forKey: .category)
+        try container.encode("\(amount)", forKey: .amount)
+        try container.encode(currency, forKey: .currency)
+        try container.encode(recurrence, forKey: .recurrence)
+        try container.encode(nextDate, forKey: .nextDate)
+        try container.encode(createdAt, forKey: .createdAt)
+    }
+
+    init(
+        id: String, description: String, category: String,
+        amount: Decimal, currency: String, recurrence: Recurrence,
+        nextDate: String, createdAt: String
+    ) {
+        self.id = id
+        self.description = description
+        self.category = category
+        self.amount = amount
+        self.currency = currency
+        self.recurrence = recurrence
+        self.nextDate = nextDate
+        self.createdAt = createdAt
+    }
+
+    private static func decimalFromString(_ s: String) -> Decimal {
+        Decimal(string: s) ?? 0
+    }
+}
+
+/// A detected recurring transaction pattern that can become a schedule, decoded from server JSON.
+struct RecurringSuggestion: Identifiable, Codable, Equatable, Sendable {
+    let id: String
+    let description: String
+    let category: String
+    let meanAmount: Decimal
+    let amountVariancePct: Double
+    let recurrence: Recurrence
+    let nextDate: String       // YYYY-MM-DD
+    let confidence: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, description, category, recurrence, confidence
+        case meanAmount = "mean_amount"
+        case amountVariancePct = "amount_variance_pct"
+        case nextDate = "next_date"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        description = try container.decode(String.self, forKey: .description)
+        category = try container.decode(String.self, forKey: .category)
+        meanAmount = Self.decimalFromString(try container.decode(String.self, forKey: .meanAmount))
+        amountVariancePct = try container.decode(Double.self, forKey: .amountVariancePct)
+        recurrence = try container.decode(Recurrence.self, forKey: .recurrence)
+        nextDate = try container.decode(String.self, forKey: .nextDate)
+        confidence = try container.decode(Int.self, forKey: .confidence)
+    }
+
+    init(
+        id: String, description: String, category: String,
+        meanAmount: Decimal, amountVariancePct: Double,
+        recurrence: Recurrence, nextDate: String, confidence: Int
+    ) {
+        self.id = id
+        self.description = description
+        self.category = category
+        self.meanAmount = meanAmount
+        self.amountVariancePct = amountVariancePct
+        self.recurrence = recurrence
+        self.nextDate = nextDate
+        self.confidence = confidence
+    }
+
+    private static func decimalFromString(_ s: String) -> Decimal {
+        Decimal(string: s) ?? 0
+    }
+}
+
+/// Response from the suggestions endpoint containing active and ignored suggestions.
+struct SuggestionsResponse: Codable, Sendable {
+    let suggestions: [RecurringSuggestion]
+    let ignored: [RecurringSuggestion]
 }
 
 /// A savings target for a budget category.
