@@ -440,4 +440,168 @@ final class BudgetListViewModelTests: XCTestCase {
         // lastMonth not yet loaded
         XCTAssertFalse(vm.editAssistiveOptions.lastMonthLoaded)
     }
+
+    // MARK: - Month Statistics
+
+    func testTotalIncomeOnlySumsInflowCategories() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000, outflow: 0),
+            makeSum(category: "Food", inflow: 0, outflow: 200),
+            makeSum(category: "Interest", inflow: 50, outflow: 0),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary", "Interest"]
+        )
+        await vm.performLoad()
+
+        XCTAssertEqual(vm.totalIncome, 5050)
+    }
+
+    func testTotalActivityOnlySumsNonInflowCategories() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000, outflow: 0),
+            makeSum(category: "Food", inflow: 0, outflow: 200),
+            makeSum(category: "Rent", inflow: 0, outflow: 1000),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary"]
+        )
+        await vm.performLoad()
+
+        // Activity = Food net (-200) + Rent net (-1000) = -1200
+        XCTAssertEqual(vm.totalActivity, -1200)
+    }
+
+    func testTotalNetIsSumOfIncomeAndActivity() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000, outflow: 0),
+            makeSum(category: "Food", inflow: 0, outflow: 200),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary"]
+        )
+        await vm.performLoad()
+
+        // Net = 5000 + (-200) = 4800
+        XCTAssertEqual(vm.totalNet, 4800)
+    }
+
+    func testTotalBudgetOnlySumsNonInflowBudgets() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000, budget: nil),
+            makeSum(category: "Food", budget: 300),
+            makeSum(category: "Rent", budget: 1200),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary"]
+        )
+        await vm.performLoad()
+
+        XCTAssertEqual(vm.totalBudget, 1500)
+    }
+
+    func testBudgetDiffIsIncomeMinusBudget() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000),
+            makeSum(category: "Food", budget: 300),
+            makeSum(category: "Rent", budget: 1200),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary"]
+        )
+        await vm.performLoad()
+
+        // budgetDiff = 5000 - 1500 = 3500
+        XCTAssertEqual(vm.budgetDiff, 3500)
+    }
+
+    func testTotalAvailableOnlySumsPositiveValues() async {
+        let sums = [
+            makeSum(category: "Food", rollover: 0, inflow: 0, outflow: 200, budget: 300),
+            // available = 300 + (0 - 200) + 0 = 100 (positive)
+            makeSum(category: "Fun", rollover: 0, inflow: 0, outflow: 500, budget: 100),
+            // available = 100 + (0 - 500) + 0 = -400 (negative, excluded)
+        ]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
+
+        XCTAssertEqual(vm.totalAvailable, 100)
+    }
+
+    func testIgnoredCategoriesExcludedFromAllStats() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000),
+            makeSum(category: "IgnoredIncome", inflow: 999),
+            makeSum(category: "Food", outflow: 200, budget: 300),
+            makeSum(category: "IgnoredSpend", outflow: 888, budget: 888),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary", "IgnoredIncome"],
+            ignoredCategories: ["IgnoredIncome", "IgnoredSpend"]
+        )
+        await vm.performLoad()
+
+        XCTAssertEqual(vm.totalIncome, 5000)
+        XCTAssertEqual(vm.totalActivity, -200)
+        XCTAssertEqual(vm.totalBudget, 300)
+    }
+
+    func testEmptyCategorySumsReturnsZeros() {
+        XCTAssertEqual(vm.totalIncome, Decimal.zero)
+        XCTAssertEqual(vm.totalActivity, Decimal.zero)
+        XCTAssertEqual(vm.totalNet, Decimal.zero)
+        XCTAssertEqual(vm.totalBudget, Decimal.zero)
+        XCTAssertEqual(vm.budgetDiff, Decimal.zero)
+        XCTAssertEqual(vm.totalAvailable, Decimal.zero)
+        XCTAssertEqual(vm.totalObligations, Decimal.zero)
+        XCTAssertFalse(vm.hasBudgets)
+    }
+
+    func testHasBudgetsTrueWhenBudgetsExist() async {
+        let sums = [
+            makeSum(category: "Food", budget: 300),
+            makeSum(category: "Fun", budget: nil),
+        ]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
+
+        XCTAssertTrue(vm.hasBudgets)
+    }
+
+    func testHasBudgetsFalseWhenNoBudgets() async {
+        let sums = [
+            makeSum(category: "Food", budget: nil),
+            makeSum(category: "Fun", budget: nil),
+        ]
+        mock.budgetViewData = makeBudgetViewData(categorySums: sums)
+        await vm.performLoad()
+
+        XCTAssertFalse(vm.hasBudgets)
+    }
+
+    func testTotalObligationsSumsNonInflowObligations() async {
+        let sums = [
+            makeSum(category: "Salary", inflow: 5000),
+            CategorySum(
+                category: "Rent", rollover: 0, inflow: 0, outflow: 0,
+                budget: nil, scheduledDue: 100, scheduledSavingsNeeded: 50,
+                scheduledSavingsAccumulated: 25, targetNeeded: 75,
+                allCleared: true, avg12mSpending: nil
+            ),
+        ]
+        mock.budgetViewData = makeBudgetViewData(
+            categorySums: sums,
+            inflowCategories: ["Salary"]
+        )
+        await vm.performLoad()
+
+        // Rent obligations = 100 + 50 + 25 + 75 = 250
+        XCTAssertEqual(vm.totalObligations, 250)
+    }
 }
