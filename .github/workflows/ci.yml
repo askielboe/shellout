@@ -18,17 +18,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install devenv
-        uses: cachix/install-nix-action@v30
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - name: Install devenv
-        run: nix profile install nixpkgs#devenv
+          components: rustfmt
 
       - name: Check formatting
-        run: devenv shell -- cargo fmt -- --check
+        run: cargo fmt -- --check
 
   clippy:
     name: Lint
@@ -37,19 +33,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install devenv
-        uses: cachix/install-nix-action@v30
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - name: Install devenv
-        run: nix profile install nixpkgs#devenv
+          components: clippy
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run clippy
-        run: devenv shell -- cargo clippy --all-features -- -D warnings
+        run: cargo clippy --all-features -- -D warnings
         env:
           RUSTC_WRAPPER: sccache
 
@@ -60,18 +52,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install devenv
-        uses: cachix/install-nix-action@v30
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - name: Install devenv
-        run: nix profile install nixpkgs#devenv
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
       - name: Run tests
-        run: devenv shell -- cargo nextest run
+        run: cargo nextest run
         env:
           RUSTC_WRAPPER: sccache
