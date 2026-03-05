@@ -19,19 +19,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install devenv
-        uses: cachix/install-nix-action@v30
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - name: Install devenv
-        run: nix profile install nixpkgs#devenv
+          components: llvm-tools
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+
       - name: Generate coverage report
-        run: devenv shell -- cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
+        run: cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
         env:
           RUSTC_WRAPPER: sccache
 
@@ -43,7 +42,7 @@ jobs:
           verbose: true
 
       - name: Generate HTML report
-        run: devenv shell -- cargo llvm-cov --all-features --workspace --html
+        run: cargo llvm-cov --all-features --workspace --html
         env:
           RUSTC_WRAPPER: sccache
 
@@ -63,18 +62,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install devenv
-        uses: cachix/install-nix-action@v30
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - name: Install devenv
-        run: nix profile install nixpkgs#devenv
+          components: llvm-tools
 
       - uses: mozilla-actions/sccache-action@v0.0.7
 
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+
       - name: Check coverage threshold (70% line coverage)
-        run: devenv shell -- cargo llvm-cov --all-features --workspace --fail-under-lines 70
+        run: cargo llvm-cov --all-features --workspace --fail-under-lines 70
         env:
           RUSTC_WRAPPER: sccache
