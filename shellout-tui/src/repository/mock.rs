@@ -16,8 +16,6 @@ use super::{
 #[derive(Default)]
 pub struct MockRepository {
     transactions: RefCell<Vec<Transaction>>,
-    categories: RefCell<Vec<String>>,
-    payees: RefCell<Vec<String>>,
     category_order: RefCell<Vec<String>>,
     hidden_categories: RefCell<Vec<String>>,
     ignored_categories: RefCell<Vec<String>>,
