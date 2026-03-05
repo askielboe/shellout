@@ -180,7 +180,7 @@ impl App {
                                     &self.all_transactions,
                                     &self.archived_account_names,
                                 );
-                                let _ = self.save_folded_header(&header, is_now_folded);
+                                self.save_folded_header(&header, is_now_folded);
                             }
                         }
                     }

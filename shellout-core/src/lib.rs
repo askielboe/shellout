@@ -30,6 +30,7 @@ pub struct BudgetMonthResult {
 ///
 /// Orchestrates monthly totals, rollovers, and category sums into
 /// a single call, returning per-category summaries and rollover data.
+#[allow(clippy::too_many_arguments)]
 pub fn calculate_budget_for_month(
     transactions: Vec<Transaction>,
     archived_accounts: Vec<String>,
