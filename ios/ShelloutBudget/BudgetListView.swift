@@ -1,39 +1,52 @@
 import SwiftUI
 
 /// Displays budget categories grouped by headers, showing Available amounts.
+///
+/// Uses a paged `TabView` for swipe-based month navigation with preloading
+/// of adjacent months and skeleton placeholders while loading.
 struct BudgetListView: View {
-    @State private var viewModel: BudgetListViewModel
+    let syncService: any SyncServiceProtocol
     let onReset: () -> Void
 
-    init(syncService: any SyncServiceProtocol, onReset: @escaping () -> Void) {
-        _viewModel = State(initialValue: BudgetListViewModel(syncService: syncService))
-        self.onReset = onReset
+    @State private var currentMonth: String = currentMonth()
+    @State private var viewModels: [String: BudgetListViewModel] = [:]
+
+    private var months: [String] {
+        let prev = monthBefore(currentMonth) ?? currentMonth
+        let next = monthAfter(currentMonth) ?? currentMonth
+        return [prev, currentMonth, next]
+    }
+
+    private var activeViewModel: BudgetListViewModel? {
+        viewModels[currentMonth]
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let errorMessage = viewModel.errorMessage {
-                    ContentUnavailableView {
-                        Label("Error", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(errorMessage)
-                    } actions: {
-                        Button("Retry") { viewModel.loadData() }
-                    }
-                } else {
-                    budgetList
+            TabView(selection: $currentMonth) {
+                ForEach(months, id: \.self) { month in
+                    budgetPage(for: month)
+                        .tag(month)
                 }
             }
-            .navigationTitle(viewModel.monthTitle)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .navigationTitle(activeViewModel?.monthTitle ?? currentMonth)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button(action: viewModel.previousMonth) {
+                    Button {
+                        if let prev = monthBefore(currentMonth) {
+                            withAnimation { currentMonth = prev }
+                        }
+                    } label: {
                         Image(systemName: "chevron.left")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: viewModel.nextMonth) {
+                    Button {
+                        if let next = monthAfter(currentMonth) {
+                            withAnimation { currentMonth = next }
+                        }
+                    } label: {
                         Image(systemName: "chevron.right")
                     }
                 }
@@ -41,86 +54,144 @@ struct BudgetListView: View {
                     Button("Disconnect", action: onReset)
                 }
             }
-            .refreshable { await viewModel.performLoad() }
-            .onAppear { viewModel.loadData() }
-            .onDisappear { viewModel.cancelLoad() }
-            .sheet(item: $viewModel.editingCategory) { (category: String) in
-                BudgetEditorSheet(
-                    category: category,
-                    month: viewModel.selectedMonth,
-                    currentBudget: viewModel.budgetForCategory(category),
-                    initialText: viewModel.editBudgetText,
-                    assistiveOptions: $viewModel.editAssistiveOptions,
-                    onSave: { amount in viewModel.saveBudget(category: category, amount: amount) },
-                    onDelete: { viewModel.deleteBudget(category: category) }
-                )
+            .onChange(of: currentMonth) { ensureViewModels() }
+            .onAppear { ensureViewModels() }
+            .onDisappear {
+                for vm in viewModels.values { vm.cancelLoad() }
+            }
+            .sheet(item: editingCategoryBinding) { (category: String) in
+                if let vm = activeViewModel {
+                    BudgetEditorSheet(
+                        category: category,
+                        month: vm.selectedMonth,
+                        currentBudget: vm.budgetForCategory(category),
+                        initialText: vm.editBudgetText,
+                        assistiveOptions: Binding(
+                            get: { vm.editAssistiveOptions },
+                            set: { vm.editAssistiveOptions = $0 }
+                        ),
+                        onSave: { amount in vm.saveBudget(category: category, amount: amount) },
+                        onDelete: { vm.deleteBudget(category: category) }
+                    )
+                }
             }
             .alert(
                 "Error",
                 isPresented: Binding(
-                    get: { viewModel.mutationError != nil },
-                    set: { if !$0 { viewModel.mutationError = nil } }
+                    get: { activeViewModel?.mutationError != nil },
+                    set: { if !$0 { activeViewModel?.mutationError = nil } }
                 )
             ) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(viewModel.mutationError ?? "")
+                Text(activeViewModel?.mutationError ?? "")
             }
         }
     }
 
-    // MARK: - Budget List
+    // MARK: - Paging Helpers
 
-    private var budgetList: some View {
+    private func ensureViewModels() {
+        for month in months {
+            if viewModels[month] == nil {
+                let vm = BudgetListViewModel(syncService: syncService, month: month)
+                viewModels[month] = vm
+                vm.loadData()
+            }
+        }
+        // Evict VMs not in current 3-page window
+        let activeMonths = Set(months)
+        for key in viewModels.keys where !activeMonths.contains(key) {
+            viewModels[key]?.cancelLoad()
+            viewModels.removeValue(forKey: key)
+        }
+    }
+
+    private var editingCategoryBinding: Binding<String?> {
+        Binding(
+            get: { activeViewModel?.editingCategory },
+            set: { activeViewModel?.editingCategory = $0 }
+        )
+    }
+
+    // MARK: - Budget Page
+
+    @ViewBuilder
+    private func budgetPage(for month: String) -> some View {
+        if let vm = viewModels[month], !vm.isLoading {
+            if let errorMessage = vm.errorMessage {
+                ContentUnavailableView {
+                    Label("Error", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(errorMessage)
+                } actions: {
+                    Button("Retry") { vm.loadData() }
+                }
+            } else {
+                budgetList(vm: vm)
+                    .refreshable { await vm.performLoad() }
+            }
+        } else {
+            budgetPlaceholder
+        }
+    }
+
+    private func budgetList(vm: BudgetListViewModel) -> some View {
         List {
-            if !viewModel.categorySums.isEmpty {
+            if !vm.categorySums.isEmpty {
                 Section {
-                    statsRow("Income", value: viewModel.totalIncome, color: .green)
-                    statsRow("Activity", value: viewModel.totalActivity)
-                    if viewModel.hasBudgets {
-                        statsRow("Budgeted", value: viewModel.totalBudget)
-                        statsRow("To Assign", value: viewModel.budgetDiff)
+                    statsRow("Income", value: vm.totalIncome, color: .green)
+                    statsRow("Activity", value: vm.totalActivity)
+                    if vm.hasBudgets {
+                        statsRow("Budgeted", value: vm.totalBudget)
+                        statsRow("To Assign", value: vm.budgetDiff)
                     }
-                    statsRow("Available", value: viewModel.totalAvailable)
+                    statsRow("Available", value: vm.totalAvailable)
                 }
             }
 
-            ForEach(viewModel.sections, id: \.header) { section in
+            ForEach(vm.sections, id: \.header) { section in
                 Section(header: Text(section.header)) {
                     ForEach(section.items, id: \.category) { item in
                         NavigationLink {
                             CategoryTransactionsView(
                                 category: item.category,
-                                month: viewModel.selectedMonth,
-                                transactions: viewModel.transactionsForCategory(item.category),
+                                month: vm.selectedMonth,
+                                transactions: vm.transactionsForCategory(item.category),
                                 sum: item,
-                                isInflow: viewModel.inflowCategories.contains(item.category),
-                                allCategories: viewModel.allCategories,
+                                isInflow: vm.inflowCategories.contains(item.category),
+                                allCategories: vm.allCategories,
                                 onCategorizeTransaction: { transactionId, newCategory in
-                                    viewModel.categorizeTransaction(transactionId: transactionId, category: newCategory)
+                                    vm.categorizeTransaction(transactionId: transactionId, category: newCategory)
                                 },
                                 onSetTransactionCleared: { transactionId, cleared in
-                                    viewModel.setTransactionCleared(transactionId: transactionId, cleared: cleared)
+                                    vm.setTransactionCleared(transactionId: transactionId, cleared: cleared)
                                 },
                                 onBulkCategorize: { category in
-                                    viewModel.bulkCategorize(category: category)
+                                    vm.bulkCategorize(category: category)
                                 },
                                 onBulkSetCleared: { cleared in
-                                    viewModel.bulkSetCleared(cleared: cleared)
+                                    vm.bulkSetCleared(cleared: cleared)
                                 },
-                                selectedTransactionIds: $viewModel.selectedTransactionIds,
-                                isSelectMode: $viewModel.isSelectMode,
-                                onEditBudget: viewModel.inflowCategories.contains(item.category) ? nil : {
-                                    viewModel.beginEditBudget(category: item.category)
+                                selectedTransactionIds: Binding(
+                                    get: { vm.selectedTransactionIds },
+                                    set: { vm.selectedTransactionIds = $0 }
+                                ),
+                                isSelectMode: Binding(
+                                    get: { vm.isSelectMode },
+                                    set: { vm.isSelectMode = $0 }
+                                ),
+                                onEditBudget: vm.inflowCategories.contains(item.category) ? nil : {
+                                    vm.beginEditBudget(category: item.category)
                                 }
                             )
                         } label: {
-                            categoryRow(item)
+                            categoryRow(item, vm: vm)
                         }
                         .swipeActions(edge: .trailing) {
-                            if !viewModel.inflowCategories.contains(item.category) {
+                            if !vm.inflowCategories.contains(item.category) {
                                 Button {
-                                    viewModel.beginEditBudget(item)
+                                    vm.beginEditBudget(item)
                                 } label: {
                                     Label("Budget", systemImage: "dollarsign.circle")
                                 }
@@ -147,9 +218,9 @@ struct BudgetListView: View {
         }
     }
 
-    private func categoryRow(_ sum: CategorySum) -> some View {
-        let isInflow = viewModel.inflowCategories.contains(sum.category)
-        let isIgnored = viewModel.ignoredCategories.contains(sum.category)
+    private func categoryRow(_ sum: CategorySum, vm: BudgetListViewModel) -> some View {
+        let isInflow = vm.inflowCategories.contains(sum.category)
+        let isIgnored = vm.ignoredCategories.contains(sum.category)
 
         return HStack {
             if isInflow {
@@ -177,6 +248,29 @@ struct BudgetListView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Placeholder
+
+    private var budgetPlaceholder: some View {
+        List {
+            ForEach(0..<3, id: \.self) { section in
+                Section(header: Text("Category Group")) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        HStack {
+                            Text("Category Name")
+                            Spacer()
+                            Text("0.00")
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #endif
+        .redacted(reason: .placeholder)
     }
 }
 

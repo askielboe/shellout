@@ -28,6 +28,15 @@ func monthBefore(_ month: String) -> String? {
     return String(format: "%d-%02d", year, monthNumber - 1)
 }
 
+/// Returns the month after the given month string.
+func monthAfter(_ month: String) -> String? {
+    guard let (year, monthNumber) = parseMonth(month) else { return nil }
+    if monthNumber >= 12 {
+        return String(format: "%d-01", year + 1)
+    }
+    return String(format: "%d-%02d", year, monthNumber + 1)
+}
+
 /// Resolves a budget amount input string, supporting relative +/- adjustments.
 ///
 /// - `"500"` → absolute value 500

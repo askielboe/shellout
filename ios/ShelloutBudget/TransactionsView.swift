@@ -1,72 +1,90 @@
 import SwiftUI
 
 /// Lists transactions for the selected month with search and quick totals.
+///
+/// Uses a paged `TabView` for swipe-based month navigation with preloading
+/// of adjacent months and skeleton placeholders while loading.
 struct TransactionsView: View {
-    @State private var viewModel: TransactionsViewModel
+    let syncService: any SyncServiceProtocol
     let onReset: () -> Void
 
+    @State private var currentMonth: String = currentMonth()
+    @State private var viewModels: [String: TransactionsViewModel] = [:]
+    @State private var searchText: String = ""
     @State private var showBulkCategorySheet: Bool = false
 
-    init(syncService: any SyncServiceProtocol, onReset: @escaping () -> Void) {
-        _viewModel = State(initialValue: TransactionsViewModel(syncService: syncService))
-        self.onReset = onReset
+    private var months: [String] {
+        let prev = monthBefore(currentMonth) ?? currentMonth
+        let next = monthAfter(currentMonth) ?? currentMonth
+        return [prev, currentMonth, next]
+    }
+
+    private var activeViewModel: TransactionsViewModel? {
+        viewModels[currentMonth]
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let errorMessage = viewModel.errorMessage {
-                    ContentUnavailableView {
-                        Label("Error", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(errorMessage)
-                    } actions: {
-                        Button("Retry") { viewModel.loadData() }
-                    }
-                } else {
-                    transactionsList
+            TabView(selection: $currentMonth) {
+                ForEach(months, id: \.self) { month in
+                    transactionsPage(for: month)
+                        .tag(month)
                 }
             }
-            .navigationTitle(viewModel.monthTitle)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .navigationTitle(activeViewModel?.monthTitle ?? currentMonth)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button(action: viewModel.previousMonth) {
+                    Button {
+                        if let prev = monthBefore(currentMonth) {
+                            withAnimation { currentMonth = prev }
+                        }
+                    } label: {
                         Image(systemName: "chevron.left")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     HStack {
-                        if !viewModel.isSelectMode {
-                            Button(action: viewModel.nextMonth) {
+                        if activeViewModel?.isSelectMode != true {
+                            Button {
+                                if let next = monthAfter(currentMonth) {
+                                    withAnimation { currentMonth = next }
+                                }
+                            } label: {
                                 Image(systemName: "chevron.right")
                             }
                         }
-                        Button(viewModel.isSelectMode ? "Done" : "Edit") {
-                            if viewModel.isSelectMode {
-                                viewModel.exitSelectMode()
-                            } else {
-                                viewModel.isSelectMode = true
+                        Button(activeViewModel?.isSelectMode == true ? "Done" : "Edit") {
+                            if let vm = activeViewModel {
+                                if vm.isSelectMode {
+                                    vm.exitSelectMode()
+                                } else {
+                                    vm.isSelectMode = true
+                                }
                             }
                         }
                         Menu {
-                            Toggle(isOn: $viewModel.showOnlyUncleared) {
+                            Toggle(isOn: Binding(
+                                get: { activeViewModel?.showOnlyUncleared ?? false },
+                                set: { activeViewModel?.showOnlyUncleared = $0 }
+                            )) {
                                 Label("Uncleared Only", systemImage: "checkmark.circle")
                             }
                             Menu {
                                 Button {
-                                    viewModel.selectedAccount = nil
+                                    activeViewModel?.selectedAccount = nil
                                 } label: {
-                                    if viewModel.selectedAccount == nil {
+                                    if activeViewModel?.selectedAccount == nil {
                                         Label("All Accounts", systemImage: "checkmark")
                                     } else {
                                         Text("All Accounts")
                                     }
                                 }
-                                ForEach(viewModel.availableAccounts, id: \.self) { account in
+                                ForEach(activeViewModel?.availableAccounts ?? [], id: \.self) { account in
                                     Button {
-                                        viewModel.selectedAccount = account
+                                        activeViewModel?.selectedAccount = account
                                     } label: {
-                                        if viewModel.selectedAccount == account {
+                                        if activeViewModel?.selectedAccount == account {
                                             Label(account, systemImage: "checkmark")
                                         } else {
                                             Text(account)
@@ -75,7 +93,7 @@ struct TransactionsView: View {
                                 }
                             } label: {
                                 Label(
-                                    viewModel.selectedAccount ?? "All Accounts",
+                                    activeViewModel?.selectedAccount ?? "All Accounts",
                                     systemImage: "building.columns"
                                 )
                             }
@@ -86,50 +104,110 @@ struct TransactionsView: View {
                     }
                 }
             }
-            .searchable(text: $viewModel.searchText, prompt: "Search payee, category, account")
-            .sheet(item: $viewModel.editingTransaction) { transaction in
-                TransactionCategorySheet(
-                    transaction: transaction,
-                    allCategories: viewModel.allCategories
-                ) { newCategory in
-                    viewModel.categorizeTransaction(transactionId: transaction.id, category: newCategory)
+            .searchable(text: $searchText, prompt: "Search payee, category, account")
+            .onChange(of: searchText) {
+                activeViewModel?.searchText = searchText
+            }
+            .onChange(of: currentMonth) {
+                // Sync search text to new active VM
+                activeViewModel?.searchText = searchText
+                ensureViewModels()
+            }
+            .onAppear { ensureViewModels() }
+            .onDisappear {
+                for vm in viewModels.values { vm.cancelLoad() }
+            }
+            .sheet(item: editingTransactionBinding) { transaction in
+                if let vm = activeViewModel {
+                    TransactionCategorySheet(
+                        transaction: transaction,
+                        allCategories: vm.allCategories
+                    ) { newCategory in
+                        vm.categorizeTransaction(transactionId: transaction.id, category: newCategory)
+                    }
                 }
             }
             .sheet(isPresented: $showBulkCategorySheet) {
-                BulkCategorySheet(
-                    allCategories: viewModel.allCategories,
-                    selectedCount: viewModel.selectedTransactionIds.count
-                ) { newCategory in
-                    viewModel.bulkCategorize(category: newCategory)
+                if let vm = activeViewModel {
+                    BulkCategorySheet(
+                        allCategories: vm.allCategories,
+                        selectedCount: vm.selectedTransactionIds.count
+                    ) { newCategory in
+                        vm.bulkCategorize(category: newCategory)
+                    }
                 }
             }
-            .refreshable { await viewModel.performLoad() }
-            .onAppear { viewModel.loadData() }
-            .onDisappear { viewModel.cancelLoad() }
             .alert(
                 "Error",
                 isPresented: Binding(
-                    get: { viewModel.mutationError != nil },
-                    set: { if !$0 { viewModel.mutationError = nil } }
+                    get: { activeViewModel?.mutationError != nil },
+                    set: { if !$0 { activeViewModel?.mutationError = nil } }
                 )
             ) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(viewModel.mutationError ?? "")
+                Text(activeViewModel?.mutationError ?? "")
             }
         }
     }
 
-    private var transactionsList: some View {
-        let filtered = viewModel.computeFilteredTransactions()
+    // MARK: - Paging Helpers
+
+    private func ensureViewModels() {
+        for month in months {
+            if viewModels[month] == nil {
+                let vm = TransactionsViewModel(syncService: syncService, month: month)
+                viewModels[month] = vm
+                vm.loadData()
+            }
+        }
+        // Evict VMs not in current 3-page window
+        let activeMonths = Set(months)
+        for key in viewModels.keys where !activeMonths.contains(key) {
+            viewModels[key]?.cancelLoad()
+            viewModels.removeValue(forKey: key)
+        }
+    }
+
+    private var editingTransactionBinding: Binding<Transaction?> {
+        Binding(
+            get: { activeViewModel?.editingTransaction },
+            set: { activeViewModel?.editingTransaction = $0 }
+        )
+    }
+
+    // MARK: - Transactions Page
+
+    @ViewBuilder
+    private func transactionsPage(for month: String) -> some View {
+        if let vm = viewModels[month], !vm.isLoading {
+            if let errorMessage = vm.errorMessage {
+                ContentUnavailableView {
+                    Label("Error", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(errorMessage)
+                } actions: {
+                    Button("Retry") { vm.loadData() }
+                }
+            } else {
+                transactionsList(vm: vm)
+                    .refreshable { await vm.performLoad() }
+            }
+        } else {
+            transactionsPlaceholder
+        }
+    }
+
+    private func transactionsList(vm: TransactionsViewModel) -> some View {
+        let filtered = vm.computeFilteredTransactions()
         let inflow = filtered.reduce(Decimal.zero) { $0 + ($1.amount > 0 ? $1.amount : 0) }
         let outflow = filtered.reduce(Decimal.zero) { $0 + ($1.amount < 0 ? $1.amount : 0) }
         let net = filtered.reduce(Decimal.zero) { $0 + $1.amount }
-        let grouped = viewModel.computeGrouped(filtered)
+        let grouped = vm.computeGrouped(filtered)
 
         return VStack(spacing: 0) {
             List {
-                if !viewModel.isSelectMode {
+                if !vm.isSelectMode {
                     Section {
                         summaryRow(label: "Transactions", value: "\(filtered.count)", color: .primary)
                         summaryRow(label: "Inflow", value: formatAmount(inflow), color: amountColor(inflow))
@@ -141,13 +219,13 @@ struct TransactionsView: View {
                 ForEach(grouped, id: \.day) { group in
                     Section(header: Text(formatDayTitle(group.day))) {
                         ForEach(group.items, id: \.id) { transaction in
-                            if viewModel.isSelectMode {
+                            if vm.isSelectMode {
                                 Button {
-                                    viewModel.toggleSelection(transaction.id)
+                                    vm.toggleSelection(transaction.id)
                                 } label: {
                                     HStack {
-                                        Image(systemName: viewModel.selectedTransactionIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(viewModel.selectedTransactionIds.contains(transaction.id) ? .blue : .secondary)
+                                        Image(systemName: vm.selectedTransactionIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(vm.selectedTransactionIds.contains(transaction.id) ? .blue : .secondary)
                                         transactionRow(transaction)
                                     }
                                 }
@@ -157,27 +235,27 @@ struct TransactionsView: View {
                                 NavigationLink {
                                     TransactionDetailView(
                                         transaction: transaction,
-                                        allCategories: viewModel.allCategories,
+                                        allCategories: vm.allCategories,
                                         onCategorize: { newCategory in
-                                            viewModel.categorizeTransaction(
+                                            vm.categorizeTransaction(
                                                 transactionId: transaction.id,
                                                 category: newCategory
                                             )
                                         },
                                         onToggleCleared: {
-                                            viewModel.setTransactionCleared(
+                                            vm.setTransactionCleared(
                                                 transactionId: transaction.id,
                                                 cleared: !transaction.cleared
                                             )
                                         },
                                         onToggleNextMonth: {
-                                            viewModel.setTransactionNextMonth(
+                                            vm.setTransactionNextMonth(
                                                 transactionId: transaction.id,
                                                 nextMonth: !transaction.nextMonth
                                             )
                                         },
                                         onUpdateNotes: { notes in
-                                            viewModel.setTransactionNotes(
+                                            vm.setTransactionNotes(
                                                 transactionId: transaction.id,
                                                 notes: notes
                                             )
@@ -188,7 +266,7 @@ struct TransactionsView: View {
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button {
-                                        viewModel.editingTransaction = transaction
+                                        vm.editingTransaction = transaction
                                     } label: {
                                         Label("Category", systemImage: "tag")
                                     }
@@ -196,7 +274,7 @@ struct TransactionsView: View {
                                 }
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                     Button {
-                                        viewModel.setTransactionCleared(
+                                        vm.setTransactionCleared(
                                             transactionId: transaction.id,
                                             cleared: !transaction.cleared
                                         )
@@ -224,13 +302,52 @@ struct TransactionsView: View {
             .listStyle(.insetGrouped)
             #endif
 
-            if viewModel.isSelectMode && !viewModel.selectedTransactionIds.isEmpty {
-                bulkActionBar
+            if vm.isSelectMode && !vm.selectedTransactionIds.isEmpty {
+                bulkActionBar(vm: vm)
             }
         }
     }
 
-    private var bulkActionBar: some View {
+    // MARK: - Placeholder
+
+    private var transactionsPlaceholder: some View {
+        List {
+            Section {
+                ForEach(0..<4, id: \.self) { _ in
+                    HStack {
+                        Text("Label")
+                        Spacer()
+                        Text("0.00")
+                            .monospacedDigit()
+                    }
+                }
+            }
+            ForEach(0..<2, id: \.self) { section in
+                Section(header: Text("January 1")) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Payee Name")
+                                Spacer()
+                                Text("-100.00")
+                                    .monospacedDigit()
+                            }
+                            Text("Category")
+                                .font(.caption)
+                        }
+                    }
+                }
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #endif
+        .redacted(reason: .placeholder)
+    }
+
+    // MARK: - Subviews
+
+    private func bulkActionBar(vm: TransactionsViewModel) -> some View {
         VStack(spacing: 0) {
             Divider()
             HStack {
@@ -243,7 +360,7 @@ struct TransactionsView: View {
                 Spacer()
 
                 Button {
-                    viewModel.bulkSetCleared(cleared: true)
+                    vm.bulkSetCleared(cleared: true)
                 } label: {
                     Label("Approve", systemImage: "checkmark.circle")
                 }
@@ -251,7 +368,7 @@ struct TransactionsView: View {
                 Spacer()
 
                 Button {
-                    viewModel.bulkSetCleared(cleared: false)
+                    vm.bulkSetCleared(cleared: false)
                 } label: {
                     Label("Unapprove", systemImage: "xmark.circle")
                 }
@@ -259,7 +376,7 @@ struct TransactionsView: View {
             .padding(.horizontal)
             .padding(.vertical, 10)
 
-            Text("\(viewModel.selectedTransactionIds.count) selected")
+            Text("\(vm.selectedTransactionIds.count) selected")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 4)

@@ -10,7 +10,7 @@ final class BudgetListViewModelTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         mock = MockSyncService()
-        vm = BudgetListViewModel(syncService: mock)
+        vm = BudgetListViewModel(syncService: mock, month: currentMonth())
     }
 
     // MARK: - Test helpers
@@ -372,31 +372,6 @@ final class BudgetListViewModelTests: XCTestCase {
         let sections = vm.sections
         XCTAssertEqual(sections.last?.header, "Other")
         XCTAssertTrue(sections.last!.items.contains(where: { $0.category == "Unplaced" }))
-    }
-
-    // MARK: - Month navigation
-
-    func testMonthNavigationChangesMonth() async {
-        mock.budgetViewData = makeBudgetViewData()
-        vm.selectedMonth = "2025-06"
-
-        vm.previousMonth()
-        XCTAssertEqual(vm.selectedMonth, "2025-05")
-
-        vm.nextMonth()
-        XCTAssertEqual(vm.selectedMonth, "2025-06")
-    }
-
-    func testMonthNavigationDecemberOverflow() {
-        vm.selectedMonth = "2025-12"
-        vm.nextMonth()
-        XCTAssertEqual(vm.selectedMonth, "2026-01")
-    }
-
-    func testMonthNavigationJanuaryUnderflow() {
-        vm.selectedMonth = "2025-01"
-        vm.previousMonth()
-        XCTAssertEqual(vm.selectedMonth, "2024-12")
     }
 
     // MARK: - transactionsForCategory

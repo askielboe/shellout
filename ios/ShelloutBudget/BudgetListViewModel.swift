@@ -31,7 +31,8 @@ final class BudgetListViewModel {
     var transactions: [Transaction] = []
     var allCategories: [String] = []
     var errorMessage: String?
-    var selectedMonth: String = currentMonth()
+    var selectedMonth: String
+    var isLoading: Bool = true
 
     // Budget editing state
     var editingCategory: String?
@@ -50,8 +51,9 @@ final class BudgetListViewModel {
     private let syncService: any SyncServiceProtocol
     private var loadTask: Task<Void, Never>?
 
-    init(syncService: any SyncServiceProtocol) {
+    init(syncService: any SyncServiceProtocol, month: String) {
         self.syncService = syncService
+        self.selectedMonth = month
     }
 
     // MARK: - Data Loading
@@ -83,9 +85,11 @@ final class BudgetListViewModel {
             transactions = data.transactions
             allCategories = categories
             errorMessage = nil
+            isLoading = false
         } catch {
             guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
+            isLoading = false
         }
     }
 
@@ -203,26 +207,6 @@ final class BudgetListViewModel {
         }
         let date = DateComponents(calendar: .current, year: year, month: month).date ?? Date()
         return Formatters.monthYear.string(from: date)
-    }
-
-    func previousMonth() {
-        guard let (year, month) = parseMonth(selectedMonth) else { return }
-        if month <= 1 {
-            selectedMonth = String(format: "%d-12", year - 1)
-        } else {
-            selectedMonth = String(format: "%d-%02d", year, month - 1)
-        }
-        loadData()
-    }
-
-    func nextMonth() {
-        guard let (year, month) = parseMonth(selectedMonth) else { return }
-        if month >= 12 {
-            selectedMonth = String(format: "%d-01", year + 1)
-        } else {
-            selectedMonth = String(format: "%d-%02d", year, month + 1)
-        }
-        loadData()
     }
 
     // MARK: - Budget Editing
