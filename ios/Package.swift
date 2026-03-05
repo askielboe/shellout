@@ -14,6 +14,7 @@ let package = Package(
                 "ContentView.swift",
                 "BudgetListView.swift",
                 "TransactionsView.swift",
+                "SchedulesView.swift",
                 "SyncedRootView.swift",
                 "Assets.xcassets",
             ]

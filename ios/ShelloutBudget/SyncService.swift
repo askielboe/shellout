@@ -114,6 +114,72 @@ final class SyncService: SyncServiceProtocol, @unchecked Sendable {
         _ = try await performRequest(request)
     }
 
+    // MARK: - Schedules
+
+    /// Fetches all scheduled transactions from the server.
+    func fetchSchedules() async throws -> [ScheduledTransaction] {
+        let request = try buildRequest(method: "GET", path: "/api/v1/schedules")
+        let data = try await performRequest(request)
+        return try Self.decoder.decode([ScheduledTransaction].self, from: data)
+    }
+
+    /// Creates a new scheduled transaction on the server.
+    func createSchedule(_ schedule: ScheduledTransaction) async throws {
+        let request = try buildCodableRequest(method: "POST", path: "/api/v1/schedules", body: schedule)
+        _ = try await performRequest(request)
+    }
+
+    /// Updates an existing scheduled transaction on the server.
+    func updateSchedule(_ schedule: ScheduledTransaction) async throws {
+        let request = try buildCodableRequest(
+            method: "PUT",
+            path: "/api/v1/schedules/\(encodePathSegment(schedule.id))",
+            body: schedule
+        )
+        _ = try await performRequest(request)
+    }
+
+    /// Deletes a scheduled transaction by ID.
+    func deleteSchedule(id: String) async throws {
+        let request = try buildRequest(
+            method: "DELETE",
+            path: "/api/v1/schedules/\(encodePathSegment(id))"
+        )
+        _ = try await performRequest(request)
+    }
+
+    /// Records a match between a schedule and a transaction.
+    func matchTransaction(scheduleId: String, transactionId: String) async throws {
+        let request = try buildRequest(
+            method: "POST",
+            path: "/api/v1/schedules/\(encodePathSegment(scheduleId))/match/\(encodePathSegment(transactionId))"
+        )
+        _ = try await performRequest(request)
+    }
+
+    /// Fetches recurring suggestions (active and ignored).
+    func fetchSuggestions() async throws -> SuggestionsResponse {
+        let request = try buildRequest(method: "GET", path: "/api/v1/schedules/suggestions")
+        let data = try await performRequest(request)
+        return try Self.decoder.decode(SuggestionsResponse.self, from: data)
+    }
+
+    /// Ignores a recurring suggestion by ID.
+    func ignoreSuggestion(id: String) async throws {
+        let request = try buildRequest(
+            method: "POST",
+            path: "/api/v1/schedules/suggestions/\(encodePathSegment(id))/ignore"
+        )
+        _ = try await performRequest(request)
+    }
+
+    /// Fetches the set of transaction IDs already matched to schedules.
+    func fetchMatchedTransactionIds() async throws -> Set<String> {
+        let request = try buildRequest(method: "GET", path: "/api/v1/schedules/matched")
+        let data = try await performRequest(request)
+        return try Self.decoder.decode(Set<String>.self, from: data)
+    }
+
     // MARK: - Private: Request Building
 
     /// Builds an authenticated URLRequest with optional JSON body.
@@ -132,6 +198,21 @@ final class SyncService: SyncServiceProtocol, @unchecked Sendable {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
 
+        return request
+    }
+
+    /// Builds an authenticated URLRequest with a Codable body.
+    private nonisolated func buildCodableRequest<T: Encodable>(
+        method: String,
+        path: String,
+        body: T
+    ) throws -> URLRequest {
+        let url = try buildURL(path: path)
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
         return request
     }
 
