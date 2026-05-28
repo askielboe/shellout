@@ -95,6 +95,7 @@ pub struct RecurringDetector<'a> {
     existing_schedules: &'a [ScheduledTransaction],
     ignored_suggestion_ids: HashSet<String>,
     cutoff_date: NaiveDate,
+    today: NaiveDate,
 }
 
 impl<'a> RecurringDetector<'a> {
@@ -109,14 +110,27 @@ impl<'a> RecurringDetector<'a> {
         existing_schedules: &'a [ScheduledTransaction],
         ignored_suggestion_ids: HashSet<String>,
     ) -> Self {
-        let cutoff_date = chrono::Local::now().date_naive() - chrono::Duration::days(365);
+        let today = chrono::Local::now().date_naive();
         Self {
             transactions,
             matched_transaction_ids,
             existing_schedules,
             ignored_suggestion_ids,
-            cutoff_date,
+            cutoff_date: today - chrono::Duration::days(365),
+            today,
         }
+    }
+
+    /// Overrides the reference date used for the 12-month recency cutoff and
+    /// recency confidence scoring.
+    ///
+    /// Production uses the current date via [`RecurringDetector::new`]; this
+    /// builder lets tests pin a deterministic "today" so detection results do
+    /// not change as wall-clock time advances.
+    pub fn with_reference_date(mut self, today: NaiveDate) -> Self {
+        self.today = today;
+        self.cutoff_date = today - chrono::Duration::days(365);
+        self
     }
 
     /// Detects recurring patterns and returns (active suggestions, ignored suggestions).
@@ -334,8 +348,7 @@ impl<'a> RecurringDetector<'a> {
     }
 
     fn calculate_recency_confidence(&self, last_date: &NaiveDate) -> u32 {
-        let today = chrono::Local::now().date_naive();
-        let days_ago = (today - *last_date).num_days();
+        let days_ago = (self.today - *last_date).num_days();
 
         if days_ago <= 7 {
             1000
@@ -361,36 +374,9 @@ impl<'a> RecurringDetector<'a> {
         pattern: &IntervalPattern,
         avg_day: u8,
     ) -> Option<String> {
-        let next = match pattern {
-            IntervalPattern::Weekly => *last_date + chrono::Duration::days(7),
-            IntervalPattern::Biweekly => *last_date + chrono::Duration::days(14),
-            IntervalPattern::Monthly => {
-                let (mut year, mut month) = (last_date.year(), last_date.month());
-                month += 1;
-                if month > 12 {
-                    month = 1;
-                    year += 1;
-                }
-                let day = (avg_day as u32).min(28);
-                NaiveDate::from_ymd_opt(year, month, day)?
-            }
-            IntervalPattern::Quarterly => {
-                let (mut year, mut month) = (last_date.year(), last_date.month());
-                month += 3;
-                if month > 12 {
-                    month -= 12;
-                    year += 1;
-                }
-                let day = last_date.day().min(28);
-                NaiveDate::from_ymd_opt(year, month, day)?
-            }
-            IntervalPattern::Yearly => {
-                let year = last_date.year() + 1;
-                NaiveDate::from_ymd_opt(year, last_date.month(), last_date.day().min(28))?
-            }
-        };
-
-        Some(next.format("%Y-%m-%d").to_string())
+        pattern
+            .to_recurrence(Some(avg_day))
+            .calculate_next_date(&last_date.format("%Y-%m-%d").to_string())
     }
 
     fn matches_existing_schedule(&self, description: &str) -> bool {
@@ -460,6 +446,13 @@ mod tests {
     use super::*;
     use rust_decimal_macros::dec;
 
+    /// Fixed "today" for detection tests so results don't drift as the real
+    /// clock advances. Chosen so all test transaction dates fall within the
+    /// 12-month recency window.
+    fn ref_date() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 1, 10).unwrap()
+    }
+
     fn tx(id: &str, date: &str, description: &str, amount: Decimal) -> Transaction {
         Transaction {
             id: id.into(),
@@ -485,7 +478,8 @@ mod tests {
             tx("3", "2025-12-15", "Netflix", dec!(-99)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -502,7 +496,8 @@ mod tests {
             tx("4", "2025-12-22", "Weekly Sub", dec!(-50)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -516,7 +511,8 @@ mod tests {
             tx("2", "2025-12-15", "TwoTimer", dec!(-99)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert!(suggestions.is_empty());
@@ -531,7 +527,8 @@ mod tests {
         ];
 
         let matched: HashSet<String> = vec!["1".to_string()].into_iter().collect();
-        let detector = RecurringDetector::new(&txns, matched, &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, matched, &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert!(suggestions.is_empty());
@@ -556,7 +553,8 @@ mod tests {
             created_at: "2025-01-01".to_string(),
         }];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, ignored) = detector.detect();
 
         assert!(suggestions.is_empty());
@@ -582,7 +580,8 @@ mod tests {
             created_at: "2025-01-01".to_string(),
         }];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &schedules, HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, ignored) = detector.detect();
 
         assert!(
@@ -605,7 +604,8 @@ mod tests {
                 .into_iter()
                 .collect();
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], ignored_ids);
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], ignored_ids)
+            .with_reference_date(ref_date());
         let (suggestions, ignored) = detector.detect();
 
         assert!(suggestions.is_empty());
@@ -621,7 +621,8 @@ mod tests {
             tx("3", "2025-12-15", "Variable", dec!(-95)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -640,7 +641,8 @@ mod tests {
             tx("6", "2025-12-10", "Irregular", dec!(-45)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         if suggestions.len() >= 2 {
@@ -722,7 +724,8 @@ mod tests {
             tx("3", "2025-12-15", "NETTO", dec!(-100)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -738,7 +741,8 @@ mod tests {
             tx("4", "2025-12-13", "Biweekly Payment", dec!(-200)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -754,7 +758,8 @@ mod tests {
             tx("4", "2025-10-15", "Quarterly Bill", dec!(-500)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -781,7 +786,8 @@ mod tests {
             tx("4", "2025-12-22", "Weekly", dec!(-50)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert_eq!(suggestions.len(), 1);
@@ -808,7 +814,8 @@ mod tests {
             tx("3", "2020-03-15", "Old Payment", dec!(-100)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let (suggestions, _) = detector.detect();
 
         assert!(suggestions.is_empty());
@@ -1157,7 +1164,8 @@ mod tests {
             tx("3", "2025-12-15", "NETTO", dec!(-100)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let groups = detector.group_by_payee();
 
         assert_eq!(groups.len(), 1);
@@ -1175,7 +1183,8 @@ mod tests {
             tx("6", "2025-12-15", "Shell", dec!(-50)),
         ];
 
-        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new());
+        let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
+            .with_reference_date(ref_date());
         let groups = detector.group_by_payee();
 
         assert_eq!(groups.len(), 2);
