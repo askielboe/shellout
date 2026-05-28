@@ -189,6 +189,15 @@ fn format_decimal_compact(value: Decimal) -> String {
     }
 }
 
+/// Aggregated monthly totals shared by the header stats line and the table footer.
+struct BudgetTotals {
+    budget: Decimal,
+    income: Decimal,
+    activity: Decimal,
+    footer_obligations: Decimal,
+    footer_available: Decimal,
+}
+
 impl BudgetView {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -1174,6 +1183,232 @@ impl BudgetView {
         None
     }
 
+    /// Sums budget, income, activity, obligations, and available across the
+    /// non-ignored categories. Inflow categories contribute only to `income`.
+    fn compute_totals(&self) -> BudgetTotals {
+        let mut totals = BudgetTotals {
+            budget: Decimal::ZERO,
+            income: Decimal::ZERO,
+            activity: Decimal::ZERO,
+            footer_obligations: Decimal::ZERO,
+            footer_available: Decimal::ZERO,
+        };
+
+        for cs in self
+            .all_category_sums
+            .iter()
+            .filter(|cs| !self.ignored_categories.contains(&cs.category))
+        {
+            if self.inflow_categories.contains(&cs.category) {
+                totals.income += cs.net();
+            } else {
+                if let Some(b) = cs.budget {
+                    totals.budget += b;
+                }
+                totals.activity += cs.net();
+                totals.footer_obligations += cs.obligations();
+                totals.footer_available += cs.available();
+            }
+        }
+
+        totals
+    }
+
+    /// Renders the month tab bar into `area`, with horizontal scrolling and
+    /// left/right arrow indicators when not all months fit.
+    fn render_month_tabs(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        border_style: Style,
+        border_type: BorderType,
+    ) {
+        let inner_width = area.width.saturating_sub(2) as usize; // subtract borders
+        let month_width = MONTH_TAB_WIDTH;
+        let total_months = self.months.len();
+        let start_idx = self.month_scroll_offset;
+        let show_left_arrow = start_idx > 0;
+
+        // Calculate available width for months, accounting for arrows
+        let left_arrow_width = 3; // " ← " or "   "
+        let right_arrow_width = 3; // " → " if needed
+
+        // First pass: calculate how many months fit assuming no right arrow
+        let available_without_right = inner_width.saturating_sub(left_arrow_width);
+        let max_months_without_right = available_without_right / month_width;
+        let tentative_end = (start_idx + max_months_without_right).min(total_months);
+
+        // If there are more months beyond what fits, we need the right arrow
+        let show_right_arrow = tentative_end < total_months;
+        let available_width = if show_right_arrow {
+            available_without_right.saturating_sub(right_arrow_width)
+        } else {
+            available_without_right
+        };
+        let max_visible_months = available_width / month_width;
+        let end_idx = (start_idx + max_visible_months).min(total_months);
+
+        let selected_month = self.selected_month();
+        let mut spans = Vec::new();
+        if show_left_arrow {
+            spans.push(ratatui::text::Span::styled(
+                " ← ",
+                Style::new().fg(Color::Yellow),
+            ));
+        } else {
+            spans.push(ratatui::text::Span::raw("   "));
+        }
+
+        for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
+            let is_future = is_future_month(month, &self.current_month);
+            let is_current = month == &self.current_month;
+            let is_cleared = self.cleared_months.contains(month);
+            let style = if month == selected_month {
+                if is_future {
+                    Style::new()
+                        .fg(Color::Magenta)
+                        .add_modifier(Modifier::REVERSED)
+                } else {
+                    Style::new()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::REVERSED)
+                }
+            } else if is_current {
+                Style::new()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::UNDERLINED)
+            } else if is_future {
+                Style::new().fg(Color::Rgb(140, 110, 170))
+            } else {
+                Style::new().fg(Color::Gray)
+            };
+            let cleared_indicator = if is_cleared { "✓" } else { " " };
+            spans.push(ratatui::text::Span::styled(
+                format!("{}{} ", cleared_indicator, month),
+                style,
+            ));
+        }
+
+        if show_right_arrow {
+            spans.push(ratatui::text::Span::styled(
+                " → ",
+                Style::new().fg(Color::Yellow),
+            ));
+        }
+
+        // Fill remaining space to the right edge (handles integer division remainder)
+        let used_width: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+        if used_width < inner_width {
+            spans.push(ratatui::text::Span::raw(
+                " ".repeat(inner_width - used_width),
+            ));
+        }
+
+        let tabs_text = Text::from(Line::from(spans));
+        let tabs = Paragraph::new(tabs_text).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(border_type)
+                .border_style(border_style)
+                .title(" Budget ")
+                .title_style(Style::new().bold()),
+        );
+        frame.render_widget(tabs, area);
+    }
+
+    /// Renders the header stats line (Net / Budget summary + buffer bar) into `area`.
+    /// `full_width` is the full component width used to right-align the buffer bar.
+    fn render_stats_line(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        totals: &BudgetTotals,
+        full_width: u16,
+    ) {
+        let net = totals.income + totals.activity;
+        let budget_diff = totals.income - totals.budget;
+        let mut stats_spans = vec![
+            ratatui::text::Span::raw(" "),
+            ratatui::text::Span::styled("Net: ", Style::new()),
+            ratatui::text::Span::styled(
+                format!("{:.2}", totals.income),
+                Style::new().fg(Color::Green),
+            ),
+            ratatui::text::Span::styled(
+                if totals.activity < Decimal::ZERO {
+                    " - "
+                } else {
+                    " + "
+                },
+                Style::new(),
+            ),
+            ratatui::text::Span::styled(
+                format!("{:.2}", totals.activity.abs()),
+                activity_style(totals.activity),
+            ),
+            ratatui::text::Span::styled(" = ", Style::new()),
+            ratatui::text::Span::styled(format!("{:.2}", net), activity_style(net)),
+            ratatui::text::Span::styled(" | Budget: ", Style::new()),
+            ratatui::text::Span::styled(format!("{:.2}", totals.budget), Style::new()),
+            ratatui::text::Span::styled(
+                format!(" ({:.2})", budget_diff),
+                activity_style(budget_diff),
+            ),
+        ];
+
+        self.render_buffer_bar(&mut stats_spans, budget_diff, full_width);
+
+        frame.render_widget(Paragraph::new(Line::from(stats_spans)), area);
+    }
+
+    /// Builds the table footer row showing column totals.
+    fn build_footer_row(totals: &BudgetTotals) -> Row<'static> {
+        let separator_style = Style::new().fg(Color::DarkGray);
+        Row::new(vec![
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(20), separator_style)),
+                Line::from(Span::styled("   Totals", Style::new().bold())),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(totals.budget),
+                    Style::new().bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(""),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(totals.activity),
+                    activity_style(totals.activity).bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(totals.footer_obligations),
+                    Style::new().bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("─".repeat(10), separator_style)),
+                Line::from(Span::styled(
+                    format_amount(totals.footer_available),
+                    activity_style(totals.footer_available).bold(),
+                )),
+            ])),
+            Cell::from(Text::from(vec![
+                Line::from(Span::styled("──", separator_style)),
+                Line::from(""),
+            ])),
+        ])
+        .height(2)
+    }
+
     /// Renders the buffer progress bar into the stats line.
     ///
     /// Base fill = previous month's end net worth / target (white).
@@ -1328,164 +1563,10 @@ impl super::Component for BudgetView {
         let viewport_height = layout[2].height.saturating_sub(5) as usize; // header + borders + footer + margin
         self.set_viewport_height(viewport_height);
 
-        let inner_width = layout[0].width.saturating_sub(2) as usize; // subtract borders
-        let month_width = MONTH_TAB_WIDTH;
-        let total_months = self.months.len();
-        let start_idx = self.month_scroll_offset;
-        let show_left_arrow = start_idx > 0;
+        self.render_month_tabs(frame, layout[0], border_style, border_type);
 
-        // Calculate available width for months, accounting for arrows
-        let left_arrow_width = 3; // " ← " or "   "
-        let right_arrow_width = 3; // " → " if needed
-
-        // First pass: calculate how many months fit assuming no right arrow
-        let available_without_right = inner_width.saturating_sub(left_arrow_width);
-        let max_months_without_right = available_without_right / month_width;
-        let tentative_end = (start_idx + max_months_without_right).min(total_months);
-
-        // If there are more months beyond what fits, we need the right arrow
-        let show_right_arrow = tentative_end < total_months;
-        let available_width = if show_right_arrow {
-            available_without_right.saturating_sub(right_arrow_width)
-        } else {
-            available_without_right
-        };
-        let max_visible_months = available_width / month_width;
-        let end_idx = (start_idx + max_visible_months).min(total_months);
-
-        let selected_month = self.selected_month();
-        let mut spans = Vec::new();
-        if show_left_arrow {
-            spans.push(ratatui::text::Span::styled(
-                " ← ",
-                Style::new().fg(Color::Yellow),
-            ));
-        } else {
-            spans.push(ratatui::text::Span::raw("   "));
-        }
-
-        for month in self.months.iter().skip(start_idx).take(end_idx - start_idx) {
-            let is_future = is_future_month(month, &self.current_month);
-            let is_current = month == &self.current_month;
-            let is_cleared = self.cleared_months.contains(month);
-            let style = if month == selected_month {
-                if is_future {
-                    Style::new()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::REVERSED)
-                } else {
-                    Style::new()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::REVERSED)
-                }
-            } else if is_current {
-                Style::new()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::UNDERLINED)
-            } else if is_future {
-                Style::new().fg(Color::Rgb(140, 110, 170))
-            } else {
-                Style::new().fg(Color::Gray)
-            };
-            let cleared_indicator = if is_cleared { "✓" } else { " " };
-            spans.push(ratatui::text::Span::styled(
-                format!("{}{} ", cleared_indicator, month),
-                style,
-            ));
-        }
-
-        if show_right_arrow {
-            spans.push(ratatui::text::Span::styled(
-                " → ",
-                Style::new().fg(Color::Yellow),
-            ));
-        }
-
-        // Fill remaining space to the right edge (handles integer division remainder)
-        let used_width: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-        if used_width < inner_width {
-            spans.push(ratatui::text::Span::raw(
-                " ".repeat(inner_width - used_width),
-            ));
-        }
-
-        let tabs_text = Text::from(Line::from(spans));
-        let tabs = Paragraph::new(tabs_text).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(border_type)
-                .border_style(border_style)
-                .title(" Budget ")
-                .title_style(Style::new().bold()),
-        );
-        frame.render_widget(tabs, layout[0]);
-
-        let category_sums: Vec<&CategorySum> = self
-            .all_category_sums
-            .iter()
-            .filter(|cs| !self.ignored_categories.contains(&cs.category))
-            .collect();
-
-        let mut total_budget = Decimal::ZERO;
-        let mut total_income = Decimal::ZERO;
-        let mut total_activity = Decimal::ZERO;
-
-        let mut total_available = Decimal::ZERO;
-        let mut footer_obligations = Decimal::ZERO;
-        let mut footer_available = Decimal::ZERO;
-
-        for cs in &category_sums {
-            let is_inflow = self.inflow_categories.contains(&cs.category);
-            if is_inflow {
-                total_income += cs.net();
-            } else {
-                if let Some(b) = cs.budget {
-                    total_budget += b;
-                }
-                total_activity += cs.net();
-                footer_obligations += cs.obligations();
-                footer_available += cs.available();
-                let avail = cs.available();
-                if avail > Decimal::ZERO {
-                    total_available += avail;
-                }
-            }
-        }
-
-        let net = total_income + total_activity;
-        let budget_diff = total_income - total_budget;
-        let mut stats_spans = vec![
-            ratatui::text::Span::raw(" "),
-            ratatui::text::Span::styled("Net: ", Style::new()),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_income),
-                Style::new().fg(Color::Green),
-            ),
-            ratatui::text::Span::styled(
-                if total_activity < Decimal::ZERO {
-                    " - "
-                } else {
-                    " + "
-                },
-                Style::new(),
-            ),
-            ratatui::text::Span::styled(
-                format!("{:.2}", total_activity.abs()),
-                activity_style(total_activity),
-            ),
-            ratatui::text::Span::styled(" = ", Style::new()),
-            ratatui::text::Span::styled(format!("{:.2}", net), activity_style(net)),
-            ratatui::text::Span::styled(" | Budget: ", Style::new()),
-            ratatui::text::Span::styled(format!("{:.2}", total_budget), Style::new()),
-            ratatui::text::Span::styled(
-                format!(" ({:.2})", budget_diff),
-                activity_style(budget_diff),
-            ),
-        ];
-
-        self.render_buffer_bar(&mut stats_spans, budget_diff, area.width);
-
-        frame.render_widget(Paragraph::new(Line::from(stats_spans)), layout[1]);
+        let totals = self.compute_totals();
+        self.render_stats_line(frame, layout[1], &totals, area.width);
 
         let header = Row::new(vec![
             Cell::from("Category"),
@@ -1551,50 +1632,7 @@ impl super::Component for BudgetView {
             .with_selected(selected_pos)
             .with_offset(self.table_state.offset());
 
-        let separator_style = Style::new().fg(Color::DarkGray);
-        let footer_row = Row::new(vec![
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("─".repeat(20), separator_style)),
-                Line::from(Span::styled("   Totals", Style::new().bold())),
-            ])),
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("─".repeat(10), separator_style)),
-                Line::from(Span::styled(
-                    format_amount(total_budget),
-                    Style::new().bold(),
-                )),
-            ])),
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("─".repeat(10), separator_style)),
-                Line::from(""),
-            ])),
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("─".repeat(10), separator_style)),
-                Line::from(Span::styled(
-                    format_amount(total_activity),
-                    activity_style(total_activity).bold(),
-                )),
-            ])),
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("─".repeat(10), separator_style)),
-                Line::from(Span::styled(
-                    format_amount(footer_obligations),
-                    Style::new().bold(),
-                )),
-            ])),
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("─".repeat(10), separator_style)),
-                Line::from(Span::styled(
-                    format_amount(footer_available),
-                    activity_style(footer_available).bold(),
-                )),
-            ])),
-            Cell::from(Text::from(vec![
-                Line::from(Span::styled("──", separator_style)),
-                Line::from(""),
-            ])),
-        ])
-        .height(2);
+        let footer_row = Self::build_footer_row(&totals);
 
         let table = Table::new(rows, widths)
             .header(header)

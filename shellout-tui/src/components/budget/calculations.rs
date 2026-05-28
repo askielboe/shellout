@@ -376,6 +376,11 @@ fn format_avg_amount(avg: Option<Decimal>) -> String {
     }
 }
 
+/// Builds a right-aligned amount cell with the given style.
+fn amount_cell(value: Decimal, style: Style) -> Cell<'static> {
+    Cell::from(format_amount(value)).style(style)
+}
+
 /// Creates a status indicator span based on the obligation status.
 /// This is extracted for testability - the color must match the ObligationStatus.
 fn status_indicator_span(status: ObligationStatus) -> Span<'static> {
@@ -421,9 +426,9 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
     };
 
     let activity_cell = if is_ignored {
-        Cell::from(format_amount(activity)).style(grey_style)
+        amount_cell(activity, grey_style)
     } else {
-        Cell::from(format_amount(activity)).style(activity_style_val)
+        amount_cell(activity, activity_style_val)
     };
 
     let obligations_cell = if is_inflow {
@@ -444,9 +449,9 @@ pub fn render_category_row(cs: &CategorySum, is_ignored: bool, is_inflow: bool) 
     let available_cell = if is_inflow {
         Cell::from(DASH_CELL)
     } else if is_ignored {
-        Cell::from(format_amount(available)).style(grey_style)
+        amount_cell(available, grey_style)
     } else {
-        Cell::from(format_amount(available)).style(activity_style(available))
+        amount_cell(available, activity_style(available))
     };
 
     let (category_name, category_style) = if is_ignored {
@@ -493,12 +498,7 @@ pub fn render_header_row(
         let obligations = agg.obligations();
         let available = agg.available();
 
-        let status_indicator = match worst_status {
-            ObligationStatus::Hidden => Span::raw("  "),
-            ObligationStatus::Green => Span::styled(" ●", Style::new().fg(Color::Green)),
-            ObligationStatus::Yellow => Span::styled(" ●", Style::new().fg(Color::Yellow)),
-            ObligationStatus::Red => Span::styled(" ●", Style::new().fg(Color::Red)),
-        };
+        let status_indicator = status_indicator_span(worst_status);
 
         if is_special_header {
             let agg_style = Style::new().bold().fg(Color::DarkGray);
@@ -506,12 +506,12 @@ pub fn render_header_row(
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text).style(agg_style),
                 Cell::from(avg_text).style(agg_style),
-                Cell::from(format_amount(activity)).style(agg_style),
+                amount_cell(activity, agg_style),
                 Cell::from(Line::from(vec![
                     Span::styled(format_amount(obligations), agg_style),
                     Span::styled(" ●", agg_style),
                 ])),
-                Cell::from(format_amount(available)).style(agg_style),
+                amount_cell(available, agg_style),
                 Cell::from(""),
             ])
         } else {
@@ -519,12 +519,12 @@ pub fn render_header_row(
                 Cell::from(format!("{} {} ", indicator, name)).style(header_style),
                 Cell::from(budget_text),
                 Cell::from(avg_text),
-                Cell::from(format_amount(activity)).style(activity_style(activity)),
+                amount_cell(activity, activity_style(activity)),
                 Cell::from(Line::from(vec![
                     Span::raw(format_amount(obligations)),
                     status_indicator,
                 ])),
-                Cell::from(format_amount(available)).style(activity_style(available)),
+                amount_cell(available, activity_style(available)),
                 Cell::from(""),
             ])
         }

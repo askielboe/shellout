@@ -6,12 +6,50 @@ use crate::write_queue::WriteOp;
 
 use super::super::{ActiveModal, App, Focus};
 
+#[derive(Clone, Copy)]
 enum ToggleField {
     Cleared,
     NextMonth,
 }
 
+impl ToggleField {
+    /// Status message shown when the field is turned on.
+    fn on_msg(self) -> &'static str {
+        match self {
+            ToggleField::Cleared => "Approved",
+            ToggleField::NextMonth => "Next month on",
+        }
+    }
+
+    /// Status message shown when the field is turned off.
+    fn off_msg(self) -> &'static str {
+        match self {
+            ToggleField::Cleared => "Unapproved",
+            ToggleField::NextMonth => "Next month off",
+        }
+    }
+}
+
 impl App {
+    /// Records the DB write + undo entry for flipping `field` on a single
+    /// transaction, given its `(id, old_value)` if one is selected.
+    fn apply_toggle_db(&mut self, info: &Option<(String, bool)>, field: ToggleField) {
+        if let Some((id, old_value)) = info {
+            self.toggle_field_db_and_undo(id, *old_value, field);
+        }
+    }
+
+    /// Refreshes the budget view and shows the on/off status message after a toggle.
+    fn finish_toggle(&mut self, was_set: Option<bool>, field: ToggleField) {
+        self.refresh_budget_view();
+        let msg = if was_set == Some(true) {
+            field.off_msg()
+        } else {
+            field.on_msg()
+        };
+        self.set_status(StatusMessage::success(msg));
+    }
+
     fn toggle_field_db_and_undo(&mut self, id: &str, old_value: bool, field: ToggleField) {
         let new_value = !old_value;
         match field {
@@ -291,67 +329,41 @@ impl App {
             self.toggle_cleared_category_panel();
             return;
         }
-        let was_cleared = self.selected_transaction().map(|t| t.cleared);
-        if let Some((id, old_cleared)) = self
+        let info = self
             .selected_transaction()
-            .map(|t| (t.id.clone(), t.cleared))
-        {
-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared);
-        }
+            .map(|t| (t.id.clone(), t.cleared));
+        let was = info.as_ref().map(|(_, v)| *v);
+        self.apply_toggle_db(&info, ToggleField::Cleared);
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
         }
-        self.refresh_budget_view();
-        let msg = if was_cleared == Some(true) {
-            "Unapproved"
-        } else {
-            "Approved"
-        };
-        self.set_status(StatusMessage::success(msg));
+        self.finish_toggle(was, ToggleField::Cleared);
     }
 
     fn toggle_cleared_category_panel(&mut self) {
-        let was_cleared = self
+        let info = self
             .category_panel_selected_transaction()
-            .map(|t| t.cleared);
-        if let Some((id, old_cleared)) = self
-            .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.cleared))
-        {
-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared);
-        }
+            .map(|t| (t.id.clone(), t.cleared));
+        let was = info.as_ref().map(|(_, v)| *v);
+        self.apply_toggle_db(&info, ToggleField::Cleared);
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.cleared = !transaction.cleared;
         }
-        self.refresh_budget_view();
-        let msg = if was_cleared == Some(true) {
-            "Unapproved"
-        } else {
-            "Approved"
-        };
-        self.set_status(StatusMessage::success(msg));
+        self.finish_toggle(was, ToggleField::Cleared);
     }
 
     fn toggle_cleared_for_index(&mut self, idx: usize) {
-        let was_cleared = self.all_transactions.get(idx).map(|t| t.cleared);
-        if let Some((id, old_cleared)) = self
+        let info = self
             .all_transactions
             .get(idx)
-            .map(|t| (t.id.clone(), t.cleared))
-        {
-            self.toggle_field_db_and_undo(&id, old_cleared, ToggleField::Cleared);
-        }
+            .map(|t| (t.id.clone(), t.cleared));
+        let was = info.as_ref().map(|(_, v)| *v);
+        self.apply_toggle_db(&info, ToggleField::Cleared);
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.cleared = !transaction.cleared;
         }
         self.sync_similar_transactions_modal(idx);
-        self.refresh_budget_view();
-        let msg = if was_cleared == Some(true) {
-            "Unapproved"
-        } else {
-            "Approved"
-        };
-        self.set_status(StatusMessage::success(msg));
+        self.finish_toggle(was, ToggleField::Cleared);
     }
 
     fn toggle_next_month_selected(&mut self) {
@@ -359,67 +371,41 @@ impl App {
             self.toggle_next_month_category_panel();
             return;
         }
-        let was_next_month = self.selected_transaction().map(|t| t.next_month);
-        if let Some((id, old_next_month)) = self
+        let info = self
             .selected_transaction()
-            .map(|t| (t.id.clone(), t.next_month))
-        {
-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth);
-        }
+            .map(|t| (t.id.clone(), t.next_month));
+        let was = info.as_ref().map(|(_, v)| *v);
+        self.apply_toggle_db(&info, ToggleField::NextMonth);
         if let Some(transaction) = self.selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
         }
-        self.refresh_budget_view();
-        let msg = if was_next_month == Some(true) {
-            "Next month off"
-        } else {
-            "Next month on"
-        };
-        self.set_status(StatusMessage::success(msg));
+        self.finish_toggle(was, ToggleField::NextMonth);
     }
 
     fn toggle_next_month_category_panel(&mut self) {
-        let was_next_month = self
+        let info = self
             .category_panel_selected_transaction()
-            .map(|t| t.next_month);
-        if let Some((id, old_next_month)) = self
-            .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.next_month))
-        {
-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth);
-        }
+            .map(|t| (t.id.clone(), t.next_month));
+        let was = info.as_ref().map(|(_, v)| *v);
+        self.apply_toggle_db(&info, ToggleField::NextMonth);
         if let Some(transaction) = self.category_panel_selected_transaction_mut() {
             transaction.next_month = !transaction.next_month;
         }
-        self.refresh_budget_view();
-        let msg = if was_next_month == Some(true) {
-            "Next month off"
-        } else {
-            "Next month on"
-        };
-        self.set_status(StatusMessage::success(msg));
+        self.finish_toggle(was, ToggleField::NextMonth);
     }
 
     fn toggle_next_month_for_index(&mut self, idx: usize) {
-        let was_next_month = self.all_transactions.get(idx).map(|t| t.next_month);
-        if let Some((id, old_next_month)) = self
+        let info = self
             .all_transactions
             .get(idx)
-            .map(|t| (t.id.clone(), t.next_month))
-        {
-            self.toggle_field_db_and_undo(&id, old_next_month, ToggleField::NextMonth);
-        }
+            .map(|t| (t.id.clone(), t.next_month));
+        let was = info.as_ref().map(|(_, v)| *v);
+        self.apply_toggle_db(&info, ToggleField::NextMonth);
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.next_month = !transaction.next_month;
         }
         self.sync_similar_transactions_modal(idx);
-        self.refresh_budget_view();
-        let msg = if was_next_month == Some(true) {
-            "Next month off"
-        } else {
-            "Next month on"
-        };
-        self.set_status(StatusMessage::success(msg));
+        self.finish_toggle(was, ToggleField::NextMonth);
     }
 
     pub(crate) fn sync_similar_transactions_modal(&mut self, idx: usize) {
