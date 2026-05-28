@@ -10,7 +10,7 @@ use shellout_core::db;
 use shellout_core::models::ScheduledTransaction;
 use shellout_core::recurring::{RecurringDetector, RecurringSuggestion};
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ok_json, require_nonempty};
 use crate::state::AppState;
 
 /// Schedule route handlers.
@@ -54,7 +54,7 @@ async fn create_schedule(
     Json(schedule): Json<ScheduledTransaction>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::save_scheduled_transaction(conn, &schedule))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn update_schedule(
@@ -69,7 +69,7 @@ async fn update_schedule(
         )));
     }
     state.with_write(|conn| db::save_scheduled_transaction(conn, &schedule))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn delete_schedule(
@@ -77,7 +77,7 @@ async fn delete_schedule(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::delete_scheduled_transaction(conn, &id))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn match_transaction(
@@ -85,7 +85,7 @@ async fn match_transaction(
     Path((schedule_id, tx_id)): Path<(String, String)>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::save_schedule_match(conn, &schedule_id, &tx_id))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(serde::Deserialize)]
@@ -98,12 +98,8 @@ async fn rename_schedule_payee(
     State(state): State<AppState>,
     Json(body): Json<RenamePayeeBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.old_payee.is_empty() {
-        return Err(ApiError::BadRequest("old_payee cannot be empty".into()));
-    }
-    if body.new_payee.is_empty() {
-        return Err(ApiError::BadRequest("new_payee cannot be empty".into()));
-    }
+    require_nonempty(&body.old_payee, "old_payee")?;
+    require_nonempty(&body.new_payee, "new_payee")?;
     let affected = state
         .with_write(|conn| db::rename_schedule_payee(conn, &body.old_payee, &body.new_payee))?;
     Ok(Json(json!({ "ok": true, "affected_ids": affected })))
@@ -138,7 +134,7 @@ async fn ignore_suggestion(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::ignore_recurring_suggestion(conn, &id))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn get_matched_ids(State(state): State<AppState>) -> Result<Json<HashSet<String>>, ApiError> {

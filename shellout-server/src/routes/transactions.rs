@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use shellout_core::db;
 use shellout_core::models::Transaction;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ok_json, require_nonempty};
 use crate::state::AppState;
 
 /// Transaction route handlers.
@@ -67,15 +67,13 @@ async fn update_category(
     Path(id): Path<String>,
     Json(body): Json<CategoryBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.category.is_empty() {
-        return Err(ApiError::BadRequest("category cannot be empty".into()));
-    }
+    require_nonempty(&body.category, "category")?;
     state.with_write(|conn| {
         db::update_user_category(conn, &id, &body.category)?;
         db::set_transaction_cleared(conn, &id, true)?;
         Ok(())
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -89,7 +87,7 @@ async fn update_cleared(
     Json(body): Json<ClearedBody>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::set_transaction_cleared(conn, &id, body.cleared))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -103,7 +101,7 @@ async fn update_next_month(
     Json(body): Json<NextMonthBody>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::set_transaction_next_month(conn, &id, body.next_month))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -117,7 +115,7 @@ async fn update_notes(
     Json(body): Json<NotesBody>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::set_transaction_notes(conn, &id, body.notes.as_deref()))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -130,14 +128,12 @@ async fn bulk_update_category(
     State(state): State<AppState>,
     Json(body): Json<BulkCategoryBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.category.is_empty() {
-        return Err(ApiError::BadRequest("category cannot be empty".into()));
-    }
+    require_nonempty(&body.category, "category")?;
     state.with_write(|conn| {
         let refs: Vec<&str> = body.ids.iter().map(|s| s.as_str()).collect();
         db::update_user_category_bulk(conn, &refs, &body.category)
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -154,7 +150,7 @@ async fn bulk_update_cleared(
         let refs: Vec<&str> = body.ids.iter().map(|s| s.as_str()).collect();
         db::set_transactions_cleared_bulk(conn, &refs, body.cleared)
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -171,7 +167,7 @@ async fn bulk_update_next_month(
         let refs: Vec<&str> = body.ids.iter().map(|s| s.as_str()).collect();
         db::set_transactions_next_month_bulk(conn, &refs, body.next_month)
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -184,12 +180,8 @@ async fn rename_payee(
     State(state): State<AppState>,
     Json(body): Json<RenamePayeeBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.old_payee.is_empty() {
-        return Err(ApiError::BadRequest("old_payee cannot be empty".into()));
-    }
-    if body.new_payee.is_empty() {
-        return Err(ApiError::BadRequest("new_payee cannot be empty".into()));
-    }
+    require_nonempty(&body.old_payee, "old_payee")?;
+    require_nonempty(&body.new_payee, "new_payee")?;
     let affected =
         state.with_write(|conn| db::rename_payee(conn, &body.old_payee, &body.new_payee))?;
     Ok(Json(json!({ "ok": true, "affected_ids": affected })))

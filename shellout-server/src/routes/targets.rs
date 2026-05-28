@@ -2,11 +2,11 @@ use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{get, put};
-use serde_json::{Value, json};
+use serde_json::Value;
 use shellout_core::db;
 use shellout_core::models::CategoryTarget;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ok_json};
 use crate::state::AppState;
 
 /// Target route handlers.
@@ -32,7 +32,7 @@ async fn create_target(
     Json(target): Json<CategoryTarget>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::save_category_target(conn, &target))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn update_target(
@@ -47,7 +47,7 @@ async fn update_target(
         )));
     }
     state.with_write(|conn| db::save_category_target(conn, &target))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn delete_target(
@@ -55,5 +55,5 @@ async fn delete_target(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::delete_category_target(conn, &id))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }

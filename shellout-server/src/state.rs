@@ -5,6 +5,13 @@ use shellout_core::db::{self, DbError};
 
 use crate::error::ApiError;
 
+/// Wraps a low-level error with context as an internal `ApiError::Db`.
+fn db_err(context: &str, e: impl std::fmt::Display) -> ApiError {
+    ApiError::Db(DbError::QueryFailed {
+        message: format!("{context}: {e}"),
+    })
+}
+
 /// Shared application state providing database access.
 ///
 /// Write operations are serialized through a single connection protected by
@@ -78,19 +85,27 @@ impl AppState {
     where
         F: FnOnce(&Connection) -> Result<T, DbError>,
     {
-        let conn = self.write_conn.lock().map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to acquire write lock: {}", e),
-            })
-        })?;
+        self.in_txn(|conn| self.write_within_txn(conn, f))
+    }
 
-        conn.execute_batch("BEGIN IMMEDIATE").map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to begin transaction: {}", e),
-            })
-        })?;
+    /// Runs `f` inside an exclusive write transaction.
+    ///
+    /// Acquires the write mutex, issues `BEGIN IMMEDIATE`, runs `f`, then
+    /// commits. If `f` returns `Err`, the transaction is rolled back and the
+    /// error propagated.
+    fn in_txn<F, T>(&self, f: F) -> Result<T, ApiError>
+    where
+        F: FnOnce(&Connection) -> Result<T, ApiError>,
+    {
+        let conn = self
+            .write_conn
+            .lock()
+            .map_err(|e| db_err("Failed to acquire write lock", e))?;
 
-        let result = match self.write_within_txn(&conn, f) {
+        conn.execute_batch("BEGIN IMMEDIATE")
+            .map_err(|e| db_err("Failed to begin transaction", e))?;
+
+        let result = match f(&conn) {
             Ok(val) => val,
             Err(e) => {
                 let _ = conn.execute_batch("ROLLBACK");
@@ -98,11 +113,8 @@ impl AppState {
             }
         };
 
-        conn.execute_batch("COMMIT").map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to commit transaction: {}", e),
-            })
-        })?;
+        conn.execute_batch("COMMIT")
+            .map_err(|e| db_err("Failed to commit transaction", e))?;
 
         Ok(result)
     }
@@ -116,20 +128,15 @@ impl AppState {
         let (result, changeset) = db::capture_changeset(conn, f).map_err(ApiError::Db)?;
 
         if let Some(bytes) = changeset {
-            let mut seq = self.seq.lock().map_err(|e| {
-                ApiError::Db(DbError::QueryFailed {
-                    message: format!("Failed to acquire seq lock: {}", e),
-                })
-            })?;
+            let mut seq = self
+                .seq
+                .lock()
+                .map_err(|e| db_err("Failed to acquire seq lock", e))?;
             conn.execute(
                 "INSERT INTO changeset_log (origin_device, origin_seq, changeset) VALUES (?1, ?2, ?3)",
                 rusqlite::params!["server", *seq, bytes],
             )
-            .map_err(|e| {
-                ApiError::Db(DbError::QueryFailed {
-                    message: format!("Failed to write changeset_log: {}", e),
-                })
-            })?;
+            .map_err(|e| db_err("Failed to write changeset_log", e))?;
             *seq += 1;
         }
 
@@ -148,34 +155,9 @@ impl AppState {
         origin_seq: i64,
         changeset_bytes: &[u8],
     ) -> Result<i64, ApiError> {
-        let conn = self.write_conn.lock().map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to acquire write lock: {}", e),
-            })
-        })?;
-
-        conn.execute_batch("BEGIN IMMEDIATE").map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to begin transaction: {}", e),
-            })
-        })?;
-
-        let server_seq =
-            match self.client_push_within_txn(&conn, device_id, origin_seq, changeset_bytes) {
-                Ok(seq) => seq,
-                Err(e) => {
-                    let _ = conn.execute_batch("ROLLBACK");
-                    return Err(e);
-                }
-            };
-
-        conn.execute_batch("COMMIT").map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to commit transaction: {}", e),
-            })
-        })?;
-
-        Ok(server_seq)
+        self.in_txn(|conn| {
+            self.client_push_within_txn(conn, device_id, origin_seq, changeset_bytes)
+        })
     }
 
     /// Inner helper: runs duplicate check, changeset apply, and log insert
@@ -194,11 +176,7 @@ impl AppState {
                 rusqlite::params![device_id, origin_seq],
                 |row| row.get(0),
             )
-            .map_err(|e| {
-                ApiError::Db(DbError::QueryFailed {
-                    message: format!("Failed to check for duplicate changeset: {}", e),
-                })
-            })?;
+            .map_err(|e| db_err("Failed to check for duplicate changeset", e))?;
 
         if exists {
             return Err(ApiError::Conflict(format!(
@@ -209,21 +187,16 @@ impl AppState {
 
         shellout_core::sync::apply_changeset(conn, changeset_bytes).map_err(ApiError::Db)?;
 
-        let mut seq = self.seq.lock().map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to acquire seq lock: {}", e),
-            })
-        })?;
+        let mut seq = self
+            .seq
+            .lock()
+            .map_err(|e| db_err("Failed to acquire seq lock", e))?;
 
         conn.execute(
             "INSERT INTO changeset_log (origin_device, origin_seq, changeset) VALUES (?1, ?2, ?3)",
             rusqlite::params![device_id, origin_seq, changeset_bytes],
         )
-        .map_err(|e| {
-            ApiError::Db(DbError::QueryFailed {
-                message: format!("Failed to write changeset_log: {}", e),
-            })
-        })?;
+        .map_err(|e| db_err("Failed to write changeset_log", e))?;
 
         let server_seq = *seq;
         *seq += 1;

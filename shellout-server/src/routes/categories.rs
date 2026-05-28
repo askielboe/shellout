@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use shellout_core::db;
 use shellout_core::suggestion::CategorySuggester;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ok_json, require_nonempty};
 use crate::state::AppState;
 
 /// Category route handlers.
@@ -61,12 +61,8 @@ async fn rename_category(
     State(state): State<AppState>,
     Json(body): Json<RenameCategoryBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.old_name.is_empty() {
-        return Err(ApiError::BadRequest("old_name cannot be empty".into()));
-    }
-    if body.new_name.is_empty() {
-        return Err(ApiError::BadRequest("new_name cannot be empty".into()));
-    }
+    require_nonempty(&body.old_name, "old_name")?;
+    require_nonempty(&body.new_name, "new_name")?;
     let affected =
         state.with_write(|conn| db::rename_category(conn, &body.old_name, &body.new_name))?;
     Ok(Json(json!({ "ok": true, "affected_ids": affected })))
@@ -82,12 +78,8 @@ async fn reassign_category(
     State(state): State<AppState>,
     Json(body): Json<ReassignCategoryBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.old_category.is_empty() {
-        return Err(ApiError::BadRequest("old_category cannot be empty".into()));
-    }
-    if body.new_category.is_empty() {
-        return Err(ApiError::BadRequest("new_category cannot be empty".into()));
-    }
+    require_nonempty(&body.old_category, "old_category")?;
+    require_nonempty(&body.new_category, "new_category")?;
     let affected = state
         .with_write(|conn| db::reassign_category(conn, &body.old_category, &body.new_category))?;
     Ok(Json(json!({ "ok": true, "affected_ids": affected })))
@@ -118,7 +110,7 @@ async fn toggle_hidden(
             db::unhide_category(conn, &name)
         }
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn toggle_ignored(
@@ -133,7 +125,7 @@ async fn toggle_ignored(
             db::unignore_category(conn, &name)
         }
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn toggle_inflow(
@@ -148,7 +140,7 @@ async fn toggle_inflow(
             db::remove_inflow_category(conn, &name)
         }
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -167,7 +159,7 @@ async fn save_order(
     Json(body): Json<OrderBody>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::save_category_order(conn, &body.order))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn get_suggestions(

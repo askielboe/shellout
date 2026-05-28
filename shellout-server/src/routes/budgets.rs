@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use shellout_core::db;
 
-use crate::error::{ApiError, validate_month};
+use crate::error::{ApiError, ok_json, validate_month};
 use crate::state::AppState;
 
 /// Budget route handlers.
@@ -47,7 +47,7 @@ async fn save_budget(
         .parse()
         .map_err(|e| ApiError::BadRequest(format!("Invalid amount '{}': {}", body.amount, e)))?;
     state.with_write(|conn| db::save_budget(conn, &category, &month, amount))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 async fn delete_budget(
@@ -56,7 +56,7 @@ async fn delete_budget(
 ) -> Result<Json<Value>, ApiError> {
     validate_month(&month)?;
     state.with_write(|conn| db::delete_budget(conn, &category, &month))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]

@@ -3,10 +3,10 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{get, put};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use shellout_core::db;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ok_json};
 use crate::state::AppState;
 
 /// Settings route handlers.
@@ -71,5 +71,5 @@ async fn set_setting(
             return Err(ApiError::BadRequest(format!("Unknown setting: {}", key)));
         }
     }
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }

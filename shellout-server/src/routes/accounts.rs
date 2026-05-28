@@ -3,11 +3,11 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{get, patch, put};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use shellout_core::db;
 use shellout_core::models::Account;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ok_json};
 use crate::state::AppState;
 
 /// Account route handlers.
@@ -54,7 +54,7 @@ async fn toggle_archived(
             db::unarchive_account(conn, &name)
         }
     })?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
 
 #[derive(Deserialize)]
@@ -67,5 +67,5 @@ async fn save_order(
     Json(body): Json<OrderBody>,
 ) -> Result<Json<Value>, ApiError> {
     state.with_write(|conn| db::save_account_order(conn, &body.order))?;
-    Ok(Json(json!({ "ok": true })))
+    Ok(ok_json())
 }
