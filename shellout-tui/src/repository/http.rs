@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Local};
 use color_eyre::Result;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::blocking::Client;
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -547,14 +548,9 @@ impl Repository for HttpRepository {}
 
 // --- Helpers ---
 
-/// URL-encode a path segment.
+/// Percent-encodes a string for safe use as a URL path segment.
 fn urlenc(s: &str) -> String {
-    // Encode characters that are problematic in URL path segments.
-    s.replace('%', "%25")
-        .replace('/', "%2F")
-        .replace('#', "%23")
-        .replace('?', "%3F")
-        .replace(' ', "%20")
+    utf8_percent_encode(s, NON_ALPHANUMERIC).to_string()
 }
 
 /// Extracts `affected_ids` from a JSON response.
