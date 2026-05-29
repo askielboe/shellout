@@ -9,24 +9,18 @@ struct TransactionsView: View {
     let onReset: () -> Void
 
     @State private var currentMonth: String = initialMonth()
-    @State private var viewModels: [String: TransactionsViewModel] = [:]
+    @State private var store = MonthPageStore<TransactionsViewModel>()
     @State private var searchText: String = ""
     @State private var showBulkCategorySheet: Bool = false
 
-    private var months: [String] {
-        let prev = monthBefore(currentMonth) ?? currentMonth
-        let next = monthAfter(currentMonth) ?? currentMonth
-        return [prev, currentMonth, next]
-    }
-
     private var activeViewModel: TransactionsViewModel? {
-        viewModels[currentMonth]
+        store.viewModel(for: currentMonth)
     }
 
     var body: some View {
         NavigationStack {
             TabView(selection: $currentMonth) {
-                ForEach(months, id: \.self) { month in
+                ForEach(monthWindow(currentMonth), id: \.self) { month in
                     transactionsPage(for: month)
                         .tag(month)
                 }
@@ -115,7 +109,7 @@ struct TransactionsView: View {
             }
             .onAppear { ensureViewModels() }
             .onDisappear {
-                for vm in viewModels.values { vm.cancelLoad() }
+                store.cancelAll()
             }
             .sheet(item: editingTransactionBinding) { transaction in
                 if let vm = activeViewModel {
@@ -154,18 +148,8 @@ struct TransactionsView: View {
     // MARK: - Paging Helpers
 
     private func ensureViewModels() {
-        for month in months {
-            if viewModels[month] == nil {
-                let vm = TransactionsViewModel(syncService: syncService, month: month)
-                viewModels[month] = vm
-                vm.loadData()
-            }
-        }
-        // Evict VMs not in current 3-page window
-        let activeMonths = Set(months)
-        for key in viewModels.keys where !activeMonths.contains(key) {
-            viewModels[key]?.cancelLoad()
-            viewModels.removeValue(forKey: key)
+        store.refresh(around: currentMonth) {
+            TransactionsViewModel(syncService: syncService, month: $0)
         }
     }
 
@@ -180,7 +164,7 @@ struct TransactionsView: View {
 
     @ViewBuilder
     private func transactionsPage(for month: String) -> some View {
-        if let vm = viewModels[month], !vm.isLoading {
+        if let vm = store.viewModel(for: month), !vm.isLoading {
             if let errorMessage = vm.errorMessage {
                 ContentUnavailableView {
                     Label("Error", systemImage: "exclamationmark.triangle")
@@ -236,7 +220,12 @@ struct TransactionsView: View {
             #endif
 
             if vm.isSelectMode && !vm.selectedTransactionIds.isEmpty {
-                bulkActionBar(vm: vm)
+                BulkActionBar(
+                    selectedCount: vm.selectedTransactionIds.count,
+                    onCategorize: { showBulkCategorySheet = true },
+                    onApprove: { vm.bulkSetCleared(cleared: true) },
+                    onUnapprove: { vm.bulkSetCleared(cleared: false) }
+                )
             }
         }
     }
@@ -250,7 +239,7 @@ struct TransactionsView: View {
                 HStack {
                     Image(systemName: vm.selectedTransactionIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(vm.selectedTransactionIds.contains(transaction.id) ? .blue : .secondary)
-                    transactionRow(transaction)
+                    TransactionRowView(transaction: transaction, subtitle: transaction.displayCategory)
                 }
             }
             .buttonStyle(.plain)
@@ -291,7 +280,7 @@ struct TransactionsView: View {
                 }
             )
         } label: {
-            transactionRow(transaction)
+            TransactionRowView(transaction: transaction, subtitle: transaction.displayCategory)
         }
         .swipeActions(edge: .trailing) {
             Button {
@@ -355,85 +344,6 @@ struct TransactionsView: View {
     }
 
     // MARK: - Subviews
-
-    private func bulkActionBar(vm: TransactionsViewModel) -> some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack {
-                Button {
-                    showBulkCategorySheet = true
-                } label: {
-                    Label("Categorize", systemImage: "tag")
-                }
-
-                Spacer()
-
-                Button {
-                    vm.bulkSetCleared(cleared: true)
-                } label: {
-                    Label("Approve", systemImage: "checkmark.circle")
-                }
-
-                Spacer()
-
-                Button {
-                    vm.bulkSetCleared(cleared: false)
-                } label: {
-                    Label("Unapprove", systemImage: "xmark.circle")
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-
-            Text("\(vm.selectedTransactionIds.count) selected")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.bottom, 4)
-        }
-        .background(.bar)
-    }
-
-    private func transactionRow(_ transaction: Transaction) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(transaction.description)
-                    .lineLimit(1)
-                Spacer()
-                Text(formatAmount(transaction.amount))
-                    .monospacedDigit()
-                    .foregroundStyle(amountColor(transaction.amount))
-            }
-
-            HStack {
-                Text(transaction.displayCategory)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                if !transaction.accountName.isEmpty {
-                    Text("\u{00B7} \(transaction.accountName)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                if transaction.cleared {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-                if transaction.nextMonth {
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-                if transaction.notes != nil {
-                    Image(systemName: "note.text")
-                        .font(.caption)
-                        .foregroundStyle(.cyan)
-                }
-            }
-        }
-    }
 
     private func summaryRow(label: String, value: String, color: Color) -> some View {
         HStack {

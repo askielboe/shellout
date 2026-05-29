@@ -25,11 +25,14 @@
 		BB5555555555555555555555 /* SyncServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6666666666666666666666 /* SyncServiceTests.swift */; };
 		BB7777777777777777777777 /* BudgetListViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8888888888888888888888 /* BudgetListViewModelTests.swift */; };
 		BB9999999999999999999999 /* TransactionsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAAAAAAAAAAAAAAAAAAAAAA /* TransactionsViewModelTests.swift */; };
+		1A1111111111111111111111 /* MonthPageStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2222222222222222222222 /* MonthPageStoreTests.swift */; };
 		C2A2AC5CD23C21EDD4C6E7F5 /* HelperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9780FE3E3132C8B47065D7E /* HelperTests.swift */; };
 		CAA8BA482976D5B0874B555B /* SyncedRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4B4228D05D4797F11610D9 /* SyncedRootView.swift */; };
 		CC2222222222222222222222 /* SchedulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1111111111111111111111 /* SchedulesView.swift */; };
 		CC4444444444444444444444 /* SchedulesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC3333333333333333333333 /* SchedulesViewModel.swift */; };
 		DD1111111111111111111111 /* TransactionMutating.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD2222222222222222222222 /* TransactionMutating.swift */; };
+		EE1111111111111111111111 /* MonthPageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE2222222222222222222222 /* MonthPageStore.swift */; };
+		FF1111111111111111111111 /* TransactionListComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2222222222222222222222 /* TransactionListComponents.swift */; };
 		E7D05C5C33E15F78238EF640 /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 215442577D138DBF1BA9DC2F /* SyncService.swift */; };
 		F5449DE316112DD1D08DE19E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9524A1C45BF95353A796E70C /* Models.swift */; };
 /* End PBXBuildFile section */
@@ -67,10 +70,13 @@
 		BB67115FC86BB5FB6A771D1A /* DecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecodingTests.swift; sourceTree = "<group>"; };
 		BB8888888888888888888888 /* BudgetListViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetListViewModelTests.swift; sourceTree = "<group>"; };
 		BBAAAAAAAAAAAAAAAAAAAAAA /* TransactionsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsViewModelTests.swift; sourceTree = "<group>"; };
+		1A2222222222222222222222 /* MonthPageStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthPageStoreTests.swift; sourceTree = "<group>"; };
 		C9780FE3E3132C8B47065D7E /* HelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperTests.swift; sourceTree = "<group>"; };
 		CC1111111111111111111111 /* SchedulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulesView.swift; sourceTree = "<group>"; };
 		CC3333333333333333333333 /* SchedulesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulesViewModel.swift; sourceTree = "<group>"; };
 		DD2222222222222222222222 /* TransactionMutating.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionMutating.swift; sourceTree = "<group>"; };
+		EE2222222222222222222222 /* MonthPageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthPageStore.swift; sourceTree = "<group>"; };
+		FF2222222222222222222222 /* TransactionListComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionListComponents.swift; sourceTree = "<group>"; };
 		DF4B4228D05D4797F11610D9 /* SyncedRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncedRootView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -83,6 +89,7 @@
 				7F3FBB0A759018E14165C4B4 /* FormattingTests.swift */,
 				C9780FE3E3132C8B47065D7E /* HelperTests.swift */,
 				398788D57FCB5DDD15DD89E9 /* ModelTests.swift */,
+				1A2222222222222222222222 /* MonthPageStoreTests.swift */,
 				BB2222222222222222222222 /* MockSyncService.swift */,
 				BB4444444444444444444444 /* MockURLProtocol.swift */,
 				BB6666666666666666666666 /* SyncServiceTests.swift */,
@@ -119,12 +126,14 @@
 				43B4A079EC421802EB833AAE /* Formatting.swift */,
 				2D7F3F00FC775BC366945796 /* Helpers.swift */,
 				9524A1C45BF95353A796E70C /* Models.swift */,
+				EE2222222222222222222222 /* MonthPageStore.swift */,
 				CC1111111111111111111111 /* SchedulesView.swift */,
 				CC3333333333333333333333 /* SchedulesViewModel.swift */,
 				76F17CA9FAFFFD51DD901576 /* ShelloutBudgetApp.swift */,
 				DF4B4228D05D4797F11610D9 /* SyncedRootView.swift */,
 				215442577D138DBF1BA9DC2F /* SyncService.swift */,
 				AA2222222222222222222222 /* SyncServiceProtocol.swift */,
+				FF2222222222222222222222 /* TransactionListComponents.swift */,
 				DD2222222222222222222222 /* TransactionMutating.swift */,
 				3A8A39A07049219B28B8ADCE /* TransactionsView.swift */,
 				AA6666666666666666666666 /* TransactionsViewModel.swift */,
@@ -227,6 +236,8 @@
 				CC2222222222222222222222 /* SchedulesView.swift in Sources */,
 				CC4444444444444444444444 /* SchedulesViewModel.swift in Sources */,
 				CAA8BA482976D5B0874B555B /* SyncedRootView.swift in Sources */,
+				EE1111111111111111111111 /* MonthPageStore.swift in Sources */,
+				FF1111111111111111111111 /* TransactionListComponents.swift in Sources */,
 				DD1111111111111111111111 /* TransactionMutating.swift in Sources */,
 				57896A60CE7A7729D03ECA51 /* TransactionsView.swift in Sources */,
 				AA5555555555555555555555 /* TransactionsViewModel.swift in Sources */,
@@ -242,6 +253,7 @@
 				A8E26FE3EA1549E1320ED07C /* FormattingTests.swift in Sources */,
 				C2A2AC5CD23C21EDD4C6E7F5 /* HelperTests.swift in Sources */,
 				452CDC873D26CF236B18D893 /* ModelTests.swift in Sources */,
+				1A1111111111111111111111 /* MonthPageStoreTests.swift in Sources */,
 				BB1111111111111111111111 /* MockSyncService.swift in Sources */,
 				BB3333333333333333333333 /* MockURLProtocol.swift in Sources */,
 				BB5555555555555555555555 /* SyncServiceTests.swift in Sources */,

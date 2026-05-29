@@ -37,6 +37,16 @@ func monthAfter(_ month: String) -> String? {
     return String(format: "%d-%02d", year, monthNumber + 1)
 }
 
+/// Returns the 3-month window `[previous, month, next]` around the given month.
+///
+/// Used to drive swipe-based month paging. When a neighbour can't be parsed,
+/// the month itself is substituted so the window always has three entries.
+func monthWindow(_ month: String) -> [String] {
+    let prev = monthBefore(month) ?? month
+    let next = monthAfter(month) ?? month
+    return [prev, month, next]
+}
+
 /// Resolves a budget amount input string, supporting relative +/- adjustments.
 ///
 /// - `"500"` → absolute value 500

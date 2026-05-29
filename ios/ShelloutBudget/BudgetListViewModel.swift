@@ -20,7 +20,7 @@ struct BudgetAssistiveOptions: Sendable {
 /// Extracted from `BudgetListView` to enable testing without SwiftUI.
 @MainActor
 @Observable
-final class BudgetListViewModel: TransactionMutating {
+final class BudgetListViewModel: TransactionMutating, MonthPageViewModel {
     // MARK: - Public State
 
     var categorySums: [CategorySum] = []

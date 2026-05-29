@@ -9,22 +9,16 @@ struct BudgetListView: View {
     let onReset: () -> Void
 
     @State private var currentMonth: String = initialMonth()
-    @State private var viewModels: [String: BudgetListViewModel] = [:]
-
-    private var months: [String] {
-        let prev = monthBefore(currentMonth) ?? currentMonth
-        let next = monthAfter(currentMonth) ?? currentMonth
-        return [prev, currentMonth, next]
-    }
+    @State private var store = MonthPageStore<BudgetListViewModel>()
 
     private var activeViewModel: BudgetListViewModel? {
-        viewModels[currentMonth]
+        store.viewModel(for: currentMonth)
     }
 
     var body: some View {
         NavigationStack {
             TabView(selection: $currentMonth) {
-                ForEach(months, id: \.self) { month in
+                ForEach(monthWindow(currentMonth), id: \.self) { month in
                     budgetPage(for: month)
                         .tag(month)
                 }
@@ -56,9 +50,7 @@ struct BudgetListView: View {
             }
             .onChange(of: currentMonth) { ensureViewModels() }
             .onAppear { ensureViewModels() }
-            .onDisappear {
-                for vm in viewModels.values { vm.cancelLoad() }
-            }
+            .onDisappear { store.cancelAll() }
             .sheet(item: editingCategoryBinding) { (category: String) in
                 if let vm = activeViewModel {
                     BudgetEditorSheet(
@@ -92,18 +84,8 @@ struct BudgetListView: View {
     // MARK: - Paging Helpers
 
     private func ensureViewModels() {
-        for month in months {
-            if viewModels[month] == nil {
-                let vm = BudgetListViewModel(syncService: syncService, month: month)
-                viewModels[month] = vm
-                vm.loadData()
-            }
-        }
-        // Evict VMs not in current 3-page window
-        let activeMonths = Set(months)
-        for key in viewModels.keys where !activeMonths.contains(key) {
-            viewModels[key]?.cancelLoad()
-            viewModels.removeValue(forKey: key)
+        store.refresh(around: currentMonth) {
+            BudgetListViewModel(syncService: syncService, month: $0)
         }
     }
 
@@ -118,7 +100,7 @@ struct BudgetListView: View {
 
     @ViewBuilder
     private func budgetPage(for month: String) -> some View {
-        if let vm = viewModels[month], !vm.isLoading {
+        if let vm = store.viewModel(for: month), !vm.isLoading {
             if let errorMessage = vm.errorMessage {
                 ContentUnavailableView {
                     Label("Error", systemImage: "exclamationmark.triangle")
@@ -576,7 +558,12 @@ struct CategoryTransactionsView: View {
                                 HStack {
                                     Image(systemName: selectedTransactionIds.contains(t.id) ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(selectedTransactionIds.contains(t.id) ? .blue : .secondary)
-                                    transactionRow(t)
+                                    TransactionRowView(
+                                        transaction: t,
+                                        subtitle: String(t.date.prefix(10)),
+                                        clearedSymbol: "checkmark",
+                                        nextMonthSymbol: "arrow.right"
+                                    )
                                 }
                             }
                             .buttonStyle(.plain)
@@ -585,7 +572,12 @@ struct CategoryTransactionsView: View {
                             Button {
                                 editingTransaction = t
                             } label: {
-                                transactionRow(t)
+                                TransactionRowView(
+                                    transaction: t,
+                                    subtitle: String(t.date.prefix(10)),
+                                    clearedSymbol: "checkmark",
+                                    nextMonthSymbol: "arrow.right"
+                                )
                             }
                             .buttonStyle(.plain)
                             .contentShape(Rectangle())
@@ -649,7 +641,12 @@ struct CategoryTransactionsView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if isSelectMode && !selectedTransactionIds.isEmpty {
-                bulkActionBar
+                BulkActionBar(
+                    selectedCount: selectedTransactionIds.count,
+                    onCategorize: { showBulkCategorySheet = true },
+                    onApprove: { onBulkSetCleared(true) },
+                    onUnapprove: { onBulkSetCleared(false) }
+                )
             }
         }
         .onChange(of: isSelectMode) { _, newValue in
@@ -659,88 +656,11 @@ struct CategoryTransactionsView: View {
         }
     }
 
-    private var bulkActionBar: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack {
-                Button {
-                    showBulkCategorySheet = true
-                } label: {
-                    Label("Categorize", systemImage: "tag")
-                }
-
-                Spacer()
-
-                Button {
-                    onBulkSetCleared(true)
-                } label: {
-                    Label("Approve", systemImage: "checkmark.circle")
-                }
-
-                Spacer()
-
-                Button {
-                    onBulkSetCleared(false)
-                } label: {
-                    Label("Unapprove", systemImage: "xmark.circle")
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-
-            Text("\(selectedTransactionIds.count) selected")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.bottom, 4)
-        }
-        .background(.bar)
-    }
-
     private func toggleSelection(_ id: String) {
         if selectedTransactionIds.contains(id) {
             selectedTransactionIds.remove(id)
         } else {
             selectedTransactionIds.insert(id)
-        }
-    }
-
-    private func transactionRow(_ t: Transaction) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(t.description)
-                    .lineLimit(1)
-                Spacer()
-                Text(formatAmount(t.amount))
-                    .monospacedDigit()
-                    .foregroundStyle(amountColor(t.amount))
-            }
-            HStack {
-                Text(String(t.date.prefix(10)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if !t.accountName.isEmpty {
-                    Text("\u{00B7} \(t.accountName)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                if t.cleared {
-                    Image(systemName: "checkmark")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-                if t.nextMonth {
-                    Image(systemName: "arrow.right")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-                if t.notes != nil {
-                    Image(systemName: "note.text")
-                        .font(.caption)
-                        .foregroundStyle(.cyan)
-                }
-            }
         }
     }
 }

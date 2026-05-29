@@ -5,7 +5,7 @@ import Foundation
 /// Extracted from `TransactionsView` to enable testing without SwiftUI.
 @MainActor
 @Observable
-final class TransactionsViewModel: TransactionMutating {
+final class TransactionsViewModel: TransactionMutating, MonthPageViewModel {
     // MARK: - Public State
 
     var transactions: [Transaction] = []
