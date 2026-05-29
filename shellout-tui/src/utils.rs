@@ -1,7 +1,4 @@
-use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
-
-use crate::models::Transaction;
 
 // Re-export from shellout-core
 pub use shellout_core::models::CategoryStats;
@@ -63,103 +60,6 @@ pub fn pad_to_width(s: &str, width: usize) -> String {
     } else {
         format!("{}{}", s, " ".repeat(width - current_width))
     }
-}
-
-pub struct TransactionDisplayConfig {
-    pub show_status: bool,
-    pub show_category: bool,
-    pub show_account: bool,
-    pub date_width: usize,
-    pub payee_width: usize,
-    pub category_width: usize,
-    pub amount_width: usize,
-}
-
-impl Default for TransactionDisplayConfig {
-    fn default() -> Self {
-        Self {
-            show_status: true,
-            show_category: true,
-            show_account: false,
-            date_width: 10,
-            payee_width: 30,
-            category_width: 15,
-            amount_width: 10,
-        }
-    }
-}
-
-pub fn transaction_status_icon(t: &Transaction) -> &'static str {
-    if t.cleared {
-        "✓ "
-    } else if t.next_month {
-        "→ "
-    } else {
-        "  "
-    }
-}
-
-pub fn amount_style(amount: Decimal) -> ratatui::style::Style {
-    use ratatui::style::{Color, Style};
-    if amount < Decimal::ZERO {
-        Style::new().fg(Color::Red)
-    } else if amount > Decimal::ZERO {
-        Style::new().fg(Color::Green)
-    } else {
-        Style::new()
-    }
-}
-
-pub fn transaction_to_spans(
-    t: &Transaction,
-    config: &TransactionDisplayConfig,
-) -> Vec<ratatui::text::Span<'static>> {
-    use ratatui::style::{Color, Style};
-    use ratatui::text::Span;
-
-    let mut spans = Vec::new();
-
-    if config.show_status {
-        spans.push(Span::styled(
-            transaction_status_icon(t).to_string(),
-            Style::new().fg(Color::Green),
-        ));
-    }
-
-    let date = &t.date[..config.date_width.min(t.date.len())];
-    spans.push(Span::raw(format!("{} ", date)));
-
-    spans.push(Span::styled(
-        format!("{:>width$.2} ", t.amount, width = config.amount_width),
-        amount_style(t.amount),
-    ));
-
-    spans.push(Span::raw(format!(
-        "{:<width$} ",
-        truncate(&t.description, config.payee_width),
-        width = config.payee_width
-    )));
-
-    if config.show_category {
-        let cat = t.display_category();
-        spans.push(Span::styled(
-            format!(
-                "{:<width$} ",
-                truncate(cat, config.category_width),
-                width = config.category_width
-            ),
-            Style::new().fg(Color::DarkGray),
-        ));
-    }
-
-    if config.show_account {
-        spans.push(Span::styled(
-            truncate(&t.account_name, 15),
-            Style::new().fg(Color::DarkGray),
-        ));
-    }
-
-    spans
 }
 
 #[cfg(test)]
