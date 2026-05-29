@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn make_snapshot(view_mode: ViewMode, selected: Option<usize>) -> NavigationSnapshot {

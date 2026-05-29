@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::modals::{Modal, ModalResult};
 use crate::test_utils::{key, test_state};
