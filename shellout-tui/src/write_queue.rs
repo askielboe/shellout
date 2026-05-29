@@ -694,3 +694,17 @@ pub struct ReloadData {
     pub matched_ids: HashSet<String>,
     pub ignored_suggestions: HashSet<String>,
 }
+
+/// Result of a background reload's conditional fetch.
+pub enum ReloadOutcome {
+    /// The server reported no changes since the last reload (HTTP 304); the
+    /// existing local state is still current and nothing needs to be applied.
+    NotModified,
+    /// The server returned fresh data, along with the new `ETag` to send on
+    /// the next conditional fetch. Boxed because `ReloadData` is large and
+    /// dwarfs the `NotModified` variant.
+    Modified {
+        data: Box<ReloadData>,
+        etag: Option<String>,
+    },
+}

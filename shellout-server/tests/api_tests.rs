@@ -3704,3 +3704,104 @@ async fn server_write_rolls_back_on_changeset_log_conflict() {
         .unwrap();
     assert!(!exists, "Transaction should NOT exist after rollback");
 }
+
+// =======================================================================
+// Transactions — Conditional GET (ETag / 304)
+// =======================================================================
+
+fn if_none_match(etag: &str) -> (HeaderName, HeaderValue) {
+    (
+        HeaderName::from_static("if-none-match"),
+        HeaderValue::from_str(etag).unwrap(),
+    )
+}
+
+fn etag_of(res: &axum_test::TestResponse) -> String {
+    res.headers()
+        .get("etag")
+        .expect("response should carry an ETag")
+        .to_str()
+        .unwrap()
+        .to_string()
+}
+
+#[tokio::test]
+async fn list_transactions_returns_etag() {
+    let (server, _tmp) = setup();
+    import_fixtures(&server).await;
+
+    let (k, v) = auth();
+    let res = server.get("/api/v1/transactions").add_header(k, v).await;
+    res.assert_status_ok();
+    assert!(res.headers().get("etag").is_some());
+}
+
+#[tokio::test]
+async fn list_transactions_304_when_unchanged() {
+    let (server, _tmp) = setup();
+    import_fixtures(&server).await;
+
+    let (k, v) = auth();
+    let res = server.get("/api/v1/transactions").add_header(k, v).await;
+    let etag = etag_of(&res);
+
+    // Re-fetch with the same ETag → 304 with no body.
+    let (k, v) = auth();
+    let (ik, iv) = if_none_match(&etag);
+    let res = server
+        .get("/api/v1/transactions")
+        .add_header(k, v)
+        .add_header(ik, iv)
+        .await;
+    res.assert_status(StatusCode::NOT_MODIFIED);
+    assert!(res.as_bytes().is_empty(), "304 must have an empty body");
+    assert_eq!(etag_of(&res), etag, "304 should echo the matched ETag");
+}
+
+#[tokio::test]
+async fn list_transactions_200_with_new_etag_after_write() {
+    let (server, _tmp) = setup();
+    import_fixtures(&server).await;
+
+    let (k, v) = auth();
+    let res = server.get("/api/v1/transactions").add_header(k, v).await;
+    let stale_etag = etag_of(&res);
+
+    // Any synced write bumps the global changeset sequence, invalidating the ETag.
+    let (k, v) = auth();
+    server
+        .patch("/api/v1/transactions/tx1/category")
+        .add_header(k, v)
+        .json(&json!({ "category": "Dining" }))
+        .await
+        .assert_status_ok();
+
+    // The stale ETag no longer matches → full 200 with a fresh ETag.
+    let (k, v) = auth();
+    let (ik, iv) = if_none_match(&stale_etag);
+    let res = server
+        .get("/api/v1/transactions")
+        .add_header(k, v)
+        .add_header(ik, iv)
+        .await;
+    res.assert_status_ok();
+    assert_ne!(
+        etag_of(&res),
+        stale_etag,
+        "ETag should change after a write"
+    );
+    let txns: Vec<serde_json::Value> = res.json();
+    assert_eq!(txns.len(), 3);
+}
+
+#[tokio::test]
+async fn list_transactions_etag_stable_across_reads() {
+    let (server, _tmp) = setup();
+    import_fixtures(&server).await;
+
+    let (k, v) = auth();
+    let first = etag_of(&server.get("/api/v1/transactions").add_header(k, v).await);
+    let (k, v) = auth();
+    let second = etag_of(&server.get("/api/v1/transactions").add_header(k, v).await);
+    assert_eq!(first, second, "repeated reads must yield the same ETag");
+}

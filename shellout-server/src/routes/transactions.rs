@@ -1,6 +1,8 @@
 use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -39,12 +41,26 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/payees", get(list_payees))
 }
 
+/// Lists all transactions, tagged with an `ETag` derived from the global
+/// changeset sequence. A client that sends a matching `If-None-Match` gets a
+/// `304 Not Modified` with no body, letting periodic polls skip the payload
+/// (and the DB read) when nothing has changed since the last fetch.
 async fn list_transactions(
     State(state): State<AppState>,
-) -> Result<Json<Vec<Transaction>>, ApiError> {
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
     let conn = state.read_conn()?;
+    let etag = format!("\"{}\"", db::latest_changeset_seq(&conn)?);
+
+    let if_none_match = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok());
+    if if_none_match == Some(etag.as_str()) {
+        return Ok((StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response());
+    }
+
     let transactions = db::load_all_transactions(&conn)?;
-    Ok(Json(transactions))
+    Ok(([(header::ETAG, etag)], Json(transactions)).into_response())
 }
 
 async fn get_transaction(

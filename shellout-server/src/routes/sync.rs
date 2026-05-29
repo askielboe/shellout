@@ -109,17 +109,7 @@ async fn pull(
             })
         })?;
 
-    let latest_seq: i64 = conn
-        .query_row(
-            "SELECT COALESCE(MAX(seq), 0) FROM changeset_log",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(|e| {
-            ApiError::Db(shellout_core::db::DbError::QueryFailed {
-                message: format!("Failed to query latest seq: {}", e),
-            })
-        })?;
+    let latest_seq = shellout_core::db::latest_changeset_seq(&conn)?;
 
     Ok(Json(PullResponse {
         changesets,
@@ -153,18 +143,7 @@ async fn baseline(State(state): State<AppState>) -> Result<Response, ApiError> {
                     message: format!("VACUUM INTO failed: {}", e),
                 })
             })?;
-        let seq: i64 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(seq), 0) FROM changeset_log",
-                [],
-                |row| row.get(0),
-            )
-            .map_err(|e| {
-                ApiError::Db(shellout_core::db::DbError::QueryFailed {
-                    message: format!("Failed to query latest seq: {}", e),
-                })
-            })?;
-        seq
+        shellout_core::db::latest_changeset_seq(&conn)?
     };
 
     // Clear any inherited client sync identity from the copy so each

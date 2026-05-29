@@ -35,7 +35,9 @@ use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
 use crate::sync::SyncState;
-use crate::write_queue::{BackgroundWriter, ReloadData, WriteOp, execute_write_via_repo};
+use crate::write_queue::{
+    BackgroundWriter, ReloadData, ReloadOutcome, WriteOp, execute_write_via_repo,
+};
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
@@ -152,7 +154,10 @@ pub struct App {
     pub(crate) notification_queue: NotificationQueue,
     pub(crate) status_message: StatusMessage,
     writer: Option<BackgroundWriter>,
-    reload_rx: Option<mpsc::Receiver<color_eyre::Result<ReloadData>>>,
+    reload_rx: Option<mpsc::Receiver<color_eyre::Result<ReloadOutcome>>>,
+    /// `ETag` from the last successful reload, sent as `If-None-Match` on the
+    /// next poll so the server can answer `304` when nothing has changed.
+    last_reload_etag: Option<String>,
     pub(crate) matched_ids_cache: HashSet<String>,
     pub(crate) ignored_suggestions_cache: HashSet<String>,
 }
@@ -218,6 +223,7 @@ impl App {
             status_message: StatusMessage::default(),
             writer: config.writer,
             reload_rx: None,
+            last_reload_etag: None,
             matched_ids_cache: config.matched_ids,
             ignored_suggestions_cache: config.ignored_suggestions,
         };
@@ -284,13 +290,38 @@ impl App {
             return;
         };
 
+        let prev_etag = self.last_reload_etag.clone();
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = (|| -> color_eyre::Result<ReloadData> {
+            let result = (|| -> color_eyre::Result<ReloadOutcome> {
                 let client = reqwest::blocking::Client::builder()
                     .connect_timeout(Duration::from_secs(5))
                     .timeout(Duration::from_secs(30))
                     .build()?;
+
+                // Conditional fetch of the transactions endpoint acts as the
+                // change probe: its ETag tracks the server's global changeset
+                // sequence, so a 304 means nothing changed anywhere and the
+                // whole reload can be skipped.
+                let mut req = client
+                    .get(format!("{}/api/v1/transactions", url))
+                    .bearer_auth(&api_key);
+                if let Some(ref tag) = prev_etag {
+                    req = req.header(reqwest::header::IF_NONE_MATCH, tag);
+                }
+                let resp = req.send()?;
+                if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+                    return Ok(ReloadOutcome::NotModified);
+                }
+                if !resp.status().is_success() {
+                    color_eyre::eyre::bail!("HTTP {}", resp.status());
+                }
+                let etag = resp
+                    .headers()
+                    .get(reqwest::header::ETAG)
+                    .and_then(|v| v.to_str().ok())
+                    .map(|s| s.to_string());
+                let transactions: Vec<Transaction> = resp.json()?;
 
                 let get = |path: &str| -> color_eyre::Result<reqwest::blocking::Response> {
                     let resp = client
@@ -303,7 +334,6 @@ impl App {
                     Ok(resp)
                 };
 
-                let transactions: Vec<Transaction> = get("/api/v1/transactions")?.json()?;
                 let budgets: HashMap<String, HashMap<String, Decimal>> =
                     get("/api/v1/budgets")?.json()?;
                 let targets: Vec<CategoryTarget> = get("/api/v1/targets")?.json()?;
@@ -312,13 +342,16 @@ impl App {
                 let ignored_suggestions: HashSet<String> =
                     get("/api/v1/schedules/ignored")?.json()?;
 
-                Ok(ReloadData {
-                    transactions,
-                    budgets,
-                    targets,
-                    schedules,
-                    matched_ids,
-                    ignored_suggestions,
+                Ok(ReloadOutcome::Modified {
+                    data: Box::new(ReloadData {
+                        transactions,
+                        budgets,
+                        targets,
+                        schedules,
+                        matched_ids,
+                        ignored_suggestions,
+                    }),
+                    etag,
                 })
             })();
             let _ = tx.send(result);
@@ -348,7 +381,11 @@ impl App {
         }
 
         match result {
-            Ok(data) => self.apply_reload(data),
+            Ok(ReloadOutcome::NotModified) => {}
+            Ok(ReloadOutcome::Modified { data, etag }) => {
+                self.last_reload_etag = etag;
+                self.apply_reload(*data);
+            }
             Err(e) => {
                 tracing::warn!(error = %e, "Background reload failed");
             }
@@ -1272,6 +1309,7 @@ mod tests {
             status_message: StatusMessage::default(),
             writer: None,
             reload_rx: None,
+            last_reload_etag: None,
             matched_ids_cache: HashSet::new(),
             ignored_suggestions_cache: HashSet::new(),
         }

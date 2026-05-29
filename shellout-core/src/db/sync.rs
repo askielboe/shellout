@@ -2,6 +2,20 @@ use rusqlite::session::Session;
 
 use super::*;
 
+/// Returns the highest sequence number in the changeset log, or 0 if empty.
+///
+/// This is a global monotonic counter bumped by every synced write, so it
+/// serves as a cheap validator for "has anything changed?" — clients can use
+/// it as an HTTP `ETag` to short-circuit unchanged reloads with a `304`.
+pub fn latest_changeset_seq(conn: &Connection) -> Result<i64, DbError> {
+    conn.query_row(
+        "SELECT COALESCE(MAX(seq), 0) FROM changeset_log",
+        [],
+        |row| row.get(0),
+    )
+    .map_err(query_err)
+}
+
 /// Executes a write operation within a SQLite session, capturing changes as a binary changeset.
 ///
 /// Returns the result of the closure along with the changeset bytes (if any rows were modified).
