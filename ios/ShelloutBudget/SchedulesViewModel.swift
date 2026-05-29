@@ -42,7 +42,7 @@ final class SchedulesViewModel {
             async let schedulesResult = syncService.fetchSchedules()
             async let suggestionsResult = syncService.fetchSuggestions()
             async let matchedResult = syncService.fetchMatchedTransactionIds()
-            async let budgetResult = syncService.fetchBudgetViewData(month: currentMonth())
+            async let budgetResult = syncService.fetchBudgetViewData(month: initialMonth())
 
             let (s, sg, m, b) = try await (schedulesResult, suggestionsResult, matchedResult, budgetResult)
             guard !Task.isCancelled else { return }
@@ -233,7 +233,7 @@ func calculateNextDate(after dateStr: String, recurrence: Recurrence) -> String?
     case .biweekly:
         next = cal.date(byAdding: .day, value: 14, to: date)
     case .monthly(let day):
-        guard var nextMonth = cal.date(byAdding: .month, value: 1, to: date) else { return nil }
+        guard let nextMonth = cal.date(byAdding: .month, value: 1, to: date) else { return nil }
         var comps = cal.dateComponents([.year, .month], from: nextMonth)
         comps.day = min(day, cal.range(of: .day, in: .month, for: nextMonth)?.count ?? day)
         next = cal.date(from: comps)

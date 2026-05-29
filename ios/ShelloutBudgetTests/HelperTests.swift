@@ -72,7 +72,7 @@ final class MonthBeforeTests: XCTestCase {
 final class CurrentMonthTests: XCTestCase {
 
     func testFormatIsYYYYMM() {
-        let result = currentMonth()
+        let result = initialMonth()
         // Should match "YYYY-MM" format
         let parts = result.split(separator: "-")
         XCTAssertEqual(parts.count, 2)
@@ -85,7 +85,7 @@ final class CurrentMonthTests: XCTestCase {
     }
 
     func testLeadingZero() {
-        let result = currentMonth()
+        let result = initialMonth()
         let parts = result.split(separator: "-")
         // Month part should be exactly 2 characters
         XCTAssertEqual(parts[1].count, 2)

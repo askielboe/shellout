@@ -10,7 +10,7 @@ final class TransactionsViewModelTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         mock = MockSyncService()
-        vm = TransactionsViewModel(syncService: mock, month: currentMonth())
+        vm = TransactionsViewModel(syncService: mock, month: initialMonth())
     }
 
     // MARK: - Test helpers

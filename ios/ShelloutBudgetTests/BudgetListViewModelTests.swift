@@ -10,7 +10,7 @@ final class BudgetListViewModelTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         mock = MockSyncService()
-        vm = BudgetListViewModel(syncService: mock, month: currentMonth())
+        vm = BudgetListViewModel(syncService: mock, month: initialMonth())
     }
 
     // MARK: - Test helpers

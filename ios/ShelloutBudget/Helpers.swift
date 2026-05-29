@@ -1,7 +1,7 @@
 import Foundation
 
 /// Returns the current month as "YYYY-MM".
-func currentMonth() -> String {
+func initialMonth() -> String {
     let now = Date()
     let cal = Calendar.current
     let y = cal.component(.year, from: now)

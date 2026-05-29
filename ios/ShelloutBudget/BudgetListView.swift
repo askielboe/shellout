@@ -8,7 +8,7 @@ struct BudgetListView: View {
     let syncService: any SyncServiceProtocol
     let onReset: () -> Void
 
-    @State private var currentMonth: String = currentMonth()
+    @State private var currentMonth: String = initialMonth()
     @State private var viewModels: [String: BudgetListViewModel] = [:]
 
     private var months: [String] {

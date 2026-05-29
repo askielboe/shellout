@@ -8,7 +8,7 @@ struct TransactionsView: View {
     let syncService: any SyncServiceProtocol
     let onReset: () -> Void
 
-    @State private var currentMonth: String = currentMonth()
+    @State private var currentMonth: String = initialMonth()
     @State private var viewModels: [String: TransactionsViewModel] = [:]
     @State private var searchText: String = ""
     @State private var showBulkCategorySheet: Bool = false
@@ -219,74 +219,7 @@ struct TransactionsView: View {
                 ForEach(grouped, id: \.day) { group in
                     Section(header: Text(formatDayTitle(group.day))) {
                         ForEach(group.items, id: \.id) { transaction in
-                            if vm.isSelectMode {
-                                Button {
-                                    vm.toggleSelection(transaction.id)
-                                } label: {
-                                    HStack {
-                                        Image(systemName: vm.selectedTransactionIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(vm.selectedTransactionIds.contains(transaction.id) ? .blue : .secondary)
-                                        transactionRow(transaction)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .contentShape(Rectangle())
-                            } else {
-                                NavigationLink {
-                                    TransactionDetailView(
-                                        transaction: transaction,
-                                        allCategories: vm.allCategories,
-                                        onCategorize: { newCategory in
-                                            vm.categorizeTransaction(
-                                                transactionId: transaction.id,
-                                                category: newCategory
-                                            )
-                                        },
-                                        onToggleCleared: {
-                                            vm.setTransactionCleared(
-                                                transactionId: transaction.id,
-                                                cleared: !transaction.cleared
-                                            )
-                                        },
-                                        onToggleNextMonth: {
-                                            vm.setTransactionNextMonth(
-                                                transactionId: transaction.id,
-                                                nextMonth: !transaction.nextMonth
-                                            )
-                                        },
-                                        onUpdateNotes: { notes in
-                                            vm.setTransactionNotes(
-                                                transactionId: transaction.id,
-                                                notes: notes
-                                            )
-                                        }
-                                    )
-                                } label: {
-                                    transactionRow(transaction)
-                                }
-                                .swipeActions(edge: .trailing) {
-                                    Button {
-                                        vm.editingTransaction = transaction
-                                    } label: {
-                                        Label("Category", systemImage: "tag")
-                                    }
-                                    .tint(.blue)
-                                }
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button {
-                                        vm.setTransactionCleared(
-                                            transactionId: transaction.id,
-                                            cleared: !transaction.cleared
-                                        )
-                                    } label: {
-                                        Label(
-                                            transaction.cleared ? "Uncheck" : "Check",
-                                            systemImage: transaction.cleared ? "xmark.circle" : "checkmark.circle"
-                                        )
-                                    }
-                                    .tint(transaction.cleared ? .orange : .green)
-                                }
-                            }
+                            transactionCell(transaction: transaction, vm: vm)
                         }
                     }
                 }
@@ -305,6 +238,82 @@ struct TransactionsView: View {
             if vm.isSelectMode && !vm.selectedTransactionIds.isEmpty {
                 bulkActionBar(vm: vm)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func transactionCell(transaction: Transaction, vm: TransactionsViewModel) -> some View {
+        if vm.isSelectMode {
+            Button {
+                vm.toggleSelection(transaction.id)
+            } label: {
+                HStack {
+                    Image(systemName: vm.selectedTransactionIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(vm.selectedTransactionIds.contains(transaction.id) ? .blue : .secondary)
+                    transactionRow(transaction)
+                }
+            }
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+        } else {
+            transactionNavigationRow(transaction: transaction, vm: vm)
+        }
+    }
+
+    private func transactionNavigationRow(transaction: Transaction, vm: TransactionsViewModel) -> some View {
+        NavigationLink {
+            TransactionDetailView(
+                transaction: transaction,
+                allCategories: vm.allCategories,
+                onCategorize: { newCategory in
+                    vm.categorizeTransaction(
+                        transactionId: transaction.id,
+                        category: newCategory
+                    )
+                },
+                onToggleCleared: {
+                    vm.setTransactionCleared(
+                        transactionId: transaction.id,
+                        cleared: !transaction.cleared
+                    )
+                },
+                onToggleNextMonth: {
+                    vm.setTransactionNextMonth(
+                        transactionId: transaction.id,
+                        nextMonth: !transaction.nextMonth
+                    )
+                },
+                onUpdateNotes: { notes in
+                    vm.setTransactionNotes(
+                        transactionId: transaction.id,
+                        notes: notes
+                    )
+                }
+            )
+        } label: {
+            transactionRow(transaction)
+        }
+        .swipeActions(edge: .trailing) {
+            Button {
+                vm.editingTransaction = transaction
+            } label: {
+                Label("Category", systemImage: "tag")
+            }
+            .tint(.blue)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                vm.setTransactionCleared(
+                    transactionId: transaction.id,
+                    cleared: !transaction.cleared
+                )
+            } label: {
+                Label(
+                    transaction.cleared ? "Uncheck" : "Check",
+                    systemImage: transaction.cleared ? "xmark.circle" : "checkmark.circle"
+                )
+            }
+            .tint(transaction.cleared ? .orange : .green)
         }
     }
 
@@ -460,12 +469,14 @@ struct TransactionDetailView: View {
         allCategories: [String],
         onCategorize: @escaping (String) -> Void,
         onToggleCleared: @escaping () -> Void,
-        onToggleNextMonth: @escaping () -> Void
+        onToggleNextMonth: @escaping () -> Void,
+        onUpdateNotes: ((String?) -> Void)? = nil
     ) {
         _transaction = State(initialValue: transaction)
         self.allCategories = allCategories
         self.onCategorize = onCategorize
         self.onToggleCleared = onToggleCleared
+        self.onUpdateNotes = onUpdateNotes
         self.onToggleNextMonth = onToggleNextMonth
     }
 
