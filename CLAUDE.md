@@ -4,6 +4,18 @@ Personal finance transaction viewer and categorizer.
 
 See [README.md](README.md) for architecture overview and setup. See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow and code style.
 
+## Central tenet: REUSE FIRST
+
+**This codebase will not accept duplicated logic.** Before adding a new component, action variant, or handler branch, find the closest existing one and embed/extend it. Concrete rules:
+
+- **Lists of transactions**: embed `TransactionsView`. Build a `Vec<Transaction>` and `Vec<usize>` of identity indices, then `create_temp_state(&txs, &indices)` and call `view.render(frame, area, &state, focused)`. Pattern used by the budget category sidebar (`render_category_transactions` in `app/render.rs`) — copy that wiring.
+- **Multi-select / visual mode**: `TransactionsView::enter_visual_mode / exit_visual_mode / is_visual_mode / selected_range` already exist. Do not reimplement.
+- **Bulk transaction actions** (categorize, toggle approved, toggle next month): reuse `OpenCategoryPickerBulk`, `ToggleClearedBulk`, `ToggleNextMonthBulk`, `ApplyCategoryBulk`. They all route through `App::get_selected_all_indices()`. If a new context needs bulk actions, **extend `get_selected_all_indices()`** to detect that context — do not invent a parallel `*ForTransactions(Vec<usize>)` variant.
+- **Popups/modals**: use `render_popup_frame(...)` for the chrome, render an existing component (e.g. `TransactionsView`) into the returned inner rect. Do not hand-roll a parallel `List` widget for transactions.
+- **List navigation keys** (j/k, gg/G, Ctrl+d/u, zz, /): route through `handle_list_navigation_key` against a `ListNavigable`. Do not match `KeyCode::Char('j')` etc. inline.
+
+If you find yourself writing logic that looks similar to logic elsewhere, stop and refactor for reuse before continuing.
+
 ## Quick Reference
 
 ```bash

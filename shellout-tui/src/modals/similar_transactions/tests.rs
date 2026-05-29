@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::test_utils::TestTransaction;
 use rust_decimal::Decimal;
@@ -14,6 +13,10 @@ fn tx(id: &str, desc: &str, category: Option<&str>) -> Transaction {
     b.build()
 }
 
+fn key(code: KeyCode) -> KeyEvent {
+    KeyEvent::from(code)
+}
+
 #[test]
 fn test_new_excludes_reference() {
     let ref_tx = tx("ref", "NETTO STORE", None);
@@ -24,11 +27,12 @@ fn test_new_excludes_reference() {
     ];
     let modal = SimilarTransactionsModal::new(&ref_tx, &all);
     assert_eq!(modal.transactions.len(), 1);
-    assert_eq!(modal.transactions[0].1.id, "1");
+    assert_eq!(modal.transactions[0].id, "1");
+    assert_eq!(modal.global_indices, vec![1]);
 }
 
 #[test]
-fn test_navigation() {
+fn test_navigation_via_handle_key() {
     let ref_tx = tx("ref", "NETTO", None);
     let all = vec![
         ref_tx.clone(),
@@ -37,20 +41,20 @@ fn test_navigation() {
         tx("3", "NETTO 3", None),
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-    assert_eq!(modal.nav.selected(), Some(0));
-    modal.nav.next();
-    assert_eq!(modal.nav.selected(), Some(1));
-    modal.nav.next();
-    assert_eq!(modal.nav.selected(), Some(2));
-    modal.nav.next();
-    // Clamped at end (no wrap-around)
-    assert_eq!(modal.nav.selected(), Some(2));
-    modal.nav.previous();
-    assert_eq!(modal.nav.selected(), Some(1));
+    assert_eq!(modal.view.selected_index(), Some(0));
+
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    assert_eq!(modal.view.selected_index(), Some(1));
+
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    assert_eq!(modal.view.selected_index(), Some(2));
+
+    modal.handle_key(key(KeyCode::Char('k')), &crate::app::dummy_state());
+    assert_eq!(modal.view.selected_index(), Some(1));
 }
 
 #[test]
-fn test_selected_index() {
+fn test_selected_global_indices_normal_mode() {
     let ref_tx = tx("ref", "NETTO", None);
     let all = vec![
         tx("0", "UNRELATED", None),
@@ -58,7 +62,28 @@ fn test_selected_index() {
         tx("2", "NETTO STORE", None),
     ];
     let modal = SimilarTransactionsModal::new(&ref_tx, &all);
-    assert_eq!(modal.selected_index(), Some(2));
+    // Cursor at row 0 (the only match), maps to global index 2.
+    assert_eq!(modal.selected_global_indices(), vec![2]);
+}
+
+#[test]
+fn test_visual_mode_selects_range() {
+    let ref_tx = tx("ref", "NETTO", None);
+    let all = vec![
+        ref_tx.clone(),
+        tx("1", "NETTO 1", None),
+        tx("2", "NETTO 2", None),
+        tx("3", "NETTO 3", None),
+    ];
+    let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
+
+    // Enter visual mode at row 0, move down twice → range [0,2].
+    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+
+    assert!(modal.is_visual_mode());
+    assert_eq!(modal.selected_global_indices(), vec![1, 2, 3]);
 }
 
 #[test]
@@ -70,49 +95,37 @@ fn test_empty_when_no_similar() {
 }
 
 #[test]
-fn test_update_transaction() {
+fn test_refresh_from_picks_up_mutations() {
     let ref_tx = tx("ref", "NETTO", None);
-    let all = vec![
+    let mut all = vec![
         ref_tx.clone(),
         tx("1", "NETTO 1", None),
         tx("2", "NETTO 2", None),
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
+    assert_eq!(modal.transactions[0].display_category(), "");
 
-    let mut updated = tx("1", "NETTO 1", Some("Food"));
-    updated.cleared = true;
+    // Mutate the underlying transaction.
+    all[1].user_category = Some("Food".into());
+    all[1].cleared = true;
+    modal.refresh_from(&all);
 
-    modal.update_transaction(1, updated);
-
-    let t = modal.selected_transaction().unwrap();
-    assert_eq!(t.display_category(), "Food");
-    assert!(t.cleared);
+    assert_eq!(modal.transactions[0].display_category(), "Food");
+    assert!(modal.transactions[0].cleared);
 }
 
 #[test]
-fn test_update_transaction_nonexistent_index() {
+fn test_handle_key_escape_closes_in_normal_mode() {
     let ref_tx = tx("ref", "NETTO", None);
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let updated = tx("99", "NETTO 99", Some("Food"));
-    modal.update_transaction(99, updated);
-
-    assert_eq!(modal.transactions.len(), 1);
-}
-
-#[test]
-fn test_handle_key_escape_closes() {
-    let ref_tx = tx("ref", "NETTO", None);
-    let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
-    let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-
-    let result = modal.handle_key(KeyEvent::from(KeyCode::Esc), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Esc), &crate::app::dummy_state());
     assert!(matches!(result, ModalResult::Close));
 }
 
 #[test]
-fn test_handle_key_j_navigates_down() {
+fn test_handle_key_escape_exits_visual_mode_without_closing() {
     let ref_tx = tx("ref", "NETTO", None);
     let all = vec![
         ref_tx.clone(),
@@ -120,34 +133,13 @@ fn test_handle_key_j_navigates_down() {
         tx("2", "NETTO 2", None),
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-    assert_eq!(modal.nav.selected(), Some(0));
 
-    let result = modal.handle_key(
-        KeyEvent::from(KeyCode::Char('j')),
-        &crate::app::dummy_state(),
-    );
+    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
+    assert!(modal.is_visual_mode());
+
+    let result = modal.handle_key(key(KeyCode::Esc), &crate::app::dummy_state());
     assert!(matches!(result, ModalResult::Continue));
-    assert_eq!(modal.nav.selected(), Some(1));
-}
-
-#[test]
-fn test_handle_key_k_navigates_up() {
-    let ref_tx = tx("ref", "NETTO", None);
-    let all = vec![
-        ref_tx.clone(),
-        tx("1", "NETTO 1", None),
-        tx("2", "NETTO 2", None),
-    ];
-    let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
-    modal.nav.next();
-    assert_eq!(modal.nav.selected(), Some(1));
-
-    let result = modal.handle_key(
-        KeyEvent::from(KeyCode::Char('k')),
-        &crate::app::dummy_state(),
-    );
-    assert!(matches!(result, ModalResult::Continue));
-    assert_eq!(modal.nav.selected(), Some(0));
+    assert!(!modal.is_visual_mode());
 }
 
 #[test]
@@ -156,22 +148,19 @@ fn test_handle_key_enter_navigates_to_transaction() {
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Enter), &crate::app::dummy_state());
     assert!(
         matches!(result, ModalResult::Action(Action::NavigateToTransaction(ref id)) if id == "1")
     );
 }
 
 #[test]
-fn test_handle_key_c_opens_category_picker() {
+fn test_c_in_normal_mode_emits_single_picker() {
     let ref_tx = tx("ref", "NETTO", None);
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(
-        KeyEvent::from(KeyCode::Char('c')),
-        &crate::app::dummy_state(),
-    );
+    let result = modal.handle_key(key(KeyCode::Char('c')), &crate::app::dummy_state());
     assert!(matches!(
         result,
         ModalResult::Action(Action::OpenCategoryPickerForTransaction(1))
@@ -179,15 +168,32 @@ fn test_handle_key_c_opens_category_picker() {
 }
 
 #[test]
-fn test_handle_key_space_toggles_cleared() {
+fn test_c_in_visual_mode_emits_bulk_picker() {
+    let ref_tx = tx("ref", "NETTO", None);
+    let all = vec![
+        ref_tx.clone(),
+        tx("1", "NETTO 1", None),
+        tx("2", "NETTO 2", None),
+    ];
+    let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
+
+    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+
+    let result = modal.handle_key(key(KeyCode::Char('c')), &crate::app::dummy_state());
+    assert!(matches!(
+        result,
+        ModalResult::Action(Action::OpenCategoryPickerBulk)
+    ));
+}
+
+#[test]
+fn test_space_in_normal_mode_toggles_single() {
     let ref_tx = tx("ref", "NETTO", None);
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(
-        KeyEvent::from(KeyCode::Char(' ')),
-        &crate::app::dummy_state(),
-    );
+    let result = modal.handle_key(key(KeyCode::Char(' ')), &crate::app::dummy_state());
     assert!(matches!(
         result,
         ModalResult::Action(Action::ToggleClearedForTransaction(1))
@@ -195,18 +201,42 @@ fn test_handle_key_space_toggles_cleared() {
 }
 
 #[test]
-fn test_handle_key_m_toggles_next_month() {
+fn test_space_in_visual_mode_emits_bulk() {
     let ref_tx = tx("ref", "NETTO", None);
-    let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
+    let all = vec![
+        ref_tx.clone(),
+        tx("1", "NETTO 1", None),
+        tx("2", "NETTO 2", None),
+    ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(
-        KeyEvent::from(KeyCode::Char('m')),
-        &crate::app::dummy_state(),
-    );
+    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+
+    let result = modal.handle_key(key(KeyCode::Char(' ')), &crate::app::dummy_state());
     assert!(matches!(
         result,
-        ModalResult::Action(Action::ToggleNextMonthForTransaction(1))
+        ModalResult::Action(Action::ToggleClearedBulk)
+    ));
+}
+
+#[test]
+fn test_m_in_visual_mode_emits_bulk() {
+    let ref_tx = tx("ref", "NETTO", None);
+    let all = vec![
+        ref_tx.clone(),
+        tx("1", "NETTO 1", None),
+        tx("2", "NETTO 2", None),
+    ];
+    let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
+
+    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+
+    let result = modal.handle_key(key(KeyCode::Char('m')), &crate::app::dummy_state());
+    assert!(matches!(
+        result,
+        ModalResult::Action(Action::ToggleNextMonthBulk)
     ));
 }
 
@@ -217,12 +247,9 @@ fn test_handle_key_on_empty_modal() {
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
     assert!(modal.is_empty());
 
-    let result = modal.handle_key(
-        KeyEvent::from(KeyCode::Char('c')),
-        &crate::app::dummy_state(),
-    );
+    let result = modal.handle_key(key(KeyCode::Char('c')), &crate::app::dummy_state());
     assert!(matches!(result, ModalResult::Continue));
 
-    let result = modal.handle_key(KeyEvent::from(KeyCode::Enter), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Enter), &crate::app::dummy_state());
     assert!(matches!(result, ModalResult::Close));
 }

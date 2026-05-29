@@ -255,7 +255,7 @@ impl Modal for CategoryPickerModal {
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let title = if self.reassign_from.is_some() {
             " Reassign to Category "
         } else if self.bulk {

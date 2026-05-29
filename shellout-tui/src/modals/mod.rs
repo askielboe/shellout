@@ -18,7 +18,7 @@ pub enum ModalResult {
 pub trait Modal {
     fn handle_key(&mut self, key: KeyEvent, state: &AppState) -> ModalResult;
     fn handle_mouse_scroll(&mut self, _delta: i16) {}
-    fn render(&self, frame: &mut Frame, area: Rect, state: &AppState);
+    fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState);
     fn help_text(&self) -> &'static str;
 }
 
@@ -177,7 +177,7 @@ where
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(
             frame,
             area,

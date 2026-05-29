@@ -620,7 +620,7 @@ impl Modal for ScheduleEditorModal {
         self.handle_field_key(key)
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let popup_width = 60.min(area.width.saturating_sub(4));
         let popup_height = 24.min(area.height.saturating_sub(4));
 

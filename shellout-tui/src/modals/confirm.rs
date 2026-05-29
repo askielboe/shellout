@@ -59,7 +59,7 @@ impl Modal for ConfirmModal {
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let title = format!(" {} ", self.title);
         let inner = render_popup_frame(frame, area, 40, 7, &title, Color::Yellow);
 

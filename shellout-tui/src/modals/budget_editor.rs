@@ -148,7 +148,7 @@ impl Modal for BudgetEditorModal {
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let popup_height = (self.options.len() as u16 + 3).min(area.height.saturating_sub(4));
         let display_name = if self.category.is_empty() {
             "Uncategorized"

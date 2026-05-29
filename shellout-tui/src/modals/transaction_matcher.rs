@@ -64,7 +64,7 @@ impl Modal for TransactionMatcherModal {
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(frame, area, 80, 20, " Match Transaction ", Color::Cyan);
 
         if self.candidates.is_empty() {

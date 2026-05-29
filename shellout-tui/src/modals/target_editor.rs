@@ -189,7 +189,7 @@ impl Modal for TargetEditorModal {
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let display_name = if self.category.is_empty() {
             "Uncategorized"
         } else {

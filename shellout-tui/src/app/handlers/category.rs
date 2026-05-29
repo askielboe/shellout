@@ -136,21 +136,26 @@ impl App {
             Action::OpenCategoryPicker => self.open_category_picker(None),
             Action::OpenCategoryPickerForTransaction(idx) => self.open_category_picker(Some(idx)),
             Action::OpenCategoryPickerBulk => {
+                // Snapshot the selection *before* the picker replaces the
+                // modal that owned it (e.g. SimilarTransactions).
+                let indices = self.get_selected_all_indices();
                 let categories = self.load_categories_or_empty();
-                let first_tx = if self.focus == Focus::CategoryPanel {
-                    self.category_panel_selected_transaction()
-                } else {
-                    self.selected_transaction()
-                };
+                let first_tx = indices
+                    .first()
+                    .and_then(|&idx| self.all_transactions.get(idx));
                 self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new_bulk(
                     categories,
                     first_tx,
                     &self.all_transactions,
                 ));
+                self.category_picker_bulk_indices = Some(indices);
             }
             Action::ApplyCategory(category) => self.apply_category(&category),
             Action::ApplyCategoryBulk(category) => {
-                let selected_indices = self.get_selected_all_indices();
+                let selected_indices = self
+                    .category_picker_bulk_indices
+                    .take()
+                    .unwrap_or_else(|| self.get_selected_all_indices());
                 let count = selected_indices.len();
                 if !selected_indices.is_empty() {
                     let undo_actions: Vec<UndoAction> = selected_indices
@@ -192,6 +197,7 @@ impl App {
                     self.set_status(StatusMessage::success(format!("{} approved", count)));
                 }
                 self.refresh_budget_view();
+                self.refresh_similar_transactions_modal();
             }
             Action::ToggleNextMonth => self.toggle_next_month_selected(),
             Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx),
@@ -209,6 +215,7 @@ impl App {
                     )));
                 }
                 self.refresh_budget_view();
+                self.refresh_similar_transactions_modal();
             }
             Action::ToggleHideCleared => {
                 self.hide_cleared = !self.hide_cleared;
@@ -240,7 +247,7 @@ impl App {
     fn apply_category(&mut self, category: &str) {
         if let Some(idx) = self.category_picker_target_index.take() {
             self.apply_category_to_index(idx, category);
-            self.sync_similar_transactions_modal(idx);
+            self.refresh_similar_transactions_modal();
         } else if self.focus == Focus::CategoryPanel {
             self.apply_category_to_category_panel(category);
         } else {
@@ -363,7 +370,7 @@ impl App {
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.cleared = !transaction.cleared;
         }
-        self.sync_similar_transactions_modal(idx);
+        self.refresh_similar_transactions_modal();
         self.finish_toggle(was, ToggleField::Cleared);
     }
 
@@ -405,15 +412,13 @@ impl App {
         if let Some(transaction) = self.all_transactions.get_mut(idx) {
             transaction.next_month = !transaction.next_month;
         }
-        self.sync_similar_transactions_modal(idx);
+        self.refresh_similar_transactions_modal();
         self.finish_toggle(was, ToggleField::NextMonth);
     }
 
-    pub(crate) fn sync_similar_transactions_modal(&mut self, idx: usize) {
-        if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal
-            && let Some(t) = self.all_transactions.get(idx).cloned()
-        {
-            modal.update_transaction(idx, t);
+    pub(crate) fn refresh_similar_transactions_modal(&mut self) {
+        if let ActiveModal::SimilarTransactions(ref mut modal) = self.active_modal {
+            modal.refresh_from(&self.all_transactions);
         }
     }
 }

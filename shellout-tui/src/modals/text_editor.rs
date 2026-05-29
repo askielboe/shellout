@@ -136,7 +136,7 @@ impl Modal for TextEditorModal {
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
 
         let (text, style) = match &self.kind {
