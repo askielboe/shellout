@@ -2,11 +2,12 @@ use ratatui::{
     Frame,
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
-    widgets::{Block, BorderType, Borders, Cell, Row, Scrollbar, ScrollbarOrientation, Table},
+    widgets::{Block, BorderType, Borders, Cell, Row, Table},
 };
 use rust_decimal::Decimal;
 use unicode_width::UnicodeWidthStr;
 
+use crate::components::render_vertical_scrollbar;
 use crate::models::Transaction;
 use crate::navigation::{ListNavigable, TableNavigator};
 use crate::state::AppState;
@@ -528,18 +529,7 @@ impl super::Component for TransactionsView {
 
         frame.render_stateful_widget(table, area, &mut self.nav.table_state);
 
-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
-            .begin_symbol(Some("↑"))
-            .end_symbol(Some("↓"));
-
-        let scrollbar_area = Rect {
-            x: area.right().saturating_sub(1),
-            y: area.y + 1,
-            width: 1,
-            height: area.height.saturating_sub(2),
-        };
-
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.nav.scroll_state);
+        render_vertical_scrollbar(frame, area, &mut self.nav.scroll_state);
     }
 }
 
