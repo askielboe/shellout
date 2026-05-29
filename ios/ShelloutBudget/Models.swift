@@ -1,5 +1,63 @@
 import Foundation
 
+/// Property wrapper that encodes/decodes a `Decimal` as a JSON string.
+///
+/// Matches the Rust server's representation (`rust_decimal` serialized with
+/// `serde-with-str`), where decimals arrive and are sent as strings. An
+/// unparseable string decodes to `0`.
+@propertyWrapper
+struct StringDecimal: Codable, Hashable, Sendable {
+    var wrappedValue: Decimal
+
+    init(wrappedValue: Decimal) {
+        self.wrappedValue = wrappedValue
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        wrappedValue = Decimal(string: try container.decode(String.self)) ?? 0
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode("\(wrappedValue)")
+    }
+}
+
+/// Property wrapper for an optional `Decimal` encoded as a JSON string.
+///
+/// A `null`, absent, or unparseable value decodes to `nil`.
+@propertyWrapper
+struct OptionalStringDecimal: Codable, Hashable, Sendable {
+    var wrappedValue: Decimal?
+
+    init(wrappedValue: Decimal?) {
+        self.wrappedValue = wrappedValue
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        wrappedValue = Decimal(string: try container.decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if let value = wrappedValue {
+            try container.encode("\(value)")
+        } else {
+            try container.encodeNil()
+        }
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Treats a missing or null key as `nil` so `@OptionalStringDecimal`
+    /// fields can be omitted from the JSON entirely.
+    func decode(_ type: OptionalStringDecimal.Type, forKey key: Key) throws -> OptionalStringDecimal {
+        try decodeIfPresent(type, forKey: key) ?? OptionalStringDecimal(wrappedValue: nil)
+    }
+}
+
 /// A financial transaction record, decoded from the server's JSON response.
 ///
 /// Decimal values arrive as strings from the Rust server (`rust_decimal` with `serde-with-str`).
@@ -10,8 +68,8 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
     let description: String   // displayed as "Payee"
     let categoryName: String
     let userCategory: String?
-    let amount: Decimal
-    let balance: Decimal
+    @StringDecimal var amount: Decimal
+    @StringDecimal var balance: Decimal
     let currency: String
     let cleared: Bool
     let nextMonth: Bool
@@ -23,22 +81,6 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
         case categoryName = "category_name"
         case userCategory = "user_category"
         case nextMonth = "next_month"
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        accountName = try container.decode(String.self, forKey: .accountName)
-        date = try container.decode(String.self, forKey: .date)
-        description = try container.decode(String.self, forKey: .description)
-        categoryName = try container.decode(String.self, forKey: .categoryName)
-        userCategory = try container.decodeIfPresent(String.self, forKey: .userCategory)
-        amount = Self.decimalFromString(try container.decode(String.self, forKey: .amount))
-        balance = Self.decimalFromString(try container.decode(String.self, forKey: .balance))
-        currency = try container.decode(String.self, forKey: .currency)
-        cleared = try container.decode(Bool.self, forKey: .cleared)
-        nextMonth = try container.decode(Bool.self, forKey: .nextMonth)
-        notes = try container.decodeIfPresent(String.self, forKey: .notes)
     }
 
     init(
@@ -137,10 +179,6 @@ struct Transaction: Identifiable, Codable, Equatable, Sendable {
         } else {
             return date >= start
         }
-    }
-
-    private static func decimalFromString(_ s: String) -> Decimal {
-        Decimal(string: s) ?? 0
     }
 }
 
@@ -277,7 +315,7 @@ struct ScheduledTransaction: Identifiable, Codable, Equatable, Sendable {
     let id: String
     let description: String
     let category: String
-    let amount: Decimal
+    @StringDecimal var amount: Decimal
     let currency: String
     let recurrence: Recurrence
     let nextDate: String       // YYYY-MM-DD
@@ -287,30 +325,6 @@ struct ScheduledTransaction: Identifiable, Codable, Equatable, Sendable {
         case id, description, category, amount, currency, recurrence
         case nextDate = "next_date"
         case createdAt = "created_at"
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        description = try container.decode(String.self, forKey: .description)
-        category = try container.decode(String.self, forKey: .category)
-        amount = Self.decimalFromString(try container.decode(String.self, forKey: .amount))
-        currency = try container.decode(String.self, forKey: .currency)
-        recurrence = try container.decode(Recurrence.self, forKey: .recurrence)
-        nextDate = try container.decode(String.self, forKey: .nextDate)
-        createdAt = try container.decode(String.self, forKey: .createdAt)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(description, forKey: .description)
-        try container.encode(category, forKey: .category)
-        try container.encode("\(amount)", forKey: .amount)
-        try container.encode(currency, forKey: .currency)
-        try container.encode(recurrence, forKey: .recurrence)
-        try container.encode(nextDate, forKey: .nextDate)
-        try container.encode(createdAt, forKey: .createdAt)
     }
 
     init(
@@ -327,10 +341,6 @@ struct ScheduledTransaction: Identifiable, Codable, Equatable, Sendable {
         self.nextDate = nextDate
         self.createdAt = createdAt
     }
-
-    private static func decimalFromString(_ s: String) -> Decimal {
-        Decimal(string: s) ?? 0
-    }
 }
 
 /// A detected recurring transaction pattern that can become a schedule, decoded from server JSON.
@@ -338,7 +348,7 @@ struct RecurringSuggestion: Identifiable, Codable, Equatable, Sendable {
     let id: String
     let description: String
     let category: String
-    let meanAmount: Decimal
+    @StringDecimal var meanAmount: Decimal
     let amountVariancePct: Double
     let recurrence: Recurrence
     let nextDate: String       // YYYY-MM-DD
@@ -349,18 +359,6 @@ struct RecurringSuggestion: Identifiable, Codable, Equatable, Sendable {
         case meanAmount = "mean_amount"
         case amountVariancePct = "amount_variance_pct"
         case nextDate = "next_date"
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        description = try container.decode(String.self, forKey: .description)
-        category = try container.decode(String.self, forKey: .category)
-        meanAmount = Self.decimalFromString(try container.decode(String.self, forKey: .meanAmount))
-        amountVariancePct = try container.decode(Double.self, forKey: .amountVariancePct)
-        recurrence = try container.decode(Recurrence.self, forKey: .recurrence)
-        nextDate = try container.decode(String.self, forKey: .nextDate)
-        confidence = try container.decode(Int.self, forKey: .confidence)
     }
 
     init(
@@ -376,10 +374,6 @@ struct RecurringSuggestion: Identifiable, Codable, Equatable, Sendable {
         self.recurrence = recurrence
         self.nextDate = nextDate
         self.confidence = confidence
-    }
-
-    private static func decimalFromString(_ s: String) -> Decimal {
-        Decimal(string: s) ?? 0
     }
 }
 
@@ -405,17 +399,17 @@ struct CategoryTarget {
 /// Decimal values arrive as strings from the Rust server.
 struct CategorySum: Codable, Equatable, Sendable {
     let category: String
-    let rollover: Decimal
-    let inflow: Decimal
-    let outflow: Decimal
-    let budget: Decimal?
-    let scheduledDue: Decimal
-    let scheduledSavingsNeeded: Decimal
+    @StringDecimal var rollover: Decimal
+    @StringDecimal var inflow: Decimal
+    @StringDecimal var outflow: Decimal
+    @OptionalStringDecimal var budget: Decimal?
+    @StringDecimal var scheduledDue: Decimal
+    @StringDecimal var scheduledSavingsNeeded: Decimal
     /// Accumulated savings already reserved for future scheduled payments.
-    let scheduledSavingsAccumulated: Decimal
-    let targetNeeded: Decimal
+    @StringDecimal var scheduledSavingsAccumulated: Decimal
+    @StringDecimal var targetNeeded: Decimal
     let allCleared: Bool
-    let avg12mSpending: Decimal?
+    @OptionalStringDecimal var avg12mSpending: Decimal?
 
     enum CodingKeys: String, CodingKey {
         case category, rollover, inflow, outflow, budget
@@ -425,21 +419,6 @@ struct CategorySum: Codable, Equatable, Sendable {
         case targetNeeded = "target_needed"
         case allCleared = "all_cleared"
         case avg12mSpending = "avg_12m_spending"
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        category = try container.decode(String.self, forKey: .category)
-        rollover = Self.decimalFromString(try container.decode(String.self, forKey: .rollover))
-        inflow = Self.decimalFromString(try container.decode(String.self, forKey: .inflow))
-        outflow = Self.decimalFromString(try container.decode(String.self, forKey: .outflow))
-        budget = try container.decodeIfPresent(String.self, forKey: .budget).flatMap { Decimal(string: $0) }
-        scheduledDue = Self.decimalFromString(try container.decode(String.self, forKey: .scheduledDue))
-        scheduledSavingsNeeded = Self.decimalFromString(try container.decode(String.self, forKey: .scheduledSavingsNeeded))
-        scheduledSavingsAccumulated = Self.decimalFromString(try container.decode(String.self, forKey: .scheduledSavingsAccumulated))
-        targetNeeded = Self.decimalFromString(try container.decode(String.self, forKey: .targetNeeded))
-        allCleared = try container.decode(Bool.self, forKey: .allCleared)
-        avg12mSpending = try container.decodeIfPresent(String.self, forKey: .avg12mSpending).flatMap { Decimal(string: $0) }
     }
 
     init(
@@ -503,10 +482,6 @@ struct CategorySum: Codable, Equatable, Sendable {
             return bal
         }
         return max(bal - obligations, 0)
-    }
-
-    private static func decimalFromString(_ s: String) -> Decimal {
-        Decimal(string: s) ?? 0
     }
 }
 
