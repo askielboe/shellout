@@ -5,7 +5,7 @@ import Foundation
 /// Extracted from `TransactionsView` to enable testing without SwiftUI.
 @MainActor
 @Observable
-final class TransactionsViewModel {
+final class TransactionsViewModel: TransactionMutating {
     // MARK: - Public State
 
     var transactions: [Transaction] = []
@@ -144,96 +144,38 @@ final class TransactionsViewModel {
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else { return }
 
-        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
-        let original = transactions[idx]
-
-        // Optimistic update
-        transactions[idx] = original.withUserCategory(trimmedCategory)
-
-        Task {
-            do {
-                try await syncService.updateTransactionCategory(
-                    transactionId: transactionId,
-                    category: trimmedCategory
-                )
-                // Background refresh for server-computed values
-                loadData()
-            } catch {
-                // Revert on failure
-                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
-                    transactions[revertIdx] = original
-                }
-                mutationError = error.localizedDescription
-            }
+        mutateTransaction(id: transactionId, transform: { $0.withUserCategory(trimmedCategory) }) {
+            try await self.syncService.updateTransactionCategory(
+                transactionId: transactionId,
+                category: trimmedCategory
+            )
         }
     }
 
     func setTransactionCleared(transactionId: String, cleared: Bool) {
-        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
-        let original = transactions[idx]
-
-        // Optimistic update
-        transactions[idx] = original.withCleared(cleared)
-
-        Task {
-            do {
-                try await syncService.updateTransactionCleared(
-                    transactionId: transactionId,
-                    cleared: cleared
-                )
-                loadData()
-            } catch {
-                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
-                    transactions[revertIdx] = original
-                }
-                mutationError = error.localizedDescription
-            }
+        mutateTransaction(id: transactionId, transform: { $0.withCleared(cleared) }) {
+            try await self.syncService.updateTransactionCleared(
+                transactionId: transactionId,
+                cleared: cleared
+            )
         }
     }
 
     func setTransactionNextMonth(transactionId: String, nextMonth: Bool) {
-        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
-        let original = transactions[idx]
-
-        // Optimistic update
-        transactions[idx] = original.withNextMonth(nextMonth)
-
-        Task {
-            do {
-                try await syncService.updateTransactionNextMonth(
-                    transactionId: transactionId,
-                    nextMonth: nextMonth
-                )
-                loadData()
-            } catch {
-                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
-                    transactions[revertIdx] = original
-                }
-                mutationError = error.localizedDescription
-            }
+        mutateTransaction(id: transactionId, transform: { $0.withNextMonth(nextMonth) }) {
+            try await self.syncService.updateTransactionNextMonth(
+                transactionId: transactionId,
+                nextMonth: nextMonth
+            )
         }
     }
 
     func setTransactionNotes(transactionId: String, notes: String?) {
-        guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return }
-        let original = transactions[idx]
-
-        // Optimistic update
-        transactions[idx] = original.withNotes(notes)
-
-        Task {
-            do {
-                try await syncService.updateTransactionNotes(
-                    transactionId: transactionId,
-                    notes: notes
-                )
-                loadData()
-            } catch {
-                if let revertIdx = transactions.firstIndex(where: { $0.id == transactionId }) {
-                    transactions[revertIdx] = original
-                }
-                mutationError = error.localizedDescription
-            }
+        mutateTransaction(id: transactionId, transform: { $0.withNotes(notes) }) {
+            try await self.syncService.updateTransactionNotes(
+                transactionId: transactionId,
+                notes: notes
+            )
         }
     }
 
@@ -264,76 +206,26 @@ final class TransactionsViewModel {
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else { return }
 
-        let ids = selectedTransactionIds
-        // Snapshot originals for revert
-        var originals: [String: Transaction] = [:]
-        for id in ids {
-            guard let idx = transactions.firstIndex(where: { $0.id == id }) else { continue }
-            originals[id] = transactions[idx]
-            transactions[idx] = transactions[idx].withUserCategory(trimmedCategory)
-        }
-
-        exitSelectMode()
-
-        Task {
-            var failedIds: [String] = []
-            for id in ids {
-                do {
-                    try await syncService.updateTransactionCategory(
-                        transactionId: id,
-                        category: trimmedCategory
-                    )
-                } catch {
-                    failedIds.append(id)
-                }
-            }
-            if !failedIds.isEmpty {
-                // Revert failed ones
-                for id in failedIds {
-                    if let original = originals[id],
-                       let idx = transactions.firstIndex(where: { $0.id == id }) {
-                        transactions[idx] = original
-                    }
-                }
-                mutationError = "Failed to categorize \(failedIds.count) transaction(s)"
-            }
-            loadData()
+        bulkMutate(
+            transform: { $0.withUserCategory(trimmedCategory) },
+            failureMessage: { "Failed to categorize \($0) transaction(s)" }
+        ) { id in
+            try await self.syncService.updateTransactionCategory(
+                transactionId: id,
+                category: trimmedCategory
+            )
         }
     }
 
     func bulkSetCleared(cleared: Bool) {
-        let ids = selectedTransactionIds
-        var originals: [String: Transaction] = [:]
-        for id in ids {
-            guard let idx = transactions.firstIndex(where: { $0.id == id }) else { continue }
-            originals[id] = transactions[idx]
-            transactions[idx] = transactions[idx].withCleared(cleared)
-        }
-
-        exitSelectMode()
-
-        Task {
-            var failedIds: [String] = []
-            for id in ids {
-                do {
-                    try await syncService.updateTransactionCleared(
-                        transactionId: id,
-                        cleared: cleared
-                    )
-                } catch {
-                    failedIds.append(id)
-                }
-            }
-            if !failedIds.isEmpty {
-                for id in failedIds {
-                    if let original = originals[id],
-                       let idx = transactions.firstIndex(where: { $0.id == id }) {
-                        transactions[idx] = original
-                    }
-                }
-                mutationError = "Failed to update \(failedIds.count) transaction(s)"
-            }
-            loadData()
+        bulkMutate(
+            transform: { $0.withCleared(cleared) },
+            failureMessage: { "Failed to update \($0) transaction(s)" }
+        ) { id in
+            try await self.syncService.updateTransactionCleared(
+                transactionId: id,
+                cleared: cleared
+            )
         }
     }
 
