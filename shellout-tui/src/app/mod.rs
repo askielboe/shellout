@@ -36,7 +36,7 @@ use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
 use crate::sync::SyncState;
 use crate::write_queue::{
-    BackgroundWriter, ReloadData, ReloadOutcome, WriteOp, execute_write_via_repo,
+    BackgroundWriter, ReloadData, ReloadOutcome, WriteOp, execute_write_via_repo, parse_latest_seq,
 };
 
 const MIN_PANEL_WIDTH: u16 = 20;
@@ -353,6 +353,10 @@ impl App {
                     .get(reqwest::header::ETAG)
                     .and_then(|v| v.to_str().ok())
                     .map(|s| s.to_string());
+                // Capture the server's seq AT the moment the transactions
+                // snapshot was taken — this is the happens-before token used
+                // by check_reload_complete to detect a race against writes.
+                let snapshot_seq = parse_latest_seq(&resp);
                 let transactions: Vec<Transaction> = resp.json()?;
 
                 let get = |path: &str| -> color_eyre::Result<reqwest::blocking::Response> {
@@ -384,12 +388,40 @@ impl App {
                         ignored_suggestions,
                     }),
                     etag,
+                    snapshot_seq,
                 })
             })();
             let _ = tx.send(result);
         });
 
         self.reload_rx = Some(rx);
+    }
+
+    /// Returns the highest server seq this client has seen acked from one of
+    /// its own writes (0 if no writer or no writes yet).
+    pub(crate) fn latest_acked_seq(&self) -> i64 {
+        self.writer.as_ref().map_or(0, |w| w.latest_acked_seq())
+    }
+
+    /// Decides whether a reload snapshot taken at `snapshot_seq` can be safely
+    /// applied without clobbering optimistic state.
+    ///
+    /// The server's `seq` counter is monotonic and is incremented atomically
+    /// with every committed write. If `snapshot_seq < latest_acked_seq`, the
+    /// snapshot was captured before a write we know is durable on the server,
+    /// so the snapshot does not include that write. Applying it would silently
+    /// revert the user's edit. Returning `false` here causes the reload to be
+    /// discarded; the next poll will fetch fresh data.
+    ///
+    /// `snapshot_seq == None` means the server did not include `X-Latest-Seq`
+    /// (older server, or an intermediary stripped it). In that case we fall
+    /// back to the conservative `has_pending` check so we never knowingly
+    /// overwrite an in-flight write.
+    pub(crate) fn reload_is_safe(&self, snapshot_seq: Option<i64>) -> bool {
+        match snapshot_seq {
+            Some(seq) => seq >= self.latest_acked_seq(),
+            None => !self.writer.as_ref().is_some_and(|w| w.has_pending()),
+        }
     }
 
     /// Checks if a background reload has completed and applies the data.
@@ -407,14 +439,29 @@ impl App {
         };
         self.reload_rx = None;
 
-        // Discard if writes became pending while reload was in-flight
-        if self.writer.as_ref().is_some_and(|w| w.has_pending()) {
-            return;
-        }
-
         match result {
             Ok(ReloadOutcome::NotModified) => {}
-            Ok(ReloadOutcome::Modified { data, etag }) => {
+            Ok(ReloadOutcome::Modified {
+                data,
+                etag,
+                snapshot_seq,
+            }) => {
+                if !self.reload_is_safe(snapshot_seq) {
+                    // Snapshot predates one of our acked writes — discard.
+                    // The next poll cycle will pick up a fresh snapshot that
+                    // includes the write. Reset `last_server_poll` so the
+                    // retry fires on the next loop iteration instead of
+                    // waiting the full SERVER_POLL_SECS.
+                    self.last_server_poll = Instant::now()
+                        .checked_sub(Duration::from_secs(SERVER_POLL_SECS))
+                        .unwrap_or_else(Instant::now);
+                    tracing::debug!(
+                        snapshot_seq = ?snapshot_seq,
+                        acked_seq = self.latest_acked_seq(),
+                        "discarding stale background reload",
+                    );
+                    return;
+                }
                 self.last_reload_etag = etag;
                 self.apply_reload(*data);
             }

@@ -1,15 +1,18 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use reqwest::blocking::Client;
+use reqwest::blocking::{Client, Response as BlockingResponse};
 use rust_decimal::Decimal;
 use serde_json::json;
 
 use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
 use crate::repository::Repository;
+
+/// Canonical name of the server header carrying the latest write seq.
+pub const X_LATEST_SEQ_HEADER: &str = "x-latest-seq";
 
 /// Data-only description of a write operation to be executed in the background.
 pub enum WriteOp {
@@ -171,10 +174,17 @@ pub struct WriteError {
 }
 
 /// Background worker that processes write operations in FIFO order.
+///
+/// The writer tracks the highest server `X-Latest-Seq` ever returned by a
+/// successful write. The main thread reads it via [`Self::latest_acked_seq`]
+/// to gate background reloads: a reload whose snapshot is below the acked seq
+/// cannot include the writes we know are durable on the server, so applying it
+/// would silently revert the user's optimistic edit.
 pub struct BackgroundWriter {
     op_tx: mpsc::Sender<WriteOp>,
     error_rx: mpsc::Receiver<WriteError>,
     pending: Arc<AtomicUsize>,
+    latest_acked_seq: Arc<AtomicI64>,
 }
 
 impl BackgroundWriter {
@@ -184,6 +194,8 @@ impl BackgroundWriter {
         let (error_tx, error_rx) = mpsc::channel::<WriteError>();
         let pending = Arc::new(AtomicUsize::new(0));
         let pending_clone = Arc::clone(&pending);
+        let latest_acked_seq = Arc::new(AtomicI64::new(0));
+        let acked_clone = Arc::clone(&latest_acked_seq);
 
         std::thread::spawn(move || {
             let client = Client::builder()
@@ -194,11 +206,17 @@ impl BackgroundWriter {
 
             while let Ok(op) = op_rx.recv() {
                 let context = op.display_name().to_string();
-                if let Err(e) = execute_write(&client, &base_url, &api_key, op) {
-                    let _ = error_tx.send(WriteError {
-                        context,
-                        message: e.to_string(),
-                    });
+                match execute_write(&client, &base_url, &api_key, op) {
+                    Ok(Some(seq)) => {
+                        acked_clone.fetch_max(seq, Ordering::SeqCst);
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        let _ = error_tx.send(WriteError {
+                            context,
+                            message: e.to_string(),
+                        });
+                    }
                 }
                 pending_clone.fetch_sub(1, Ordering::SeqCst);
             }
@@ -208,6 +226,7 @@ impl BackgroundWriter {
             op_tx,
             error_rx,
             pending,
+            latest_acked_seq,
         }
     }
 
@@ -225,6 +244,15 @@ impl BackgroundWriter {
         self.pending.load(Ordering::SeqCst) > 0
     }
 
+    /// Highest `X-Latest-Seq` returned by any successful write so far.
+    ///
+    /// Background reloads compare their snapshot seq against this value; if
+    /// the snapshot is older, the reload predates an acked write and must be
+    /// discarded to avoid clobbering the optimistic state.
+    pub fn latest_acked_seq(&self) -> i64 {
+        self.latest_acked_seq.load(Ordering::SeqCst)
+    }
+
     /// Drains all available errors from the error channel.
     pub fn drain_errors(&self) -> Vec<WriteError> {
         let mut errors = Vec::new();
@@ -233,6 +261,31 @@ impl BackgroundWriter {
         }
         errors
     }
+
+    /// Test-only constructor: builds a writer with a fixed `latest_acked_seq`
+    /// and no worker thread. Lets tests exercise the reload-staleness guard
+    /// without spinning up HTTP.
+    #[cfg(test)]
+    pub fn for_test(acked_seq: i64) -> Self {
+        let (op_tx, _) = mpsc::channel::<WriteOp>();
+        let (_, error_rx) = mpsc::channel::<WriteError>();
+        Self {
+            op_tx,
+            error_rx,
+            pending: Arc::new(AtomicUsize::new(0)),
+            latest_acked_seq: Arc::new(AtomicI64::new(acked_seq)),
+        }
+    }
+}
+
+/// Extracts the `X-Latest-Seq` value from a server response. Returns `None`
+/// when the header is missing or malformed — callers treat that as "no
+/// information," not a failure, so an older server still works.
+pub fn parse_latest_seq(resp: &reqwest::blocking::Response) -> Option<i64> {
+    resp.headers()
+        .get(X_LATEST_SEQ_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<i64>().ok())
 }
 
 /// URL-encode a path segment (same logic as http.rs).
@@ -244,21 +297,27 @@ fn urlenc(s: &str) -> String {
         .replace(' ', "%20")
 }
 
-fn check_status(resp: &reqwest::blocking::Response) -> color_eyre::Result<()> {
-    if resp.status().is_success() {
-        return Ok(());
+/// Checks an HTTP response: errors on non-2xx, otherwise returns the seq
+/// announced by the server in the `X-Latest-Seq` header (if any). Returning
+/// the seq instead of `()` lets the background-writer thread bump
+/// `latest_acked_seq` after every successful write.
+fn finalize(resp: &BlockingResponse) -> color_eyre::Result<Option<i64>> {
+    if !resp.status().is_success() {
+        color_eyre::eyre::bail!("HTTP {} from server", resp.status());
     }
-    color_eyre::eyre::bail!("HTTP {} from server", resp.status());
+    Ok(parse_latest_seq(resp))
 }
 
 /// Executes a single write operation via HTTP. Runs on the background thread.
+/// Returns the server's latest assigned seq for the resulting write, or
+/// `None` if the server did not include it (older versions, or a no-op).
 fn execute_write(
     client: &Client,
     base_url: &str,
     api_key: &str,
     op: WriteOp,
-) -> color_eyre::Result<()> {
-    match op {
+) -> color_eyre::Result<Option<i64>> {
+    let seq = match op {
         WriteOp::SetCleared { id, cleared } => {
             let resp = client
                 .patch(format!(
@@ -269,7 +328,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "cleared": cleared }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetNextMonth { id, next_month } => {
             let resp = client
@@ -281,7 +340,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "next_month": next_month }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::UpdateUserCategory { id, category } => {
             let resp = client
@@ -293,7 +352,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "category": category }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::UpdateUserCategoryBulk { ids, category } => {
             let resp = client
@@ -301,7 +360,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "ids": ids, "category": category }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetClearedBulk { ids, cleared } => {
             let resp = client
@@ -309,7 +368,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "ids": ids, "cleared": cleared }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetNextMonthBulk { ids, next_month } => {
             let resp = client
@@ -317,7 +376,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "ids": ids, "next_month": next_month }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::RenamePayee {
             old_payee,
@@ -328,7 +387,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "old_payee": old_payee, "new_payee": new_payee }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::RenameCategory { old_name, new_name } => {
             let resp = client
@@ -336,7 +395,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "old_name": old_name, "new_name": new_name }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::ReassignCategory {
             old_category,
@@ -347,7 +406,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "old_category": old_category, "new_category": new_category }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::UnassignCategory { category } => {
             let resp = client
@@ -358,7 +417,7 @@ fn execute_write(
                 ))
                 .bearer_auth(api_key)
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveCategoryOrder { categories } => {
             let resp = client
@@ -366,7 +425,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "order": categories }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetHidden { category, hidden } => {
             let resp = client
@@ -378,7 +437,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "enabled": hidden }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetIgnored { category, ignored } => {
             let resp = client
@@ -390,7 +449,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "enabled": ignored }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetInflow {
             category,
@@ -405,7 +464,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "enabled": is_inflow }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveBudget {
             category,
@@ -422,7 +481,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "amount": amount.to_string() }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::DeleteBudget { category, month } => {
             let resp = client
@@ -434,7 +493,7 @@ fn execute_write(
                 ))
                 .bearer_auth(api_key)
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveTarget { target } => {
             if target.id.is_empty() {
@@ -443,7 +502,7 @@ fn execute_write(
                     .bearer_auth(api_key)
                     .json(&target)
                     .send()?;
-                check_status(&resp)?;
+                finalize(&resp)?
             } else {
                 let resp = client
                     .put(format!(
@@ -454,7 +513,7 @@ fn execute_write(
                     .bearer_auth(api_key)
                     .json(&target)
                     .send()?;
-                check_status(&resp)?;
+                finalize(&resp)?
             }
         }
         WriteOp::DeleteTarget { id } => {
@@ -462,7 +521,7 @@ fn execute_write(
                 .delete(format!("{}/api/v1/targets/{}", base_url, urlenc(&id)))
                 .bearer_auth(api_key)
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetFolded { header, folded } => {
             let key = if folded {
@@ -475,7 +534,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "value": header }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveSchedule { schedule } => {
             let resp = client
@@ -487,14 +546,14 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&schedule)
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::DeleteSchedule { id } => {
             let resp = client
                 .delete(format!("{}/api/v1/schedules/{}", base_url, urlenc(&id)))
                 .bearer_auth(api_key)
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::RenameSchedulePayee {
             old_payee,
@@ -505,15 +564,16 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "old_payee": old_payee, "new_payee": new_payee }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::UpdateNextDate { id, next_date } => {
             // Load schedule, update next_date, send full PUT (matches http.rs behavior)
+            // The GET is a read; we keep only the PUT's seq as our acked write seq.
             let resp = client
                 .get(format!("{}/api/v1/schedules", base_url))
                 .bearer_auth(api_key)
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?;
             let schedules: Vec<ScheduledTransaction> = resp.json()?;
             if let Some(mut schedule) = schedules.into_iter().find(|s| s.id == id) {
                 schedule.next_date = next_date;
@@ -522,7 +582,9 @@ fn execute_write(
                     .bearer_auth(api_key)
                     .json(&schedule)
                     .send()?;
-                check_status(&resp)?;
+                finalize(&resp)?
+            } else {
+                None
             }
         }
         WriteOp::SaveMatch {
@@ -539,7 +601,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&())
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::IgnoreSuggestion { suggestion_id } => {
             let resp = client
@@ -551,7 +613,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&())
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetArchived { account, archived } => {
             let resp = client
@@ -563,7 +625,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "archived": archived }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveAccountOrder { accounts } => {
             let resp = client
@@ -571,7 +633,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "order": accounts }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveBudgetStartDate { date } => {
             let resp = client
@@ -579,7 +641,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "value": date }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SaveBufferTarget { value } => {
             let resp = client
@@ -587,7 +649,7 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "value": value }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
         WriteOp::SetNote { id, notes } => {
             let resp = client
@@ -599,10 +661,10 @@ fn execute_write(
                 .bearer_auth(api_key)
                 .json(&json!({ "notes": notes }))
                 .send()?;
-            check_status(&resp)?;
+            finalize(&resp)?
         }
-    }
-    Ok(())
+    };
+    Ok(seq)
 }
 
 /// Executes a write operation synchronously via the Repository trait.
@@ -695,16 +757,50 @@ pub struct ReloadData {
     pub ignored_suggestions: HashSet<String>,
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn for_test_initializes_acked_seq() {
+        let writer = BackgroundWriter::for_test(7);
+        assert_eq!(writer.latest_acked_seq(), 7);
+        assert!(!writer.has_pending());
+    }
+
+    #[test]
+    fn acked_seq_atomic_only_grows_via_fetch_max() {
+        // We don't drive the real worker (it would require a live server), but
+        // the atomic semantics that the worker relies on are what we want to
+        // pin: out-of-order acks must never lower latest_acked_seq.
+        let writer = BackgroundWriter::for_test(0);
+        let atomic = Arc::clone(&writer.latest_acked_seq);
+
+        atomic.fetch_max(3, Ordering::SeqCst);
+        atomic.fetch_max(1, Ordering::SeqCst); // older ack arriving late
+        assert_eq!(writer.latest_acked_seq(), 3, "fetch_max must clamp upward");
+
+        atomic.fetch_max(10, Ordering::SeqCst);
+        atomic.fetch_max(5, Ordering::SeqCst);
+        assert_eq!(writer.latest_acked_seq(), 10);
+    }
+}
+
 /// Result of a background reload's conditional fetch.
 pub enum ReloadOutcome {
     /// The server reported no changes since the last reload (HTTP 304); the
     /// existing local state is still current and nothing needs to be applied.
     NotModified,
     /// The server returned fresh data, along with the new `ETag` to send on
-    /// the next conditional fetch. Boxed because `ReloadData` is large and
-    /// dwarfs the `NotModified` variant.
+    /// the next conditional fetch and the server's `X-Latest-Seq` at the time
+    /// the transactions snapshot was taken. `snapshot_seq` is the
+    /// happens-before token used to detect races against in-flight writes:
+    /// if it is below `BackgroundWriter::latest_acked_seq` the snapshot
+    /// predates a write we know is durable and must be discarded. Boxed
+    /// because `ReloadData` is large and dwarfs the `NotModified` variant.
     Modified {
         data: Box<ReloadData>,
         etag: Option<String>,
+        snapshot_seq: Option<i64>,
     },
 }

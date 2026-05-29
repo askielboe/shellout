@@ -70,6 +70,22 @@ impl AppState {
         self.spiir_credentials.clone()
     }
 
+    /// Returns the most recently assigned changeset sequence number.
+    ///
+    /// `self.seq` is the *next* seq to assign, so the last one actually written
+    /// to `changeset_log` is `self.seq - 1`. Returns 0 before any writes have
+    /// occurred. Held briefly under the seq mutex; safe to call from any thread.
+    ///
+    /// Clients use this value (delivered as the `X-Latest-Seq` response header)
+    /// as a happens-before token: a snapshot at seq `S` is guaranteed to reflect
+    /// every successful write whose ack returned seq `<= S`.
+    pub fn latest_seq(&self) -> i64 {
+        match self.seq.lock() {
+            Ok(guard) => (*guard - 1).max(0),
+            Err(_) => 0,
+        }
+    }
+
     /// Opens a fresh read-only connection to the database.
     pub fn read_conn(&self) -> Result<Connection, ApiError> {
         db::open_readonly(&self.db_path).map_err(ApiError::Db)

@@ -13,12 +13,14 @@ use axum::Router;
 use axum::middleware;
 
 use crate::auth::auth_middleware;
+use crate::server_seq::add_latest_seq_header;
 use crate::state::AppState;
 
 /// Assembles the full API router.
 ///
 /// Health check is outside the auth layer. All other routes require
-/// a valid bearer token.
+/// a valid bearer token and carry an `X-Latest-Seq` header so clients can
+/// detect stale background-reload snapshots.
 pub fn api_router(state: AppState) -> Router {
     let authenticated = Router::new()
         .merge(transactions::router())
@@ -30,6 +32,10 @@ pub fn api_router(state: AppState) -> Router {
         .merge(accounts::router())
         .merge(settings::router())
         .merge(sync::router())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            add_latest_seq_header,
+        ))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth_middleware,
