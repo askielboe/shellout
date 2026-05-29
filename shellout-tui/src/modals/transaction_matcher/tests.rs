@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::test_utils::{TestTransaction, key, test_state};
 use rust_decimal::Decimal;
@@ -19,14 +18,14 @@ fn test_new_with_candidates() {
 
     assert_eq!(modal.schedule_id, "sched_1");
     assert_eq!(modal.candidates.len(), 2);
-    assert_eq!(modal.list_state.selected(), Some(0));
+    assert_eq!(modal.view.selected_index(), Some(0));
 }
 
 #[test]
 fn test_new_empty() {
     let modal = TransactionMatcherModal::new("sched_1".into(), vec![]);
     assert!(modal.candidates.is_empty());
-    assert_eq!(modal.list_state.selected(), None);
+    assert_eq!(modal.view.selected_index(), None);
 }
 
 #[test]
@@ -46,26 +45,26 @@ fn test_navigation_down() {
     let mut modal = TransactionMatcherModal::new("sched_1".into(), candidates);
 
     modal.handle_key(key(KeyCode::Down), &test_state());
-    assert_eq!(modal.list_state.selected(), Some(1));
+    assert_eq!(modal.view.selected_index(), Some(1));
 
     modal.handle_key(key(KeyCode::Char('j')), &test_state());
-    assert_eq!(modal.list_state.selected(), Some(2));
+    assert_eq!(modal.view.selected_index(), Some(2));
 
     modal.handle_key(key(KeyCode::Down), &test_state());
-    assert_eq!(modal.list_state.selected(), Some(2));
+    assert_eq!(modal.view.selected_index(), Some(2));
 }
 
 #[test]
 fn test_navigation_up() {
     let candidates = vec![tx("1", "Test 1", dec!(-100)), tx("2", "Test 2", dec!(-200))];
     let mut modal = TransactionMatcherModal::new("sched_1".into(), candidates);
-    modal.list_state.select(Some(1));
+    modal.view.select(1);
 
     modal.handle_key(key(KeyCode::Up), &test_state());
-    assert_eq!(modal.list_state.selected(), Some(0));
+    assert_eq!(modal.view.selected_index(), Some(0));
 
     modal.handle_key(key(KeyCode::Char('k')), &test_state());
-    assert_eq!(modal.list_state.selected(), Some(0));
+    assert_eq!(modal.view.selected_index(), Some(0));
 }
 
 #[test]
@@ -86,16 +85,6 @@ fn test_enter_matches_transaction() {
 #[test]
 fn test_enter_with_no_candidates() {
     let mut modal = TransactionMatcherModal::new("sched_1".into(), vec![]);
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
-    assert!(matches!(result, ModalResult::Continue));
-}
-
-#[test]
-fn test_enter_with_no_selection() {
-    let candidates = vec![tx("1", "Test", dec!(-100))];
-    let mut modal = TransactionMatcherModal::new("sched_1".into(), candidates);
-    modal.list_state.select(None);
-
     let result = modal.handle_key(key(KeyCode::Enter), &test_state());
     assert!(matches!(result, ModalResult::Continue));
 }
