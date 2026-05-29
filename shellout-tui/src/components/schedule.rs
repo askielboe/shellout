@@ -475,6 +475,26 @@ impl ListNavigable for ScheduleView {
     }
 }
 
+/// Compute `(max_payee, max_category, max_recurrence)` column widths for the
+/// schedule and suggestions tables, seeded with the shared minimum widths
+/// (5 / 8 / 10) and maxed against the per-row widths returned by `extract`.
+fn max_schedule_column_widths<T, I, F>(items: I, mut extract: F) -> (u16, u16, u16)
+where
+    I: IntoIterator<Item = T>,
+    F: FnMut(T) -> (u16, u16, u16),
+{
+    let mut max_p = 5_u16;
+    let mut max_c = 8_u16;
+    let mut max_r = 10_u16;
+    for item in items {
+        let (p, c, r) = extract(item);
+        max_p = max_p.max(p);
+        max_c = max_c.max(c);
+        max_r = max_r.max(r);
+    }
+    (max_p, max_c, max_r)
+}
+
 impl super::Component for ScheduleView {
     fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
         let total_rows = self.total_suggestion_rows();
@@ -529,17 +549,14 @@ impl super::Component for ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let (max_payee, max_category, max_recurrence) = {
-            let mut max_p = 5_u16;
-            let mut max_c = 8_u16;
-            let mut max_r = 10_u16;
-            for s in &self.schedules {
-                max_p = max_p.max(s.description.width() as u16);
-                max_c = max_c.max(s.category.width() as u16);
-                max_r = max_r.max(s.recurrence.display().width() as u16);
-            }
-            (max_p, max_c, max_r)
-        };
+        let (max_payee, max_category, max_recurrence) =
+            max_schedule_column_widths(&self.schedules, |s| {
+                (
+                    s.description.width() as u16,
+                    s.category.width() as u16,
+                    s.recurrence.display().width() as u16,
+                )
+            });
 
         let rows: Vec<Row> = self
             .schedules
@@ -705,21 +722,18 @@ impl ScheduleView {
         .style(Style::new().bold().fg(Color::Yellow))
         .height(1);
 
-        let (max_payee, max_category, max_recurrence) = {
-            let all_suggestions = self
-                .suggestions
+        let (max_payee, max_category, max_recurrence) = max_schedule_column_widths(
+            self.suggestions
                 .iter()
-                .chain(self.ignored_suggestions.iter());
-            let mut max_p = 5_u16;
-            let mut max_c = 8_u16;
-            let mut max_r = 10_u16;
-            for s in all_suggestions {
-                max_p = max_p.max(s.description.width() as u16);
-                max_c = max_c.max(s.category.width() as u16);
-                max_r = max_r.max(s.recurrence_display().width() as u16);
-            }
-            (max_p, max_c, max_r)
-        };
+                .chain(self.ignored_suggestions.iter()),
+            |s| {
+                (
+                    s.description.width() as u16,
+                    s.category.width() as u16,
+                    s.recurrence_display().width() as u16,
+                )
+            },
+        );
 
         let mut rows: Vec<Row> = self
             .suggestions
