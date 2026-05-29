@@ -70,18 +70,37 @@ ios-test:
     DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift test --package-path ios
 
 # === Deploy ===
+# Manifests live in k8s/. Image is built locally with docker buildx and
+# pushed to ghcr.io/askielboe/shellout-server. See k8s/build-and-deploy.sh
+# for the underlying logic.
 
-# Build, push, and deploy shellout-server to k3s
+# Build multi-arch image, push to GHCR, apply manifests, rollout-restart
 deploy version='':
-    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build-deploy "{{version}}"; else just shellout-build-deploy; fi
+    ./k8s/build-and-deploy.sh {{version}}
 
-# Build and push shellout-server image only
+# Build multi-arch image and push to GHCR; do not touch the cluster
 deploy-build version='':
-    @cd ../k3s && if [ -n "{{version}}" ]; then just shellout-build "{{version}}"; else just shellout-build; fi
+    ./k8s/build-and-deploy.sh --build-only {{version}}
 
-# Redeploy shellout-server with current image
-deploy-redeploy:
-    @cd ../k3s && just shellout-redeploy
+# Apply manifests + rollout-restart, reusing the current :latest image
+deploy-rollout:
+    ./k8s/build-and-deploy.sh --deploy-only
+
+# kubectl apply k8s/ only (no rollout, no rebuild) -- for manifest-only edits
+deploy-apply:
+    kubectl apply -f k8s/00-namespace.yaml \
+                  -f k8s/10-pvc.yaml \
+                  -f k8s/20-deployment.yaml \
+                  -f k8s/30-service.yaml \
+                  -f k8s/40-ingress.yaml
+
+# Tail server logs
+deploy-logs:
+    kubectl -n shellout logs -f deployment/shellout-server
+
+# Show current deployment status
+deploy-status:
+    kubectl -n shellout get pods,deployment,svc,ingress,pvc
 
 # === Housekeeping ===
 
