@@ -14,10 +14,11 @@ RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /build/recipe.json recipe.json
-# Optional throttle. Leave empty to use cargo's default (all CPUs); set with
-# `--build-arg CARGO_BUILD_JOBS=N` to limit parallelism. Must be > 0 if set --
-# cargo and cargo-chef reject `--jobs=0`.
-ARG CARGO_BUILD_JOBS
+# Optional throttle. Defaults to the literal `default`, which cargo treats as
+# "use all CPUs". Override with `--build-arg CARGO_BUILD_JOBS=N` to limit
+# parallelism. Must be a positive integer or `default` -- cargo rejects 0
+# and empty strings.
+ARG CARGO_BUILD_JOBS=default
 ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 # Build dependencies (cached until Cargo.toml/Cargo.lock change)
 RUN cargo chef cook --release -p shellout-server --recipe-path recipe.json
