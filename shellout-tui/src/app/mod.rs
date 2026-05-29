@@ -134,12 +134,20 @@ pub struct App {
 
     pub(crate) active_modal: ActiveModal,
     pub(crate) category_picker_target_index: Option<usize>,
+    /// Snapshot of indices stashed when a bulk category picker opens, so the
+    /// `ApplyCategoryBulk` handler still has them after the picker has
+    /// replaced any modal that owned the selection (e.g. SimilarTransactions).
+    pub(crate) category_picker_bulk_indices: Option<Vec<usize>>,
 
     left_panel_width: u16,
     right_panel_width: u16,
     drag_state: DragState,
     pub(crate) undo_stack: Vec<UndoAction>,
     pub(crate) redo_stack: Vec<UndoAction>,
+    /// The most recent action that can be re-executed with `.` (vim-style
+    /// repeat). Set after the action runs; replayed verbatim against whatever
+    /// is currently selected. `Repeat` itself is never stored.
+    pub(crate) last_repeatable_action: Option<crate::action::Action>,
     pub(crate) pending_nav_key: Option<char>,
     pub(crate) navigation_history: NavigationHistory,
     pub(crate) component_areas: ComponentAreas,
@@ -208,12 +216,14 @@ impl App {
 
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
+            category_picker_bulk_indices: None,
 
             left_panel_width: config.panel_sizes.0,
             right_panel_width: config.panel_sizes.1,
             drag_state: DragState::None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            last_repeatable_action: None,
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
@@ -702,6 +712,9 @@ impl App {
     }
 
     pub(crate) fn get_selected_all_indices(&self) -> Vec<usize> {
+        if let ActiveModal::SimilarTransactions(modal) = &self.active_modal {
+            return modal.selected_global_indices();
+        }
         if self.focus == Focus::CategoryPanel {
             if let Some((start, end)) = self.category_panel_view.selected_range() {
                 let panel_indices = self.category_panel_transaction_indices();

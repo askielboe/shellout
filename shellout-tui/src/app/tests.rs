@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::action::{Action, BulkBudgetOption, UndoAction};
 use crate::components::budget::BudgetView;
@@ -88,6 +87,8 @@ fn build_test_app_with_repo(
         settings_view: None,
         active_modal: ActiveModal::None,
         category_picker_target_index: None,
+        category_picker_bulk_indices: None,
+        last_repeatable_action: None,
         left_panel_width: 30,
         right_panel_width: 40,
         drag_state: DragState::None,
@@ -727,6 +728,53 @@ fn test_handle_action_apply_category_persists_to_db() {
         )
         .unwrap();
     assert_eq!(category, Some("Transport".to_string()));
+}
+
+#[test]
+fn test_apply_category_then_repeat_applies_same_category_to_new_selection() {
+    let transactions = vec![
+        create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
+        create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
+    ];
+    let (mut app, _, _temp) = create_test_app_with_db(transactions);
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ApplyCategory("Transport".to_string()))
+        .unwrap();
+    assert_eq!(
+        app.last_repeatable_action,
+        Some(Action::ApplyCategory("Transport".to_string()))
+    );
+
+    app.transactions_view.select(1);
+    app.handle_action(Action::Repeat).unwrap();
+
+    assert_eq!(
+        app.all_transactions[0].user_category,
+        Some("Transport".to_string())
+    );
+    assert_eq!(
+        app.all_transactions[1].user_category,
+        Some("Transport".to_string())
+    );
+}
+
+#[test]
+fn test_repeat_is_noop_when_no_prior_action() {
+    let transactions = vec![create_test_transaction(
+        "1",
+        "Bank",
+        "2025-01-01",
+        "Food",
+        dec!(-50),
+    )];
+    let (mut app, _, _temp) = create_test_app_with_db(transactions);
+    app.transactions_view.select(0);
+
+    assert!(app.last_repeatable_action.is_none());
+    app.handle_action(Action::Repeat).unwrap();
+
+    assert_eq!(app.all_transactions[0].user_category, None);
 }
 
 #[test]

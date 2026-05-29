@@ -62,6 +62,7 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(&mut lines, "?", "Show this help");
     add_key(&mut lines, "u", "Undo last change");
     add_key(&mut lines, "Ctrl+r", "Redo last undone change");
+    add_key(&mut lines, ".", "Repeat last action (transactions only)");
     add_key(&mut lines, "Ctrl+o", "Jump back (navigation history)");
     add_key(&mut lines, "Ctrl+i", "Jump forward (navigation history)");
 

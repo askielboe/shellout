@@ -246,6 +246,7 @@ impl App {
         } else {
             self.apply_category_to_selected(category);
         }
+        self.last_repeatable_action = Some(Action::ApplyCategory(category.to_string()));
         self.active_modal = ActiveModal::None;
         self.set_status(StatusMessage::success("Category updated"));
     }

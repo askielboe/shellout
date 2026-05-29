@@ -302,6 +302,7 @@ impl App {
                 Action::CycleTransactionSort(next_col)
             }
             KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
+            KeyCode::Char('.') => Action::Repeat,
             _ => Action::Noop,
         }
     }
@@ -462,6 +463,7 @@ impl App {
                     Action::Noop
                 }
             }
+            KeyCode::Char('.') => Action::Repeat,
             _ => Action::Noop,
         }
     }

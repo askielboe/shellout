@@ -132,6 +132,12 @@ impl App {
                 self.execute_redo();
             }
 
+            Action::Repeat => {
+                if let Some(last) = self.last_repeatable_action.clone() {
+                    return self.handle_action(last);
+                }
+            }
+
             Action::JumpBack => {
                 self.handle_jump_back();
             }
