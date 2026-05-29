@@ -357,10 +357,17 @@ impl App {
 
     /// Applies reload data to local state.
     fn apply_reload(&mut self, data: ReloadData) {
+        // Preserve the user's place in the transaction list across the reload.
+        // A background reload fires on a timer, so without this the selection,
+        // scroll position, and sort would reset out from under the user.
+        let selected_id = self.selected_transaction().map(|t| t.id.clone());
+        let scroll_offset = self.transactions_view.scroll_offset();
+
         self.all_transactions = data.transactions;
         let len = self.all_transactions.len();
         self.filtered_indices = (0..len).collect();
-        self.transactions_view = TransactionsView::new(len);
+        self.transactions_view.update_count(len);
+        self.refresh_transaction_sort();
         self.matched_ids_cache = data.matched_ids;
         self.ignored_suggestions_cache = data.ignored_suggestions;
 
@@ -385,6 +392,33 @@ impl App {
 
         self.update_filter();
         self.detect_recurring_suggestions();
+
+        self.restore_transaction_selection(selected_id, scroll_offset);
+    }
+
+    /// Re-selects the transaction with the given id after the list has been
+    /// rebuilt, restoring the prior scroll offset. Keeps the user in place
+    /// instead of snapping the selection back to the top. No-op if the
+    /// transaction is gone or nothing was selected.
+    fn restore_transaction_selection(&mut self, selected_id: Option<String>, scroll_offset: usize) {
+        let Some(id) = selected_id else {
+            return;
+        };
+        let Some(all_idx) = self.all_transactions.iter().position(|t| t.id == id) else {
+            return;
+        };
+        let Some(filtered_pos) = self.filtered_indices.iter().position(|&i| i == all_idx) else {
+            return;
+        };
+        if let Some(display_row) = self
+            .transactions_view
+            .find_display_row_for_filtered_pos(filtered_pos)
+        {
+            self.transactions_view.select(display_row);
+            let max_offset = self.transactions_view.item_count().saturating_sub(1);
+            self.transactions_view
+                .set_scroll_offset(scroll_offset.min(max_offset));
+        }
     }
 
     /// Derives unique categories from in-memory transactions + category_order.
@@ -2880,6 +2914,65 @@ mod tests {
         assert_eq!(
             app.transactions_view.sort_column,
             TransactionSortColumn::Payee
+        );
+    }
+
+    #[test]
+    fn test_apply_reload_preserves_selection_scroll_and_sort() {
+        use crate::components::transactions::TransactionSortColumn;
+
+        let transactions: Vec<Transaction> = (0..6)
+            .map(|i| {
+                create_test_transaction(
+                    &i.to_string(),
+                    "Bank",
+                    &format!("2025-01-0{}", i + 1),
+                    "Food",
+                    dec!(-50) - Decimal::from(i),
+                )
+            })
+            .collect();
+
+        let mut app = build_test_app(transactions.clone(), ViewMode::Transactions, Focus::Main);
+        app.update_filter();
+
+        // User changes sort, then selects a row that isn't the top, and scrolls.
+        app.transactions_view
+            .cycle_sort(TransactionSortColumn::Amount);
+        app.refresh_transaction_sort();
+        app.transactions_view.select(4);
+        app.transactions_view.set_scroll_offset(2);
+
+        let selected_id_before = app.selected_transaction().map(|t| t.id.clone());
+        assert!(selected_id_before.is_some());
+
+        // A background poll returns the same data.
+        let data = ReloadData {
+            transactions,
+            budgets: HashMap::new(),
+            targets: vec![],
+            schedules: vec![],
+            matched_ids: HashSet::new(),
+            ignored_suggestions: HashSet::new(),
+        };
+        app.apply_reload(data);
+
+        // Selection must follow the same transaction, not snap back to the top.
+        assert_eq!(
+            app.selected_transaction().map(|t| t.id.clone()),
+            selected_id_before,
+            "reload should preserve which transaction is selected"
+        );
+        // Sort and scroll position should also survive the reload.
+        assert_eq!(
+            app.transactions_view.sort_column,
+            TransactionSortColumn::Amount,
+            "reload should preserve the user's sort column"
+        );
+        assert_eq!(
+            app.transactions_view.scroll_offset(),
+            2,
+            "reload should preserve the scroll offset"
         );
     }
 
