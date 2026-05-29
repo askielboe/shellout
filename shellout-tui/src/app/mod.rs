@@ -115,11 +115,6 @@ pub struct App {
     pub(crate) all_transactions: Vec<Transaction>,
     pub(crate) filtered_indices: Vec<usize>,
     pub(crate) archived_account_names: Vec<String>,
-    pub(crate) category_order: Vec<String>,
-    pub(crate) hidden_categories: Vec<String>,
-    pub(crate) ignored_categories: Vec<String>,
-    pub(crate) inflow_categories: Vec<String>,
-    pub(crate) folded_headers: Vec<String>,
     pub(crate) budget_start_date: Option<String>,
     pub(crate) buffer_target: Option<Decimal>,
 
@@ -168,21 +163,27 @@ impl App {
         let filtered: Vec<usize> = (0..len).collect();
         let archived_names = config.archived.clone();
 
+        // The category-list state has a single owner: the eagerly-constructed
+        // BudgetView (built below). Capture its seeds out of `config` before the
+        // struct literal consumes the rest of `config`.
+        let seed_category_order = config.category_order;
+        let seed_hidden = config.hidden_categories;
+        let seed_ignored = config.ignored_categories;
+        let seed_inflow = config.inflow_categories;
+        let seed_folded = config.folded_headers;
+        let seed_schedules = config.schedules.clone();
+        let buffer_target = config
+            .buffer_target
+            .as_deref()
+            .and_then(|v| v.parse::<Decimal>().ok());
+
         let mut s = Self {
             repo: config.repo,
             all_transactions: config.transactions,
             filtered_indices: filtered,
             archived_account_names: archived_names,
-            category_order: config.category_order,
-            hidden_categories: config.hidden_categories,
-            ignored_categories: config.ignored_categories,
-            inflow_categories: config.inflow_categories,
-            folded_headers: config.folded_headers,
             budget_start_date: config.budget_start_date.clone(),
-            buffer_target: config
-                .buffer_target
-                .as_deref()
-                .and_then(|v| v.parse::<Decimal>().ok()),
+            buffer_target,
 
             view_mode: ViewMode::Budget,
             focus: Focus::Main,
@@ -227,6 +228,27 @@ impl App {
             matched_ids_cache: config.matched_ids,
             ignored_suggestions_cache: config.ignored_suggestions,
         };
+
+        // Build the BudgetView eagerly so it owns the category-list state for
+        // the whole App lifetime. load_* borrow `s` mutably, so resolve them
+        // before borrowing `s` immutably for BudgetView::new.
+        let all_budgets = s.load_all_budgets();
+        let targets = s.load_targets();
+        let mut budget_view = BudgetView::new(
+            &s.all_transactions,
+            &s.archived_account_names,
+            seed_category_order,
+            all_budgets,
+            seed_hidden,
+            seed_ignored,
+            seed_inflow,
+            seed_folded,
+            seed_schedules,
+            targets,
+            s.budget_start_date.clone(),
+        );
+        budget_view.buffer_target = s.buffer_target;
+        s.budget_view = Some(budget_view);
 
         s.detect_recurring_suggestions();
         s.update_filter();
@@ -466,9 +488,11 @@ impl App {
             .map(|t| t.display_category().to_string())
             .collect();
         // Include categories from category_order that may not have transactions
-        for cat in &self.category_order {
-            if !cat.starts_with("---") {
-                categories.push(cat.clone());
+        if let Some(ref budget) = self.budget_view {
+            for cat in &budget.category_order {
+                if !cat.starts_with("---") {
+                    categories.push(cat.clone());
+                }
             }
         }
         categories.sort();
@@ -502,31 +526,11 @@ impl App {
                 bv.refresh_data(
                     &self.all_transactions,
                     &self.archived_account_names,
-                    self.category_order.clone(),
                     all_budgets,
-                    self.hidden_categories.clone(),
-                    self.ignored_categories.clone(),
-                    self.inflow_categories.clone(),
                     schedules,
                     targets,
                     self.budget_start_date.clone(),
                 );
-            } else {
-                let mut bv = BudgetView::new(
-                    &self.all_transactions,
-                    &self.archived_account_names,
-                    self.category_order.clone(),
-                    all_budgets,
-                    self.hidden_categories.clone(),
-                    self.ignored_categories.clone(),
-                    self.inflow_categories.clone(),
-                    self.folded_headers.clone(),
-                    schedules,
-                    targets,
-                    self.budget_start_date.clone(),
-                );
-                bv.buffer_target = self.buffer_target;
-                self.budget_view = Some(bv);
             }
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
@@ -622,9 +626,10 @@ impl App {
     }
 
     pub(crate) fn save_category_order(&mut self) {
-        self.enqueue_write(WriteOp::SaveCategoryOrder {
-            categories: self.category_order.clone(),
-        });
+        let Some(categories) = self.budget_view.as_ref().map(|b| b.category_order.clone()) else {
+            return;
+        };
+        self.enqueue_write(WriteOp::SaveCategoryOrder { categories });
     }
 
     pub(crate) fn save_hidden_category(&mut self, category: &str, hidden: bool) {
@@ -1268,11 +1273,6 @@ mod tests {
             all_transactions: transactions,
             filtered_indices: filtered,
             archived_account_names: vec![],
-            category_order: vec![],
-            hidden_categories: vec![],
-            ignored_categories: vec![],
-            inflow_categories: vec![],
-            folded_headers: vec![],
             budget_start_date: None,
             buffer_target: None,
             view_mode,

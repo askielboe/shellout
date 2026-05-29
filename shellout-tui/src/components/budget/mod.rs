@@ -293,24 +293,19 @@ impl BudgetView {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// Refreshes the data-derived state (months, budgets, schedules, targets)
+    /// while leaving the category-list state (`category_order`, `hidden_`/
+    /// `ignored_`/`inflow_categories`, `folded_headers`) untouched, since the
+    /// BudgetView is the sole owner of those.
     pub fn refresh_data(
         &mut self,
         transactions: &[Transaction],
         archived: &[String],
-        category_order: Vec<String>,
         all_budgets: HashMap<String, HashMap<String, Decimal>>,
-        hidden_categories: Vec<String>,
-        ignored_categories: Vec<String>,
-        inflow_categories: Vec<String>,
         schedules: Vec<ScheduledTransaction>,
         targets: Vec<CategoryTarget>,
         budget_start_date: Option<String>,
     ) {
-        let category_order: Vec<String> = category_order
-            .into_iter()
-            .filter(|e| !is_header_entry(e) || !is_auto_generated_header(header_name(e)))
-            .collect();
         let cur_month = current_month();
         let months = build_months_list(transactions, archived, budget_start_date.as_deref());
 
@@ -326,10 +321,6 @@ impl BudgetView {
         self.months = months;
         self.current_month = cur_month;
         self.selected_month_idx = selected_month_idx;
-        self.category_order = category_order;
-        self.hidden_categories = hidden_categories;
-        self.ignored_categories = ignored_categories;
-        self.inflow_categories = inflow_categories;
         self.all_budgets = all_budgets;
         self.schedules = schedules;
         self.targets = targets;
@@ -2353,18 +2344,7 @@ mod tests {
         let folded_before = budget.folded_headers.clone();
         let month_before = budget.selected_month().to_string();
 
-        budget.refresh_data(
-            &transactions,
-            &[],
-            category_order,
-            HashMap::new(),
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            None,
-        );
+        budget.refresh_data(&transactions, &[], HashMap::new(), vec![], vec![], None);
 
         assert_eq!(budget.selected_month(), month_before);
         assert_eq!(budget.folded_headers, folded_before);

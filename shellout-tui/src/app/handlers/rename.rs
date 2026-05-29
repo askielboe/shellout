@@ -55,7 +55,6 @@ impl App {
                     .unwrap_or(false);
                 if let Some(ref mut budget) = self.budget_view {
                     budget.rename_header(&old_name, &new_name);
-                    self.category_order = budget.category_order.clone();
                 }
                 self.save_category_order();
                 if was_folded {
@@ -89,7 +88,6 @@ impl App {
                 if let Some(ref mut budget) = self.budget_view {
                     budget.rename_category(&old_name, &new_name);
                     budget.refresh(&self.all_transactions, &self.archived_account_names);
-                    self.category_order = budget.category_order.clone();
                 }
                 if let Some(ref mut schedule_view) = self.schedule_view {
                     for schedule in &mut schedule_view.schedules {

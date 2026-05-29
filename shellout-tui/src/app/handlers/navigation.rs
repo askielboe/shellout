@@ -73,7 +73,6 @@ impl App {
                 if matches!(self.view_mode, ViewMode::Budget) {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.move_down(&self.all_transactions, &self.archived_account_names);
-                        self.category_order = budget.category_order.clone();
                         self.save_category_order();
                     }
                 } else if self.focus == Focus::Accounts {
@@ -89,7 +88,6 @@ impl App {
                 if matches!(self.view_mode, ViewMode::Budget) {
                     if let Some(ref mut budget) = self.budget_view {
                         budget.move_up(&self.all_transactions, &self.archived_account_names);
-                        self.category_order = budget.category_order.clone();
                         self.save_category_order();
                     }
                 } else if self.focus == Focus::Accounts {

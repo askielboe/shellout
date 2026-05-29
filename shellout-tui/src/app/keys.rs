@@ -56,7 +56,6 @@ impl App {
                         | TextEditorKind::RenameSchedulePayee(_)
                         | TextEditorKind::EditNote(_, _) => {}
                     }
-                    self.category_order = budget.category_order.clone();
                     self.save_category_order();
                 }
                 self.active_modal = ActiveModal::None;
