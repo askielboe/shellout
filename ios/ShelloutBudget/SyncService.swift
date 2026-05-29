@@ -53,28 +53,24 @@ final class SyncService: SyncServiceProtocol, @unchecked Sendable {
 
     /// Fetches budget view data for a given month from the server.
     func fetchBudgetViewData(month: String) async throws -> BudgetViewData {
-        let request = try buildRequest(method: "GET", path: "/api/v1/budget-view/\(month)")
-        let data = try await performRequest(request)
-        return try Self.decoder.decode(BudgetViewData.self, from: data)
+        try await send(method: "GET", path: "/api/v1/budget-view/\(month)")
     }
 
     /// Saves a budget amount for a category and month on the server.
     func saveBudget(category: String, month: String, amount: Decimal) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "PUT",
             path: "/api/v1/budgets/\(encodePathSegment(category))/\(month)",
             body: ["amount": "\(amount)"]
         )
-        _ = try await performRequest(request)
     }
 
     /// Deletes a budget for a category and month on the server.
     func deleteBudget(category: String, month: String) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "DELETE",
             path: "/api/v1/budgets/\(encodePathSegment(category))/\(month)"
         )
-        _ = try await performRequest(request)
     }
 
     /// Updates the user category for a transaction on the server.
@@ -86,109 +82,114 @@ final class SyncService: SyncServiceProtocol, @unchecked Sendable {
             throw SyncError.invalidCategory
         }
 
-        let request = try buildRequest(
+        try await send(
             method: "PATCH",
             path: "/api/v1/transactions/\(encodePathSegment(transactionId))/category",
             body: ["category": trimmedCategory]
         )
-        _ = try await performRequest(request)
     }
 
     /// Updates cleared status for a transaction on the server.
     func updateTransactionCleared(transactionId: String, cleared: Bool) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "PATCH",
             path: "/api/v1/transactions/\(encodePathSegment(transactionId))/cleared",
             body: ["cleared": cleared]
         )
-        _ = try await performRequest(request)
     }
 
     /// Updates next-month flag for a transaction on the server.
     func updateTransactionNextMonth(transactionId: String, nextMonth: Bool) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "PATCH",
             path: "/api/v1/transactions/\(encodePathSegment(transactionId))/next-month",
             body: ["next_month": nextMonth]
         )
-        _ = try await performRequest(request)
     }
 
     /// Updates notes for a transaction on the server.
     func updateTransactionNotes(transactionId: String, notes: String?) async throws {
-        let body: [String: Any] = ["notes": notes as Any]
-        let request = try buildRequest(
+        try await send(
             method: "PATCH",
             path: "/api/v1/transactions/\(encodePathSegment(transactionId))/notes",
-            body: body
+            body: ["notes": notes as Any]
         )
-        _ = try await performRequest(request)
     }
 
     // MARK: - Schedules
 
     /// Fetches all scheduled transactions from the server.
     func fetchSchedules() async throws -> [ScheduledTransaction] {
-        let request = try buildRequest(method: "GET", path: "/api/v1/schedules")
-        let data = try await performRequest(request)
-        return try Self.decoder.decode([ScheduledTransaction].self, from: data)
+        try await send(method: "GET", path: "/api/v1/schedules")
     }
 
     /// Creates a new scheduled transaction on the server.
     func createSchedule(_ schedule: ScheduledTransaction) async throws {
-        let request = try buildCodableRequest(method: "POST", path: "/api/v1/schedules", body: schedule)
-        _ = try await performRequest(request)
+        try await send(method: "POST", path: "/api/v1/schedules", json: schedule)
     }
 
     /// Updates an existing scheduled transaction on the server.
     func updateSchedule(_ schedule: ScheduledTransaction) async throws {
-        let request = try buildCodableRequest(
+        try await send(
             method: "PUT",
             path: "/api/v1/schedules/\(encodePathSegment(schedule.id))",
-            body: schedule
+            json: schedule
         )
-        _ = try await performRequest(request)
     }
 
     /// Deletes a scheduled transaction by ID.
     func deleteSchedule(id: String) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "DELETE",
             path: "/api/v1/schedules/\(encodePathSegment(id))"
         )
-        _ = try await performRequest(request)
     }
 
     /// Records a match between a schedule and a transaction.
     func matchTransaction(scheduleId: String, transactionId: String) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "POST",
             path: "/api/v1/schedules/\(encodePathSegment(scheduleId))/match/\(encodePathSegment(transactionId))"
         )
-        _ = try await performRequest(request)
     }
 
     /// Fetches recurring suggestions (active and ignored).
     func fetchSuggestions() async throws -> SuggestionsResponse {
-        let request = try buildRequest(method: "GET", path: "/api/v1/schedules/suggestions")
-        let data = try await performRequest(request)
-        return try Self.decoder.decode(SuggestionsResponse.self, from: data)
+        try await send(method: "GET", path: "/api/v1/schedules/suggestions")
     }
 
     /// Ignores a recurring suggestion by ID.
     func ignoreSuggestion(id: String) async throws {
-        let request = try buildRequest(
+        try await send(
             method: "POST",
             path: "/api/v1/schedules/suggestions/\(encodePathSegment(id))/ignore"
         )
-        _ = try await performRequest(request)
     }
 
     /// Fetches the set of transaction IDs already matched to schedules.
     func fetchMatchedTransactionIds() async throws -> Set<String> {
-        let request = try buildRequest(method: "GET", path: "/api/v1/schedules/matched")
+        try await send(method: "GET", path: "/api/v1/schedules/matched")
+    }
+
+    // MARK: - Private: Send Helpers
+
+    /// Builds, sends, and decodes a JSON response into `T`.
+    private func send<T: Decodable>(method: String, path: String) async throws -> T {
+        let request = try buildRequest(method: method, path: path)
         let data = try await performRequest(request)
-        return try Self.decoder.decode(Set<String>.self, from: data)
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    /// Builds and sends a request with an optional JSON dictionary body, discarding the response.
+    private func send(method: String, path: String, body: [String: Any]? = nil) async throws {
+        let request = try buildRequest(method: method, path: path, body: body)
+        _ = try await performRequest(request)
+    }
+
+    /// Builds and sends a request with a Codable body, discarding the response.
+    private func send(method: String, path: String, json body: some Encodable) async throws {
+        let request = try buildCodableRequest(method: method, path: path, body: body)
+        _ = try await performRequest(request)
     }
 
     // MARK: - Private: Request Building
