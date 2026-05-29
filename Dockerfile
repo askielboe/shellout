@@ -14,16 +14,20 @@ RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /build/recipe.json recipe.json
-ARG CARGO_BUILD_JOBS=0
+# Optional throttle. Leave empty to use cargo's default (all CPUs); set with
+# `--build-arg CARGO_BUILD_JOBS=N` to limit parallelism. Must be > 0 if set --
+# cargo and cargo-chef reject `--jobs=0`.
+ARG CARGO_BUILD_JOBS
+ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 # Build dependencies (cached until Cargo.toml/Cargo.lock change)
-RUN cargo chef cook --release -p shellout-server --jobs=${CARGO_BUILD_JOBS} --recipe-path recipe.json
+RUN cargo chef cook --release -p shellout-server --recipe-path recipe.json
 COPY Cargo.toml Cargo.lock ./
 COPY shellout-core/ shellout-core/
 COPY shellout-server/ shellout-server/
 # Stub out the TUI crate to avoid building its dependencies
 RUN mkdir -p shellout-tui/src && echo 'fn main() {}' > shellout-tui/src/main.rs
 COPY shellout-tui/Cargo.toml shellout-tui/Cargo.toml
-RUN cargo build --release -p shellout-server --jobs=${CARGO_BUILD_JOBS}
+RUN cargo build --release -p shellout-server
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
