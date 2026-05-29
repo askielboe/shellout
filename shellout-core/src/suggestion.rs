@@ -3,6 +3,7 @@
 //! Given a transaction, ranks categories from historical data using
 //! payee similarity, account match, amount proximity, and recency.
 
+use chrono::{Datelike, NaiveDate};
 use rust_decimal::Decimal;
 use std::collections::HashMap;
 
@@ -144,15 +145,27 @@ impl CategorySuggester {
         }
     }
 
+    /// Converts a `YYYY-MM-DD` date (optionally with a time suffix) into a
+    /// count of days, used only to compare recency between transactions.
+    ///
+    /// Returns 0 for dates that are malformed or fail calendar validation,
+    /// which pushes them into the lowest recency bucket. Uses real calendar
+    /// math so month lengths and leap years are counted accurately.
     fn parse_date_to_days(date: &str) -> i64 {
         let parts: Vec<&str> = date.split(&['-', 'T', ' '][..]).collect();
-        if parts.len() >= 3 {
-            let year: i64 = parts[0].parse().unwrap_or(0);
-            let month: i64 = parts[1].parse().unwrap_or(1);
-            let day: i64 = parts[2].parse().unwrap_or(1);
-            year * 365 + month * 30 + day
-        } else {
-            0
+        if parts.len() < 3 {
+            return 0;
+        }
+        let (Ok(year), Ok(month), Ok(day)) = (
+            parts[0].parse::<i32>(),
+            parts[1].parse::<u32>(),
+            parts[2].parse::<u32>(),
+        ) else {
+            return 0;
+        };
+        match NaiveDate::from_ymd_opt(year, month, day) {
+            Some(date) => date.num_days_from_ce() as i64,
+            None => 0,
         }
     }
 
@@ -453,7 +466,8 @@ mod tests {
     #[test]
     fn test_recency_score_exactly_30_days() {
         let current_days = CategorySuggester::parse_date_to_days("2024-06-30");
-        let historical_days_str = "2024-05-30";
+        // 2024-05-31 is exactly 30 calendar days before 2024-06-30.
+        let historical_days_str = "2024-05-31";
         let score = CategorySuggester::recency_score(historical_days_str, current_days);
         assert_eq!(score, 800);
     }
@@ -461,7 +475,8 @@ mod tests {
     #[test]
     fn test_recency_score_31_days() {
         let current_days = CategorySuggester::parse_date_to_days("2024-07-01");
-        let historical_days_str = "2024-05-30";
+        // 2024-05-31 is 31 calendar days before 2024-07-01.
+        let historical_days_str = "2024-05-31";
         let score = CategorySuggester::recency_score(historical_days_str, current_days);
         assert_eq!(score, 600);
     }
@@ -469,7 +484,8 @@ mod tests {
     #[test]
     fn test_recency_score_exactly_90_days() {
         let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-        let historical_days_str = "2024-03-15";
+        // 2024-03-17 is exactly 90 calendar days before 2024-06-15.
+        let historical_days_str = "2024-03-17";
         let score = CategorySuggester::recency_score(historical_days_str, current_days);
         assert_eq!(score, 600);
     }
@@ -477,7 +493,8 @@ mod tests {
     #[test]
     fn test_recency_score_91_days() {
         let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-        let historical_days_str = "2024-03-14";
+        // 2024-03-16 is 91 calendar days before 2024-06-15.
+        let historical_days_str = "2024-03-16";
         let score = CategorySuggester::recency_score(historical_days_str, current_days);
         assert_eq!(score, 400);
     }
@@ -485,7 +502,9 @@ mod tests {
     #[test]
     fn test_recency_score_exactly_365_days() {
         let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-        let historical_days_str = "2023-06-15";
+        // 2023-06-16 is exactly 365 calendar days before 2024-06-15
+        // (2024 is a leap year, so a full year here spans 366 days).
+        let historical_days_str = "2023-06-16";
         let score = CategorySuggester::recency_score(historical_days_str, current_days);
         assert_eq!(score, 400);
     }
@@ -493,7 +512,8 @@ mod tests {
     #[test]
     fn test_recency_score_over_365_days() {
         let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-        let historical_days_str = "2023-06-14";
+        // 2023-06-15 is 366 calendar days before 2024-06-15 (leap year span).
+        let historical_days_str = "2023-06-15";
         let score = CategorySuggester::recency_score(historical_days_str, current_days);
         assert_eq!(score, 200);
     }
@@ -502,19 +522,28 @@ mod tests {
     #[test]
     fn test_parse_date_to_days_basic() {
         let days = CategorySuggester::parse_date_to_days("2024-01-15");
-        assert_eq!(days, 2024 * 365 + 1 * 30 + 15);
+        let expected = NaiveDate::from_ymd_opt(2024, 1, 15)
+            .unwrap()
+            .num_days_from_ce() as i64;
+        assert_eq!(days, expected);
     }
 
     #[test]
     fn test_parse_date_to_days_with_time() {
         let days = CategorySuggester::parse_date_to_days("2024-01-15T10:30:00");
-        assert_eq!(days, 2024 * 365 + 1 * 30 + 15);
+        let expected = NaiveDate::from_ymd_opt(2024, 1, 15)
+            .unwrap()
+            .num_days_from_ce() as i64;
+        assert_eq!(days, expected);
     }
 
     #[test]
     fn test_parse_date_to_days_with_space() {
         let days = CategorySuggester::parse_date_to_days("2024-01-15 10:30:00");
-        assert_eq!(days, 2024 * 365 + 1 * 30 + 15);
+        let expected = NaiveDate::from_ymd_opt(2024, 1, 15)
+            .unwrap()
+            .num_days_from_ce() as i64;
+        assert_eq!(days, expected);
     }
 
     #[test]
@@ -539,14 +568,16 @@ mod tests {
     fn test_parse_date_to_days_different_years() {
         let days_2024 = CategorySuggester::parse_date_to_days("2024-06-15");
         let days_2023 = CategorySuggester::parse_date_to_days("2023-06-15");
-        assert_eq!(days_2024 - days_2023, 365);
+        // The span includes Feb 29, 2024 (leap day), so it covers 366 days.
+        assert_eq!(days_2024 - days_2023, 366);
     }
 
     #[test]
     fn test_parse_date_to_days_different_months() {
         let days_june = CategorySuggester::parse_date_to_days("2024-06-15");
         let days_may = CategorySuggester::parse_date_to_days("2024-05-15");
-        assert_eq!(days_june - days_may, 30);
+        // May has 31 days, so mid-May to mid-June spans 31 days.
+        assert_eq!(days_june - days_may, 31);
     }
 
     // Test score_transaction weighted formula
