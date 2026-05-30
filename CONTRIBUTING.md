@@ -16,7 +16,7 @@ devenv shell
 direnv allow
 ```
 
-This provides: Rust stable toolchain (1.85+), `just`, `cargo-llvm-cov`, `cargo-mutants`, `cargo-nextest`, `bacon`, Swift toolchain, and `xcodegen` (macOS).
+This provides: Rust stable toolchain (1.85+), `just`, `cargo-llvm-cov`, `cargo-nextest`, and `bacon`.
 
 ### Without Nix
 
@@ -24,54 +24,45 @@ Install manually:
 
 - **Rust 1.85+** via [rustup](https://rustup.rs/)
 - **[just](https://github.com/casey/just)** -- task runner (`cargo install just`)
-- Optional: `cargo-llvm-cov`, `cargo-mutants`, `cargo-nextest` for coverage and testing
+- Optional: `cargo-llvm-cov`, `cargo-nextest` for coverage and testing
 
 ## Project Structure
 
-Shellout is a Cargo workspace with three crates:
+Shellout is a Cargo workspace with two crates:
 
 | Crate | Description |
 |-------|-------------|
-| `shellout-core` | Shared library -- budget calculations, DB operations (rusqlite), fuzzy matching (nucleo-matcher), category suggestion, recurring detection |
-| `shellout-tui` | TUI binary (ratatui) -- HTTP thin client that talks to `shellout-server` |
-| `shellout-server` | HTTP REST API server (Axum) -- owns the SQLite database, handles sync and data access |
+| `shellout-core` | Shared library -- budget calculations, all SQLite read/write operations (rusqlite), fuzzy matching (nucleo-matcher), category suggestion, recurring detection |
+| `shellout-tui` | TUI binary (ratatui) -- opens the local SQLite DB, drives the Spiir client, runs the UI |
 
 ```
 shellout-core/src/     # Shared library
-  lib.rs               # Entry point
-  models.rs            # Shared types (Transaction, CategorySum, Recurrence, etc.)
+  lib.rs               # Entry point, calculate_budget_for_month
+  models.rs            # Shared types (Transaction, CategorySum, Recurrence, JsonTransaction)
   calculations.rs      # Monthly totals, scheduled savings, category sums
   rollover.rs          # Per-category rollover across months
-  db.rs                # All SQLite operations (reads + writes)
   matching.rs          # Fuzzy matching using nucleo-matcher
   suggestion.rs        # Category suggestion scoring
   recurring.rs         # Recurring transaction detection
-  ...
-
-shellout-server/src/   # HTTP REST API
-  main.rs              # CLI entry point (serve, init, seed)
-  routes/              # Axum route handlers
-  auth.rs              # Bearer token middleware
+  db/                  # All SQLite operations (schema, reads, writes, dedup)
   ...
 
 shellout-tui/src/      # Terminal UI
-  main.rs              # CLI entry point
+  main.rs              # CLI entry point (import, spiir-fetch, view)
   app/                 # Application state, rendering, key handling
   components/          # UI components (budget view, transaction list, etc.)
   modals/              # Modal dialogs (category picker, editors, etc.)
-  repository/          # Repository traits + HTTP implementation
+  repository/          # Repository trait + SqliteRepository (against local DB)
+  spiir/               # Blocking Spiir client (login + CSRF + JSON export)
   ...
 ```
 
 ## Building and Running
 
 ```bash
-just build             # Build release binaries
-just run               # Run the TUI (requires shellout-server)
-just server            # Run the server
+just build             # Build release binary
+just run               # Run the TUI against the local DB
 ```
-
-The TUI requires a running `shellout-server`. See [README.md](README.md#running) for setup instructions.
 
 ## Testing
 
@@ -86,13 +77,6 @@ just check             # Format + lint + test (what CI runs)
 ```bash
 just coverage          # HTML report, opens in browser
 just coverage-check    # Verify 70% threshold
-```
-
-### Mutation Testing
-
-```bash
-just mutants           # Critical modules (~30 min)
-just mutants-diff      # Recent changes only
 ```
 
 ## Code Style
@@ -117,7 +101,7 @@ just mutants-diff      # Recent changes only
 - **Actions**: State changes go through the `Action` enum -- no direct state mutation from event handlers
 - **Components**: Each screen is a component in `shellout-tui/src/components/`
 - **One component per file**
-- **Repository pattern**: Data access uses traits (`TransactionRepository`, etc.) with HTTP and mock implementations
+- **Repository pattern**: Data access uses traits (`TransactionRepository`, etc.) with a `SqliteRepository` (production) and an in-memory `MockRepository` (test) impl
 - **Table alignment**: Right-align numeric columns (Amount, Balance, Budget), left-align text columns (Payee, Category, Date)
 
 ## Making Changes
@@ -134,7 +118,7 @@ just mutants-diff      # Recent changes only
 
 - Keep PRs focused -- one logical change per PR
 - Write a clear description of what changed and why
-- If your change affects the budget calculation logic, run `just mutants-diff` to verify test quality
+- If your change affects budget calculation logic, ensure the relevant tests in `shellout-core/src/{calculations,rollover,stats}` still pass and add new coverage for the new branches
 - Breaking changes to the REST API should be documented
 
 ### What to Work On
