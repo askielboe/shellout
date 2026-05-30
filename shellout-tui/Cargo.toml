@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-shellout-core = { path = "../shellout-core", features = ["serde"] }
+shellout-core = { path = "../shellout-core" }
 ratatui = "0.29"
 crossterm = "0.28"
 serde = { workspace = true }

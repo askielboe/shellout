@@ -1,4 +1,5 @@
 use super::*;
+use crate::calculate_budget_for_month;
 use rust_decimal_macros::dec;
 
 /// Minimal schema for testing — only the tables our queries touch.
@@ -786,7 +787,6 @@ fn test_delete_budget() {
 // the coverage survives the server's removal in Phase 4.
 // ============================================================================
 
-#[cfg(feature = "serde")]
 mod import_tests {
     use super::*;
 

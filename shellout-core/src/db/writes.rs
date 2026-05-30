@@ -4,7 +4,6 @@ use super::*;
 ///
 /// Returns `(imported, skipped)` counts. Existing transactions (by ID) are skipped.
 /// The caller is responsible for reading the file and stripping BOM if needed.
-#[cfg(feature = "serde")]
 pub fn import_transactions(
     conn: &Connection,
     json_content: &str,

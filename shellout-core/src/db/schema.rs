@@ -167,25 +167,5 @@ pub fn init_db(conn: &Connection) -> Result<(), DbError> {
     )
     .map_err(query_err)?;
     let _ = conn.execute("ALTER TABLE settings ADD COLUMN text_value TEXT", []);
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS sync_state (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        )",
-        [],
-    )
-    .map_err(query_err)?;
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS changeset_log (
-            seq INTEGER PRIMARY KEY AUTOINCREMENT,
-            origin_device TEXT NOT NULL,
-            origin_seq INTEGER NOT NULL,
-            changeset BLOB NOT NULL,
-            applied_at TEXT NOT NULL DEFAULT (datetime('now')),
-            UNIQUE(origin_device, origin_seq)
-        )",
-        [],
-    )
-    .map_err(query_err)?;
     Ok(())
 }

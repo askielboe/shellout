@@ -6,8 +6,7 @@ use rust_decimal_macros::dec;
 /// Represents a single transaction with its metadata, categorization,
 /// and approval status. The `user_category` field stores manual overrides
 /// while `category_name` preserves the original imported category.
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Transaction {
     pub id: String,
     pub account_name: String,
@@ -73,8 +72,7 @@ impl Transaction {
 ///
 /// `Monthly(day)` specifies the day of month (1-31), while `MonthlyLast`
 /// always schedules on the last day of each month.
-#[derive(Clone, Copy, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Recurrence {
     Once,
     Weekly,
@@ -265,8 +263,7 @@ fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
 /// A recurring or one-time scheduled transaction.
 ///
 /// Used for budgeting obligations and matching against actual transactions.
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct ScheduledTransaction {
     pub id: String,
     pub description: String,
@@ -282,8 +279,7 @@ pub struct ScheduledTransaction {
 ///
 /// Tracks progress toward a goal amount by a target date.
 /// Can be one-time (default) or recurring (monthly, quarterly, etc.).
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct CategoryTarget {
     pub id: String,
     pub category_name: String,
@@ -298,8 +294,9 @@ pub struct CategoryTarget {
 }
 
 /// Obligation funding status for a budget category.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum ObligationStatus {
     Green,
     Yellow,
@@ -321,8 +318,7 @@ impl ObligationStatus {
 }
 
 /// Per-category budget summary for a single month.
-#[derive(Clone, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CategorySum {
     pub category: String,
     pub rollover: Decimal,
@@ -415,8 +411,7 @@ impl CategorySum {
 }
 
 /// A monthly data point for sparkline visualization.
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MonthlyDataPoint {
     /// Month string (YYYY-MM)
     pub month: String,
@@ -427,8 +422,7 @@ pub struct MonthlyDataPoint {
 }
 
 /// Stats for a budget category across time periods.
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CategoryStats {
     /// Average spending across all time
     pub avg_all_time: Decimal,
@@ -443,8 +437,7 @@ pub struct CategoryStats {
 }
 
 /// A bank account with its current balance.
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Account {
     /// Account display name.
     pub name: String,
@@ -455,10 +448,9 @@ pub struct Account {
 }
 
 // ---------------------------------------------------------------------------
-// JSON import types (serde feature only)
+// JSON import types
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "serde")]
 fn deserialize_nullable_decimal<'de, D>(deserializer: D) -> Result<Decimal, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -471,7 +463,6 @@ where
 ///
 /// Fields use PascalCase to match the import format. Optional fields
 /// default to sensible values during conversion to [`Transaction`].
-#[cfg(feature = "serde")]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct JsonTransaction {
@@ -487,7 +478,6 @@ pub struct JsonTransaction {
     pub currency: Option<String>,
 }
 
-#[cfg(feature = "serde")]
 impl JsonTransaction {
     /// Converts to a [`Transaction`], generating an ID if missing.
     pub fn into_transaction(self) -> Transaction {
@@ -520,5 +510,5 @@ impl JsonTransaction {
     }
 }
 
-#[cfg(all(test, feature = "serde"))]
+#[cfg(test)]
 mod tests;
