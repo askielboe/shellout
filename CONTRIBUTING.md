@@ -61,8 +61,6 @@ shellout-tui/src/      # Terminal UI
   modals/              # Modal dialogs (category picker, editors, etc.)
   repository/          # Repository traits + HTTP implementation
   ...
-
-ios/                   # iOS companion app (SwiftUI)
 ```
 
 ## Building and Running

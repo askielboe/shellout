@@ -14,19 +14,17 @@ A terminal-based personal finance application for viewing, categorizing, and bud
 
 ## Architecture
 
-Shellout uses a **client-server architecture**. The TUI and iOS app are thin HTTP clients that communicate with `shellout-server`, which owns the SQLite database and handles all data access.
+Shellout uses a **client-server architecture**. The TUI is a thin HTTP client that communicates with `shellout-server`, which owns the SQLite database and handles all data access.
 
 ```
                   +-----------------+
                   | shellout-server |  (Axum REST API, owns the DB)
                   +--------+--------+
                            |
-              +------------+------------+
-              |                         |
-     +--------+--------+      +--------+--------+
-     |   shellout-tui   |      |  iOS companion  |
-     |  (terminal client)|      |  (SwiftUI client)|
-     +------------------+      +-----------------+
+                  +--------+--------+
+                  |  shellout-tui   |
+                  | (terminal client)|
+                  +-----------------+
 ```
 
 The project is a Cargo workspace with three crates:
@@ -36,8 +34,6 @@ The project is a Cargo workspace with three crates:
 | `shellout-core` | Shared library -- budget calculations, DB operations, fuzzy matching, category suggestion, recurring detection |
 | `shellout-tui` | TUI binary -- HTTP thin client, requires a running `shellout-server` |
 | `shellout-server` | HTTP REST API server (Axum) -- data access, sync, and all storage |
-
-There is also an **iOS companion app** (`ios/`) -- a pure SwiftUI + HTTP client. See [iOS Companion App](#ios-companion-app) below.
 
 ## Getting Started
 
@@ -275,14 +271,6 @@ docker run -p 3000:3000 \
   -e SHELLOUT_DB_PATH=/data/shellout.db \
   shellout-server
 ```
-
-## iOS Companion App
-
-A pure SwiftUI + HTTP thin client in the `ios/` directory. All data access goes through `shellout-server`'s REST API -- no local database, no Rust FFI.
-
-- **Platform**: iOS 17+ / macOS 14+
-- **Build**: Run `xcodegen generate` in the `ios/` directory, then open `ShelloutBudget.xcodeproj` in Xcode
-- **Tests**: `swift test --package-path ios`
 
 ## Data Storage
 

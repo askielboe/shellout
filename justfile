@@ -63,12 +63,6 @@ coverage-lcov:
 coverage-check:
     cargo llvm-cov --all-features --workspace --fail-under-lines 70
 
-# === iOS ===
-
-# Run iOS Swift tests via SPM
-ios-test:
-    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT= /usr/bin/xcrun swift test --package-path ios
-
 # === Deploy ===
 # Manifests live in k8s/. Image is built locally with docker buildx and
 # pushed to ghcr.io/askielboe/shellout-server. See k8s/build-and-deploy.sh

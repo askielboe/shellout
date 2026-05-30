@@ -1,6 +1,5 @@
 target/
 .git/
-ios/
 scripts/
 *.md
 .github/
