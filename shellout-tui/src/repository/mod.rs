@@ -1,14 +1,11 @@
-pub mod http;
+mod sqlite;
+
+pub use sqlite::SqliteRepository;
+
 #[cfg(test)]
 mod mock;
 #[cfg(test)]
-mod sqlite;
-
-pub use http::HttpRepository;
-#[cfg(test)]
 pub use mock::MockRepository;
-#[cfg(test)]
-pub use sqlite::SqliteRepository;
 
 use std::collections::{HashMap, HashSet};
 
@@ -92,8 +89,10 @@ pub trait SettingsRepository {
     fn save_budget_start_date(&self, date: Option<&str>) -> Result<()>;
     fn load_buffer_target(&self) -> Result<Option<String>>;
     fn save_buffer_target(&self, value: Option<&str>) -> Result<()>;
-    fn load_server_config(&self) -> Result<Option<(String, String)>>;
-    fn save_server_setting(&self, key: &str, value: Option<&str>) -> Result<()>;
+    /// Returns (username, password) — either field can be unset.
+    fn load_spiir_credentials(&self) -> Result<(Option<String>, Option<String>)>;
+    /// Persist Spiir credentials. Pass `None` to clear a field.
+    fn save_spiir_credentials(&self, username: Option<&str>, password: Option<&str>) -> Result<()>;
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()>;
 }
 

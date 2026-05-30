@@ -2311,14 +2311,11 @@ dependencies = [
 name = "shellout-tui"
 version = "0.1.0"
 dependencies = [
- "base64",
  "chrono",
  "color-eyre",
  "crossterm",
  "directories",
- "getrandom 0.3.4",
  "nucleo-matcher",
- "percent-encoding",
  "proptest",
  "ratatui",
  "reqwest",

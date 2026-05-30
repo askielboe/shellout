@@ -151,9 +151,9 @@ fn test_navigate_settings() {
     view.move_down();
     assert_eq!(view.selected_key(), Some(SettingKey::BufferTarget));
     view.move_down();
-    assert_eq!(view.selected_key(), Some(SettingKey::ServerUrl));
+    assert_eq!(view.selected_key(), Some(SettingKey::SpiirUsername));
     view.move_down();
-    assert_eq!(view.selected_key(), Some(SettingKey::ServerApiKey));
+    assert_eq!(view.selected_key(), Some(SettingKey::SpiirPassword));
     view.move_up();
-    assert_eq!(view.selected_key(), Some(SettingKey::ServerUrl));
+    assert_eq!(view.selected_key(), Some(SettingKey::SpiirUsername));
 }

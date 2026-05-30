@@ -1,4 +1,4 @@
-use crate::action::Action;
+use crate::action::{Action, SpiirCredentialField};
 use crate::modals::SimilarTransactionsModal;
 use crate::write_queue::WriteOp;
 
@@ -61,17 +61,36 @@ impl App {
         }
     }
 
-    pub(crate) fn handle_save_server_setting(&mut self, key: String, value: Option<String>) {
-        // Server settings are local-only (TOML config), keep synchronous
-        if let Err(e) = self.repo.save_server_setting(&key, value.as_deref()) {
-            self.notify_error("Save server setting", e);
+    pub(crate) fn handle_save_spiir_credential(
+        &mut self,
+        field: SpiirCredentialField,
+        value: Option<String>,
+    ) {
+        // Read the unchanged half from the settings view (it's authoritative
+        // in-memory after the load at startup) and pass the full pair to
+        // `save_spiir_credentials`, which writes the TOML config.
+        let (current_user, current_pass) = self
+            .settings_view
+            .as_ref()
+            .map(|s| (s.spiir_username.clone(), s.spiir_password.clone()))
+            .unwrap_or_default();
+
+        let (new_user, new_pass) = match field {
+            SpiirCredentialField::Username => (value.clone(), current_pass.clone()),
+            SpiirCredentialField::Password => (current_user.clone(), value.clone()),
+        };
+
+        if let Err(e) = self
+            .repo
+            .save_spiir_credentials(new_user.as_deref(), new_pass.as_deref())
+        {
+            self.notify_error("Save Spiir credential", e);
         }
 
         if let Some(ref mut settings) = self.settings_view {
-            match key.as_str() {
-                "url" => settings.server_url = value.clone(),
-                "api_key" => settings.server_api_key = value.clone(),
-                _ => {}
+            match field {
+                SpiirCredentialField::Username => settings.spiir_username = value,
+                SpiirCredentialField::Password => settings.spiir_password = value,
             }
         }
     }

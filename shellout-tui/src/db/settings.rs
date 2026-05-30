@@ -1,38 +1,6 @@
 use color_eyre::Result;
 use rusqlite::{Connection, params};
 
-pub fn load_panel_sizes(conn: &Connection) -> Result<(u16, u16)> {
-    let mut stmt = conn.prepare(
-        "SELECT key, value FROM settings WHERE key IN ('left_panel_width', 'right_panel_width')",
-    )?;
-    let mut left: Option<u16> = None;
-    let mut right: Option<u16> = None;
-    let rows = stmt.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-    })?;
-    for row in rows {
-        let (key, value) = row?;
-        match key.as_str() {
-            "left_panel_width" => left = Some(value as u16),
-            "right_panel_width" => right = Some(value as u16),
-            _ => {}
-        }
-    }
-    Ok((left.unwrap_or(30), right.unwrap_or(40)))
-}
-
-pub fn save_panel_sizes(conn: &Connection, left: u16, right: u16) -> Result<()> {
-    conn.execute(
-        "INSERT OR REPLACE INTO settings (key, value) VALUES ('left_panel_width', ?1)",
-        params![left as i64],
-    )?;
-    conn.execute(
-        "INSERT OR REPLACE INTO settings (key, value) VALUES ('right_panel_width', ?1)",
-        params![right as i64],
-    )?;
-    Ok(())
-}
-
 pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>> {
     Ok(shellout_core::db::load_budget_start_date(conn)?)
 }
@@ -64,44 +32,6 @@ pub fn save_buffer_target(conn: &Connection, value: Option<&str>) -> Result<()> 
             conn.execute("DELETE FROM settings WHERE key = 'buffer_target'", [])?;
         }
     }
-    Ok(())
-}
-
-pub fn load_server_config(conn: &Connection) -> Result<Option<(String, String)>> {
-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'server_url'")?;
-    let url: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
-
-    let mut stmt = conn.prepare("SELECT text_value FROM settings WHERE key = 'server_api_key'")?;
-    let api_key: Option<String> = stmt.query_row([], |row| row.get(0)).unwrap_or(None);
-
-    match (url, api_key) {
-        (Some(u), Some(k)) if !u.is_empty() && !k.is_empty() => Ok(Some((u, k))),
-        _ => Ok(None),
-    }
-}
-
-pub fn save_server_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
-    let full_key = format!("server_{}", key);
-    match value {
-        Some(v) if !v.is_empty() => {
-            conn.execute(
-                "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES (?1, 0, ?2)",
-                params![full_key, v],
-            )?;
-        }
-        _ => {
-            conn.execute("DELETE FROM settings WHERE key = ?1", params![full_key])?;
-        }
-    }
-    Ok(())
-}
-
-pub fn save_last_sync(conn: &Connection, timestamp: chrono::DateTime<chrono::Local>) -> Result<()> {
-    let ts_str = timestamp.to_rfc3339();
-    conn.execute(
-        "INSERT OR REPLACE INTO settings (key, value, text_value) VALUES ('last_sync', 0, ?1)",
-        params![ts_str],
-    )?;
     Ok(())
 }
 

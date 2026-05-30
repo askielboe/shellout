@@ -1,7 +1,9 @@
 use color_eyre::Result;
 use rusqlite::Connection;
 
-use crate::models::{ScheduledTransaction, Transaction};
+use crate::models::ScheduledTransaction;
+#[cfg(test)]
+use crate::models::Transaction;
 
 pub fn load_scheduled_transactions(conn: &Connection) -> Result<Vec<ScheduledTransaction>> {
     Ok(shellout_core::db::load_scheduled_transactions(conn)?)
@@ -43,6 +45,11 @@ pub fn save_schedule_match(
         .map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }
 
+/// Test-only convenience wrapper around
+/// [`shellout_core::db::get_candidate_transactions`] that surfaces the
+/// `DbError` as `color_eyre::Report`. No production caller — the
+/// schedule-match UI uses the shellout-core function directly.
+#[cfg(test)]
 pub fn get_candidate_transactions(
     conn: &Connection,
     schedule: &ScheduledTransaction,

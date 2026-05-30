@@ -98,13 +98,9 @@ fn build_test_app_with_repo(
         navigation_history: NavigationHistory::new(50),
         component_areas: ComponentAreas::default(),
         sync_state: SyncState::with_last_sync(None),
-        last_server_poll: Instant::now(),
         spiir_sync_rx: None,
         notification_queue: NotificationQueue::new(),
         status_message: StatusMessage::default(),
-        writer: None,
-        reload_rx: None,
-        last_reload_etag: None,
         matched_ids_cache: HashSet::new(),
         ignored_suggestions_cache: HashSet::new(),
     }
@@ -134,7 +130,10 @@ fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, PathBuf, Tem
             ).unwrap();
     }
 
-    let repo = Box::new(crate::repository::SqliteRepository::new(db_path.clone()));
+    let repo = Box::new(crate::repository::SqliteRepository::new(
+        db_path.clone(),
+        crate::config::LocalConfig::default(),
+    ));
     let app = build_test_app_with_repo(transactions, ViewMode::Transactions, Focus::Main, repo);
     (app, db_path, temp_dir)
 }
@@ -1797,65 +1796,6 @@ fn test_cycle_transaction_sort() {
 }
 
 #[test]
-fn test_apply_reload_preserves_selection_scroll_and_sort() {
-    use crate::components::transactions::TransactionSortColumn;
-
-    let transactions: Vec<Transaction> = (0..6)
-        .map(|i| {
-            create_test_transaction(
-                &i.to_string(),
-                "Bank",
-                &format!("2025-01-0{}", i + 1),
-                "Food",
-                dec!(-50) - Decimal::from(i),
-            )
-        })
-        .collect();
-
-    let mut app = build_test_app(transactions.clone(), ViewMode::Transactions, Focus::Main);
-    app.update_filter();
-
-    // User changes sort, then selects a row that isn't the top, and scrolls.
-    app.transactions_view
-        .cycle_sort(TransactionSortColumn::Amount);
-    app.refresh_transaction_sort();
-    app.transactions_view.select(4);
-    app.transactions_view.set_scroll_offset(2);
-
-    let selected_id_before = app.selected_transaction().map(|t| t.id.clone());
-    assert!(selected_id_before.is_some());
-
-    // A background poll returns the same data.
-    let data = ReloadData {
-        transactions,
-        budgets: HashMap::new(),
-        targets: vec![],
-        schedules: vec![],
-        matched_ids: HashSet::new(),
-        ignored_suggestions: HashSet::new(),
-    };
-    app.apply_reload(data);
-
-    // Selection must follow the same transaction, not snap back to the top.
-    assert_eq!(
-        app.selected_transaction().map(|t| t.id.clone()),
-        selected_id_before,
-        "reload should preserve which transaction is selected"
-    );
-    // Sort and scroll position should also survive the reload.
-    assert_eq!(
-        app.transactions_view.sort_column,
-        TransactionSortColumn::Amount,
-        "reload should preserve the user's sort column"
-    );
-    assert_eq!(
-        app.transactions_view.scroll_offset(),
-        2,
-        "reload should preserve the scroll offset"
-    );
-}
-
-#[test]
 fn test_open_bulk_budget_picker() {
     let mut app = build_test_app(vec![], ViewMode::Budget, Focus::Main);
     assert!(matches!(app.active_modal, ActiveModal::None));
@@ -2039,155 +1979,10 @@ fn test_batch_undo_applies_all_actions() {
     assert!(app.all_transactions[1].cleared);
 }
 
-// ---- background-reload ordering guard --------------------------------------
-//
-// These tests pin the invariant that fixes the optimistic-edit-overwrite race:
-// a background reload whose snapshot seq is below the writer's
-// `latest_acked_seq` must NOT be applied, because the snapshot cannot include
-// every write the user already saw acked. Concretely, a fresh snapshot fetched
-// by the reload thread can race with a write that completes (and ack'd a new
-// server seq) during the same window — without the guard, applying the
-// snapshot silently reverts the user's edit.
-
-#[test]
-fn test_reload_is_safe_when_snapshot_seq_at_or_above_acked() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
-    app.writer = Some(crate::write_queue::BackgroundWriter::for_test(5));
-
-    assert!(
-        app.reload_is_safe(Some(5)),
-        "snapshot at the same seq as the latest ack reflects all our writes"
-    );
-    assert!(
-        app.reload_is_safe(Some(7)),
-        "snapshot ahead of our writes is always safe to apply"
-    );
-}
-
-#[test]
-fn test_reload_is_unsafe_when_snapshot_seq_below_acked() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
-    app.writer = Some(crate::write_queue::BackgroundWriter::for_test(5));
-
-    assert!(
-        !app.reload_is_safe(Some(4)),
-        "snapshot predates one of our acked writes — applying would clobber it"
-    );
-    assert!(
-        !app.reload_is_safe(Some(0)),
-        "snapshot from before any acked writes must be discarded"
-    );
-}
-
-#[test]
-fn test_reload_is_safe_with_no_writer() {
-    // Tests build apps without a BackgroundWriter; the guard must still let
-    // reloads through so the existing test surface keeps working.
-    let app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
-    assert!(app.reload_is_safe(Some(0)));
-    assert!(app.reload_is_safe(Some(99)));
-    assert!(app.reload_is_safe(None));
-}
-
-#[test]
-fn test_reload_is_safe_falls_back_to_pending_when_seq_missing() {
-    // Older server that doesn't emit X-Latest-Seq → snapshot_seq = None.
-    // With a writer present we fall back to the conservative has_pending
-    // check; for_test() leaves pending at 0 so the reload is allowed.
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
-    app.writer = Some(crate::write_queue::BackgroundWriter::for_test(0));
-    assert!(
-        app.reload_is_safe(None),
-        "missing seq + no pending writes — best-effort apply"
-    );
-}
-
-#[test]
-fn test_stale_reload_does_not_overwrite_optimistic_edit() {
-    // End-to-end shape of the bug: user makes an optimistic edit (changing a
-    // transaction's user_category), then a background reload arrives carrying
-    // a snapshot from BEFORE that edit. The guard must discard it; the
-    // optimistic state on `all_transactions` must remain intact.
-    let transactions = vec![create_test_transaction(
-        "1",
-        "Bank",
-        "2025-01-01",
-        "Food",
-        dec!(-50),
-    )];
-    let mut app = build_test_app(transactions, ViewMode::Transactions, Focus::Main);
-    app.writer = Some(crate::write_queue::BackgroundWriter::for_test(10));
-    app.update_filter();
-
-    // Optimistic edit applied to local state.
-    app.all_transactions[0].user_category = Some("Groceries".to_string());
-
-    // Reload snapshot taken at seq=9 — before the write that acked at seq=10.
-    let stale = ReloadData {
-        transactions: vec![create_test_transaction(
-            "1",
-            "Bank",
-            "2025-01-01",
-            "Food",
-            dec!(-50),
-        )],
-        budgets: HashMap::new(),
-        targets: vec![],
-        schedules: vec![],
-        matched_ids: HashSet::new(),
-        ignored_suggestions: HashSet::new(),
-    };
-
-    assert!(
-        !app.reload_is_safe(Some(9)),
-        "guard must classify pre-write snapshot as unsafe"
-    );
-
-    // Simulate the check_reload_complete branch: when the guard says unsafe,
-    // we never call apply_reload — proving the optimistic edit survives.
-    if app.reload_is_safe(Some(9)) {
-        app.apply_reload(stale);
-    }
-
-    assert_eq!(
-        app.all_transactions[0].user_category.as_deref(),
-        Some("Groceries"),
-        "stale reload must not revert the user's optimistic category change"
-    );
-}
-
-#[test]
-fn test_fresh_reload_still_applies_normally() {
-    // The guard must not block legitimate reloads: a snapshot at the same seq
-    // as our last ack already includes every write we've seen confirmed.
-    let transactions = vec![create_test_transaction(
-        "1",
-        "Bank",
-        "2025-01-01",
-        "Food",
-        dec!(-50),
-    )];
-    let mut app = build_test_app(transactions, ViewMode::Transactions, Focus::Main);
-    app.writer = Some(crate::write_queue::BackgroundWriter::for_test(10));
-    app.update_filter();
-
-    let mut fresh_tx = create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50));
-    fresh_tx.user_category = Some("Groceries".to_string());
-
-    let fresh = ReloadData {
-        transactions: vec![fresh_tx],
-        budgets: HashMap::new(),
-        targets: vec![],
-        schedules: vec![],
-        matched_ids: HashSet::new(),
-        ignored_suggestions: HashSet::new(),
-    };
-
-    assert!(app.reload_is_safe(Some(10)));
-    app.apply_reload(fresh);
-    assert_eq!(
-        app.all_transactions[0].user_category.as_deref(),
-        Some("Groceries"),
-        "fresh reload data should be applied without interference from the guard"
-    );
-}
+// The background-reload ordering guard tests that lived here (test_reload_*
+// and test_stale_reload_does_not_overwrite_optimistic_edit) tested the
+// snapshot-seq < latest_acked_seq race that only existed in the
+// HTTP-thin-client architecture. Phase 4 deleted that whole machinery
+// (BackgroundWriter, ReloadData, reload_is_safe, apply_reload) — writes
+// are synchronous and local now, so there is no race to guard against.
+// The tests went with the code they covered.

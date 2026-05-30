@@ -278,19 +278,6 @@ impl ScheduleView {
         Some(id)
     }
 
-    pub fn refresh(&mut self, schedules: Vec<ScheduledTransaction>) {
-        let selected = self.nav.selected().unwrap_or(0);
-        self.schedules = schedules;
-        self.apply_sort();
-        let len = self.schedules.len();
-        self.nav.update_len(len);
-
-        if !self.schedules.is_empty() {
-            let new_selection = selected.min(len - 1);
-            self.nav.select(Some(new_selection));
-        }
-    }
-
     /// Updates the filtered indices based on the current filter query.
     pub fn update_filter(&mut self) {
         // Remember current selection before updating

@@ -1,7 +1,7 @@
 use color_eyre::Result;
 use crossterm::event::{self, KeyCode, KeyModifiers};
 
-use crate::action::Action;
+use crate::action::{Action, SpiirCredentialField};
 use crate::modals::{Modal, ModalResult, TextEditorKind};
 use crate::navigation::handle_list_navigation_key;
 
@@ -636,12 +636,12 @@ impl App {
             SettingKey::BufferTarget => {
                 Action::SaveBufferTarget(if value.is_empty() { None } else { Some(value) })
             }
-            SettingKey::ServerUrl => Action::SaveServerSetting(
-                "url".to_string(),
+            SettingKey::SpiirUsername => Action::SaveSpiirCredential(
+                SpiirCredentialField::Username,
                 if value.is_empty() { None } else { Some(value) },
             ),
-            SettingKey::ServerApiKey => Action::SaveServerSetting(
-                "api_key".to_string(),
+            SettingKey::SpiirPassword => Action::SaveSpiirCredential(
+                SpiirCredentialField::Password,
                 if value.is_empty() { None } else { Some(value) },
             ),
         }

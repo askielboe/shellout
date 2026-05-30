@@ -107,8 +107,8 @@ impl App {
                 self.handle_save_buffer_target(value);
             }
 
-            Action::SaveServerSetting(key, value) => {
-                self.handle_save_server_setting(key, value);
+            Action::SaveSpiirCredential(field, value) => {
+                self.handle_save_spiir_credential(field, value);
             }
 
             Action::OpenEditNote(_)

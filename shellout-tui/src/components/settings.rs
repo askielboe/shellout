@@ -12,8 +12,8 @@ use crate::state::AppState;
 pub enum SettingKey {
     BudgetStartDate,
     BufferTarget,
-    ServerUrl,
-    ServerApiKey,
+    SpiirUsername,
+    SpiirPassword,
 }
 
 impl SettingKey {
@@ -21,8 +21,8 @@ impl SettingKey {
         &[
             SettingKey::BudgetStartDate,
             SettingKey::BufferTarget,
-            SettingKey::ServerUrl,
-            SettingKey::ServerApiKey,
+            SettingKey::SpiirUsername,
+            SettingKey::SpiirPassword,
         ]
     }
 
@@ -30,8 +30,8 @@ impl SettingKey {
         match self {
             SettingKey::BudgetStartDate => "Budget Start Date",
             SettingKey::BufferTarget => "Buffer Target",
-            SettingKey::ServerUrl => "Server URL",
-            SettingKey::ServerApiKey => "Server API Key",
+            SettingKey::SpiirUsername => "Spiir Username",
+            SettingKey::SpiirPassword => "Spiir Password",
         }
     }
 
@@ -39,21 +39,21 @@ impl SettingKey {
         match self {
             SettingKey::BudgetStartDate => "YYYY-MM-DD",
             SettingKey::BufferTarget => "Amount (e.g. 100000)",
-            SettingKey::ServerUrl => "https://shellout.example.com",
-            SettingKey::ServerApiKey => "Bearer token",
+            SettingKey::SpiirUsername => "your email",
+            SettingKey::SpiirPassword => "password",
         }
     }
 
     fn is_secret(&self) -> bool {
-        matches!(self, SettingKey::ServerApiKey)
+        matches!(self, SettingKey::SpiirPassword)
     }
 }
 
 pub struct SettingsView {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
-    pub server_url: Option<String>,
-    pub server_api_key: Option<String>,
+    pub spiir_username: Option<String>,
+    pub spiir_password: Option<String>,
     pub editing: bool,
     pub editing_key: Option<SettingKey>,
     pub input: String,
@@ -68,8 +68,8 @@ impl SettingsView {
         Self {
             budget_start_date,
             buffer_target,
-            server_url: None,
-            server_api_key: None,
+            spiir_username: None,
+            spiir_password: None,
             editing: false,
             editing_key: None,
             input: String::new(),
@@ -78,9 +78,11 @@ impl SettingsView {
         }
     }
 
-    pub fn set_server_config(&mut self, url: Option<String>, api_key: Option<String>) {
-        self.server_url = url;
-        self.server_api_key = api_key;
+    /// Populates the Spiir credential fields after startup once the repo has
+    /// loaded them from the local config.
+    pub fn set_spiir_credentials(&mut self, username: Option<String>, password: Option<String>) {
+        self.spiir_username = username;
+        self.spiir_password = password;
     }
 
     pub fn selected_key(&self) -> Option<SettingKey> {
@@ -93,8 +95,8 @@ impl SettingsView {
         match key {
             SettingKey::BudgetStartDate => self.budget_start_date.as_ref(),
             SettingKey::BufferTarget => self.buffer_target.as_ref(),
-            SettingKey::ServerUrl => self.server_url.as_ref(),
-            SettingKey::ServerApiKey => self.server_api_key.as_ref(),
+            SettingKey::SpiirUsername => self.spiir_username.as_ref(),
+            SettingKey::SpiirPassword => self.spiir_password.as_ref(),
         }
     }
 
@@ -102,8 +104,8 @@ impl SettingsView {
         match key {
             SettingKey::BudgetStartDate => self.budget_start_date = value,
             SettingKey::BufferTarget => self.buffer_target = value,
-            SettingKey::ServerUrl => self.server_url = value,
-            SettingKey::ServerApiKey => self.server_api_key = value,
+            SettingKey::SpiirUsername => self.spiir_username = value,
+            SettingKey::SpiirPassword => self.spiir_password = value,
         }
     }
 
@@ -346,11 +348,11 @@ impl super::Component for SettingsView {
                 Some(SettingKey::BufferTarget) => {
                     "Enter: edit | x: clear | Net worth target for buffer progress bar"
                 }
-                Some(SettingKey::ServerUrl) => {
-                    "Enter: edit | x: clear | Shellout server URL for sync"
+                Some(SettingKey::SpiirUsername) => {
+                    "Enter: edit | x: clear | Email for Spiir bank sync"
                 }
-                Some(SettingKey::ServerApiKey) => {
-                    "Enter: edit | x: clear | Server API key | Ctrl+S: sync now"
+                Some(SettingKey::SpiirPassword) => {
+                    "Enter: edit | x: clear | Password for Spiir | Ctrl+S: sync now"
                 }
                 None => "j/k: navigate | Enter: edit | x: clear",
             }

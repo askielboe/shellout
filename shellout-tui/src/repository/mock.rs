@@ -32,7 +32,7 @@ pub struct MockRepository {
     panel_sizes: RefCell<(u16, u16)>,
     budget_start_date: RefCell<Option<String>>,
     buffer_target: RefCell<Option<String>>,
-    server_config: RefCell<Option<(String, String)>>,
+    spiir_credentials: RefCell<(Option<String>, Option<String>)>,
     last_sync: RefCell<Option<DateTime<Local>>>,
 }
 
@@ -393,21 +393,15 @@ impl SettingsRepository for MockRepository {
         Ok(())
     }
 
-    fn load_server_config(&self) -> Result<Option<(String, String)>> {
-        Ok(self.server_config.borrow().clone())
+    fn load_spiir_credentials(&self) -> Result<(Option<String>, Option<String>)> {
+        Ok(self.spiir_credentials.borrow().clone())
     }
 
-    fn save_server_setting(&self, key: &str, value: Option<&str>) -> Result<()> {
-        let mut config = self.server_config.borrow_mut();
-        let (mut url, mut api_key) = config.take().unwrap_or_default();
-        match key {
-            "url" => url = value.unwrap_or_default().to_string(),
-            "api_key" => api_key = value.unwrap_or_default().to_string(),
-            _ => {}
-        }
-        if !url.is_empty() || !api_key.is_empty() {
-            *config = Some((url, api_key));
-        }
+    fn save_spiir_credentials(&self, username: Option<&str>, password: Option<&str>) -> Result<()> {
+        *self.spiir_credentials.borrow_mut() = (
+            username.map(|s| s.to_string()),
+            password.map(|s| s.to_string()),
+        );
         Ok(())
     }
 
