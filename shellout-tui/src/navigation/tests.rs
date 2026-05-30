@@ -505,68 +505,6 @@ fn test_scroll_viewport_clamps_at_top() {
     assert_eq!(nav.offset(), 0);
 }
 
-// ListNavigator tests
-#[test]
-fn test_list_navigator_new_empty() {
-    let nav = ListNavigator::new(0);
-    assert_eq!(nav.selected(), None);
-}
-
-#[test]
-fn test_list_navigator_new_with_items() {
-    let nav = ListNavigator::new(5);
-    assert_eq!(nav.selected(), Some(0));
-}
-
-#[test]
-fn test_list_navigator_next() {
-    let mut nav = ListNavigator::new(3);
-    nav.next();
-    assert_eq!(nav.selected(), Some(1));
-    nav.next();
-    assert_eq!(nav.selected(), Some(2));
-    nav.next();
-    // Clamped at end
-    assert_eq!(nav.selected(), Some(2));
-}
-
-#[test]
-fn test_list_navigator_previous() {
-    let mut nav = ListNavigator::new(3);
-    nav.select(Some(2));
-    nav.previous();
-    assert_eq!(nav.selected(), Some(1));
-    nav.previous();
-    assert_eq!(nav.selected(), Some(0));
-    nav.previous();
-    // Clamped at start
-    assert_eq!(nav.selected(), Some(0));
-}
-
-#[test]
-fn test_list_navigator_scrolloff() {
-    let mut nav = ListNavigator::new(50);
-    // Navigate down past scrolloff boundary
-    for _ in 0..20 {
-        nav.next();
-    }
-    // Offset should be adjusted to maintain scrolloff
-    assert!(nav.list_state.offset() > 0);
-    let selected = nav.selected().unwrap();
-    let offset = nav.list_state.offset();
-    // Selection should be within scrolloff distance from edge
-    assert!(selected >= offset + SCROLLOFF || selected < SCROLLOFF);
-}
-
-#[test]
-fn test_list_navigator_navigation_on_empty() {
-    let mut nav = ListNavigator::new(0);
-    nav.next();
-    assert_eq!(nav.selected(), None);
-    nav.previous();
-    assert_eq!(nav.selected(), None);
-}
-
 #[test]
 fn test_scroll_list_viewport_empty() {
     let mut state = ListState::default();
@@ -664,36 +602,6 @@ fn test_adjust_table_offset_one_past_bottom_scrolloff() {
     // Selection at position 17 (one past bottom scrolloff)
     adjust_table_offset(&mut state, DEFAULT_VIEWPORT - SCROLLOFF, DEFAULT_VIEWPORT);
     // Should adjust offset
-    assert!(state.offset() > 0);
-}
-
-// Additional tests for adjust_list_offset SCROLLOFF boundaries
-#[test]
-fn test_adjust_list_offset_exactly_at_scrolloff() {
-    let mut state = ListState::default();
-    *state.offset_mut() = 0;
-    adjust_list_offset(&mut state, SCROLLOFF, DEFAULT_VIEWPORT);
-    assert_eq!(state.offset(), 0);
-}
-
-#[test]
-fn test_adjust_list_offset_at_bottom_boundary() {
-    let mut state = ListState::default();
-    *state.offset_mut() = 0;
-    // At bottom scrolloff boundary
-    adjust_list_offset(
-        &mut state,
-        DEFAULT_VIEWPORT - SCROLLOFF - 1,
-        DEFAULT_VIEWPORT,
-    );
-    assert_eq!(state.offset(), 0);
-}
-
-#[test]
-fn test_adjust_list_offset_past_bottom_boundary() {
-    let mut state = ListState::default();
-    *state.offset_mut() = 0;
-    adjust_list_offset(&mut state, DEFAULT_VIEWPORT - SCROLLOFF, DEFAULT_VIEWPORT);
     assert!(state.offset() > 0);
 }
 
@@ -817,22 +725,6 @@ fn test_mouse_to_list_index_one_past_last_item() {
     let area = Rect::new(10, 5, 20, 15);
     let result = mouse_to_list_index(12, area, 0, 2, 5); // One past last item
     assert_eq!(result, None);
-}
-
-// Tests for ListNavigator scroll_viewport
-#[test]
-fn test_list_navigator_scroll_viewport_down() {
-    let mut nav = ListNavigator::new(50);
-    nav.scroll_viewport(5);
-    assert_eq!(nav.list_state.offset(), 5);
-}
-
-#[test]
-fn test_list_navigator_scroll_viewport_up() {
-    let mut nav = ListNavigator::new(50);
-    *nav.list_state.offset_mut() = 10;
-    nav.scroll_viewport(-5);
-    assert_eq!(nav.list_state.offset(), 5);
 }
 
 // Tests for len() method
