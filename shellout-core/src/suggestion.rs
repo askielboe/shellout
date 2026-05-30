@@ -73,7 +73,7 @@ impl CategorySuggester {
             .map(|(category, score)| CategorySuggestion { category, score })
             .collect();
 
-        suggestions.sort_by(|a, b| b.score.cmp(&a.score));
+        suggestions.sort_by_key(|s| std::cmp::Reverse(s.score));
         suggestions
     }
 
@@ -202,7 +202,7 @@ impl CategorySuggester {
             })
             .collect();
 
-        scored.sort_by(|a, b| b.1.cmp(&a.1));
+        scored.sort_by_key(|s| std::cmp::Reverse(s.1));
         scored.into_iter().map(|(cat, _)| cat).collect()
     }
 }

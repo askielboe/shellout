@@ -156,8 +156,8 @@ impl<'a> RecurringDetector<'a> {
             }
         }
 
-        suggestions.sort_by(|a, b| b.confidence.cmp(&a.confidence));
-        ignored.sort_by(|a, b| b.confidence.cmp(&a.confidence));
+        suggestions.sort_by_key(|s| std::cmp::Reverse(s.confidence));
+        ignored.sort_by_key(|s| std::cmp::Reverse(s.confidence));
         (suggestions, ignored)
     }
 

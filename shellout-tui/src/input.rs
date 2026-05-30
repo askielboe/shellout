@@ -34,40 +34,24 @@ impl TextInput {
 
     pub fn handle_key(&mut self, key: KeyCode) -> bool {
         match key {
-            KeyCode::Left => {
-                if self.cursor_pos > 0 {
-                    self.cursor_pos -= 1;
-                    true
-                } else {
-                    false
-                }
+            KeyCode::Left if self.cursor_pos > 0 => {
+                self.cursor_pos -= 1;
+                true
             }
-            KeyCode::Right => {
-                if self.cursor_pos < self.char_count() {
-                    self.cursor_pos += 1;
-                    true
-                } else {
-                    false
-                }
+            KeyCode::Right if self.cursor_pos < self.char_count() => {
+                self.cursor_pos += 1;
+                true
             }
-            KeyCode::Backspace => {
-                if self.cursor_pos > 0 {
-                    let byte_idx = self.byte_index(self.cursor_pos - 1);
-                    self.text.remove(byte_idx);
-                    self.cursor_pos -= 1;
-                    true
-                } else {
-                    false
-                }
+            KeyCode::Backspace if self.cursor_pos > 0 => {
+                let byte_idx = self.byte_index(self.cursor_pos - 1);
+                self.text.remove(byte_idx);
+                self.cursor_pos -= 1;
+                true
             }
-            KeyCode::Delete => {
-                if self.cursor_pos < self.char_count() {
-                    let byte_idx = self.byte_index(self.cursor_pos);
-                    self.text.remove(byte_idx);
-                    true
-                } else {
-                    false
-                }
+            KeyCode::Delete if self.cursor_pos < self.char_count() => {
+                let byte_idx = self.byte_index(self.cursor_pos);
+                self.text.remove(byte_idx);
+                true
             }
             KeyCode::Home => {
                 self.cursor_pos = 0;
