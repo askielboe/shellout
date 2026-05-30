@@ -2729,6 +2729,7 @@ dependencies = [
  "rusqlite",
  "rust_decimal",
  "rust_decimal_macros",
+ "scraper",
  "serde",
  "serde_json",
  "shellout-core",

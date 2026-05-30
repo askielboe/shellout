@@ -17,6 +17,7 @@ mod picker;
 mod proptests;
 mod recurring;
 mod repository;
+mod spiir;
 mod state;
 mod status;
 mod suggestion;
@@ -44,8 +45,9 @@ fn print_usage() {
     eprintln!("Usage: shellout <command>");
     eprintln!();
     eprintln!("Commands:");
-    eprintln!("  import <file>  Import transactions from JSON file");
-    eprintln!("  view           View transactions in TUI (default)");
+    eprintln!("  import <file>       Import transactions from JSON file");
+    eprintln!("  spiir-fetch [file]  Fetch transactions from Spiir, write to file or stdout");
+    eprintln!("  view                View transactions in TUI (default)");
 }
 
 /// Reads a line from stdin, trimming whitespace.
@@ -112,6 +114,17 @@ fn prompt_server_config(mut config: LocalConfig) -> Result<(String, String, Loca
     }
 }
 
+/// Ensures a server URL + API key are configured, prompting the user if not.
+///
+/// Pulled out of `main` so commands that do not need a server (e.g.
+/// `spiir-fetch`) can skip the prompt entirely.
+fn ensure_server_config(config: LocalConfig) -> Result<(String, String, LocalConfig)> {
+    match config.server_config() {
+        Some((url, key)) => Ok((url.to_string(), key.to_string(), config)),
+        None => prompt_server_config(config),
+    }
+}
+
 fn main() -> Result<()> {
     color_eyre::install()?;
 
@@ -121,10 +134,33 @@ fn main() -> Result<()> {
     // Load local config
     let config = LocalConfig::load()?;
 
-    let (server_url, api_key, config) = match config.server_config() {
-        Some((url, key)) => (url.to_string(), key.to_string(), config),
-        None => prompt_server_config(config)?,
-    };
+    if let Some("spiir-fetch") = command {
+        // Local-only command — no server connection needed.
+        let cfg_path = LocalConfig::path()?;
+        let username = config.spiir_username.as_deref().ok_or_else(|| {
+            color_eyre::eyre::eyre!(
+                "Spiir username not configured (set spiir_username in {})",
+                cfg_path.display()
+            )
+        })?;
+        let password = config.spiir_password.as_deref().ok_or_else(|| {
+            color_eyre::eyre::eyre!(
+                "Spiir password not configured (set spiir_password in {})",
+                cfg_path.display()
+            )
+        })?;
+        let json = spiir::sync_spiir(username, password)
+            .map_err(|e| color_eyre::eyre::eyre!("Spiir fetch failed: {}", e))?;
+        if let Some(path) = args.get(2) {
+            fs::write(path, &json)?;
+            eprintln!("Wrote Spiir export to {path}");
+        } else {
+            print!("{json}");
+        }
+        return Ok(());
+    }
+
+    let (server_url, api_key, config) = ensure_server_config(config)?;
 
     match command {
         Some("import") => {

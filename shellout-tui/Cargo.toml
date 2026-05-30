@@ -19,7 +19,8 @@ rust_decimal = { workspace = true }
 rust_decimal_macros = { workspace = true }
 nucleo-matcher = { workspace = true }
 unicode-width = "0.2"
-reqwest = { workspace = true, features = ["blocking", "json"] }
+reqwest = { workspace = true, features = ["blocking", "json", "cookies"] }
+scraper = "0.22"
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tracing-appender = "0.2"
