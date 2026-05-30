@@ -1,7 +1,0 @@
-target/
-.git/
-scripts/
-*.md
-.github/
-.claude/
-.serena/
