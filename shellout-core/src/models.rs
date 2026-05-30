@@ -519,3 +519,6 @@ impl JsonTransaction {
         }
     }
 }
+
+#[cfg(all(test, feature = "serde"))]
+mod tests;
