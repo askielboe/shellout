@@ -5,9 +5,9 @@ use ratatui::{
     text::{Line, Span},
 };
 
+use crate::import_status::{ImportStatus, format_relative_time};
 use crate::notification::{Notification, NotificationLevel};
 use crate::status::StatusMessage;
-use crate::sync::{SyncStatus, format_relative_time};
 use crate::utils::truncate;
 
 pub struct Footer;
@@ -17,7 +17,7 @@ impl Footer {
         frame: &mut Frame,
         area: Rect,
         help_text: &str,
-        sync_status: Option<&SyncStatus>,
+        sync_status: Option<&ImportStatus>,
         notifications: impl Iterator<Item = &'a Notification>,
         status_message: Option<&StatusMessage>,
     ) {
@@ -82,14 +82,14 @@ impl Footer {
         }
     }
 
-    fn format_sync_status(status: &SyncStatus) -> Line<'static> {
+    fn format_sync_status(status: &ImportStatus) -> Line<'static> {
         match status {
-            SyncStatus::Idle => Line::from(vec![
+            ImportStatus::Idle => Line::from(vec![
                 Span::styled("Not synced ", Style::new().fg(Color::DarkGray)),
                 Span::styled("○ ", Style::new().fg(Color::DarkGray)),
             ])
             .alignment(Alignment::Right),
-            SyncStatus::Syncing { started } => {
+            ImportStatus::Syncing { started } => {
                 let spinners = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
                 let elapsed_ms = started.elapsed().as_millis();
                 let idx = (elapsed_ms / 80) as usize % spinners.len();
@@ -102,7 +102,7 @@ impl Footer {
                 ])
                 .alignment(Alignment::Right)
             }
-            SyncStatus::Success {
+            ImportStatus::Success {
                 timestamp,
                 imported,
                 ..
@@ -122,7 +122,7 @@ impl Footer {
                 ])
                 .alignment(Alignment::Right)
             }
-            SyncStatus::Error { message } => {
+            ImportStatus::Error { message } => {
                 let display_msg = truncate(message, 30);
                 Line::from(vec![
                     Span::styled(format!("{} ", display_msg), Style::new().fg(Color::Red)),

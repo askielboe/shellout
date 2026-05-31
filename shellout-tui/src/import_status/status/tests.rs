@@ -26,27 +26,27 @@ fn test_format_relative_time_days() {
 
 #[test]
 fn test_sync_state_default() {
-    let state = SyncState::default();
-    assert!(matches!(state.status, SyncStatus::Idle));
+    let state = ImportState::default();
+    assert!(matches!(state.status, ImportStatus::Idle));
     assert!(state.last_sync.is_none());
     assert!(!state.is_syncing());
 }
 
 #[test]
 fn test_sync_state_set_syncing() {
-    let mut state = SyncState::with_last_sync(None);
+    let mut state = ImportState::with_last_sync(None);
     state.set_syncing();
     assert!(state.is_syncing());
 }
 
 #[test]
 fn test_sync_state_set_success() {
-    let mut state = SyncState::with_last_sync(None);
+    let mut state = ImportState::with_last_sync(None);
     state.set_syncing();
     state.set_success(42);
     assert!(!state.is_syncing());
     assert!(state.last_sync.is_some());
-    if let SyncStatus::Success { imported, .. } = state.status {
+    if let ImportStatus::Success { imported, .. } = state.status {
         assert_eq!(imported, 42);
     } else {
         panic!("Expected Success status");
@@ -55,11 +55,11 @@ fn test_sync_state_set_success() {
 
 #[test]
 fn test_sync_state_set_error() {
-    let mut state = SyncState::with_last_sync(None);
+    let mut state = ImportState::with_last_sync(None);
     state.set_syncing();
     state.set_error("Network error".to_string());
     assert!(!state.is_syncing());
-    if let SyncStatus::Error { message } = &state.status {
+    if let ImportStatus::Error { message } = &state.status {
         assert_eq!(message, "Network error");
     } else {
         panic!("Expected Error status");
@@ -69,20 +69,20 @@ fn test_sync_state_set_error() {
 #[test]
 fn test_sync_state_with_last_sync_timestamp() {
     let timestamp = Local::now() - chrono::Duration::hours(1);
-    let state = SyncState::with_last_sync(Some(timestamp));
-    assert!(matches!(state.status, SyncStatus::Success { .. }));
+    let state = ImportState::with_last_sync(Some(timestamp));
+    assert!(matches!(state.status, ImportStatus::Success { .. }));
     assert!(state.last_sync.is_some());
     assert!(!state.is_syncing());
 }
 
 #[test]
 fn test_sync_status_clone() {
-    let status = SyncStatus::Success {
+    let status = ImportStatus::Success {
         timestamp: Local::now(),
         imported: 10,
     };
     let cloned = status.clone();
-    if let SyncStatus::Success { imported, .. } = cloned {
+    if let ImportStatus::Success { imported, .. } = cloned {
         assert_eq!(imported, 10);
     } else {
         panic!("Expected Success status");

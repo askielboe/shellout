@@ -3,7 +3,7 @@ use std::time::Instant;
 use chrono::{DateTime, Local};
 
 #[derive(Debug, Clone)]
-pub enum SyncStatus {
+pub enum ImportStatus {
     Idle,
     Syncing {
         started: Instant,
@@ -18,45 +18,45 @@ pub enum SyncStatus {
 }
 
 /// Tracks the state of a sync operation (Spiir via server + server changeset pull).
-pub struct SyncState {
-    pub status: SyncStatus,
+pub struct ImportState {
+    pub status: ImportStatus,
     pub last_sync: Option<DateTime<Local>>,
 }
 
-impl Default for SyncState {
+impl Default for ImportState {
     fn default() -> Self {
         Self {
-            status: SyncStatus::Idle,
+            status: ImportStatus::Idle,
             last_sync: None,
         }
     }
 }
 
-impl SyncState {
+impl ImportState {
     pub fn with_last_sync(last_sync: Option<DateTime<Local>>) -> Self {
         let status = match last_sync {
-            Some(timestamp) => SyncStatus::Success {
+            Some(timestamp) => ImportStatus::Success {
                 timestamp,
                 imported: 0,
             },
-            None => SyncStatus::Idle,
+            None => ImportStatus::Idle,
         };
         Self { status, last_sync }
     }
 
     pub fn is_syncing(&self) -> bool {
-        matches!(self.status, SyncStatus::Syncing { .. })
+        matches!(self.status, ImportStatus::Syncing { .. })
     }
 
     pub fn set_syncing(&mut self) {
-        self.status = SyncStatus::Syncing {
+        self.status = ImportStatus::Syncing {
             started: Instant::now(),
         };
     }
 
     pub fn set_success(&mut self, imported: usize) {
         let now = Local::now();
-        self.status = SyncStatus::Success {
+        self.status = ImportStatus::Success {
             timestamp: now,
             imported,
         };
@@ -64,7 +64,7 @@ impl SyncState {
     }
 
     pub fn set_error(&mut self, message: String) {
-        self.status = SyncStatus::Error { message };
+        self.status = ImportStatus::Error { message };
     }
 }
 

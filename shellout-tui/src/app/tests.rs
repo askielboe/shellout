@@ -97,7 +97,7 @@ fn build_test_app_with_repo(
         pending_nav_key: None,
         navigation_history: NavigationHistory::new(50),
         component_areas: ComponentAreas::default(),
-        sync_state: SyncState::with_last_sync(None),
+        import_state: ImportState::with_last_sync(None),
         spiir_sync_rx: None,
         notification_queue: NotificationQueue::new(),
         status_message: StatusMessage::default(),

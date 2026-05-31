@@ -70,7 +70,7 @@ shellout-tui/     # TUI binary application
     navigation.rs   # Navigation utilities (mouse, scroll)
     history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
     picker.rs       # FuzzyPicker UI widget
-    sync/           # Spiir-import status display (Idle/Syncing/Success/Error)
+    import_status/  # Spiir-import status display (Idle/Syncing/Success/Error)
     notification.rs # User-facing notifications (warnings/errors in footer)
     logging.rs      # File logging with tracing
     status.rs       # StatusMessage enum for footer feedback messages
@@ -414,9 +414,9 @@ Unit tests cover core business logic across both crates (~1170 tests).
 **shellout-core**: db (reads, writes, schema, dedup), matching, suggestion,
 recurring, calculations, rollover, stats, month_utils, models.
 
-**shellout-tui**: picker, components/budget/, components/settings, sync,
-notification, app, modals, db (thin wrappers), spiir (CSRF + sync_spiir via
-tiny_http mock).
+**shellout-tui**: picker, components/budget/, components/settings,
+import_status, notification, app, modals, db (thin wrappers), spiir (CSRF +
+sync_spiir via tiny_http mock).
 
 Tests do not cover TUI rendering.
 

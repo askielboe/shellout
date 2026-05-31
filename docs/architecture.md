@@ -107,7 +107,7 @@ src/
                        dispatch through the Repository trait — no threads,
                        no seq tracking).
   db/                  Thin shellout-core wrappers (color_eyre error mapping).
-  sync/                Spiir-import status display (Idle / Syncing / Success /
+  import_status/       Spiir-import status display (Idle / Syncing / Success /
                        Error + relative-time formatting).
   history.rs           Navigation jumplist (Ctrl+O / Ctrl+I).
   picker.rs            FuzzyPicker widget.

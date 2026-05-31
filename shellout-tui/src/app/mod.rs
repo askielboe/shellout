@@ -23,6 +23,7 @@ use crate::components::{
 };
 use crate::filter::FilterState;
 use crate::history::{NavigationHistory, NavigationSnapshot};
+use crate::import_status::ImportState;
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
     ConfirmModal, ScheduleEditorModal, ScrollableTextModal, SimilarTransactionsModal,
@@ -34,7 +35,6 @@ use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
-use crate::sync::SyncState;
 use crate::write_queue::{WriteOp, execute_write_via_repo};
 
 const MIN_PANEL_WIDTH: u16 = 20;
@@ -147,7 +147,7 @@ pub struct App {
     pub(crate) pending_nav_key: Option<char>,
     pub(crate) navigation_history: NavigationHistory,
     pub(crate) component_areas: ComponentAreas,
-    pub(crate) sync_state: SyncState,
+    pub(crate) import_state: ImportState,
     /// Receiver for the Spiir fetch result. The worker thread does only the
     /// HTTP round-trip to Spiir; the import into the local DB and the
     /// subsequent UI reload run on the main thread when the JSON arrives.
@@ -220,7 +220,7 @@ impl App {
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
-            sync_state: SyncState::with_last_sync(config.last_sync),
+            import_state: ImportState::with_last_sync(config.last_sync),
             spiir_sync_rx: None,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
@@ -883,7 +883,7 @@ impl App {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => {
-                self.sync_state
+                self.import_state
                     .set_error("Sync thread disconnected".to_string());
                 self.spiir_sync_rx = None;
                 return;
@@ -894,7 +894,7 @@ impl App {
         let json = match received {
             Ok(json) => json,
             Err(e) => {
-                self.sync_state.set_error(e.to_string());
+                self.import_state.set_error(e.to_string());
                 return;
             }
         };
@@ -905,7 +905,7 @@ impl App {
         let db_path = match self.repo_db_path() {
             Some(p) => p,
             None => {
-                self.sync_state
+                self.import_state
                     .set_error("Could not resolve local DB path".to_string());
                 return;
             }
@@ -918,13 +918,13 @@ impl App {
         })() {
             Ok(n) => n,
             Err(e) => {
-                self.sync_state.set_error(e.to_string());
+                self.import_state.set_error(e.to_string());
                 return;
             }
         };
 
-        self.sync_state.set_success(imported);
-        if let Some(ts) = self.sync_state.last_sync {
+        self.import_state.set_success(imported);
+        if let Some(ts) = self.import_state.last_sync {
             let _ = self.repo.save_last_sync(ts);
         }
         self.reload_after_import();
@@ -954,24 +954,24 @@ impl App {
     /// is imported synchronously on the main thread in [`poll_spiir_sync`]
     /// — local SQLite writes complete well within a render tick.
     fn trigger_sync(&mut self) {
-        if self.sync_state.is_syncing() {
+        if self.import_state.is_syncing() {
             return;
         }
 
         let (username, password) = match self.repo.load_spiir_credentials() {
             Ok((Some(u), Some(p))) => (u, p),
             Ok(_) => {
-                self.sync_state
+                self.import_state
                     .set_error("Spiir credentials not configured".to_string());
                 return;
             }
             Err(e) => {
-                self.sync_state.set_error(e.to_string());
+                self.import_state.set_error(e.to_string());
                 return;
             }
         };
 
-        self.sync_state.set_syncing();
+        self.import_state.set_syncing();
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let result = crate::spiir::sync_spiir(&username, &password)

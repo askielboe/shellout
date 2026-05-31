@@ -2,92 +2,13 @@ use super::*;
 use crate::calculate_budget_for_month;
 use rust_decimal_macros::dec;
 
-/// Minimal schema for testing — only the tables our queries touch.
-fn init_test_db(conn: &Connection) {
-    conn.execute_batch(
-        "
-            CREATE TABLE transactions (
-                id TEXT PRIMARY KEY,
-                account_name TEXT NOT NULL,
-                date TEXT NOT NULL,
-                description TEXT NOT NULL,
-                category_name TEXT NOT NULL,
-                user_category TEXT,
-                amount REAL NOT NULL,
-                balance REAL NOT NULL,
-                currency TEXT NOT NULL,
-                cleared INTEGER NOT NULL DEFAULT 0,
-                next_month INTEGER NOT NULL DEFAULT 0,
-                notes TEXT
-            );
-            CREATE TABLE archived_accounts (
-                account_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE budget_allowances (
-                category_name TEXT NOT NULL,
-                month TEXT NOT NULL,
-                amount REAL NOT NULL,
-                PRIMARY KEY (category_name, month)
-            );
-            CREATE TABLE scheduled_transactions (
-                id TEXT PRIMARY KEY,
-                description TEXT NOT NULL,
-                category TEXT NOT NULL,
-                amount REAL NOT NULL,
-                currency TEXT NOT NULL DEFAULT 'DKK',
-                recurrence TEXT NOT NULL,
-                next_date TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            CREATE TABLE category_targets (
-                id TEXT PRIMARY KEY,
-                category_name TEXT NOT NULL,
-                target_amount REAL NOT NULL,
-                target_date TEXT NOT NULL,
-                saved_amount REAL NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                recurrence TEXT
-            );
-            CREATE TABLE category_order (
-                category_name TEXT PRIMARY KEY,
-                position INTEGER NOT NULL
-            );
-            CREATE TABLE hidden_categories (
-                category_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE ignored_categories (
-                category_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE inflow_categories (
-                category_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE settings (
-                key TEXT PRIMARY KEY,
-                value INTEGER NOT NULL DEFAULT 0,
-                text_value TEXT
-            );
-            CREATE TABLE account_order (
-                account_name TEXT PRIMARY KEY,
-                position INTEGER NOT NULL
-            );
-            CREATE TABLE schedule_matches (
-                schedule_id TEXT NOT NULL,
-                transaction_id TEXT NOT NULL,
-                matched_at TEXT NOT NULL,
-                PRIMARY KEY (schedule_id, transaction_id)
-            );
-            CREATE TABLE ignored_recurring_suggestions (
-                suggestion_id TEXT PRIMARY KEY,
-                ignored_at TEXT NOT NULL
-            );
-            ",
-    )
-    .unwrap();
-}
-
 fn setup_test_db() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
-    init_test_db(&conn);
+    // Use the production schema (`init_db`) rather than a hand-maintained
+    // copy. A bespoke test schema silently drifts from production — e.g. it
+    // used to omit the `reconciled` column — so tests could pass against a
+    // shape the app never runs. Building on `init_db` keeps them in lockstep.
+    init_db(&conn).unwrap();
     conn
 }
 
