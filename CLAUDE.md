@@ -438,15 +438,8 @@ Uses LLVM source-based instrumentation for accurate coverage. Runs on every push
 
 ```bash
 just coverage           # HTML report, opens in browser
-just coverage-summary   # Terminal summary
 just coverage-check     # Verify 70% threshold
 just coverage-lcov      # Generate lcov.info for CI
-```
-
-Or use scripts directly:
-```bash
-./scripts/coverage.sh --html
-./scripts/coverage.sh --check
 ```
 
 ### CI Workflows
@@ -455,7 +448,7 @@ Or use scripts directly:
 |----------|---------|---------|
 | `ci.yml` | Push/PR | Formatting, linting, build, tests |
 
-### Critical Modules (for mutation testing)
+### Critical Modules (prioritize test coverage here)
 
 - `shellout-core/src/calculations.rs` — budget calculations
 - `shellout-core/src/rollover.rs` — rollover calculations

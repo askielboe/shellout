@@ -654,7 +654,7 @@ fn test_decimal_roundtrip() {
 // -- Integration test --
 
 #[test]
-fn test_load_budget_view_data_integration() {
+fn test_budget_view_load_pipeline_integration() {
     let conn = setup_test_db();
 
     // Insert some transactions
@@ -694,8 +694,8 @@ fn test_load_budget_view_data_integration() {
     )
     .unwrap();
 
-    // We can't call load_budget_view_data directly because it needs a file path.
-    // Instead test the internal pieces together.
+    // Exercise the full read pipeline the budget view relies on: load each
+    // input from the DB, then fold them through calculate_budget_for_month.
     let archived = load_archived_accounts(&conn).unwrap();
     let txs = load_transactions(&conn, &archived).unwrap();
     let all_budgets = load_all_budgets(&conn).unwrap();
