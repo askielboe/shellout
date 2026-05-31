@@ -14,30 +14,34 @@ A terminal-based personal finance application for viewing, categorizing, and bud
 
 ## Architecture
 
-Shellout uses a **client-server architecture**. The TUI and iOS app are thin HTTP clients that communicate with `shellout-server`, which owns the SQLite database and handles all data access.
+Local-first: a single Rust TUI binary that owns a SQLite database on disk.
+One-way idempotent import from the Spiir bank-export API. No server, no
+other clients, no sync. Runs entirely offline once data is imported.
 
 ```
                   +-----------------+
-                  | shellout-server |  (Axum REST API, owns the DB)
-                  +--------+--------+
+                  |   shellout-tui  |  (ratatui terminal UI)
+                  |  +-----------+  |
+                  |  |  SQLite   |  |  (local file, source of truth)
+                  |  +-----------+  |
+                  +-----------------+
+                           ^
+                           | one-way import
                            |
-              +------------+------------+
-              |                         |
-     +--------+--------+      +--------+--------+
-     |   shellout-tui   |      |  iOS companion  |
-     |  (terminal client)|      |  (SwiftUI client)|
-     +------------------+      +-----------------+
+                  +-----------------+
+                  |  Spiir bank     |  (https://mine.spiir.dk)
+                  |   export API    |
+                  +-----------------+
 ```
 
-The project is a Cargo workspace with three crates:
+The project is a Cargo workspace with two crates:
 
 | Crate | Description |
 |-------|-------------|
-| `shellout-core` | Shared library -- budget calculations, DB operations, fuzzy matching, category suggestion, recurring detection |
-| `shellout-tui` | TUI binary -- HTTP thin client, requires a running `shellout-server` |
-| `shellout-server` | HTTP REST API server (Axum) -- data access, sync, and all storage |
+| `shellout-core` | Shared library — budget calculations, all SQLite read/write operations, fuzzy matching, category suggestion, recurring detection |
+| `shellout-tui` | TUI binary — opens the local SQLite DB, drives the Spiir client, runs the ratatui UI |
 
-There is also an **iOS companion app** (`ios/`) -- a pure SwiftUI + HTTP client. See [iOS Companion App](#ios-companion-app) below.
+See [docs/architecture.md](docs/architecture.md) for the full architecture description.
 
 ## Getting Started
 
@@ -96,20 +100,15 @@ cargo build --release
 
 ### Running
 
-Shellout requires a running server. Set it up first:
-
 ```bash
-# 1. Initialize the database (first-time only, generates an API key)
-cargo run -p shellout-server -- init --db-path ./shellout.db
-
-# 2. Start the server
-SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-server
-
-# 3. In another terminal, run the TUI
-./target/release/shellout
+./target/release/shellout                    # launch the TUI
+./target/release/shellout import file.json   # import transactions from JSON
+./target/release/shellout spiir-fetch out.json   # fetch transactions from Spiir
 ```
 
-The TUI reads its server URL and API key from `~/.config/shellout/config.toml`.
+The TUI opens (or creates) the SQLite database at
+`~/Library/Application Support/shellout/transactions.db` (macOS) on first run.
+Override the path with `db_path` in `~/.config/shellout/config.toml`.
 
 Optionally install coverage tools (included automatically in devenv):
 
@@ -238,61 +237,41 @@ Press `O` to mark income sources. Their balance flows into the global pool of fu
 
 ## Spiir Sync
 
-Shellout can sync transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service.
+Shellout can fetch transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service.
 
 Configure credentials in the Settings view (`4`):
 
 1. Set **Spiir Username** (your login email)
 2. Set **Spiir Password**
 
-Then press `Ctrl+S` from any view. The footer shows sync status:
+Then press `Ctrl+S` from any view. The TUI logs in to Spiir, downloads the
+transaction export, and imports it into the local SQLite DB. The footer shows
+status:
 
-- Spinner -- sync in progress
-- Green dot with timestamp -- last sync succeeded
-- Red dot -- sync failed
+- Spinner -- fetch in progress
+- Green dot with timestamp -- last fetch succeeded
+- Red dot -- fetch failed
 
-> **Warning**: Spiir credentials are stored in the SQLite database in plain text. See [SECURITY.md](SECURITY.md) for details.
-
-## Shellout Server
-
-An HTTP REST API server that provides data access for all clients.
-
-- **Framework**: Axum with Tower middleware (CORS, tracing, auth)
-- **Auth**: Bearer token (`SHELLOUT_API_KEY` environment variable)
-- **Database**: SQLite, configured via `SHELLOUT_DB_PATH`
-- **Config**: `SHELLOUT_DB_PATH` (default `./shellout.db`), `SHELLOUT_API_KEY` (required), `SHELLOUT_BIND` (default `0.0.0.0:3000`)
-- **CLI subcommands**: `serve` (start server), `init --db-path <path>` (create DB + generate API key), `seed --source <path>` (copy existing DB as server DB)
-
-### Docker
-
-A `Dockerfile` is included for building the server:
+You can also fetch without launching the TUI:
 
 ```bash
-docker build -t shellout-server .
-docker run -p 3000:3000 \
-  -e SHELLOUT_API_KEY=your-key \
-  -v /path/to/data:/data \
-  -e SHELLOUT_DB_PATH=/data/shellout.db \
-  shellout-server
+shellout spiir-fetch                 # JSON to stdout
+shellout spiir-fetch today.json      # JSON to a file
+shellout import today.json           # import that JSON into the local DB
 ```
 
-## iOS Companion App
-
-A pure SwiftUI + HTTP thin client in the `ios/` directory. All data access goes through `shellout-server`'s REST API -- no local database, no Rust FFI.
-
-- **Platform**: iOS 17+ / macOS 14+
-- **Build**: Run `xcodegen generate` in the `ios/` directory, then open `ShelloutBudget.xcodeproj` in Xcode
-- **Tests**: `swift test --package-path ios`
+Credentials live in `~/.config/shellout/config.toml` as plain text.
+See [SECURITY.md](SECURITY.md) for the implications.
 
 ## Data Storage
 
 | Component | Path |
 |-----------|------|
-| Server database | `~/Library/Application Support/shellout/transactions.db` (macOS) |
+| SQLite database | `~/Library/Application Support/shellout/transactions.db` (macOS) |
 | TUI config | `~/.config/shellout/config.toml` |
 | Logs | `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling) |
 
-The TUI has no local database -- all data is fetched from `shellout-server` via HTTP.
+Override the database path with `db_path` in the config file.
 
 ## Development
 
@@ -305,7 +284,6 @@ just test             # Run tests
 just check            # Format + lint + test
 just coverage         # HTML coverage report
 just coverage-check   # Verify 70% threshold
-just mutants          # Mutation testing on critical modules
 just clean            # Remove build artifacts
 ```
 
@@ -315,8 +293,6 @@ just clean            # Remove build artifacts
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | `ci.yml` | Push/PR | Formatting, linting, build, tests |
-| `coverage.yml` | Push/PR | Coverage report + 70% threshold |
-| `mutation.yml` | Weekly/PR/Manual | Mutation testing for test quality |
 
 ## Troubleshooting
 

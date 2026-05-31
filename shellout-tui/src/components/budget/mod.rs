@@ -942,16 +942,6 @@ impl BudgetView {
         self.update_items(transactions, archived);
     }
 
-    pub fn update_targets(
-        &mut self,
-        targets: Vec<CategoryTarget>,
-        transactions: &[Transaction],
-        archived: &[String],
-    ) {
-        self.targets = targets;
-        self.update_items(transactions, archived);
-    }
-
     pub fn toggle_hidden(
         &mut self,
         category: &str,

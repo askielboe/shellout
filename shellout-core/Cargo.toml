@@ -9,15 +9,11 @@ repository.workspace = true
 [lib]
 name = "shellout_core"
 
-[features]
-default = []
-serde = ["dep:serde", "dep:serde_json", "rust_decimal/serde-with-str"]
-
 [dependencies]
-rust_decimal = { workspace = true }
+rust_decimal = { workspace = true, features = ["serde-with-str"] }
 rust_decimal_macros = { workspace = true }
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 chrono = { workspace = true }
 rusqlite = { workspace = true }
 getrandom = { workspace = true }

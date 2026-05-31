@@ -1,92 +1,14 @@
 use super::*;
+use crate::calculate_budget_for_month;
 use rust_decimal_macros::dec;
-
-/// Minimal schema for testing — only the tables our queries touch.
-fn init_test_db(conn: &Connection) {
-    conn.execute_batch(
-        "
-            CREATE TABLE transactions (
-                id TEXT PRIMARY KEY,
-                account_name TEXT NOT NULL,
-                date TEXT NOT NULL,
-                description TEXT NOT NULL,
-                category_name TEXT NOT NULL,
-                user_category TEXT,
-                amount REAL NOT NULL,
-                balance REAL NOT NULL,
-                currency TEXT NOT NULL,
-                cleared INTEGER NOT NULL DEFAULT 0,
-                next_month INTEGER NOT NULL DEFAULT 0,
-                notes TEXT
-            );
-            CREATE TABLE archived_accounts (
-                account_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE budget_allowances (
-                category_name TEXT NOT NULL,
-                month TEXT NOT NULL,
-                amount REAL NOT NULL,
-                PRIMARY KEY (category_name, month)
-            );
-            CREATE TABLE scheduled_transactions (
-                id TEXT PRIMARY KEY,
-                description TEXT NOT NULL,
-                category TEXT NOT NULL,
-                amount REAL NOT NULL,
-                currency TEXT NOT NULL DEFAULT 'DKK',
-                recurrence TEXT NOT NULL,
-                next_date TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            CREATE TABLE category_targets (
-                id TEXT PRIMARY KEY,
-                category_name TEXT NOT NULL,
-                target_amount REAL NOT NULL,
-                target_date TEXT NOT NULL,
-                saved_amount REAL NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                recurrence TEXT
-            );
-            CREATE TABLE category_order (
-                category_name TEXT PRIMARY KEY,
-                position INTEGER NOT NULL
-            );
-            CREATE TABLE hidden_categories (
-                category_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE ignored_categories (
-                category_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE inflow_categories (
-                category_name TEXT PRIMARY KEY
-            );
-            CREATE TABLE settings (
-                key TEXT PRIMARY KEY,
-                value INTEGER NOT NULL DEFAULT 0,
-                text_value TEXT
-            );
-            CREATE TABLE account_order (
-                account_name TEXT PRIMARY KEY,
-                position INTEGER NOT NULL
-            );
-            CREATE TABLE schedule_matches (
-                schedule_id TEXT NOT NULL,
-                transaction_id TEXT NOT NULL,
-                matched_at TEXT NOT NULL,
-                PRIMARY KEY (schedule_id, transaction_id)
-            );
-            CREATE TABLE ignored_recurring_suggestions (
-                suggestion_id TEXT PRIMARY KEY,
-                ignored_at TEXT NOT NULL
-            );
-            ",
-    )
-    .unwrap();
-}
 
 fn setup_test_db() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
-    init_test_db(&conn);
+    // Use the production schema (`init_db`) rather than a hand-maintained
+    // copy. A bespoke test schema silently drifts from production — e.g. it
+    // used to omit the `reconciled` column — so tests could pass against a
+    // shape the app never runs. Building on `init_db` keeps them in lockstep.
+    init_db(&conn).unwrap();
     conn
 }
 
@@ -653,7 +575,7 @@ fn test_decimal_roundtrip() {
 // -- Integration test --
 
 #[test]
-fn test_load_budget_view_data_integration() {
+fn test_budget_view_load_pipeline_integration() {
     let conn = setup_test_db();
 
     // Insert some transactions
@@ -693,8 +615,8 @@ fn test_load_budget_view_data_integration() {
     )
     .unwrap();
 
-    // We can't call load_budget_view_data directly because it needs a file path.
-    // Instead test the internal pieces together.
+    // Exercise the full read pipeline the budget view relies on: load each
+    // input from the DB, then fold them through calculate_budget_for_month.
     let archived = load_archived_accounts(&conn).unwrap();
     let txs = load_transactions(&conn, &archived).unwrap();
     let all_budgets = load_all_budgets(&conn).unwrap();
@@ -769,4 +691,808 @@ fn test_delete_budget() {
             || !budgets.contains_key("2025-06")
             || !budgets["2025-06"].contains_key("Food")
     );
+}
+
+// ============================================================================
+// import_transactions — characterization tests.
+//
+// These pin the dedup contract:
+//   - new IDs land as new rows,
+//   - duplicate IDs are skipped without modifying the existing row
+//     (so user edits like `cleared` / `user_category` / `notes` survive),
+//   - records with no JSON `Id` get a deterministic `gen_<hex>` ID
+//     and the second-time-the-same-record-is-imported path skips them.
+//
+// Behaviour previously only tested via the HTTP layer in
+// `shellout-server/tests/api_tests.rs::import_*`. Lifting it here means
+// the coverage survives the server's removal in Phase 4.
+// ============================================================================
+
+mod import_tests {
+    use super::*;
+
+    /// Reads a single row's textual columns for cross-check assertions.
+    fn read_full_tx(
+        conn: &Connection,
+        id: &str,
+    ) -> (
+        String,
+        String,
+        String,
+        String,
+        String,
+        f64,
+        f64,
+        String,
+        i32,
+        i32,
+        Option<String>,
+        Option<String>,
+    ) {
+        conn.query_row(
+            "SELECT account_name, date, description, category_name, currency,
+                    amount, balance, currency, cleared, next_month, user_category, notes
+             FROM transactions WHERE id = ?1",
+            rusqlite::params![id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, f64>(5)?,
+                    row.get::<_, f64>(6)?,
+                    row.get::<_, String>(7)?,
+                    row.get::<_, i32>(8)?,
+                    row.get::<_, i32>(9)?,
+                    row.get::<_, Option<String>>(10)?,
+                    row.get::<_, Option<String>>(11)?,
+                ))
+            },
+        )
+        .unwrap()
+    }
+
+    fn count_rows(conn: &Connection) -> usize {
+        conn.query_row("SELECT COUNT(*) FROM transactions", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap() as usize
+    }
+
+    fn one_record(id_field: &str, date: &str, amount: f64) -> String {
+        format!(
+            r#"[{{
+                "Id": "{id_field}",
+                "AccountName": "Bank",
+                "Date": "{date}",
+                "Description": "Test",
+                "CategoryName": "Food",
+                "Amount": {amount},
+                "Balance": 1000.0,
+                "Currency": "DKK"
+            }}]"#
+        )
+    }
+
+    #[test]
+    fn import_single_record_returns_one_imported_zero_skipped() {
+        let conn = setup_test_db();
+        let json = one_record("tx1", "2025-01-01", -10.0);
+
+        let (imported, skipped) = import_transactions(&conn, &json).unwrap();
+
+        assert_eq!(imported, 1);
+        assert_eq!(skipped, 0);
+        assert_eq!(count_rows(&conn), 1);
+    }
+
+    #[test]
+    fn import_writes_every_provided_column() {
+        let conn = setup_test_db();
+        let json = r#"[{
+            "Id": "tx-full",
+            "AccountName": "Checking",
+            "Date": "2025-06-15",
+            "Description": "Grocery Store",
+            "CategoryName": "Groceries",
+            "Amount": -123.45,
+            "Balance": 876.55,
+            "Currency": "USD"
+        }]"#;
+
+        import_transactions(&conn, json).unwrap();
+
+        let (acct, date, desc, cat, _, amt, bal, ccy, cleared, next, ucat, notes) =
+            read_full_tx(&conn, "tx-full");
+        assert_eq!(acct, "Checking");
+        assert_eq!(date, "2025-06-15");
+        assert_eq!(desc, "Grocery Store");
+        assert_eq!(cat, "Groceries");
+        assert_eq!(ccy, "USD");
+        assert!((amt - -123.45).abs() < 1e-9);
+        assert!((bal - 876.55).abs() < 1e-9);
+        // Schema defaults: cleared / next_month are 0; user_category and
+        // notes are NULL. The importer doesn't touch any of these.
+        assert_eq!(cleared, 0);
+        assert_eq!(next, 0);
+        assert!(ucat.is_none());
+        assert!(notes.is_none());
+    }
+
+    #[test]
+    fn import_duplicate_id_returns_skipped_count_and_does_not_touch_row() {
+        let conn = setup_test_db();
+        let first = one_record("dup1", "2025-01-01", -10.0);
+
+        let (imp1, skip1) = import_transactions(&conn, &first).unwrap();
+        assert_eq!((imp1, skip1), (1, 0));
+
+        // Simulate a user edit on the inserted row before the second import.
+        conn.execute(
+            "UPDATE transactions SET cleared = 1, user_category = 'Coffee',
+             next_month = 1, notes = 'manual note' WHERE id = 'dup1'",
+            [],
+        )
+        .unwrap();
+
+        // Re-import the same record (this is what Spiir does on overlapping fetches).
+        // The user's edits must survive.
+        let second = one_record("dup1", "2025-01-01", -10.0);
+        let (imp2, skip2) = import_transactions(&conn, &second).unwrap();
+
+        assert_eq!(imp2, 0);
+        assert_eq!(skip2, 1);
+        assert_eq!(count_rows(&conn), 1);
+        let (_, _, _, _, _, _, _, _, cleared, next, ucat, notes) = read_full_tx(&conn, "dup1");
+        assert_eq!(cleared, 1, "user's cleared flag must survive re-import");
+        assert_eq!(next, 1, "user's next_month flag must survive re-import");
+        assert_eq!(
+            ucat.as_deref(),
+            Some("Coffee"),
+            "user_category must survive re-import"
+        );
+        assert_eq!(
+            notes.as_deref(),
+            Some("manual note"),
+            "notes must survive re-import"
+        );
+    }
+
+    #[test]
+    fn import_empty_array_returns_zero_counts() {
+        let conn = setup_test_db();
+        let (imp, skip) = import_transactions(&conn, "[]").unwrap();
+        assert_eq!(imp, 0);
+        assert_eq!(skip, 0);
+        assert_eq!(count_rows(&conn), 0);
+    }
+
+    #[test]
+    fn import_invalid_json_returns_query_failed_with_parse_message() {
+        let conn = setup_test_db();
+        let err = import_transactions(&conn, "not valid json").unwrap_err();
+        match err {
+            DbError::QueryFailed { message } => {
+                assert!(
+                    message.contains("Failed to parse JSON"),
+                    "expected 'Failed to parse JSON' in error message, got: {message}"
+                );
+            }
+            other => panic!("expected QueryFailed, got {other:?}"),
+        }
+        assert_eq!(
+            count_rows(&conn),
+            0,
+            "no rows should be written on parse failure"
+        );
+    }
+
+    #[test]
+    fn import_overlapping_batch_classifies_records_correctly() {
+        // Three records imported; then a second batch with one repeat and
+        // two new. The counts must reflect (new=2, skipped=1).
+        let conn = setup_test_db();
+        let batch1 = format!(
+            "[{}, {}, {}]",
+            one_record("a", "2025-01-01", -1.0)
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+            one_record("b", "2025-01-02", -2.0)
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+            one_record("c", "2025-01-03", -3.0)
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+        );
+        import_transactions(&conn, &batch1).unwrap();
+
+        let batch2 = format!(
+            "[{}, {}, {}]",
+            one_record("b", "2025-01-02", -2.0)
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+            one_record("d", "2025-01-04", -4.0)
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+            one_record("e", "2025-01-05", -5.0)
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+        );
+        let (imp, skip) = import_transactions(&conn, &batch2).unwrap();
+
+        assert_eq!(imp, 2, "d and e are new");
+        assert_eq!(skip, 1, "b already exists");
+        assert_eq!(count_rows(&conn), 5);
+    }
+
+    #[test]
+    fn import_record_with_missing_id_gets_synthesised_gen_prefix() {
+        let conn = setup_test_db();
+        let json = r#"[{
+            "Date": "2025-03-01",
+            "Amount": -50.0,
+            "Balance": 200.0
+        }]"#;
+        import_transactions(&conn, json).unwrap();
+
+        let id: String = conn
+            .query_row("SELECT id FROM transactions LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        assert!(
+            id.starts_with("gen_"),
+            "missing-Id record should get a 'gen_' prefixed ID, got: {id}"
+        );
+    }
+
+    #[test]
+    fn import_missing_id_path_is_idempotent_across_runs() {
+        // Two imports of the same Id-less record must hash to the same
+        // synthesised ID, so the second run skips it under INSERT OR IGNORE.
+        let conn = setup_test_db();
+        let json = r#"[{
+            "Date": "2025-03-01",
+            "AccountName": "Bank",
+            "Description": "Test",
+            "Amount": -50.0,
+            "Balance": 200.0,
+            "Currency": "DKK"
+        }]"#;
+
+        let (imp1, skip1) = import_transactions(&conn, json).unwrap();
+        assert_eq!((imp1, skip1), (1, 0));
+
+        let (imp2, skip2) = import_transactions(&conn, json).unwrap();
+        assert_eq!(
+            imp2, 0,
+            "second import of same Id-less record must not duplicate"
+        );
+        assert_eq!(skip2, 1);
+        assert_eq!(count_rows(&conn), 1);
+    }
+
+    #[test]
+    fn import_applies_defaults_for_missing_optional_fields() {
+        let conn = setup_test_db();
+        let json = r#"[{
+            "Date": "2025-03-01",
+            "Amount": -50.0,
+            "Balance": 200.0
+        }]"#;
+        import_transactions(&conn, json).unwrap();
+
+        let id: String = conn
+            .query_row("SELECT id FROM transactions LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        let (acct, _, desc, cat, _, _, _, ccy, _, _, _, _) = read_full_tx(&conn, &id);
+        assert_eq!(acct, "");
+        assert_eq!(desc, "");
+        assert_eq!(cat, "");
+        assert_eq!(ccy, "DKK", "missing currency defaults to DKK");
+    }
+
+    #[test]
+    fn import_many_records_returns_correct_total() {
+        let conn = setup_test_db();
+        let records: Vec<String> = (0..100)
+            .map(|i| {
+                format!(
+                    r#"{{"Id":"tx{i}","AccountName":"Bank","Date":"2025-01-01","Description":"Test {i}","CategoryName":"Misc","Amount":{},"Balance":0.0,"Currency":"DKK"}}"#,
+                    -(i as f64)
+                )
+            })
+            .collect();
+        let json = format!("[{}]", records.join(","));
+
+        let (imp, skip) = import_transactions(&conn, &json).unwrap();
+        assert_eq!(imp, 100);
+        assert_eq!(skip, 0);
+        assert_eq!(count_rows(&conn), 100);
+    }
+
+    #[test]
+    fn import_partial_batch_with_mix_of_explicit_and_synthesised_ids() {
+        // Real-world Spiir dumps can mix records that have IDs with ones
+        // that don't (e.g. older imports from a previous tool). Both paths
+        // must work in the same array.
+        let conn = setup_test_db();
+        let json = r#"[
+            {"Id": "explicit-1", "Date": "2025-01-01", "Amount": -1.0, "Balance": 0.0},
+            {"Date": "2025-01-02", "Amount": -2.0, "Balance": 0.0},
+            {"Id": "explicit-2", "Date": "2025-01-03", "Amount": -3.0, "Balance": 0.0}
+        ]"#;
+        let (imp, skip) = import_transactions(&conn, json).unwrap();
+
+        assert_eq!(imp, 3);
+        assert_eq!(skip, 0);
+        let ids: Vec<String> = conn
+            .prepare("SELECT id FROM transactions ORDER BY date")
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(ids[0], "explicit-1");
+        assert!(ids[1].starts_with("gen_"));
+        assert_eq!(ids[2], "explicit-2");
+    }
+
+    #[test]
+    fn import_preserves_currency_as_provided() {
+        let conn = setup_test_db();
+        let json = r#"[{
+            "Id": "ccy1",
+            "Date": "2025-01-01",
+            "Amount": -10.0,
+            "Balance": 100.0,
+            "Currency": "EUR"
+        }]"#;
+        import_transactions(&conn, json).unwrap();
+
+        let (_, _, _, _, _, _, _, ccy, _, _, _, _) = read_full_tx(&conn, "ccy1");
+        assert_eq!(ccy, "EUR");
+    }
+}
+
+// ============================================================================
+// Notes sanitisation — pure-function characterization.
+// `sanitize_notes` survives in shellout-core untouched; pin its shape
+// (control-char filter except '\n', trim, 500-char truncation, empty→None).
+// ============================================================================
+
+#[test]
+fn sanitize_notes_returns_none_for_empty_string() {
+    assert!(sanitize_notes("").is_none());
+}
+
+#[test]
+fn sanitize_notes_returns_none_for_whitespace_only() {
+    assert!(sanitize_notes("   \t  ").is_none());
+}
+
+#[test]
+fn sanitize_notes_returns_none_after_stripping_control_chars() {
+    // \0, \x07 etc are control chars and get filtered; result is empty → None.
+    assert!(sanitize_notes("\0\x07").is_none());
+}
+
+#[test]
+fn sanitize_notes_preserves_newlines() {
+    let cleaned = sanitize_notes("line1\nline2").unwrap();
+    assert_eq!(cleaned, "line1\nline2");
+}
+
+#[test]
+fn sanitize_notes_strips_control_chars_except_newline() {
+    let cleaned = sanitize_notes("a\0b\x07c\nd").unwrap();
+    assert_eq!(cleaned, "abc\nd");
+}
+
+#[test]
+fn sanitize_notes_trims_surrounding_whitespace() {
+    let cleaned = sanitize_notes("  hello  ").unwrap();
+    assert_eq!(cleaned, "hello");
+}
+
+#[test]
+fn sanitize_notes_truncates_to_500_chars() {
+    let long = "x".repeat(600);
+    let cleaned = sanitize_notes(&long).unwrap();
+    assert_eq!(cleaned.chars().count(), 500);
+}
+
+#[test]
+fn sanitize_notes_truncation_counts_chars_not_bytes() {
+    // 600 multi-byte chars should still truncate to 500 chars (not bytes).
+    let long = "é".repeat(600);
+    let cleaned = sanitize_notes(&long).unwrap();
+    assert_eq!(cleaned.chars().count(), 500);
+}
+
+// ============================================================================
+// Cross-table rename — `rename_category` updates seven different tables.
+// This is the highest-risk write; pin it explicitly.
+// ============================================================================
+
+#[test]
+fn rename_category_renames_user_category_on_transactions_and_returns_ids() {
+    let conn = setup_test_db();
+    conn.execute(
+        "INSERT INTO transactions (id, account_name, date, description, category_name, \
+         user_category, amount, balance, currency, cleared, next_month) \
+         VALUES ('t1','Bank','2025-01-01','x','imp','OldCat',-1.0,0.0,'DKK',0,0), \
+                ('t2','Bank','2025-01-02','y','imp','OldCat',-2.0,0.0,'DKK',0,0), \
+                ('t3','Bank','2025-01-03','z','imp','Other',-3.0,0.0,'DKK',0,0)",
+        [],
+    )
+    .unwrap();
+
+    let affected = rename_category(&conn, "OldCat", "NewCat").unwrap();
+    let mut sorted = affected.clone();
+    sorted.sort();
+    assert_eq!(sorted, vec!["t1".to_string(), "t2".to_string()]);
+
+    let cats: Vec<String> = conn
+        .prepare("SELECT user_category FROM transactions ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get::<_, Option<String>>(0))
+        .unwrap()
+        .map(|r| r.unwrap().unwrap_or_default())
+        .collect();
+    assert_eq!(cats, vec!["NewCat", "NewCat", "Other"]);
+}
+
+#[test]
+fn rename_category_propagates_to_budget_allowances_and_set_tables() {
+    let conn = setup_test_db();
+    save_budget(&conn, "OldCat", "2025-01", dec!(500)).unwrap();
+    hide_category(&conn, "OldCat").unwrap();
+    ignore_category(&conn, "OldCat").unwrap();
+    add_inflow_category(&conn, "OldCat").unwrap();
+    save_category_order(&conn, &["OldCat".into(), "Other".into()]).unwrap();
+
+    rename_category(&conn, "OldCat", "NewCat").unwrap();
+
+    let budgets = load_all_budgets(&conn).unwrap();
+    assert!(budgets["2025-01"].contains_key("NewCat"));
+    assert!(!budgets["2025-01"].contains_key("OldCat"));
+    assert_eq!(load_hidden_categories(&conn).unwrap(), vec!["NewCat"]);
+    assert_eq!(load_ignored_categories(&conn).unwrap(), vec!["NewCat"]);
+    assert_eq!(load_inflow_categories(&conn).unwrap(), vec!["NewCat"]);
+    let order = load_category_order(&conn).unwrap();
+    assert_eq!(order, vec!["NewCat".to_string(), "Other".to_string()]);
+}
+
+#[test]
+fn rename_category_updates_scheduled_transactions() {
+    let conn = setup_test_db();
+    conn.execute(
+        "INSERT INTO scheduled_transactions (id, description, category, amount, currency, \
+         recurrence, next_date, created_at) VALUES \
+         ('s1','rent','OldCat',-1000.0,'DKK','monthly','2025-02-01','2025-01-01 00:00:00')",
+        [],
+    )
+    .unwrap();
+
+    rename_category(&conn, "OldCat", "NewCat").unwrap();
+
+    let cat: String = conn
+        .query_row(
+            "SELECT category FROM scheduled_transactions WHERE id='s1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(cat, "NewCat");
+}
+
+#[test]
+fn rename_category_remaps_category_target_id_and_name() {
+    // category_targets.id is "target-<category>"; rename must rewrite both
+    // the id AND the category_name column.
+    let conn = setup_test_db();
+    conn.execute(
+        "INSERT INTO category_targets (id, category_name, target_amount, target_date, \
+         saved_amount, created_at) VALUES \
+         ('target-OldCat','OldCat',1000.0,'2025-12','0.0','2025-01-01')",
+        [],
+    )
+    .unwrap();
+
+    rename_category(&conn, "OldCat", "NewCat").unwrap();
+
+    let (id, name): (String, String) = conn
+        .query_row(
+            "SELECT id, category_name FROM category_targets LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(id, "target-NewCat");
+    assert_eq!(name, "NewCat");
+}
+
+// ============================================================================
+// Payee rename + category unassign/reassign — affected-ID return contracts.
+// These are the basis for the TUI's undo machinery (it stores the IDs to
+// know what to revert), so the return value matters.
+// ============================================================================
+
+#[test]
+fn rename_payee_returns_affected_ids_and_updates_descriptions() {
+    let conn = setup_test_db();
+    conn.execute(
+        "INSERT INTO transactions (id, account_name, date, description, category_name, \
+         amount, balance, currency, cleared, next_month) VALUES \
+         ('p1','Bank','2025-01-01','OldPayee','c',-1.0,0.0,'DKK',0,0), \
+         ('p2','Bank','2025-01-02','OldPayee','c',-2.0,0.0,'DKK',0,0), \
+         ('p3','Bank','2025-01-03','Other','c',-3.0,0.0,'DKK',0,0)",
+        [],
+    )
+    .unwrap();
+
+    let mut affected = rename_payee(&conn, "OldPayee", "NewPayee").unwrap();
+    affected.sort();
+    assert_eq!(affected, vec!["p1".to_string(), "p2".to_string()]);
+
+    let descs: Vec<String> = conn
+        .prepare("SELECT description FROM transactions ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(descs, vec!["NewPayee", "NewPayee", "Other"]);
+}
+
+#[test]
+fn unassign_category_returns_ids_and_nulls_user_category() {
+    let conn = setup_test_db();
+    conn.execute(
+        "INSERT INTO transactions (id, account_name, date, description, category_name, \
+         user_category, amount, balance, currency, cleared, next_month) VALUES \
+         ('u1','Bank','2025-01-01','x','imp','Cat',-1.0,0.0,'DKK',0,0), \
+         ('u2','Bank','2025-01-02','y','imp','Cat',-2.0,0.0,'DKK',0,0), \
+         ('u3','Bank','2025-01-03','z','imp','Other',-3.0,0.0,'DKK',0,0)",
+        [],
+    )
+    .unwrap();
+
+    let mut affected = unassign_category(&conn, "Cat").unwrap();
+    affected.sort();
+    assert_eq!(affected, vec!["u1".to_string(), "u2".to_string()]);
+
+    let nulls: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM transactions WHERE user_category IS NULL",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(nulls, 2);
+}
+
+#[test]
+fn reassign_category_moves_rows_and_returns_affected() {
+    let conn = setup_test_db();
+    conn.execute(
+        "INSERT INTO transactions (id, account_name, date, description, category_name, \
+         user_category, amount, balance, currency, cleared, next_month) VALUES \
+         ('r1','Bank','2025-01-01','x','imp','From',-1.0,0.0,'DKK',0,0), \
+         ('r2','Bank','2025-01-02','y','imp','From',-2.0,0.0,'DKK',0,0)",
+        [],
+    )
+    .unwrap();
+
+    let mut affected = reassign_category(&conn, "From", "To").unwrap();
+    affected.sort();
+    assert_eq!(affected, vec!["r1".to_string(), "r2".to_string()]);
+
+    let cats: Vec<String> = conn
+        .prepare("SELECT user_category FROM transactions ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get::<_, Option<String>>(0))
+        .unwrap()
+        .map(|r| r.unwrap().unwrap())
+        .collect();
+    assert_eq!(cats, vec!["To", "To"]);
+}
+
+// ============================================================================
+// Bulk write paths. These take Vec<&str> of IDs and run a single SQL
+// statement with IN(?...) placeholders. Pin the happy path + empty input.
+// ============================================================================
+
+#[test]
+fn update_user_category_bulk_updates_only_targeted_ids() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    insert_tx(&conn, "b", "Bank", "2025-01-02", -2.0);
+    insert_tx(&conn, "c", "Bank", "2025-01-03", -3.0);
+
+    update_user_category_bulk(&conn, &["a", "c"], "Food").unwrap();
+
+    let cats: Vec<Option<String>> = conn
+        .prepare("SELECT user_category FROM transactions ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(cats[0].as_deref(), Some("Food"));
+    assert!(cats[1].is_none());
+    assert_eq!(cats[2].as_deref(), Some("Food"));
+}
+
+#[test]
+fn update_user_category_bulk_no_op_on_empty_ids() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    update_user_category_bulk(&conn, &[], "Food").unwrap();
+    let cat: Option<String> = conn
+        .query_row(
+            "SELECT user_category FROM transactions WHERE id='a'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(cat.is_none());
+}
+
+#[test]
+fn set_transactions_cleared_bulk_flips_only_targeted_ids() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    insert_tx(&conn, "b", "Bank", "2025-01-02", -2.0);
+
+    set_transactions_cleared_bulk(&conn, &["a"], true).unwrap();
+    let flags: Vec<i32> = conn
+        .prepare("SELECT cleared FROM transactions ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(flags, vec![1, 0]);
+}
+
+#[test]
+fn set_transactions_next_month_bulk_flips_only_targeted_ids() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    insert_tx(&conn, "b", "Bank", "2025-01-02", -2.0);
+
+    set_transactions_next_month_bulk(&conn, &["b"], true).unwrap();
+    let flags: Vec<i32> = conn
+        .prepare("SELECT next_month FROM transactions ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(flags, vec![0, 1]);
+}
+
+// ============================================================================
+// `save_order` is the atomic-replacement primitive (DELETE FROM + bulk
+// INSERT). Cover the replace-not-merge semantics explicitly.
+// ============================================================================
+
+#[test]
+fn save_category_order_replaces_existing_order_entirely() {
+    let conn = setup_test_db();
+    save_category_order(&conn, &["A".into(), "B".into(), "C".into()]).unwrap();
+    save_category_order(&conn, &["B".into(), "A".into()]).unwrap();
+
+    // The second call must have wiped C, not merged with the first.
+    let order = load_category_order(&conn).unwrap();
+    assert_eq!(order, vec!["B".to_string(), "A".to_string()]);
+}
+
+#[test]
+fn save_account_order_replaces_existing_order_entirely() {
+    let conn = setup_test_db();
+    save_account_order(&conn, &["Bank".into(), "Savings".into()]).unwrap();
+    save_account_order(&conn, &["Savings".into()]).unwrap();
+
+    let order = load_account_order(&conn).unwrap();
+    assert_eq!(order, vec!["Savings".to_string()]);
+}
+
+// ============================================================================
+// Single-field writes — happy-path smoke for the simpler functions so the
+// remaining writes.rs surface has at least one direct caller each. Each
+// asserts the SQL ran and the row landed; edge cases (multi-row, missing
+// id) are left for opportunistic coverage later.
+// ============================================================================
+
+#[test]
+fn set_transaction_notes_writes_sanitised_value() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    set_transaction_notes(&conn, "a", Some("  hello\0world  ")).unwrap();
+    let note: Option<String> = conn
+        .query_row("SELECT notes FROM transactions WHERE id='a'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(note.as_deref(), Some("helloworld"));
+}
+
+#[test]
+fn set_transaction_notes_with_none_clears_existing() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    set_transaction_notes(&conn, "a", Some("first")).unwrap();
+    set_transaction_notes(&conn, "a", None).unwrap();
+    let note: Option<String> = conn
+        .query_row("SELECT notes FROM transactions WHERE id='a'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert!(note.is_none());
+}
+
+#[test]
+fn set_transaction_cleared_toggles_single_row() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+    set_transaction_cleared(&conn, "a", true).unwrap();
+    let v: i32 = conn
+        .query_row("SELECT cleared FROM transactions WHERE id='a'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(v, 1);
+    set_transaction_cleared(&conn, "a", false).unwrap();
+    let v: i32 = conn
+        .query_row("SELECT cleared FROM transactions WHERE id='a'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(v, 0);
+}
+
+#[test]
+fn archive_account_is_idempotent() {
+    let conn = setup_test_db();
+    archive_account(&conn, "Bank").unwrap();
+    archive_account(&conn, "Bank").unwrap();
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM archived_accounts", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn unarchive_account_removes_existing_and_is_idempotent_when_absent() {
+    let conn = setup_test_db();
+    archive_account(&conn, "Bank").unwrap();
+    unarchive_account(&conn, "Bank").unwrap();
+    unarchive_account(&conn, "Bank").unwrap(); // no-op on absent
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM archived_accounts", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn save_budget_start_date_persists_and_clears() {
+    let conn = setup_test_db();
+    save_budget_start_date(&conn, Some("2025-01-01")).unwrap();
+    assert_eq!(
+        load_budget_start_date(&conn).unwrap().as_deref(),
+        Some("2025-01-01")
+    );
+    save_budget_start_date(&conn, None).unwrap();
+    assert!(load_budget_start_date(&conn).unwrap().is_none());
+}
+
+#[test]
+fn save_budget_start_date_empty_string_clears() {
+    let conn = setup_test_db();
+    save_budget_start_date(&conn, Some("2025-01-01")).unwrap();
+    save_budget_start_date(&conn, Some("")).unwrap();
+    assert!(load_budget_start_date(&conn).unwrap().is_none());
 }

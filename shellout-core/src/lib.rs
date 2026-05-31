@@ -7,7 +7,6 @@ pub mod recurring;
 pub mod rollover;
 pub mod stats;
 pub mod suggestion;
-pub mod sync;
 
 use std::collections::HashMap;
 
@@ -18,7 +17,7 @@ use models::{CategorySum, CategoryTarget, ScheduledTransaction, Transaction};
 use rollover::{RolloverResult, calculate_rollover_for_month};
 
 /// Result of calculating budget data for a single month.
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct BudgetMonthResult {
     /// Per-category budget summaries
     pub category_sums: Vec<CategorySum>,

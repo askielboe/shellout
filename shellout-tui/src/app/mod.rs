@@ -5,7 +5,7 @@ mod render;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use color_eyre::Result;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
@@ -23,6 +23,7 @@ use crate::components::{
 };
 use crate::filter::FilterState;
 use crate::history::{NavigationHistory, NavigationSnapshot};
+use crate::import_status::ImportState;
 use crate::modals::{
     BudgetEditorModal, BulkBudgetPickerModal, CategoryDeletePickerModal, CategoryPickerModal,
     ConfirmModal, ScheduleEditorModal, ScrollableTextModal, SimilarTransactionsModal,
@@ -34,14 +35,10 @@ use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
 use crate::repository::Repository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
-use crate::sync::SyncState;
-use crate::write_queue::{
-    BackgroundWriter, ReloadData, ReloadOutcome, WriteOp, execute_write_via_repo, parse_latest_seq,
-};
+use crate::write_queue::{WriteOp, execute_write_via_repo};
 
 const MIN_PANEL_WIDTH: u16 = 20;
 const MAX_PANEL_WIDTH: u16 = 60;
-const SERVER_POLL_SECS: u64 = 30;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum ViewMode {
@@ -105,7 +102,6 @@ pub struct AppConfig {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
     pub last_sync: Option<chrono::DateTime<chrono::Local>>,
-    pub writer: Option<BackgroundWriter>,
     pub matched_ids: HashSet<String>,
     pub ignored_suggestions: HashSet<String>,
 }
@@ -151,16 +147,13 @@ pub struct App {
     pub(crate) pending_nav_key: Option<char>,
     pub(crate) navigation_history: NavigationHistory,
     pub(crate) component_areas: ComponentAreas,
-    pub(crate) sync_state: SyncState,
-    last_server_poll: Instant,
-    spiir_sync_rx: Option<std::sync::mpsc::Receiver<color_eyre::Result<usize>>>,
+    pub(crate) import_state: ImportState,
+    /// Receiver for the Spiir fetch result. The worker thread does only the
+    /// HTTP round-trip to Spiir; the import into the local DB and the
+    /// subsequent UI reload run on the main thread when the JSON arrives.
+    spiir_sync_rx: Option<mpsc::Receiver<color_eyre::Result<String>>>,
     pub(crate) notification_queue: NotificationQueue,
     pub(crate) status_message: StatusMessage,
-    writer: Option<BackgroundWriter>,
-    reload_rx: Option<mpsc::Receiver<color_eyre::Result<ReloadOutcome>>>,
-    /// `ETag` from the last successful reload, sent as `If-None-Match` on the
-    /// next poll so the server can answer `304` when nothing has changed.
-    last_reload_etag: Option<String>,
     pub(crate) matched_ids_cache: HashSet<String>,
     pub(crate) ignored_suggestions_cache: HashSet<String>,
 }
@@ -227,14 +220,10 @@ impl App {
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
-            sync_state: SyncState::with_last_sync(config.last_sync),
-            last_server_poll: Instant::now(),
+            import_state: ImportState::with_last_sync(config.last_sync),
             spiir_sync_rx: None,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
-            writer: config.writer,
-            reload_rx: None,
-            last_reload_etag: None,
             matched_ids_cache: config.matched_ids,
             ignored_suggestions_cache: config.ignored_suggestions,
         };
@@ -285,230 +274,41 @@ impl App {
         }
     }
 
-    /// Enqueues a write operation for background execution.
-    /// Falls back to synchronous execution when no BackgroundWriter is available (tests).
+    /// Executes a write operation synchronously against the local repository.
+    ///
+    /// Pre-teardown this dispatched through a BackgroundWriter that fired
+    /// HTTP calls to shellout-server with seq-tracked optimistic-reload
+    /// staleness checks. With the local SQLite repo, writes are sub-ms
+    /// and synchronous; the queue + thread + seq machinery is gone.
     pub(crate) fn enqueue_write(&mut self, op: WriteOp) {
-        if let Some(ref writer) = self.writer {
-            writer.enqueue(op);
-        } else if let Err(e) = execute_write_via_repo(self.repo.as_ref(), op) {
+        if let Err(e) = execute_write_via_repo(self.repo.as_ref(), op) {
             self.notify_error("Write failed", e);
         }
     }
 
-    /// Drains errors from the background writer and pushes them as notifications.
-    fn drain_write_errors(&mut self) {
-        if let Some(ref writer) = self.writer {
-            for err in writer.drain_errors() {
-                self.notification_queue
-                    .push(Notification::error_with_context(&err.context, err.message));
-            }
-        }
-    }
-
-    /// Triggers a background reload of all data from the server.
-    /// Skips if writes are pending or a reload is already in-flight.
-    fn trigger_background_reload(&mut self) {
-        // Don't reload while writes are in-flight (would overwrite optimistic state)
-        if self.writer.as_ref().is_some_and(|w| w.has_pending()) {
-            return;
-        }
-        // Don't start another reload if one is already in-flight
-        if self.reload_rx.is_some() {
-            return;
-        }
-
-        let server_config = self.repo.load_server_config().ok().flatten();
-        let Some((url, api_key)) = server_config else {
-            return;
-        };
-
-        let prev_etag = self.last_reload_etag.clone();
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let result = (|| -> color_eyre::Result<ReloadOutcome> {
-                let client = reqwest::blocking::Client::builder()
-                    .connect_timeout(Duration::from_secs(5))
-                    .timeout(Duration::from_secs(30))
-                    .build()?;
-
-                // Conditional fetch of the transactions endpoint acts as the
-                // change probe: its ETag tracks the server's global changeset
-                // sequence, so a 304 means nothing changed anywhere and the
-                // whole reload can be skipped.
-                let mut req = client
-                    .get(format!("{}/api/v1/transactions", url))
-                    .bearer_auth(&api_key);
-                if let Some(ref tag) = prev_etag {
-                    req = req.header(reqwest::header::IF_NONE_MATCH, tag);
-                }
-                let resp = req.send()?;
-                if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
-                    return Ok(ReloadOutcome::NotModified);
-                }
-                if !resp.status().is_success() {
-                    color_eyre::eyre::bail!("HTTP {}", resp.status());
-                }
-                let etag = resp
-                    .headers()
-                    .get(reqwest::header::ETAG)
-                    .and_then(|v| v.to_str().ok())
-                    .map(|s| s.to_string());
-                // Capture the server's seq AT the moment the transactions
-                // snapshot was taken — this is the happens-before token used
-                // by check_reload_complete to detect a race against writes.
-                let snapshot_seq = parse_latest_seq(&resp);
-                let transactions: Vec<Transaction> = resp.json()?;
-
-                let get = |path: &str| -> color_eyre::Result<reqwest::blocking::Response> {
-                    let resp = client
-                        .get(format!("{}{}", url, path))
-                        .bearer_auth(&api_key)
-                        .send()?;
-                    if !resp.status().is_success() {
-                        color_eyre::eyre::bail!("HTTP {}", resp.status());
-                    }
-                    Ok(resp)
-                };
-
-                let budgets: HashMap<String, HashMap<String, Decimal>> =
-                    get("/api/v1/budgets")?.json()?;
-                let targets: Vec<CategoryTarget> = get("/api/v1/targets")?.json()?;
-                let schedules: Vec<ScheduledTransaction> = get("/api/v1/schedules")?.json()?;
-                let matched_ids: HashSet<String> = get("/api/v1/schedules/matched")?.json()?;
-                let ignored_suggestions: HashSet<String> =
-                    get("/api/v1/schedules/ignored")?.json()?;
-
-                Ok(ReloadOutcome::Modified {
-                    data: Box::new(ReloadData {
-                        transactions,
-                        budgets,
-                        targets,
-                        schedules,
-                        matched_ids,
-                        ignored_suggestions,
-                    }),
-                    etag,
-                    snapshot_seq,
-                })
-            })();
-            let _ = tx.send(result);
-        });
-
-        self.reload_rx = Some(rx);
-    }
-
-    /// Returns the highest server seq this client has seen acked from one of
-    /// its own writes (0 if no writer or no writes yet).
-    pub(crate) fn latest_acked_seq(&self) -> i64 {
-        self.writer.as_ref().map_or(0, |w| w.latest_acked_seq())
-    }
-
-    /// Decides whether a reload snapshot taken at `snapshot_seq` can be safely
-    /// applied without clobbering optimistic state.
-    ///
-    /// The server's `seq` counter is monotonic and is incremented atomically
-    /// with every committed write. If `snapshot_seq < latest_acked_seq`, the
-    /// snapshot was captured before a write we know is durable on the server,
-    /// so the snapshot does not include that write. Applying it would silently
-    /// revert the user's edit. Returning `false` here causes the reload to be
-    /// discarded; the next poll will fetch fresh data.
-    ///
-    /// `snapshot_seq == None` means the server did not include `X-Latest-Seq`
-    /// (older server, or an intermediary stripped it). In that case we fall
-    /// back to the conservative `has_pending` check so we never knowingly
-    /// overwrite an in-flight write.
-    pub(crate) fn reload_is_safe(&self, snapshot_seq: Option<i64>) -> bool {
-        match snapshot_seq {
-            Some(seq) => seq >= self.latest_acked_seq(),
-            None => !self.writer.as_ref().is_some_and(|w| w.has_pending()),
-        }
-    }
-
-    /// Checks if a background reload has completed and applies the data.
-    fn check_reload_complete(&mut self) {
-        let Some(ref rx) = self.reload_rx else {
-            return;
-        };
-        let result = match rx.try_recv() {
-            Ok(result) => result,
-            Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.reload_rx = None;
-                return;
-            }
-        };
-        self.reload_rx = None;
-
-        match result {
-            Ok(ReloadOutcome::NotModified) => {}
-            Ok(ReloadOutcome::Modified {
-                data,
-                etag,
-                snapshot_seq,
-            }) => {
-                if !self.reload_is_safe(snapshot_seq) {
-                    // Snapshot predates one of our acked writes — discard.
-                    // The next poll cycle will pick up a fresh snapshot that
-                    // includes the write. Reset `last_server_poll` so the
-                    // retry fires on the next loop iteration instead of
-                    // waiting the full SERVER_POLL_SECS.
-                    self.last_server_poll = Instant::now()
-                        .checked_sub(Duration::from_secs(SERVER_POLL_SECS))
-                        .unwrap_or_else(Instant::now);
-                    tracing::debug!(
-                        snapshot_seq = ?snapshot_seq,
-                        acked_seq = self.latest_acked_seq(),
-                        "discarding stale background reload",
-                    );
-                    return;
-                }
-                self.last_reload_etag = etag;
-                self.apply_reload(*data);
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "Background reload failed");
-            }
-        }
-    }
-
-    /// Applies reload data to local state.
-    fn apply_reload(&mut self, data: ReloadData) {
-        // Preserve the user's place in the transaction list across the reload.
-        // A background reload fires on a timer, so without this the selection,
-        // scroll position, and sort would reset out from under the user.
+    /// Re-reads the transaction list from the local DB and pushes it into the
+    /// dependent views. Called after a Spiir import lands new rows; the other
+    /// per-row tables (budgets, schedules, targets) are unchanged by an
+    /// import, so this only touches what actually moved.
+    fn reload_after_import(&mut self) {
         let selected_id = self.selected_transaction().map(|t| t.id.clone());
         let scroll_offset = self.transactions_view.scroll_offset();
 
-        self.all_transactions = data.transactions;
+        let new_transactions = match self.repo.load_transactions() {
+            Ok(t) => t,
+            Err(e) => {
+                self.notify_error("Reload after import", e);
+                return;
+            }
+        };
+
+        self.all_transactions = new_transactions;
         let len = self.all_transactions.len();
         self.filtered_indices = (0..len).collect();
         self.transactions_view.update_count(len);
         self.refresh_transaction_sort();
-        self.matched_ids_cache = data.matched_ids;
-        self.ignored_suggestions_cache = data.ignored_suggestions;
-
-        // Update budgets directly from reload data
-        if let Some(ref mut budget) = self.budget_view {
-            budget.update_budgets(
-                data.budgets,
-                &self.all_transactions,
-                &self.archived_account_names,
-            );
-            budget.update_targets(
-                data.targets,
-                &self.all_transactions,
-                &self.archived_account_names,
-            );
-        }
-
-        // Refresh schedules
-        if let Some(ref mut schedule_view) = self.schedule_view {
-            schedule_view.refresh(data.schedules);
-        }
-
         self.update_filter();
         self.detect_recurring_suggestions();
-
         self.restore_transaction_selection(selected_id, scroll_offset);
     }
 
@@ -1005,9 +805,7 @@ impl App {
         loop {
             terminal.draw(|frame| self.draw(frame))?;
 
-            self.poll_server_sync();
-            self.drain_write_errors();
-            self.check_reload_complete();
+            self.poll_spiir_sync();
             self.notification_queue.tick();
             self.clear_expired_status();
 
@@ -1073,42 +871,69 @@ impl App {
         Ok(())
     }
 
-    /// Polls for Spiir sync completion and periodically refreshes data from server.
-    fn poll_server_sync(&mut self) {
-        // Check if a background Spiir sync has completed
-        if let Some(ref rx) = self.spiir_sync_rx {
-            match rx.try_recv() {
-                Ok(Ok(imported)) => {
-                    self.sync_state.set_success(imported);
-                    if let Some(ts) = self.sync_state.last_sync {
-                        let _ = self.repo.save_last_sync(ts);
-                    }
-                    self.spiir_sync_rx = None;
-                    // Trigger background reload after Spiir sync
-                    self.trigger_background_reload();
-                    return;
-                }
-                Ok(Err(e)) => {
-                    self.sync_state.set_error(e.to_string());
-                    self.spiir_sync_rx = None;
-                    return;
-                }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.sync_state
-                        .set_error("Sync thread disconnected".to_string());
-                    self.spiir_sync_rx = None;
-                    return;
-                }
-            }
-        }
-
-        // Periodically refresh data from server (non-blocking)
-        if self.last_server_poll.elapsed() < Duration::from_secs(SERVER_POLL_SECS) {
+    /// Checks the Spiir-fetch worker for completion. On success, imports the
+    /// returned JSON into the local DB and reloads the transaction list.
+    /// The actual import is synchronous on the main thread — only the HTTP
+    /// fetch was backgrounded.
+    fn poll_spiir_sync(&mut self) {
+        let Some(ref rx) = self.spiir_sync_rx else {
             return;
+        };
+        let received = match rx.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.import_state
+                    .set_error("Sync thread disconnected".to_string());
+                self.spiir_sync_rx = None;
+                return;
+            }
+        };
+        self.spiir_sync_rx = None;
+
+        let json = match received {
+            Ok(json) => json,
+            Err(e) => {
+                self.import_state.set_error(e.to_string());
+                return;
+            }
+        };
+
+        // Import into the local DB synchronously. SQLite writes against a
+        // local file are sub-ms per row; even thousands of rows complete
+        // before the next render tick.
+        let db_path = match self.repo_db_path() {
+            Some(p) => p,
+            None => {
+                self.import_state
+                    .set_error("Could not resolve local DB path".to_string());
+                return;
+            }
+        };
+        let imported = match (|| -> color_eyre::Result<usize> {
+            let conn = rusqlite::Connection::open(&db_path)?;
+            let (imported, _skipped) = shellout_core::db::import_transactions(&conn, &json)
+                .map_err(|e| color_eyre::eyre::eyre!("{e}"))?;
+            Ok(imported)
+        })() {
+            Ok(n) => n,
+            Err(e) => {
+                self.import_state.set_error(e.to_string());
+                return;
+            }
+        };
+
+        self.import_state.set_success(imported);
+        if let Some(ts) = self.import_state.last_sync {
+            let _ = self.repo.save_last_sync(ts);
         }
-        self.last_server_poll = Instant::now();
-        self.trigger_background_reload();
+        self.reload_after_import();
+    }
+
+    /// Resolves the DB path from the local config. Used by `poll_spiir_sync`
+    /// to open a side connection for the import.
+    fn repo_db_path(&self) -> Option<std::path::PathBuf> {
+        crate::config::LocalConfig::load().ok()?.db_path().ok()
     }
 
     /// Adds an error notification with context.
@@ -1122,41 +947,37 @@ impl App {
         self.notification_queue.push(Notification::warning(message));
     }
 
-    /// Triggers a Spiir bank sync via the server's sync endpoint.
+    /// Triggers a Spiir bank fetch in the background.
+    ///
+    /// The worker thread does only the HTTP round-trip to mine.spiir.dk
+    /// (which takes seconds, so backgrounding matters). The returned JSON
+    /// is imported synchronously on the main thread in [`poll_spiir_sync`]
+    /// — local SQLite writes complete well within a render tick.
     fn trigger_sync(&mut self) {
-        if self.sync_state.is_syncing() {
+        if self.import_state.is_syncing() {
             return;
         }
 
-        self.sync_state.set_syncing();
-
-        // Build a reqwest client to call the server's Spiir sync endpoint directly
-        let server_config = self.repo.load_server_config().ok().flatten();
-        let Some((url, api_key)) = server_config else {
-            self.sync_state
-                .set_error("No server configured".to_string());
-            return;
+        let (username, password) = match self.repo.load_spiir_credentials() {
+            Ok((Some(u), Some(p))) => (u, p),
+            Ok(_) => {
+                self.import_state
+                    .set_error("Spiir credentials not configured".to_string());
+                return;
+            }
+            Err(e) => {
+                self.import_state.set_error(e.to_string());
+                return;
+            }
         };
 
-        let (tx, rx) = std::sync::mpsc::channel();
-
+        self.import_state.set_syncing();
+        let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = (|| -> color_eyre::Result<usize> {
-                let client = reqwest::blocking::Client::new();
-                let resp = client
-                    .post(format!("{}/api/v1/sync/spiir", url))
-                    .bearer_auth(&api_key)
-                    .json(&())
-                    .send()?;
-                if !resp.status().is_success() {
-                    color_eyre::eyre::bail!("Spiir sync failed: HTTP {}", resp.status());
-                }
-                let v: serde_json::Value = resp.json()?;
-                Ok(v.get("imported").and_then(|v| v.as_u64()).unwrap_or(0) as usize)
-            })();
+            let result = crate::spiir::sync_spiir(&username, &password)
+                .map_err(|e| color_eyre::eyre::eyre!("Spiir fetch failed: {}", e));
             let _ = tx.send(result);
         });
-
         self.spiir_sync_rx = Some(rx);
     }
 

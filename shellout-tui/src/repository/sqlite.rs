@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -6,6 +7,7 @@ use color_eyre::Result;
 use rusqlite::Connection;
 use rust_decimal::Decimal;
 
+use crate::config::LocalConfig;
 use crate::db;
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 
@@ -14,14 +16,26 @@ use super::{
     SettingsRepository, TransactionRepository,
 };
 
-/// SQLite-backed repository for tests and local-only use.
+/// SQLite-backed repository — the production data layer.
+///
+/// Holds the path to the SQLite database (for everything synced — budgets,
+/// schedules, categories, transactions, etc.) and a [`LocalConfig`] for
+/// TUI-only settings (panel sizes, Spiir credentials, `last_sync`,
+/// `db_path` itself). The TOML config file is the source of truth for
+/// those — they live alongside the DB on disk but are stored separately
+/// because they don't need to sync, never did, and the user already
+/// has them in `~/.config/shellout/config.toml`.
 pub struct SqliteRepository {
     db_path: PathBuf,
+    config: RefCell<LocalConfig>,
 }
 
 impl SqliteRepository {
-    pub fn new(db_path: PathBuf) -> Self {
-        Self { db_path }
+    pub fn new(db_path: PathBuf, config: LocalConfig) -> Self {
+        Self {
+            db_path,
+            config: RefCell::new(config),
+        }
     }
 
     fn with_connection<F, T>(&self, f: F) -> Result<T>
@@ -30,6 +44,10 @@ impl SqliteRepository {
     {
         let conn = Connection::open(&self.db_path)?;
         f(&conn)
+    }
+
+    fn save_config(&self) -> Result<()> {
+        self.config.borrow().save()
     }
 }
 
@@ -242,14 +260,47 @@ impl AccountRepository for SqliteRepository {
 }
 
 impl SettingsRepository for SqliteRepository {
+    // Panel sizes, Spiir credentials, and last_sync are TUI-local settings
+    // persisted to the TOML config file (the user's existing storage). They
+    // don't go through SQLite.
     fn load_panel_sizes(&self) -> Result<(u16, u16)> {
-        self.with_connection(db::load_panel_sizes)
+        Ok(self.config.borrow().panel_sizes())
     }
 
     fn save_panel_sizes(&self, left: u16, right: u16) -> Result<()> {
-        self.with_connection(|conn| db::save_panel_sizes(conn, left, right))
+        {
+            let mut cfg = self.config.borrow_mut();
+            cfg.left_panel_width = Some(left);
+            cfg.right_panel_width = Some(right);
+        }
+        self.save_config()
     }
 
+    fn load_spiir_credentials(&self) -> Result<(Option<String>, Option<String>)> {
+        let cfg = self.config.borrow();
+        Ok((cfg.spiir_username.clone(), cfg.spiir_password.clone()))
+    }
+
+    fn save_spiir_credentials(&self, username: Option<&str>, password: Option<&str>) -> Result<()> {
+        {
+            let mut cfg = self.config.borrow_mut();
+            cfg.spiir_username = username.map(|s| s.to_string());
+            cfg.spiir_password = password.map(|s| s.to_string());
+        }
+        self.save_config()
+    }
+
+    fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
+        {
+            let mut cfg = self.config.borrow_mut();
+            cfg.set_last_sync(ts);
+        }
+        self.save_config()
+    }
+
+    // budget_start_date and buffer_target are stored in the SQLite settings
+    // table because they're domain settings — they affect computed budget
+    // values and would have been synced across devices if sync still existed.
     fn load_budget_start_date(&self) -> Result<Option<String>> {
         self.with_connection(db::load_budget_start_date)
     }
@@ -264,18 +315,6 @@ impl SettingsRepository for SqliteRepository {
 
     fn save_buffer_target(&self, value: Option<&str>) -> Result<()> {
         self.with_connection(|conn| db::save_buffer_target(conn, value))
-    }
-
-    fn load_server_config(&self) -> Result<Option<(String, String)>> {
-        self.with_connection(db::load_server_config)
-    }
-
-    fn save_server_setting(&self, key: &str, value: Option<&str>) -> Result<()> {
-        self.with_connection(|conn| db::save_server_setting(conn, key, value))
-    }
-
-    fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
-        self.with_connection(|conn| db::save_last_sync(conn, ts))
     }
 }
 

@@ -128,7 +128,7 @@ impl CategoryPickerModal {
                     .iter()
                     .filter_map(|cat| fuzzy_score(query, cat).map(|s| (cat.clone(), s)))
                     .collect();
-                scored.sort_by(|a, b| b.1.cmp(&a.1));
+                scored.sort_by_key(|s| std::cmp::Reverse(s.1));
                 self.filtered = scored.into_iter().map(|(c, _)| c).collect();
             }
         }

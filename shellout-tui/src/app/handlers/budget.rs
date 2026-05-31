@@ -332,16 +332,15 @@ impl App {
                     self.save_inflow_category(&category, is_now_inflow);
                 }
             }
-            Action::ToggleCategoryPanel => {
+            Action::ToggleCategoryPanel
                 if self
                     .budget_view
                     .as_ref()
                     .and_then(|b| b.selected_category())
-                    .is_some()
-                {
-                    self.category_panel_open = !self.category_panel_open;
-                    self.reset_category_panel();
-                }
+                    .is_some() =>
+            {
+                self.category_panel_open = !self.category_panel_open;
+                self.reset_category_panel();
             }
             Action::GoToCurrentMonth => {
                 if let ViewMode::Budget = self.view_mode

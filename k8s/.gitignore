@@ -1,3 +1,0 @@
-# Real secret values must never be committed.
-shellout-secret.yaml
-ghcr-secret.yaml

@@ -13,6 +13,11 @@ pub use transactions::*;
 use color_eyre::Result;
 use rusqlite::Connection;
 
+/// Test-only convenience wrapper around [`shellout_core::db::init_db`] that
+/// surfaces errors as `color_eyre::Report`. Test fixtures use this to keep
+/// `.unwrap()` chains uniform; prod calls [`shellout_core::db::init_db`]
+/// directly at startup (see `main.rs`).
+#[cfg(test)]
 pub fn init_db(conn: &Connection) -> Result<()> {
     shellout_core::db::init_db(conn).map_err(|e| color_eyre::eyre::eyre!("{e}"))
 }

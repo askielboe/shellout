@@ -20,17 +20,23 @@ If you find yourself writing logic that looks similar to logic elsewhere, stop a
 
 ```bash
 cargo build --release          # Build
-cargo test --workspace         # Run unit tests (TUI + shellout-core + shellout-server)
+cargo test --workspace         # Run unit tests
 just check                     # Format + lint + test
 just coverage                  # Generate coverage report
 ```
 
 ## Architecture
 
-The project is a Cargo workspace with three members:
-- `shellout-tui` -- TUI binary application (HTTP thin client, requires running shellout-server)
-- `shellout-core` -- Shared library crate with budget calculations, DB operations, fuzzy matching, category suggestion, and recurring detection
-- `shellout-server` -- HTTP REST API server (Axum) for data access, sync, and all storage
+Local-first: a single Rust TUI binary that owns the SQLite database as its
+source of truth. One-way idempotent import pulls transactions from the Spiir
+bank-export API into the local DB. No server, no other clients, no sync. See
+`docs/architecture.md` for the canonical doc.
+
+The project is a Cargo workspace with two members:
+- `shellout-tui` — TUI binary application (ratatui), opens the local SQLite DB
+- `shellout-core` — Shared library: budget calculations, all SQLite read/write
+  operations, fuzzy matching, category suggestion, recurring detection,
+  domain models
 
 ## Project Layout
 
@@ -38,192 +44,105 @@ The project is a Cargo workspace with three members:
 shellout-core/    # Shared library (Rust)
   src/
     lib.rs          # Entry point, calculate_budget_for_month()
-    models.rs       # Transaction, CategorySum, Recurrence, etc. (shared types)
+    models.rs       # Transaction, CategorySum, Recurrence, JsonTransaction, etc.
     calculations.rs # Monthly totals, scheduled savings, category sums
     rollover.rs     # Per-category rollover across months
     month_utils.rs  # Month parsing, increment, decrement, months_between
     stats.rs        # Category statistics (averages, monthly data)
-    db.rs           # All SQLite operations (reads + writes), sync changeset capture
-    sync.rs         # Sync helpers: device ID, sequence tracking, changeset apply
-    matching.rs     # Fuzzy matching (fuzzy_score, payee_similarity) using nucleo-matcher
-    suggestion.rs   # Category suggestion scoring (payee, account, amount, recency)
-    recurring.rs    # Recurring transaction detection and pattern matching
-shellout-server/  # HTTP REST API server (Axum)
+    matching.rs     # Fuzzy matching (fuzzy_score, payee_similarity)
+    suggestion.rs   # Category suggestion scoring
+    recurring.rs    # Recurring transaction detection
+    db/
+      mod.rs        # open_readonly/open_readwrite, helpers, DbError
+      schema.rs     # init_db: idempotent CREATE TABLE / ALTER TABLE
+      reads.rs      # load_* functions
+      writes.rs     # save_*, import_transactions (INSERT OR IGNORE dedup)
+shellout-tui/     # TUI binary application
   src/
-    main.rs         # CLI entry point (serve, init, seed subcommands)
-    lib.rs          # Library entry point
-    config.rs       # Environment-based configuration (SHELLOUT_DB_PATH, SHELLOUT_API_KEY, SHELLOUT_BIND)
-    state.rs        # Shared application state (DB connection, config)
-    auth.rs         # Bearer token authentication middleware
-    error.rs        # API error types
-    spiir.rs        # Server-side Spiir bank sync
-    routes/
-      mod.rs        # Route aggregation
-      health.rs     # Health check endpoint
-      sync.rs       # Sync endpoints: push, pull, baseline, spiir
-      budget_view.rs # Budget view data endpoint
-      transactions.rs # Transaction CRUD endpoints
-      budgets.rs    # Budget CRUD endpoints
-      categories.rs # Category management endpoints
-      schedules.rs  # Schedule CRUD endpoints
-      targets.rs    # Category target endpoints
-      accounts.rs   # Account management endpoints
-      settings.rs   # Settings endpoints
-shellout-tui/     # TUI binary application (HTTP thin client)
-  src/
-    main.rs         # CLI entry point, loads config, creates HttpRepository, runs app
-    config.rs       # Local TOML config (~/.config/shellout/config.toml)
-    models.rs       # Re-exports from shellout-core + TUI-only types (JsonTransaction, Account)
+    main.rs         # CLI entry point: import / spiir-fetch / view subcommands
+    config.rs       # ~/.config/shellout/config.toml (db_path, panel sizes, Spiir creds, last_sync)
+    spiir/          # Blocking Spiir client (login → CSRF → fetch → JSON)
+    models.rs       # Re-exports from shellout-core
     action.rs       # Action enum for state changes
     state.rs        # Application state
     filter.rs       # Inline filter state for list views
     input.rs        # Input handling utilities
     navigation.rs   # Navigation utilities (mouse, scroll)
     history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
-    picker.rs       # FuzzyPicker UI widget + re-exports fuzzy_score/payee_similarity from shellout-core
-    suggestion.rs   # Re-exports CategorySuggester from shellout-core
-    recurring.rs    # Re-exports RecurringDetector/RecurringSuggestion from shellout-core
-    sync/           # Sync modules
-      mod.rs        # Re-exports, module structure
-      spiir.rs      # Spiir sync status display (relative time formatting)
+    picker.rs       # FuzzyPicker UI widget
+    import_status/  # Spiir-import status display (Idle/Syncing/Success/Error)
     notification.rs # User-facing notifications (warnings/errors in footer)
     logging.rs      # File logging with tracing
     status.rs       # StatusMessage enum for footer feedback messages
     tui.rs          # Terminal setup/restore
-    utils.rs        # Re-exports from shellout-core + TUI formatting/styles
+    utils.rs        # TUI formatting/styles + shellout-core re-exports
+    write_queue.rs  # WriteOp enum + execute_write_via_repo (synchronous dispatch)
     test_utils.rs   # Test utilities (test-only)
     proptests.rs    # Property-based tests (test-only)
-    db/             # SQLite operations (test-only, gated behind #[cfg(test)])
-      mod.rs        # init_db, get_db_path, delegations to shellout-core, tests
-      accounts.rs   # Delegations to shellout-core for account operations
-      budgets.rs    # Delegations to shellout-core for budget/category operations
-      schedules.rs  # Delegations to shellout-core for schedule operations
-      settings.rs   # TUI-only settings (panel sizes, sync config) + delegations for synced settings
-      transactions.rs # Delegations to shellout-core + TUI-only import_transactions
-    repository/     # Repository traits and implementations
-      mod.rs        # Trait definitions (TransactionRepository, etc.)
-      http.rs       # HTTP implementation calling shellout-server REST API
-      sqlite.rs     # SQLite implementation for tests (test-only)
+    db/             # Thin shellout-core wrappers (color_eyre error mapping)
+      mod.rs        # rename_category
+      accounts.rs   # account ops
+      budgets.rs    # budget/category ops
+      schedules.rs  # schedule ops
+      settings.rs   # buffer_target, budget_start_date, folded_headers
+      transactions.rs
+    repository/     # Repository abstraction
+      mod.rs        # Trait definitions
+      sqlite.rs     # SqliteRepository (production impl, against the local DB)
       mock.rs       # In-memory mock for testing (test-only)
     components/     # UI components
       mod.rs        # Component trait and exports
       account_panel.rs # Account selection panel
       transactions.rs  # Transaction list view
       schedule.rs   # Scheduled transactions view
-      settings.rs   # Settings view
+      settings.rs   # Settings view (BudgetStartDate, BufferTarget, SpiirUsername, SpiirPassword)
       footer.rs     # Footer component
       budget/       # Budget view (modular)
         mod.rs      # BudgetView, category sums, month navigation
-        calculations.rs # Re-exports from shellout-core + TUI formatting/rendering helpers
-        rollover.rs # Re-exports from shellout-core
-    modals/         # Modal dialogs
-      mod.rs        # Modal management
-      category_picker.rs     # Category selection with fuzzy search
-      budget_editor.rs       # Edit budget amounts
-      bulk_budget_picker.rs  # Bulk budget assignment
-      target_editor.rs       # Edit category targets
-      schedule_editor.rs     # Edit scheduled transactions
-      transaction_matcher.rs # Match transactions to schedules
-      similar_transactions.rs # Similar transaction finder
-      text_editor.rs         # Generic text editor modal
-      confirm.rs             # Confirmation dialog
-      help.rs                # Keybindings help
-      scrollable_text.rs     # Scrollable text display
-      category_delete_picker.rs # Category deletion with reassignment
-    app/            # TUI application (modular structure)
-      mod.rs        # App struct, state, main loop
+        calculations.rs
+        rollover.rs
+    modals/         # Modal dialogs (CategoryPicker, BudgetEditor, BulkBudgetPicker, etc.)
+    app/            # TUI application
+      mod.rs        # App struct, state, main loop, trigger_sync (local Spiir),
+                    #   poll_spiir_sync (local import + reload), enqueue_write
       keys.rs       # Key binding definitions
       mouse.rs      # Mouse event handling
       render.rs     # UI rendering
-      handlers/     # Action handlers (modular)
-        mod.rs      # Handler dispatch
-        budget.rs   # Budget-related actions
-        category.rs # Category management actions
-        navigation.rs # Navigation actions
-        rename.rs   # Rename actions
-        schedule.rs # Schedule actions
-        search.rs   # Search/filter actions
-    bin/
-      spiir_probe.rs # Spiir API probe utility
-ios/                # iOS companion app (SwiftUI, pure HTTP client)
-  Package.swift     # SPM package definition (for tests)
-  project.yml       # Xcode project generation config
-  ShelloutBudget/
-    ShelloutBudgetApp.swift   # App entry point
-    ContentView.swift         # Root view (server connection setup)
-    BudgetListView.swift      # Budget category list with month navigation, budget editing
-    TransactionsView.swift    # Transaction list with search and filtering
-    SyncedRootView.swift      # Tab view root after connection
-    SyncService.swift         # HTTP client for shellout-server REST API
-    Models.swift              # Data models with Codable (Transaction, CategorySum, BudgetViewData)
-  ShelloutBudgetTests/
-    ModelTests.swift            # Unit tests for data models
+      handlers/     # Action handlers (budget, category, navigation, rename, schedule, search)
 ```
-
-## Development Notes
-
-A pure SwiftUI + HTTP thin client in the `ios/` directory. All data access and mutations go through `shellout-server`'s REST API — no local database, no Rust FFI.
-
-- **Platform**: iOS 17+ / macOS 14+
-- **Language**: Swift 5.10, SwiftUI
-- **Data access**: All reads via `GET /api/v1/budget-view/{month}`, writes via REST endpoints
-- **Build**: Run `xcodegen generate` in the `ios/` directory, then open `ios/ShelloutBudget.xcodeproj` in Xcode. No Rust toolchain required.
-- **Budget editing**: Swipe left on a category to set/edit its budget via `PUT /api/v1/budgets/{category}/{month}`
-- **Architecture**: `SyncService.swift` is an HTTP client wrapping the server API. Swift `Codable` models decode JSON responses (snake_case keys, string-encoded Decimals from `rust_decimal`).
-- **Tests**: `swift test --package-path ios` (unit tests for data models)
-- **Optimistic UI updates**: All mutations apply changes to local state immediately, fire HTTP in the background, and revert on failure. This is a core design principle — the UI must never block on network round-trips. Use `Transaction.withUserCategory()`, `Transaction.withCleared()`, `Transaction.withNextMonth()`, `CategorySum.withBudget()` to create modified copies. Connection errors show non-destructive alerts without replacing page content.
-- **Multi-select**: Both `TransactionsView` and `CategoryTransactionsView` support edit mode with bulk Categorize/Approve/Unapprove actions. Bulk operations follow the same optimistic pattern.
-- **Tap targets**: When using `Button` with `.buttonStyle(.plain)` in Lists/Forms, always add `.contentShape(Rectangle())` to the label so the entire row is tappable, not just the text/image subviews.
-- **Boolean flags**: Use native SwiftUI `Toggle` for boolean fields in Forms — it's more idiomatic and provides full-row tap area automatically.
-
-## Shellout Server
-
-An HTTP REST API server in the `shellout-server/` directory that provides sync and data access for all clients.
-
-- **Framework**: Axum with Tower middleware (CORS, tracing, auth)
-- **Auth**: Bearer token (`SHELLOUT_API_KEY` environment variable)
-- **Database**: Same SQLite schema as the TUI, configured via `SHELLOUT_DB_PATH`
-- **Config**: Environment variables — `SHELLOUT_DB_PATH` (default `./shellout.db`), `SHELLOUT_API_KEY` (required), `SHELLOUT_BIND` (default `0.0.0.0:3000`)
-- **CLI subcommands**: `serve` (start server), `init --db-path <path>` (create DB + generate API key), `seed --source <path>` (copy existing DB as server DB)
-
-### Sync Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/v1/sync/push` | POST | Push a changeset from a client device |
-| `/api/v1/sync/pull` | GET | Pull changesets since a given sequence number |
-| `/api/v1/sync/baseline` | GET | Download a full database snapshot |
-| `/api/v1/sync/spiir` | POST | Trigger server-side Spiir bank sync |
-
-### Running the Server
-
-```bash
-cargo run -p shellout-server -- init --db-path ./shellout.db  # First-time setup
-SHELLOUT_API_KEY=<key> SHELLOUT_DB_PATH=./shellout.db cargo run -p shellout-server  # Start
-```
-
-- Rust 2024 edition
-- Uses ratatui for TUI, rusqlite for database
-- Imports are idempotent (INSERT OR IGNORE on ID)
-- Fuzzy search scores: prefix match > substring > character sequence
-- Account panel shows accounts with most recent balance, supports filtering
-- Archived accounts stored in `archived_accounts` table, shown in separate section
-- Custom account order stored in `account_order` table
-- **Always run `cargo fmt` before committing** to maintain consistent formatting
-- **Table header alignment**: Align column headers with their content (right-align numeric columns like Amount/Balance/Budget, left-align text columns like Payee/Category/Date)
-- **Never keep dead code around** - remove unused functions, methods, fields, and variants. Do not use `#[allow(dead_code)]` to suppress warnings.
-- **Reuse existing utilities** - Before writing new calculation logic, check `shellout-tui/src/utils.rs` for existing functions like `calculate_category_stats` (12-month averages), `calculate_average`, `last_n_average`, etc. The budget editor and details panel already use these.
 
 ## Data Storage
 
-- **Server database**: `~/Library/Application Support/shellout/transactions.db` (macOS, managed by shellout-server)
-- **TUI config**: `~/.config/shellout/config.toml` (server URL, API key, panel sizes, Spiir credentials)
-- Logs: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling)
-- Schema: `transactions` table with `id`, `account_name`, `date`, `description` (displayed as "Payee"), `category_name`, `user_category`, `amount`, `balance`, `currency`, `cleared`, `next_month`, `notes`
-- Original imported data preserved in `category_name`
-- User edits stored separately in `user_category`
-- `cleared` indicates transaction has been reviewed and approved (auto-set when category is assigned)
-- The TUI has no local database -- all data is fetched from shellout-server via HTTP
+- **Local database**: `~/Library/Application Support/shellout/transactions.db`
+  (macOS). Override with `db_path` in the config file.
+- **TUI config**: `~/.config/shellout/config.toml`
+  (`db_path`, panel sizes, Spiir credentials, `last_sync`).
+- **Logs**: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling).
+- **Schema**: `transactions` table with `id`, `account_name`, `date`,
+  `description` (displayed as "Payee"), `category_name`, `user_category`,
+  `amount`, `balance`, `currency`, `cleared`, `next_month`, `notes`.
+- Original imported data preserved in `category_name`. User edits stored
+  separately in `user_category`. `cleared` indicates the transaction has been
+  reviewed and approved (auto-set when a category is assigned).
+
+## Conventions
+
+- Rust 2024 edition.
+- Uses ratatui for the TUI, rusqlite for the database.
+- Imports are idempotent (`INSERT OR IGNORE` on `transactions.id`; missing IDs
+  get a deterministic `gen_<hex>` hash from date+amount+description+account).
+- Fuzzy search scores: prefix match > substring > character sequence.
+- Account panel shows accounts with most recent balance, supports filtering.
+- Archived accounts stored in `archived_accounts` table, shown in separate section.
+- Custom account order stored in `account_order` table.
+- **Always run `cargo fmt` before committing** to maintain consistent formatting.
+- **Table header alignment**: align column headers with their content
+  (right-align numeric columns, left-align text columns).
+- **Never keep dead code around** — remove unused functions, methods, fields,
+  and variants. Do not use `#[allow(dead_code)]` to suppress warnings.
+- **Reuse existing utilities** — Before writing new calculation logic, check
+  `shellout-tui/src/utils.rs` for existing functions like
+  `calculate_category_stats`, `calculate_average`, `last_n_average`.
 
 ## Key Bindings (TUI)
 
@@ -490,13 +409,14 @@ Sets a cutoff date for budget calculations. When configured:
 
 ## Testing
 
-Unit tests cover core business logic (1157 tests across both crates):
+Unit tests cover core business logic across both crates (~1170 tests).
 
-**shellout-core** (181 tests):
-- db.rs, matching.rs, suggestion.rs, recurring.rs, calculations.rs, rollover.rs, stats.rs, month_utils.rs, models.rs
+**shellout-core**: db (reads, writes, schema, dedup), matching, suggestion,
+recurring, calculations, rollover, stats, month_utils, models.
 
-**shellout (TUI)** (976 tests):
-- picker.rs, components/budget/, components/settings.rs, sync/, notification.rs, app/, modals/, db/
+**shellout-tui**: picker, components/budget/, components/settings,
+import_status, notification, app, modals, db (thin wrappers), spiir (CSRF +
+sync_spiir via tiny_http mock).
 
 Tests do not cover TUI rendering.
 
@@ -518,15 +438,8 @@ Uses LLVM source-based instrumentation for accurate coverage. Runs on every push
 
 ```bash
 just coverage           # HTML report, opens in browser
-just coverage-summary   # Terminal summary
 just coverage-check     # Verify 70% threshold
 just coverage-lcov      # Generate lcov.info for CI
-```
-
-Or use scripts directly:
-```bash
-./scripts/coverage.sh --html
-./scripts/coverage.sh --check
 ```
 
 ### CI Workflows
@@ -534,16 +447,16 @@ Or use scripts directly:
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | `ci.yml` | Push/PR | Formatting, linting, build, tests |
-| `coverage.yml` | Push/PR | Coverage report + 70% threshold check |
 
-### Critical Modules (for mutation testing)
+### Critical Modules (prioritize test coverage here)
 
-- `shellout-core/src/calculations.rs` - Budget calculations
-- `shellout-core/src/rollover.rs` - Rollover calculations
-- `shellout-core/src/matching.rs` - Fuzzy matching
-- `shellout-core/src/suggestion.rs` - Category suggestion scoring
-- `shellout-core/src/recurring.rs` - Recurring transaction detection
-- `shellout-core/src/db.rs` - All database write operations
-- `shellout-tui/src/components/budget/mod.rs` - Budget view logic
-- `shellout-tui/src/models.rs` - Data models
-- `shellout-tui/src/utils.rs` - Utility functions
+- `shellout-core/src/calculations.rs` — budget calculations
+- `shellout-core/src/rollover.rs` — rollover calculations
+- `shellout-core/src/matching.rs` — fuzzy matching
+- `shellout-core/src/suggestion.rs` — category suggestion scoring
+- `shellout-core/src/recurring.rs` — recurring transaction detection
+- `shellout-core/src/db/writes.rs` — all DB write operations (incl. dedup)
+- `shellout-core/src/models.rs` — domain models (incl. `JsonTransaction` hash)
+- `shellout-tui/src/components/budget/mod.rs` — budget view logic
+- `shellout-tui/src/spiir/mod.rs` — Spiir client (login + fetch)
+- `shellout-tui/src/utils.rs` — utility functions

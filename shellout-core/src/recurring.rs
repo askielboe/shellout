@@ -15,8 +15,7 @@ use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 const PAYEE_SIMILARITY_THRESHOLD: u32 = 800;
 
 /// A detected recurring transaction pattern that can become a schedule.
-#[derive(Clone, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RecurringSuggestion {
     pub id: String,
     pub description: String,
@@ -156,8 +155,8 @@ impl<'a> RecurringDetector<'a> {
             }
         }
 
-        suggestions.sort_by(|a, b| b.confidence.cmp(&a.confidence));
-        ignored.sort_by(|a, b| b.confidence.cmp(&a.confidence));
+        suggestions.sort_by_key(|s| std::cmp::Reverse(s.confidence));
+        ignored.sort_by_key(|s| std::cmp::Reverse(s.confidence));
         (suggestions, ignored)
     }
 

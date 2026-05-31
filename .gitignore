@@ -29,7 +29,3 @@ devenv.lock
 
 # Transaction data exports
 *.csv
-
-# iOS
-**/xcuserdata/
-ios/.build/

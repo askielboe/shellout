@@ -3,40 +3,39 @@ use super::*;
 #[test]
 fn test_default_config() {
     let config = LocalConfig::default();
-    assert!(config.server_url.is_none());
-    assert!(config.server_api_key.is_none());
+    assert!(config.db_path.is_none());
     assert_eq!(config.panel_sizes(), (30, 40));
-    assert!(config.server_config().is_none());
     assert!(config.last_sync_time().is_none());
+    // db_path() falls back to the platform default when nothing is set.
+    assert!(config.db_path().is_ok());
 }
 
 #[test]
-fn test_server_config() {
+fn test_db_path_uses_configured_value_when_present() {
     let config = LocalConfig {
-        server_url: Some("http://localhost:3000".into()),
-        server_api_key: Some("secret".into()),
+        db_path: Some("/tmp/shellout-test.db".into()),
         ..Default::default()
     };
-    let (url, key) = config.server_config().unwrap();
-    assert_eq!(url, "http://localhost:3000");
-    assert_eq!(key, "secret");
+    assert_eq!(
+        config.db_path().unwrap(),
+        PathBuf::from("/tmp/shellout-test.db")
+    );
 }
 
 #[test]
-fn test_server_config_empty_values() {
+fn test_db_path_empty_string_falls_back_to_default() {
     let config = LocalConfig {
-        server_url: Some(String::new()),
-        server_api_key: Some("secret".into()),
+        db_path: Some(String::new()),
         ..Default::default()
     };
-    assert!(config.server_config().is_none());
+    let resolved = config.db_path().unwrap();
+    assert!(resolved.ends_with("transactions.db"));
 }
 
 #[test]
 fn test_roundtrip_toml() {
     let config = LocalConfig {
-        server_url: Some("http://localhost:3000".into()),
-        server_api_key: Some("abc123".into()),
+        db_path: Some("/tmp/shellout-test.db".into()),
         left_panel_width: Some(25),
         right_panel_width: Some(45),
         spiir_username: Some("user@example.com".into()),
@@ -45,10 +44,11 @@ fn test_roundtrip_toml() {
     };
     let toml_str = toml::to_string_pretty(&config).unwrap();
     let parsed: LocalConfig = toml::from_str(&toml_str).unwrap();
-    assert_eq!(parsed.server_url, config.server_url);
-    assert_eq!(parsed.server_api_key, config.server_api_key);
+    assert_eq!(parsed.db_path, config.db_path);
     assert_eq!(parsed.left_panel_width, config.left_panel_width);
     assert_eq!(parsed.right_panel_width, config.right_panel_width);
+    assert_eq!(parsed.spiir_username, config.spiir_username);
+    assert_eq!(parsed.spiir_password, config.spiir_password);
 }
 
 #[test]

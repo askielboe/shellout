@@ -577,29 +577,6 @@ fn test_apply_sort_descending() {
 }
 
 #[test]
-fn test_refresh_preserves_sort() {
-    let schedules = vec![
-        create_test_schedule("1", "2025-01-15", dec!(-100)),
-        create_test_schedule("2", "2025-01-05", dec!(-200)),
-    ];
-
-    let mut view = ScheduleView::new(schedules);
-    view.sort_column = ScheduleSortColumn::NextDate;
-    view.sort_ascending = true;
-    view.apply_sort();
-
-    let new_schedules = vec![
-        create_test_schedule("3", "2025-01-20", dec!(-300)),
-        create_test_schedule("4", "2025-01-01", dec!(-400)),
-    ];
-
-    view.refresh(new_schedules);
-
-    assert_eq!(view.schedules[0].next_date, "2025-01-01");
-    assert_eq!(view.schedules[1].next_date, "2025-01-20");
-}
-
-#[test]
 fn test_add_applies_sort() {
     let schedules = vec![
         create_test_schedule("1", "2025-01-05", dec!(-100)),

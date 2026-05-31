@@ -47,7 +47,7 @@ impl SimilarTransactionsModal {
             })
             .collect();
 
-        scored.sort_by(|a, b| b.2.cmp(&a.2));
+        scored.sort_by_key(|s| std::cmp::Reverse(s.2));
 
         let global_indices: Vec<usize> = scored.iter().map(|(i, _, _)| *i).collect();
         let transactions: Vec<Transaction> = scored.into_iter().map(|(_, t, _)| t).collect();

@@ -14,12 +14,7 @@
     bacon
     pkg-config
     openssl
-  ] ++ lib.optionals stdenv.isDarwin [
-    apple-sdk
-    xcodegen
   ];
-
-  languages.swift.enable = true;
 
   enterShell = ''
     echo "shellout dev environment loaded"

@@ -59,7 +59,7 @@ impl<T: Clone> FuzzyPicker<T> {
             })
             .collect();
 
-        matches.sort_by(|a, b| b.1.cmp(&a.1));
+        matches.sort_by_key(|m| std::cmp::Reverse(m.1));
         self.filtered = matches.into_iter().map(|(item, _)| item).collect();
         self.scroll_state = ScrollbarState::new(self.filtered.len());
 

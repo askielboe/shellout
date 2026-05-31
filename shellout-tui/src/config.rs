@@ -8,14 +8,15 @@ use serde::{Deserialize, Serialize};
 
 /// Local configuration stored in `~/.config/shellout/config.toml`.
 ///
-/// Contains TUI-only settings (panel sizes, Spiir credentials) and
-/// server connection info. Synced settings (budget_start_date, etc.)
-/// are stored on the server.
+/// Local-first: holds panel sizes, optional Spiir credentials, the
+/// resolved path to the SQLite database, and a timestamp of the last
+/// successful Spiir import (for status display).
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LocalConfig {
-    pub server_url: Option<String>,
-    pub server_api_key: Option<String>,
+    /// Path to the SQLite database file. When `None`, falls back to the
+    /// platform's data directory (see [`Self::db_path`]).
+    pub db_path: Option<String>,
     pub left_panel_width: Option<u16>,
     pub right_panel_width: Option<u16>,
     pub spiir_username: Option<String>,
@@ -53,14 +54,17 @@ impl LocalConfig {
         Ok(())
     }
 
-    /// Returns server connection config if both URL and API key are set.
-    pub fn server_config(&self) -> Option<(&str, &str)> {
-        match (&self.server_url, &self.server_api_key) {
-            (Some(url), Some(key)) if !url.is_empty() && !key.is_empty() => {
-                Some((url.as_str(), key.as_str()))
-            }
-            _ => None,
+    /// Returns the configured database path, falling back to the platform's
+    /// data directory under `shellout/transactions.db`.
+    pub fn db_path(&self) -> Result<PathBuf> {
+        if let Some(p) = &self.db_path
+            && !p.is_empty()
+        {
+            return Ok(PathBuf::from(p));
         }
+        let proj_dirs = ProjectDirs::from("", "", "shellout")
+            .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine data directory"))?;
+        Ok(proj_dirs.data_dir().join("transactions.db"))
     }
 
     /// Returns panel sizes with defaults.
