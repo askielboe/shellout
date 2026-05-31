@@ -12,8 +12,7 @@ use crate::state::AppState;
 pub enum SettingKey {
     BudgetStartDate,
     BufferTarget,
-    SpiirUsername,
-    SpiirPassword,
+    SynciToken,
 }
 
 impl SettingKey {
@@ -21,8 +20,7 @@ impl SettingKey {
         &[
             SettingKey::BudgetStartDate,
             SettingKey::BufferTarget,
-            SettingKey::SpiirUsername,
-            SettingKey::SpiirPassword,
+            SettingKey::SynciToken,
         ]
     }
 
@@ -30,8 +28,7 @@ impl SettingKey {
         match self {
             SettingKey::BudgetStartDate => "Budget Start Date",
             SettingKey::BufferTarget => "Buffer Target",
-            SettingKey::SpiirUsername => "Spiir Username",
-            SettingKey::SpiirPassword => "Spiir Password",
+            SettingKey::SynciToken => "Synci Token",
         }
     }
 
@@ -39,21 +36,19 @@ impl SettingKey {
         match self {
             SettingKey::BudgetStartDate => "YYYY-MM-DD",
             SettingKey::BufferTarget => "Amount (e.g. 100000)",
-            SettingKey::SpiirUsername => "your email",
-            SettingKey::SpiirPassword => "password",
+            SettingKey::SynciToken => "token or op:// reference",
         }
     }
 
     fn is_secret(&self) -> bool {
-        matches!(self, SettingKey::SpiirPassword)
+        matches!(self, SettingKey::SynciToken)
     }
 }
 
 pub struct SettingsView {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
-    pub spiir_username: Option<String>,
-    pub spiir_password: Option<String>,
+    pub synci_token: Option<String>,
     pub editing: bool,
     pub editing_key: Option<SettingKey>,
     pub input: String,
@@ -68,8 +63,7 @@ impl SettingsView {
         Self {
             budget_start_date,
             buffer_target,
-            spiir_username: None,
-            spiir_password: None,
+            synci_token: None,
             editing: false,
             editing_key: None,
             input: String::new(),
@@ -78,11 +72,10 @@ impl SettingsView {
         }
     }
 
-    /// Populates the Spiir credential fields after startup once the repo has
-    /// loaded them from the local config.
-    pub fn set_spiir_credentials(&mut self, username: Option<String>, password: Option<String>) {
-        self.spiir_username = username;
-        self.spiir_password = password;
+    /// Populates the Synci token field after startup once the repo has loaded
+    /// it from the local config.
+    pub fn set_synci_token(&mut self, token: Option<String>) {
+        self.synci_token = token;
     }
 
     pub fn selected_key(&self) -> Option<SettingKey> {
@@ -95,8 +88,7 @@ impl SettingsView {
         match key {
             SettingKey::BudgetStartDate => self.budget_start_date.as_ref(),
             SettingKey::BufferTarget => self.buffer_target.as_ref(),
-            SettingKey::SpiirUsername => self.spiir_username.as_ref(),
-            SettingKey::SpiirPassword => self.spiir_password.as_ref(),
+            SettingKey::SynciToken => self.synci_token.as_ref(),
         }
     }
 
@@ -104,8 +96,7 @@ impl SettingsView {
         match key {
             SettingKey::BudgetStartDate => self.budget_start_date = value,
             SettingKey::BufferTarget => self.buffer_target = value,
-            SettingKey::SpiirUsername => self.spiir_username = value,
-            SettingKey::SpiirPassword => self.spiir_password = value,
+            SettingKey::SynciToken => self.synci_token = value,
         }
     }
 
@@ -348,11 +339,8 @@ impl super::Component for SettingsView {
                 Some(SettingKey::BufferTarget) => {
                     "Enter: edit | x: clear | Net worth target for buffer progress bar"
                 }
-                Some(SettingKey::SpiirUsername) => {
-                    "Enter: edit | x: clear | Email for Spiir bank sync"
-                }
-                Some(SettingKey::SpiirPassword) => {
-                    "Enter: edit | x: clear | Password for Spiir | Ctrl+S: sync now"
+                Some(SettingKey::SynciToken) => {
+                    "Enter: edit | x: clear | Synci API token (or op:// ref) | Ctrl+S: sync now"
                 }
                 None => "j/k: navigate | Enter: edit | x: clear",
             }

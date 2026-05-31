@@ -14,20 +14,18 @@ You should receive a response within 72 hours. Please allow time for a fix befor
 
 ### Credential Storage
 
-Spiir sync credentials (username and password) are stored **in plain text** in the SQLite database. This is a known limitation.
+The Synci Personal Access Token used for sync is stored as the `synci_token`
+field in `~/.config/shellout/config.toml`. If set to a literal token, it lives
+**in plain text** in that file.
 
 **Mitigations:**
-- Restrict file permissions on the database: `chmod 600 <db-path>`
-- Do not share or commit the database file
-- Clear credentials via Settings (`4`) by pressing `x` on each Spiir field when no longer needed
-
-### API Key
-
-The `shellout-server` uses a bearer token (`SHELLOUT_API_KEY`) for authentication:
-
-- The key is generated automatically during `shellout-server init`
-- Pass it via environment variable -- do not hard-code it in source or commit it to version control
-- The TUI stores the key in `~/.config/shellout/config.toml` -- ensure this file has appropriate permissions
+- Store the token in [1Password](https://1password.com/) and set `synci_token`
+  to an `op://` secret reference (e.g. `op://Private/Synci/API Tokens/shellout`).
+  The reference is resolved at sync time via the `op` CLI, so no plaintext
+  token need ever touch disk.
+- Restrict file permissions on the config file: `chmod 600 ~/.config/shellout/config.toml`
+- Do not share or commit the config file
+- Clear the token via Settings (`4`) by pressing `x` on the Synci Token field when no longer needed
 
 ### Database
 

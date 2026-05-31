@@ -88,6 +88,32 @@ impl AccountPanel {
         panel
     }
 
+    /// All accounts (active + archived), used as net-worth balance anchors.
+    pub fn all_accounts(&self) -> Vec<Account> {
+        self.active_accounts
+            .iter()
+            .chain(self.archived_accounts.iter())
+            .cloned()
+            .collect()
+    }
+
+    /// Refreshes balances/currencies for known accounts from a fresh list,
+    /// matching by name. Preserves ordering, the archived split, and selection.
+    pub fn update_balances(&mut self, accounts: &[Account]) {
+        let by_name: std::collections::HashMap<&str, &Account> =
+            accounts.iter().map(|a| (a.name.as_str(), a)).collect();
+        for acc in self
+            .active_accounts
+            .iter_mut()
+            .chain(self.archived_accounts.iter_mut())
+        {
+            if let Some(fresh) = by_name.get(acc.name.as_str()) {
+                acc.balance = fresh.balance;
+                acc.currency = fresh.currency.clone();
+            }
+        }
+    }
+
     fn rebuild_rows(&mut self) {
         self.rows.clear();
         self.rows.push(AccountRow::Budget);

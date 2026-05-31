@@ -89,10 +89,14 @@ pub trait SettingsRepository {
     fn save_budget_start_date(&self, date: Option<&str>) -> Result<()>;
     fn load_buffer_target(&self) -> Result<Option<String>>;
     fn save_buffer_target(&self, value: Option<&str>) -> Result<()>;
-    /// Returns (username, password) — either field can be unset.
-    fn load_spiir_credentials(&self) -> Result<(Option<String>, Option<String>)>;
-    /// Persist Spiir credentials. Pass `None` to clear a field.
-    fn save_spiir_credentials(&self, username: Option<&str>, password: Option<&str>) -> Result<()>;
+    /// Returns the Synci API token (literal or `op://` reference), if set.
+    fn load_synci_token(&self) -> Result<Option<String>>;
+    /// Persists the Synci API token. Pass `None` to clear it.
+    fn save_synci_token(&self, token: Option<&str>) -> Result<()>;
+    /// Returns the Synci import cutover date (`YYYY-MM-DD`), if set.
+    fn load_synci_import_after(&self) -> Result<Option<String>>;
+    /// Persists the Synci import cutover date. Pass `None` to clear it.
+    fn save_synci_import_after(&self, date: Option<&str>) -> Result<()>;
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()>;
 }
 

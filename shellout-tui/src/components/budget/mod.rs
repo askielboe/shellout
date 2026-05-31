@@ -19,7 +19,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::action::BulkBudgetOption;
 use crate::filter::FilterState;
-use crate::models::{CategoryTarget, ScheduledTransaction, Transaction};
+use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
 use crate::state::AppState;
 
@@ -136,21 +136,32 @@ pub struct BudgetView {
     cleared_months: HashSet<String>,
     pub filter: FilterState,
     filtered_indices: Vec<usize>,
+    /// Current per-account balances (net-worth anchors); refreshed on
+    /// construction and on data refresh.
+    accounts: Vec<Account>,
 }
 
 /// Calculates budget-adjusted net worth for a given month.
 ///
-/// Sums the last known balance for each non-archived account up to the month end,
-/// then subtracts the amounts of `next_month` transactions dated in this month.
-/// Those transactions are part of the running balance but belong to the next
-/// month's budget, so their effect is removed from this month's net worth.
+/// Each non-archived account's current balance (the bank/Synci anchor) is rolled
+/// back to the end of `month` by subtracting the amounts of its transactions
+/// dated after `month_end`. Only accounts with at least one transaction on/before
+/// `month_end` are counted (so an account contributes nothing before its first
+/// transaction). Finally, amounts of `next_month` transactions dated in this
+/// month are subtracted: they are part of the running balance but belong to the
+/// next month's budget.
 ///
-/// Transactions are expected in DESC order (date DESC, id DESC). For each account,
-/// the first transaction encountered for a given date is kept (highest ID = latest
-/// transaction of the day), so same-date transactions don't overwrite it.
-fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month: &str) -> Decimal {
+/// This is order-independent — pure sums, with no assumption about the order in
+/// which same-day transactions hit the account.
+fn calculate_net_worth(
+    accounts: &[Account],
+    transactions: &[Transaction],
+    archived: &[String],
+    month: &str,
+) -> Decimal {
     let month_end = format!("{}-31", month);
-    let mut account_last: HashMap<&str, (&str, Decimal)> = HashMap::new();
+    let mut accounts_with_tx_le: HashSet<&str> = HashSet::new();
+    let mut sum_after: HashMap<&str, Decimal> = HashMap::new();
     let mut next_month_adjustment = Decimal::ZERO;
     for t in transactions {
         if archived.contains(&t.account_name) {
@@ -161,12 +172,11 @@ fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month:
         // "2025-12-31T00:00:00Z" > "2025-12-31" in string comparison.
         let t_date = &t.date[..t.date.len().min(10)];
         if t_date <= month_end.as_str() {
-            let entry = account_last
-                .entry(&t.account_name)
-                .or_insert((t_date, t.balance));
-            if t_date > entry.0 {
-                *entry = (t_date, t.balance);
-            }
+            accounts_with_tx_le.insert(t.account_name.as_str());
+        } else {
+            *sum_after
+                .entry(t.account_name.as_str())
+                .or_insert(Decimal::ZERO) += t.amount;
         }
         // Subtract amounts of next_month transactions in THIS month.
         // These are included in the running balance but belong to the next month's
@@ -175,7 +185,17 @@ fn calculate_net_worth(transactions: &[Transaction], archived: &[String], month:
             next_month_adjustment += t.amount;
         }
     }
-    let raw: Decimal = account_last.values().map(|(_, bal)| *bal).sum();
+    let raw: Decimal = accounts
+        .iter()
+        .filter(|a| !archived.contains(&a.name) && accounts_with_tx_le.contains(a.name.as_str()))
+        .map(|a| {
+            a.balance
+                - sum_after
+                    .get(a.name.as_str())
+                    .copied()
+                    .unwrap_or(Decimal::ZERO)
+        })
+        .sum();
     raw - next_month_adjustment
 }
 
@@ -203,6 +223,7 @@ impl BudgetView {
     pub fn new(
         transactions: &[Transaction],
         archived: &[String],
+        accounts: &[Account],
         category_order: Vec<String>,
         all_budgets: HashMap<String, HashMap<String, Decimal>>,
         hidden_categories: Vec<String>,
@@ -259,10 +280,10 @@ impl BudgetView {
             budget_start_date.as_deref(),
         );
 
-        let net_worth = calculate_net_worth(transactions, archived, selected_month);
+        let net_worth = calculate_net_worth(accounts, transactions, archived, selected_month);
         let prev_net_worth = previous_month(selected_month)
             .as_deref()
-            .map(|pm| calculate_net_worth(transactions, archived, pm))
+            .map(|pm| calculate_net_worth(accounts, transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
 
         Self {
@@ -290,6 +311,7 @@ impl BudgetView {
             cleared_months,
             filter: FilterState::new(),
             filtered_indices: (0..len).collect(),
+            accounts: accounts.to_vec(),
         }
     }
 
@@ -297,10 +319,12 @@ impl BudgetView {
     /// while leaving the category-list state (`category_order`, `hidden_`/
     /// `ignored_`/`inflow_categories`, `folded_headers`) untouched, since the
     /// BudgetView is the sole owner of those.
+    #[allow(clippy::too_many_arguments)]
     pub fn refresh_data(
         &mut self,
         transactions: &[Transaction],
         archived: &[String],
+        accounts: &[Account],
         all_budgets: HashMap<String, HashMap<String, Decimal>>,
         schedules: Vec<ScheduledTransaction>,
         targets: Vec<CategoryTarget>,
@@ -325,6 +349,7 @@ impl BudgetView {
         self.schedules = schedules;
         self.targets = targets;
         self.budget_start_date = budget_start_date;
+        self.accounts = accounts.to_vec();
 
         let (items, all_category_sums, _, _) = build_budget_items(
             transactions,
@@ -461,10 +486,10 @@ impl BudgetView {
         self.items = items;
         self.all_category_sums = all_category_sums;
 
-        self.net_worth = calculate_net_worth(transactions, archived, &month);
+        self.net_worth = calculate_net_worth(&self.accounts, transactions, archived, &month);
         self.prev_net_worth = previous_month(&month)
             .as_deref()
-            .map(|pm| calculate_net_worth(transactions, archived, pm))
+            .map(|pm| calculate_net_worth(&self.accounts, transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
 
         // Re-apply filter after items change

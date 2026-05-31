@@ -17,7 +17,6 @@ fn tx(id: &str, date: &str, description: &str, amount: Decimal) -> Transaction {
         category_name: "Subscriptions".into(),
         user_category: None,
         amount,
-        balance: Decimal::ZERO,
         currency: "DKK".into(),
         cleared: false,
         next_month: false,

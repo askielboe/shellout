@@ -151,9 +151,7 @@ fn test_navigate_settings() {
     view.move_down();
     assert_eq!(view.selected_key(), Some(SettingKey::BufferTarget));
     view.move_down();
-    assert_eq!(view.selected_key(), Some(SettingKey::SpiirUsername));
-    view.move_down();
-    assert_eq!(view.selected_key(), Some(SettingKey::SpiirPassword));
+    assert_eq!(view.selected_key(), Some(SettingKey::SynciToken));
     view.move_up();
-    assert_eq!(view.selected_key(), Some(SettingKey::SpiirUsername));
+    assert_eq!(view.selected_key(), Some(SettingKey::BufferTarget));
 }

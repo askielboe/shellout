@@ -11,8 +11,8 @@ fn setup_test_db() -> Connection {
 
 fn insert_test_transaction(conn: &Connection, id: &str, category: Option<&str>) {
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month)
-             VALUES (?1, 'Test', '2024-01-01', 'Test', 'Original', ?2, 0, 0, 'USD', 0, 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, reconciled, next_month)
+             VALUES (?1, 'Test', '2024-01-01', 'Test', 'Original', ?2, 0, 'USD', 0, 0, 0)",
             params![id, category],
         ).unwrap();
 }
@@ -266,18 +266,18 @@ fn test_rename_category_updates_category_order() {
 fn test_rename_payee_returns_affected_ids() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
-             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, reconciled, next_month)
+             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 'USD', 0, 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
-             VALUES ('t2', 'Test', '2024-01-02', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, reconciled, next_month)
+             VALUES ('t2', 'Test', '2024-01-02', 'NETTO', 'Food', 0, 'USD', 0, 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
-             VALUES ('t3', 'Test', '2024-01-03', 'LIDL', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, reconciled, next_month)
+             VALUES ('t3', 'Test', '2024-01-03', 'LIDL', 'Food', 0, 'USD', 0, 0, 0)",
             [],
         ).unwrap();
 
@@ -292,13 +292,13 @@ fn test_rename_payee_returns_affected_ids() {
 fn test_rename_payee_updates_description() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
-             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, reconciled, next_month)
+             VALUES ('t1', 'Test', '2024-01-01', 'NETTO', 'Food', 0, 'USD', 0, 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, reconciled, next_month)
-             VALUES ('t2', 'Test', '2024-01-02', 'LIDL', 'Food', 0, 0, 'USD', 0, 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, reconciled, next_month)
+             VALUES ('t2', 'Test', '2024-01-02', 'LIDL', 'Food', 0, 'USD', 0, 0, 0)",
             [],
         ).unwrap();
 
@@ -367,18 +367,18 @@ fn test_rename_schedule_payee_updates_description() {
 }
 
 #[test]
-fn test_load_accounts_returns_most_recent_balance() {
+fn test_load_accounts_returns_balance_from_account_balances() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t1', 'Checking', '2024-01-01', 'Old', 'Cat', -100, 1000, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'New', 'Cat', -50, 'USD', 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t2', 'Checking', '2024-01-15', 'New', 'Cat', -50, 950, 'USD', 0, 0)",
-            [],
-        ).unwrap();
+        "INSERT INTO account_balances (account_name, balance, currency) VALUES ('Checking', 950, 'USD')",
+        [],
+    )
+    .unwrap();
 
     let accounts = load_accounts(&conn).unwrap();
 
@@ -391,15 +391,20 @@ fn test_load_accounts_returns_most_recent_balance() {
 fn test_load_accounts_multiple_accounts() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t1', 'Checking', '2024-01-15', 'Test', 'Cat', -100, 500, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'Test', 'Cat', -100, 'USD', 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t2', 'Savings', '2024-01-10', 'Test', 'Cat', 0, 2000, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES ('t2', 'Savings', '2024-01-10', 'Test', 'Cat', 0, 'USD', 0, 0)",
             [],
         ).unwrap();
+    conn.execute(
+        "INSERT INTO account_balances (account_name, balance, currency) VALUES ('Checking', 500, 'USD'), ('Savings', 2000, 'USD')",
+        [],
+    )
+    .unwrap();
 
     let accounts = load_accounts(&conn).unwrap();
 
@@ -414,13 +419,13 @@ fn test_load_accounts_multiple_accounts() {
 fn test_load_accounts_same_date_multiple_transactions() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t1', 'Checking', '2024-01-15', 'First', 'Cat', -100, 900, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES ('t1', 'Checking', '2024-01-15', 'First', 'Cat', -100, 'USD', 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t2', 'Checking', '2024-01-15', 'Second', 'Cat', -50, 850, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES ('t2', 'Checking', '2024-01-15', 'Second', 'Cat', -50, 'USD', 0, 0)",
             [],
         ).unwrap();
 

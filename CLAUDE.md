@@ -28,9 +28,9 @@ just coverage                  # Generate coverage report
 ## Architecture
 
 Local-first: a single Rust TUI binary that owns the SQLite database as its
-source of truth. One-way idempotent import pulls transactions from the Spiir
-bank-export API into the local DB. No server, no other clients, no sync. See
-`docs/architecture.md` for the canonical doc.
+source of truth. One-way idempotent import pulls transactions from the Synci
+bank-aggregation REST API into the local DB. No server, no other clients, no
+sync. See `docs/architecture.md` for the canonical doc.
 
 The project is a Cargo workspace with two members:
 - `shellout-tui` — TUI binary application (ratatui), opens the local SQLite DB
@@ -59,9 +59,9 @@ shellout-core/    # Shared library (Rust)
       writes.rs     # save_*, import_transactions (INSERT OR IGNORE dedup)
 shellout-tui/     # TUI binary application
   src/
-    main.rs         # CLI entry point: import / spiir-fetch / view subcommands
-    config.rs       # ~/.config/shellout/config.toml (db_path, panel sizes, Spiir creds, last_sync)
-    spiir/          # Blocking Spiir client (login → CSRF → fetch → JSON)
+    main.rs         # CLI entry point: import / synci-fetch / view subcommands
+    config.rs       # ~/.config/shellout/config.toml (db_path, panel sizes, Synci token, import cutover, last_sync)
+    synci/          # Blocking Synci REST client (bearer token → paged fetch → JSON)
     models.rs       # Re-exports from shellout-core
     action.rs       # Action enum for state changes
     state.rs        # Application state
@@ -70,7 +70,7 @@ shellout-tui/     # TUI binary application
     navigation.rs   # Navigation utilities (mouse, scroll)
     history.rs      # Navigation history (jumplist) for Ctrl+O/Ctrl+I
     picker.rs       # FuzzyPicker UI widget
-    import_status/  # Spiir-import status display (Idle/Syncing/Success/Error)
+    import_status/  # Synci-import status display (Idle/Syncing/Success/Error)
     notification.rs # User-facing notifications (warnings/errors in footer)
     logging.rs      # File logging with tracing
     status.rs       # StatusMessage enum for footer feedback messages
@@ -95,7 +95,7 @@ shellout-tui/     # TUI binary application
       account_panel.rs # Account selection panel
       transactions.rs  # Transaction list view
       schedule.rs   # Scheduled transactions view
-      settings.rs   # Settings view (BudgetStartDate, BufferTarget, SpiirUsername, SpiirPassword)
+      settings.rs   # Settings view (BudgetStartDate, BufferTarget, SynciToken)
       footer.rs     # Footer component
       budget/       # Budget view (modular)
         mod.rs      # BudgetView, category sums, month navigation
@@ -103,8 +103,8 @@ shellout-tui/     # TUI binary application
         rollover.rs
     modals/         # Modal dialogs (CategoryPicker, BudgetEditor, BulkBudgetPicker, etc.)
     app/            # TUI application
-      mod.rs        # App struct, state, main loop, trigger_sync (local Spiir),
-                    #   poll_spiir_sync (local import + reload), enqueue_write
+      mod.rs        # App struct, state, main loop, trigger_sync (Synci fetch),
+                    #   poll_sync (local import + balances + reload), enqueue_write
       keys.rs       # Key binding definitions
       mouse.rs      # Mouse event handling
       render.rs     # UI rendering
@@ -116,11 +116,13 @@ shellout-tui/     # TUI binary application
 - **Local database**: `~/Library/Application Support/shellout/transactions.db`
   (macOS). Override with `db_path` in the config file.
 - **TUI config**: `~/.config/shellout/config.toml`
-  (`db_path`, panel sizes, Spiir credentials, `last_sync`).
+  (`db_path`, panel sizes, Synci token, `synci_import_after` cutover, `last_sync`).
 - **Logs**: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling).
 - **Schema**: `transactions` table with `id`, `account_name`, `date`,
   `description` (displayed as "Payee"), `category_name`, `user_category`,
-  `amount`, `balance`, `currency`, `cleared`, `next_month`, `notes`.
+  `amount`, `currency`, `cleared`, `next_month`, `notes`. Per-account current
+  balances live in a separate `account_balances` table (the Synci anchor for
+  net-worth calculations).
 - Original imported data preserved in `category_name`. User edits stored
   separately in `user_category`. `cleared` indicates the transaction has been
   reviewed and approved (auto-set when a category is assigned).
@@ -173,7 +175,7 @@ shellout-tui/     # TUI binary application
 | `Ctrl+r` | Redo last undone change |
 | `Ctrl+o` | Jump back (navigation history) |
 | `Ctrl+i` | Jump forward (navigation history) |
-| `Ctrl+s` | Sync transactions from Spiir (requires credentials in Settings) |
+| `Ctrl+s` | Sync transactions from Synci (requires token in Settings) |
 | `Ctrl+Q` | Quit |
 | `?` | Show keybindings help |
 | `Esc` | Close panel/picker |
@@ -415,8 +417,8 @@ Unit tests cover core business logic across both crates (~1170 tests).
 recurring, calculations, rollover, stats, month_utils, models.
 
 **shellout-tui**: picker, components/budget/, components/settings,
-import_status, notification, app, modals, db (thin wrappers), spiir (CSRF +
-sync_spiir via tiny_http mock).
+import_status, notification, app, modals, db (thin wrappers), synci (REST
+client + balance reconstruction via tiny_http mock).
 
 Tests do not cover TUI rendering.
 
@@ -458,5 +460,5 @@ just coverage-lcov      # Generate lcov.info for CI
 - `shellout-core/src/db/writes.rs` — all DB write operations (incl. dedup)
 - `shellout-core/src/models.rs` — domain models (incl. `JsonTransaction` hash)
 - `shellout-tui/src/components/budget/mod.rs` — budget view logic
-- `shellout-tui/src/spiir/mod.rs` — Spiir client (login + fetch)
+- `shellout-tui/src/synci/mod.rs` — Synci REST client (fetch + account balances)
 - `shellout-tui/src/utils.rs` — utility functions

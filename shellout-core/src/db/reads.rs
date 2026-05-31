@@ -225,19 +225,19 @@ pub fn load_archived_accounts(conn: &Connection) -> Result<Vec<String>, DbError>
     load_string_set(conn, "archived_accounts", "account_name")
 }
 
-/// Loads accounts with their most recent balance.
+/// Loads accounts (those with transactions) and their current balance.
+///
+/// Balances come from the `account_balances` table, populated from the bank
+/// source (Synci) at sync time. Accounts with transactions but no balance row
+/// yet default to a zero balance.
 pub fn load_accounts(conn: &Connection) -> Result<Vec<Account>, DbError> {
     let mut stmt = conn
         .prepare(
-            "SELECT t1.account_name, t1.balance, t1.currency
-             FROM transactions t1
-             INNER JOIN (
-                 SELECT account_name, MAX(date) as max_date
-                 FROM transactions
-                 GROUP BY account_name
-             ) t2 ON t1.account_name = t2.account_name AND t1.date = t2.max_date
-             GROUP BY t1.account_name
-             ORDER BY t1.account_name",
+            "SELECT t.account_name, COALESCE(ab.balance, 0.0), COALESCE(ab.currency, 'DKK')
+             FROM transactions t
+             LEFT JOIN account_balances ab ON t.account_name = ab.account_name
+             GROUP BY t.account_name
+             ORDER BY t.account_name",
         )
         .map_err(query_err)?;
 
@@ -270,7 +270,7 @@ pub fn get_candidate_transactions(
     let mut stmt = conn
         .prepare(
             "SELECT t.id, t.account_name, t.date, t.description, t.category_name, t.user_category, \
-                    t.amount, t.balance, t.currency, t.cleared, t.next_month, t.notes
+                    t.amount, t.currency, t.cleared, t.next_month, t.notes
              FROM transactions t
              LEFT JOIN schedule_matches sm ON t.id = sm.transaction_id AND sm.schedule_id = ?1
              LEFT JOIN archived_accounts aa ON t.account_name = aa.account_name

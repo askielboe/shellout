@@ -17,10 +17,10 @@ mod picker;
 mod proptests;
 mod recurring;
 mod repository;
-mod spiir;
 mod state;
 mod status;
 mod suggestion;
+mod synci;
 mod test_utils;
 mod tui;
 mod utils;
@@ -42,7 +42,7 @@ fn print_usage() {
     eprintln!();
     eprintln!("Commands:");
     eprintln!("  import <file>       Import transactions from JSON file");
-    eprintln!("  spiir-fetch [file]  Fetch transactions from Spiir, write to file or stdout");
+    eprintln!("  synci-fetch [file]  Fetch transactions from Synci, write to file or stdout");
     eprintln!("  view                View transactions in TUI (default)");
 }
 
@@ -54,27 +54,24 @@ fn main() -> Result<()> {
 
     let config = LocalConfig::load()?;
 
-    if let Some("spiir-fetch") = command {
+    if let Some("synci-fetch") = command {
         let cfg_path = LocalConfig::path()?;
-        let username = config.spiir_username.as_deref().ok_or_else(|| {
+        let token = config.synci_token.as_deref().ok_or_else(|| {
             color_eyre::eyre::eyre!(
-                "Spiir username not configured (set spiir_username in {})",
+                "Synci token not configured (set synci_token in {})",
                 cfg_path.display()
             )
         })?;
-        let password = config.spiir_password.as_deref().ok_or_else(|| {
-            color_eyre::eyre::eyre!(
-                "Spiir password not configured (set spiir_password in {})",
-                cfg_path.display()
-            )
-        })?;
-        let json = spiir::sync_spiir(username, password)
-            .map_err(|e| color_eyre::eyre::eyre!("Spiir fetch failed: {}", e))?;
+        let data = synci::fetch(token, config.synci_import_after.as_deref())
+            .map_err(|e| color_eyre::eyre::eyre!("Synci fetch failed: {}", e))?;
+        for acc in &data.accounts {
+            eprintln!("  account {}: {} {}", acc.name, acc.balance, acc.currency);
+        }
         if let Some(path) = args.get(2) {
-            fs::write(path, &json)?;
-            eprintln!("Wrote Spiir export to {path}");
+            fs::write(path, &data.transactions_json)?;
+            eprintln!("Wrote Synci export to {path}");
         } else {
-            print!("{json}");
+            print!("{}", data.transactions_json);
         }
         return Ok(());
     }
@@ -113,7 +110,7 @@ fn main() -> Result<()> {
             if transactions.is_empty() {
                 eprintln!("No transactions found. Import some first:");
                 eprintln!("  shellout import <file.json>");
-                eprintln!("  shellout spiir-fetch | shellout import /dev/stdin");
+                eprintln!("  shellout synci-fetch | shellout import /dev/stdin");
                 return Ok(());
             }
 
@@ -129,7 +126,7 @@ fn main() -> Result<()> {
             let panel_sizes = repo.load_panel_sizes()?;
             let budget_start_date = repo.load_budget_start_date()?;
             let buffer_target = repo.load_buffer_target()?;
-            let (spiir_username, spiir_password) = repo.load_spiir_credentials()?;
+            let synci_token = repo.load_synci_token()?;
             let matched_ids = repo.load_matched_transaction_ids().unwrap_or_default();
             let ignored_suggestions = repo.load_ignored_suggestions().unwrap_or_default();
 
@@ -153,7 +150,7 @@ fn main() -> Result<()> {
                 ignored_suggestions,
             });
             if let Some(ref mut settings) = app.settings_view {
-                settings.set_spiir_credentials(spiir_username, spiir_password);
+                settings.set_synci_token(synci_token);
             }
 
             let _log_guard = logging::init();

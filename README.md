@@ -9,13 +9,13 @@ A terminal-based personal finance application for viewing, categorizing, and bud
 - **Savings Targets** -- Set goals with target amounts and dates, track progress over time
 - **Scheduled Transactions** -- Track recurring payments, auto-detect patterns from history
 - **Smart Suggestions** -- Category suggestions based on payee, account, and spending patterns
-- **Spiir Integration** -- Sync transactions directly from Nordic banks via [Spiir](https://spiir.dk)
+- **Synci Integration** -- Sync transactions directly from your banks via [Synci](https://www.synci.io)
 - **Multiple Accounts** -- Manage and filter by accounts, archive unused ones
 
 ## Architecture
 
 Local-first: a single Rust TUI binary that owns a SQLite database on disk.
-One-way idempotent import from the Spiir bank-export API. No server, no
+One-way idempotent import from the Synci REST API. No server, no
 other clients, no sync. Runs entirely offline once data is imported.
 
 ```
@@ -29,8 +29,8 @@ other clients, no sync. Runs entirely offline once data is imported.
                            | one-way import
                            |
                   +-----------------+
-                  |  Spiir bank     |  (https://mine.spiir.dk)
-                  |   export API    |
+                  |  Synci bank     |  (https://api.synci.io)
+                  |   aggregation   |
                   +-----------------+
 ```
 
@@ -39,7 +39,7 @@ The project is a Cargo workspace with two crates:
 | Crate | Description |
 |-------|-------------|
 | `shellout-core` | Shared library — budget calculations, all SQLite read/write operations, fuzzy matching, category suggestion, recurring detection |
-| `shellout-tui` | TUI binary — opens the local SQLite DB, drives the Spiir client, runs the ratatui UI |
+| `shellout-tui` | TUI binary — opens the local SQLite DB, drives the Synci client, runs the ratatui UI |
 
 See [docs/architecture.md](docs/architecture.md) for the full architecture description.
 
@@ -103,7 +103,7 @@ cargo build --release
 ```bash
 ./target/release/shellout                    # launch the TUI
 ./target/release/shellout import file.json   # import transactions from JSON
-./target/release/shellout spiir-fetch out.json   # fetch transactions from Spiir
+./target/release/shellout synci-fetch out.json   # fetch transactions from Synci
 ```
 
 The TUI opens (or creates) the SQLite database at
@@ -135,9 +135,9 @@ Expected JSON format:
     "Date": "2025-01-15",
     "Description": "Grocery Store",
     "Amount": -50.00,
-    "Balance": 1000.00,
     "Currency": "USD",
-    "Account": "Checking"
+    "AccountName": "Checking",
+    "CategoryName": "Groceries"
   }
 ]
 ```
@@ -148,9 +148,9 @@ Expected JSON format:
 | `Description` | yes | Payee name |
 | `Amount` | yes | Negative for expenses, positive for income |
 | `Id` | no | Unique identifier (auto-generated hash if missing) |
-| `Balance` | no | Account balance after transaction |
 | `Currency` | no | Currency code |
-| `Account` | no | Account name |
+| `AccountName` | no | Account name |
+| `CategoryName` | no | Category as supplied by the source |
 
 ### Basic workflow
 
@@ -235,32 +235,42 @@ A colored dot at the end of each row:
 
 Press `O` to mark income sources. Their balance flows into the global pool of funds available to assign.
 
-## Spiir Sync
+## Synci Sync
 
-Shellout can fetch transactions directly from [Spiir](https://spiir.dk), a Nordic bank aggregation service.
+Shellout can fetch transactions directly from [Synci](https://www.synci.io), a bank aggregation service.
 
-Configure credentials in the Settings view (`4`):
+Generate a Personal Access Token in the Synci dashboard (Developers → Tokens),
+then set it as **Synci Token** in the Settings view (`4`).
 
-1. Set **Spiir Username** (your login email)
-2. Set **Spiir Password**
+The token field accepts either a literal token or a [1Password](https://1password.com/)
+secret reference like `op://Private/Synci/API Tokens/shellout`. References
+starting with `op://` are resolved at sync time by shelling out to the `op`
+CLI, so no plaintext secret needs to live on disk.
 
-Then press `Ctrl+S` from any view. The TUI logs in to Spiir, downloads the
-transaction export, and imports it into the local SQLite DB. The footer shows
-status:
+Then press `Ctrl+S` from any view. The TUI fetches your accounts and booked
+transactions from the Synci REST API (Bearer auth) and imports them into the
+local SQLite DB. The footer shows status:
 
 - Spinner -- fetch in progress
 - Green dot with timestamp -- last fetch succeeded
 - Red dot -- fetch failed
 
+**Switching from a previous source (no duplicate imports):** the first sync over a
+database that already has transactions pins an import cutover at your newest
+existing transaction's date (stored as `synci_import_after` in the config). Synci
+transactions on or before that date are skipped -- they were already imported
+under their old IDs -- so the historical overlap isn't duplicated. Later syncs are
+unaffected. Clear `synci_import_after` to re-import the overlap.
+
 You can also fetch without launching the TUI:
 
 ```bash
-shellout spiir-fetch                 # JSON to stdout
-shellout spiir-fetch today.json      # JSON to a file
+shellout synci-fetch                 # JSON to stdout
+shellout synci-fetch today.json      # JSON to a file
 shellout import today.json           # import that JSON into the local DB
 ```
 
-Credentials live in `~/.config/shellout/config.toml` as plain text.
+The token lives in `~/.config/shellout/config.toml` (as `synci_token`).
 See [SECURITY.md](SECURITY.md) for the implications.
 
 ## Data Storage

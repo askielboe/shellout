@@ -38,8 +38,8 @@ fn test_roundtrip_toml() {
         db_path: Some("/tmp/shellout-test.db".into()),
         left_panel_width: Some(25),
         right_panel_width: Some(45),
-        spiir_username: Some("user@example.com".into()),
-        spiir_password: Some("pass".into()),
+        synci_token: Some("op://Private/Synci/API Tokens/shellout".into()),
+        synci_import_after: Some("2026-05-29".into()),
         last_sync: Some("2025-12-01T10:00:00+01:00".into()),
     };
     let toml_str = toml::to_string_pretty(&config).unwrap();
@@ -47,8 +47,8 @@ fn test_roundtrip_toml() {
     assert_eq!(parsed.db_path, config.db_path);
     assert_eq!(parsed.left_panel_width, config.left_panel_width);
     assert_eq!(parsed.right_panel_width, config.right_panel_width);
-    assert_eq!(parsed.spiir_username, config.spiir_username);
-    assert_eq!(parsed.spiir_password, config.spiir_password);
+    assert_eq!(parsed.synci_token, config.synci_token);
+    assert_eq!(parsed.synci_import_after, config.synci_import_after);
 }
 
 #[test]

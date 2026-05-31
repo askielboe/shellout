@@ -32,7 +32,8 @@ pub struct MockRepository {
     panel_sizes: RefCell<(u16, u16)>,
     budget_start_date: RefCell<Option<String>>,
     buffer_target: RefCell<Option<String>>,
-    spiir_credentials: RefCell<(Option<String>, Option<String>)>,
+    synci_token: RefCell<Option<String>>,
+    synci_import_after: RefCell<Option<String>>,
     last_sync: RefCell<Option<DateTime<Local>>>,
 }
 
@@ -393,15 +394,21 @@ impl SettingsRepository for MockRepository {
         Ok(())
     }
 
-    fn load_spiir_credentials(&self) -> Result<(Option<String>, Option<String>)> {
-        Ok(self.spiir_credentials.borrow().clone())
+    fn load_synci_token(&self) -> Result<Option<String>> {
+        Ok(self.synci_token.borrow().clone())
     }
 
-    fn save_spiir_credentials(&self, username: Option<&str>, password: Option<&str>) -> Result<()> {
-        *self.spiir_credentials.borrow_mut() = (
-            username.map(|s| s.to_string()),
-            password.map(|s| s.to_string()),
-        );
+    fn save_synci_token(&self, token: Option<&str>) -> Result<()> {
+        *self.synci_token.borrow_mut() = token.map(|s| s.to_string());
+        Ok(())
+    }
+
+    fn load_synci_import_after(&self) -> Result<Option<String>> {
+        Ok(self.synci_import_after.borrow().clone())
+    }
+
+    fn save_synci_import_after(&self, date: Option<&str>) -> Result<()> {
+        *self.synci_import_after.borrow_mut() = date.map(|s| s.to_string());
         Ok(())
     }
 

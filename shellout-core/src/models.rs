@@ -15,7 +15,6 @@ pub struct Transaction {
     pub category_name: String,
     pub user_category: Option<String>,
     pub amount: Decimal,
-    pub balance: Decimal,
     pub currency: String,
     pub cleared: bool,
     pub next_month: bool,
@@ -473,8 +472,6 @@ pub struct JsonTransaction {
     pub category_name: Option<String>,
     #[serde(deserialize_with = "deserialize_nullable_decimal")]
     pub amount: Decimal,
-    #[serde(deserialize_with = "deserialize_nullable_decimal")]
-    pub balance: Decimal,
     pub currency: Option<String>,
 }
 
@@ -501,7 +498,6 @@ impl JsonTransaction {
             category_name: self.category_name.unwrap_or_default(),
             user_category: None,
             amount: self.amount,
-            balance: self.balance,
             currency: self.currency.unwrap_or_else(|| "DKK".into()),
             cleared: false,
             next_month: false,

@@ -51,7 +51,7 @@ writes) changes the calculus.
 
 ## Acceptable-as-is (noted, not debt)
 
-- **Settings split storage**: machine-local settings (panel sizes, Spiir
-  credentials, `last_sync`) live in TOML config; data-portable settings
+- **Settings split storage**: machine-local settings (panel sizes,
+  `synci_token`, `last_sync`) live in TOML config; data-portable settings
   (`budget_start_date`, `buffer_target`) live in the SQLite `settings` table.
   Intentional and documented in `repository/sqlite.rs` — keep.

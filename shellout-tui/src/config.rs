@@ -8,9 +8,10 @@ use serde::{Deserialize, Serialize};
 
 /// Local configuration stored in `~/.config/shellout/config.toml`.
 ///
-/// Local-first: holds panel sizes, optional Spiir credentials, the
-/// resolved path to the SQLite database, and a timestamp of the last
-/// successful Spiir import (for status display).
+/// Local-first: holds panel sizes, the optional Synci API token (a literal
+/// token or an `op://` 1Password reference), the resolved path to the SQLite
+/// database, and a timestamp of the last successful Synci import (for status
+/// display).
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LocalConfig {
@@ -19,8 +20,15 @@ pub struct LocalConfig {
     pub db_path: Option<String>,
     pub left_panel_width: Option<u16>,
     pub right_panel_width: Option<u16>,
-    pub spiir_username: Option<String>,
-    pub spiir_password: Option<String>,
+    /// Synci Personal Access Token, or an `op://` 1Password reference resolved
+    /// at sync time via the `op` CLI.
+    pub synci_token: Option<String>,
+    /// Cutover date (`YYYY-MM-DD`) for Synci imports: transactions dated on or
+    /// before it are skipped (already imported from the previous source). Set
+    /// automatically to the newest existing transaction on the first Synci sync
+    /// over pre-existing data, so the historical overlap isn't re-imported as
+    /// duplicates under Synci's different transaction IDs.
+    pub synci_import_after: Option<String>,
     pub last_sync: Option<String>,
 }
 

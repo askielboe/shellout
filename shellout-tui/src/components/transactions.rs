@@ -29,7 +29,6 @@ pub enum TransactionSortColumn {
     Payee,
     Category,
     Amount,
-    Balance,
     Account,
 }
 
@@ -39,8 +38,7 @@ impl TransactionSortColumn {
             Self::Date => Self::Payee,
             Self::Payee => Self::Category,
             Self::Category => Self::Amount,
-            Self::Amount => Self::Balance,
-            Self::Balance => Self::Account,
+            Self::Amount => Self::Account,
             Self::Account => Self::Date,
         }
     }
@@ -55,7 +53,6 @@ pub struct ColumnVisibility {
     pub payee: bool,
     pub category: bool,
     pub amount: bool,
-    pub balance: bool,
     pub account: bool,
 }
 
@@ -69,7 +66,6 @@ impl ColumnVisibility {
             payee: true,
             category: true,
             amount: true,
-            balance: true,
             account: true,
         }
     }
@@ -83,7 +79,6 @@ impl ColumnVisibility {
             payee: true,
             category: false,
             amount: true,
-            balance: false,
             account: false,
         }
     }
@@ -219,7 +214,6 @@ impl TransactionsView {
                     .to_lowercase()
                     .cmp(&tb.display_category().to_lowercase()),
                 TransactionSortColumn::Amount => ta.amount.cmp(&tb.amount),
-                TransactionSortColumn::Balance => ta.balance.cmp(&tb.balance),
                 TransactionSortColumn::Account => ta
                     .account_name
                     .to_lowercase()
@@ -357,13 +351,6 @@ impl super::Component for TransactionsView {
             )));
             widths.push(Constraint::Length(18));
         }
-        if cols.balance {
-            header_cells.push(Cell::from(format!(
-                "{:>12}",
-                header_with_sort("Balance", TransactionSortColumn::Balance)
-            )));
-            widths.push(Constraint::Length(14));
-        }
         if cols.account {
             header_cells.push(Cell::from(header_with_sort(
                 "Account",
@@ -469,9 +456,6 @@ impl super::Component for TransactionsView {
                         Cell::from(format!("{:>10.2} {}", t.amount, t.currency))
                             .style(amount_style),
                     );
-                }
-                if cols.balance {
-                    cells.push(Cell::from(format!("{:>12.2}", t.balance)).style(base_style));
                 }
                 if cols.account {
                     cells.push(Cell::from(truncate(&t.account_name, 20)).style(base_style));

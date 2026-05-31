@@ -6,15 +6,6 @@ pub enum BulkBudgetOption {
     Net,
 }
 
-/// Which half of the Spiir credential pair a [`Action::SaveSpiirCredential`]
-/// targets. Pinned to a single enum (rather than two variants) so the
-/// settings dispatch stays uniform.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SpiirCredentialField {
-    Username,
-    Password,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum UndoAction {
     SetCategory {
@@ -130,7 +121,7 @@ pub enum Action {
 
     SaveBudgetStartDate(Option<String>),
     SaveBufferTarget(Option<String>),
-    SaveSpiirCredential(SpiirCredentialField, Option<String>),
+    SaveSynciToken(Option<String>),
 
     OpenEditNote(String),
     SetNote(String, Option<String>),

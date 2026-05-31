@@ -17,7 +17,6 @@ fn make_tx(
         category_name: category.into(),
         user_category: None,
         amount,
-        balance: dec!(0),
         currency: "DKK".into(),
         cleared: false,
         next_month: false,

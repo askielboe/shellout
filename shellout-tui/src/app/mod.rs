@@ -148,10 +148,10 @@ pub struct App {
     pub(crate) navigation_history: NavigationHistory,
     pub(crate) component_areas: ComponentAreas,
     pub(crate) import_state: ImportState,
-    /// Receiver for the Spiir fetch result. The worker thread does only the
-    /// HTTP round-trip to Spiir; the import into the local DB and the
-    /// subsequent UI reload run on the main thread when the JSON arrives.
-    spiir_sync_rx: Option<mpsc::Receiver<color_eyre::Result<String>>>,
+    /// Receiver for the Synci fetch result. The worker thread does only the
+    /// HTTP round-trip to Synci; importing into the local DB, persisting
+    /// account balances, and the UI reload run on the main thread on arrival.
+    synci_sync_rx: Option<mpsc::Receiver<color_eyre::Result<crate::synci::SyncData>>>,
     pub(crate) notification_queue: NotificationQueue,
     pub(crate) status_message: StatusMessage,
     pub(crate) matched_ids_cache: HashSet<String>,
@@ -221,7 +221,7 @@ impl App {
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
             import_state: ImportState::with_last_sync(config.last_sync),
-            spiir_sync_rx: None,
+            synci_sync_rx: None,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
             matched_ids_cache: config.matched_ids,
@@ -236,6 +236,7 @@ impl App {
         let mut budget_view = BudgetView::new(
             &s.all_transactions,
             &s.archived_account_names,
+            &s.account_panel.all_accounts(),
             seed_category_order,
             all_budgets,
             seed_hidden,
@@ -287,7 +288,7 @@ impl App {
     }
 
     /// Re-reads the transaction list from the local DB and pushes it into the
-    /// dependent views. Called after a Spiir import lands new rows; the other
+    /// dependent views. Called after a Synci import lands new rows; the other
     /// per-row tables (budgets, schedules, targets) are unchanged by an
     /// import, so this only touches what actually moved.
     fn reload_after_import(&mut self) {
@@ -383,6 +384,7 @@ impl App {
                 bv.refresh_data(
                     &self.all_transactions,
                     &self.archived_account_names,
+                    &self.account_panel.all_accounts(),
                     all_budgets,
                     schedules,
                     targets,
@@ -805,7 +807,7 @@ impl App {
         loop {
             terminal.draw(|frame| self.draw(frame))?;
 
-            self.poll_spiir_sync();
+            self.poll_sync();
             self.notification_queue.tick();
             self.clear_expired_status();
 
@@ -871,12 +873,12 @@ impl App {
         Ok(())
     }
 
-    /// Checks the Spiir-fetch worker for completion. On success, imports the
-    /// returned JSON into the local DB and reloads the transaction list.
-    /// The actual import is synchronous on the main thread — only the HTTP
-    /// fetch was backgrounded.
-    fn poll_spiir_sync(&mut self) {
-        let Some(ref rx) = self.spiir_sync_rx else {
+    /// Checks the Synci-fetch worker for completion. On success, imports the
+    /// returned transactions into the local DB, persists the per-account
+    /// balances, and reloads. The import is synchronous on the main thread —
+    /// only the HTTP fetch was backgrounded.
+    fn poll_sync(&mut self) {
+        let Some(ref rx) = self.synci_sync_rx else {
             return;
         };
         let received = match rx.try_recv() {
@@ -885,23 +887,23 @@ impl App {
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.import_state
                     .set_error("Sync thread disconnected".to_string());
-                self.spiir_sync_rx = None;
+                self.synci_sync_rx = None;
                 return;
             }
         };
-        self.spiir_sync_rx = None;
+        self.synci_sync_rx = None;
 
-        let json = match received {
-            Ok(json) => json,
+        let data = match received {
+            Ok(data) => data,
             Err(e) => {
                 self.import_state.set_error(e.to_string());
                 return;
             }
         };
 
-        // Import into the local DB synchronously. SQLite writes against a
-        // local file are sub-ms per row; even thousands of rows complete
-        // before the next render tick.
+        // Import transactions + persist account balances synchronously. SQLite
+        // writes against a local file are sub-ms per row; even thousands of rows
+        // complete before the next render tick.
         let db_path = match self.repo_db_path() {
             Some(p) => p,
             None => {
@@ -912,7 +914,10 @@ impl App {
         };
         let imported = match (|| -> color_eyre::Result<usize> {
             let conn = rusqlite::Connection::open(&db_path)?;
-            let (imported, _skipped) = shellout_core::db::import_transactions(&conn, &json)
+            let (imported, _skipped) =
+                shellout_core::db::import_transactions(&conn, &data.transactions_json)
+                    .map_err(|e| color_eyre::eyre::eyre!("{e}"))?;
+            shellout_core::db::save_account_balances(&conn, &data.accounts)
                 .map_err(|e| color_eyre::eyre::eyre!("{e}"))?;
             Ok(imported)
         })() {
@@ -927,10 +932,15 @@ impl App {
         if let Some(ts) = self.import_state.last_sync {
             let _ = self.repo.save_last_sync(ts);
         }
+        // Refresh in-memory accounts so balance-derived views (net worth) pick
+        // up the new balances on their next recompute.
+        if let Ok(accounts) = self.repo.load_accounts() {
+            self.account_panel.update_balances(&accounts);
+        }
         self.reload_after_import();
     }
 
-    /// Resolves the DB path from the local config. Used by `poll_spiir_sync`
+    /// Resolves the DB path from the local config. Used by `poll_sync`
     /// to open a side connection for the import.
     fn repo_db_path(&self) -> Option<std::path::PathBuf> {
         crate::config::LocalConfig::load().ok()?.db_path().ok()
@@ -947,23 +957,46 @@ impl App {
         self.notification_queue.push(Notification::warning(message));
     }
 
-    /// Triggers a Spiir bank fetch in the background.
+    /// Triggers a Synci bank fetch in the background.
     ///
-    /// The worker thread does only the HTTP round-trip to mine.spiir.dk
-    /// (which takes seconds, so backgrounding matters). The returned JSON
-    /// is imported synchronously on the main thread in [`poll_spiir_sync`]
-    /// — local SQLite writes complete well within a render tick.
+    /// The worker thread does only the HTTP round-trip to the Synci API (which
+    /// takes seconds, so backgrounding matters). The result is imported
+    /// synchronously on the main thread in [`poll_sync`] — local SQLite writes
+    /// complete well within a render tick.
     fn trigger_sync(&mut self) {
         if self.import_state.is_syncing() {
             return;
         }
 
-        let (username, password) = match self.repo.load_spiir_credentials() {
-            Ok((Some(u), Some(p))) => (u, p),
-            Ok(_) => {
+        let token = match self.repo.load_synci_token() {
+            Ok(Some(t)) => t,
+            Ok(None) => {
                 self.import_state
-                    .set_error("Spiir credentials not configured".to_string());
+                    .set_error("Synci token not configured".to_string());
                 return;
+            }
+            Err(e) => {
+                self.import_state.set_error(e.to_string());
+                return;
+            }
+        };
+
+        // Determine the import cutover. On the first Synci sync over pre-existing
+        // (e.g. previously imported) data, pin it to the newest existing transaction
+        // so the historical overlap isn't re-imported under Synci's different
+        // IDs. Persisted, so it stays fixed and doesn't affect later syncs.
+        let import_after = match self.repo.load_synci_import_after() {
+            Ok(Some(d)) => Some(d),
+            Ok(None) => {
+                let newest = self
+                    .all_transactions
+                    .iter()
+                    .map(|t| t.date.get(..10).unwrap_or(t.date.as_str()).to_string())
+                    .max();
+                if let Some(ref d) = newest {
+                    let _ = self.repo.save_synci_import_after(Some(d));
+                }
+                newest
             }
             Err(e) => {
                 self.import_state.set_error(e.to_string());
@@ -974,11 +1007,11 @@ impl App {
         self.import_state.set_syncing();
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = crate::spiir::sync_spiir(&username, &password)
-                .map_err(|e| color_eyre::eyre::eyre!("Spiir fetch failed: {}", e));
+            let result = crate::synci::fetch(&token, import_after.as_deref())
+                .map_err(|e| color_eyre::eyre::eyre!("Synci fetch failed: {}", e));
             let _ = tx.send(result);
         });
-        self.spiir_sync_rx = Some(rx);
+        self.synci_sync_rx = Some(rx);
     }
 
     fn draw(&mut self, frame: &mut Frame) {

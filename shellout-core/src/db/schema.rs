@@ -15,7 +15,6 @@ pub fn init_db(conn: &Connection) -> Result<(), DbError> {
             category_name TEXT NOT NULL,
             user_category TEXT,
             amount REAL NOT NULL,
-            balance REAL NOT NULL,
             currency TEXT NOT NULL
         )",
         [],
@@ -167,5 +166,32 @@ pub fn init_db(conn: &Connection) -> Result<(), DbError> {
     )
     .map_err(query_err)?;
     let _ = conn.execute("ALTER TABLE settings ADD COLUMN text_value TEXT", []);
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS account_balances (
+            account_name TEXT PRIMARY KEY,
+            balance REAL NOT NULL,
+            currency TEXT NOT NULL,
+            updated_at TEXT
+        )",
+        [],
+    )
+    .map_err(query_err)?;
+    // Migration: the per-transaction running balance is gone; account balances
+    // now come from the bank source (Synci). One-time best-effort seed from the
+    // legacy latest-per-account balance, then drop the unused column. Idempotent:
+    // after seeding, INSERT OR IGNORE is a no-op; once the column is dropped the
+    // seed SELECT errors harmlessly.
+    let _ = conn.execute(
+        "INSERT OR IGNORE INTO account_balances (account_name, balance, currency)
+         SELECT t1.account_name, t1.balance, t1.currency
+         FROM transactions t1
+         INNER JOIN (
+             SELECT account_name, MAX(date) as max_date
+             FROM transactions GROUP BY account_name
+         ) t2 ON t1.account_name = t2.account_name AND t1.date = t2.max_date
+         GROUP BY t1.account_name",
+        [],
+    );
+    let _ = conn.execute("ALTER TABLE transactions DROP COLUMN balance", []);
     Ok(())
 }

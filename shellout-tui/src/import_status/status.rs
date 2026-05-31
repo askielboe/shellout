@@ -17,7 +17,7 @@ pub enum ImportStatus {
     },
 }
 
-/// Tracks the state of a sync operation (Spiir via server + server changeset pull).
+/// Tracks the state of a Synci sync operation (fetch + local import).
 pub struct ImportState {
     pub status: ImportStatus,
     pub last_sync: Option<DateTime<Local>>,

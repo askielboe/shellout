@@ -20,7 +20,7 @@ use super::{
 ///
 /// Holds the path to the SQLite database (for everything synced — budgets,
 /// schedules, categories, transactions, etc.) and a [`LocalConfig`] for
-/// TUI-only settings (panel sizes, Spiir credentials, `last_sync`,
+/// TUI-only settings (panel sizes, the Synci token, `last_sync`,
 /// `db_path` itself). The TOML config file is the source of truth for
 /// those — they live alongside the DB on disk but are stored separately
 /// because they don't need to sync, never did, and the user already
@@ -260,7 +260,7 @@ impl AccountRepository for SqliteRepository {
 }
 
 impl SettingsRepository for SqliteRepository {
-    // Panel sizes, Spiir credentials, and last_sync are TUI-local settings
+    // Panel sizes, the Synci token, and last_sync are TUI-local settings
     // persisted to the TOML config file (the user's existing storage). They
     // don't go through SQLite.
     fn load_panel_sizes(&self) -> Result<(u16, u16)> {
@@ -276,16 +276,26 @@ impl SettingsRepository for SqliteRepository {
         self.save_config()
     }
 
-    fn load_spiir_credentials(&self) -> Result<(Option<String>, Option<String>)> {
-        let cfg = self.config.borrow();
-        Ok((cfg.spiir_username.clone(), cfg.spiir_password.clone()))
+    fn load_synci_token(&self) -> Result<Option<String>> {
+        Ok(self.config.borrow().synci_token.clone())
     }
 
-    fn save_spiir_credentials(&self, username: Option<&str>, password: Option<&str>) -> Result<()> {
+    fn save_synci_token(&self, token: Option<&str>) -> Result<()> {
         {
             let mut cfg = self.config.borrow_mut();
-            cfg.spiir_username = username.map(|s| s.to_string());
-            cfg.spiir_password = password.map(|s| s.to_string());
+            cfg.synci_token = token.map(|s| s.to_string());
+        }
+        self.save_config()
+    }
+
+    fn load_synci_import_after(&self) -> Result<Option<String>> {
+        Ok(self.config.borrow().synci_import_after.clone())
+    }
+
+    fn save_synci_import_after(&self, date: Option<&str>) -> Result<()> {
+        {
+            let mut cfg = self.config.borrow_mut();
+            cfg.synci_import_after = date.map(|s| s.to_string());
         }
         self.save_config()
     }

@@ -33,7 +33,6 @@ impl TransactionMatcherModal {
             payee: true,
             category: false,
             amount: true,
-            balance: false,
             account: true,
         };
         let mut view = TransactionsView::new(candidates.len()).with_columns(columns);

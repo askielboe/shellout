@@ -22,11 +22,10 @@ pub fn import_transactions(
     for jt in json_transactions {
         let t = jt.into_transaction();
         let amount_f64 = decimal_to_db(t.amount);
-        let balance_f64 = decimal_to_db(t.balance);
         let result = conn
             .execute(
-                "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, balance, currency)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT OR IGNORE INTO transactions (id, account_name, date, description, category_name, amount, currency)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     t.id,
                     t.account_name,
@@ -34,7 +33,6 @@ pub fn import_transactions(
                     t.description,
                     t.category_name,
                     amount_f64,
-                    balance_f64,
                     t.currency
                 ],
             )
@@ -574,6 +572,24 @@ pub fn rename_category(
 // ---------------------------------------------------------------------------
 // Account writes + synced settings
 // ---------------------------------------------------------------------------
+
+/// Saves (upserts) the current balance for each account.
+///
+/// Account balances come from the bank source (Synci) at sync time and are the
+/// authoritative anchor for net-worth calculations; transactions no longer carry
+/// a per-row running balance.
+pub fn save_account_balances(conn: &Connection, accounts: &[Account]) -> Result<(), DbError> {
+    let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    for acc in accounts {
+        conn.execute(
+            "INSERT OR REPLACE INTO account_balances (account_name, balance, currency, updated_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![acc.name, decimal_to_db(acc.balance), acc.currency, now],
+        )
+        .map_err(query_err)?;
+    }
+    Ok(())
+}
 
 /// Archives an account.
 pub fn archive_account(conn: &Connection, account_name: &str) -> Result<(), DbError> {

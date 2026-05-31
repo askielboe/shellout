@@ -12,8 +12,8 @@ fn setup_test_db() -> Connection {
 
 fn insert_test_transaction(conn: &Connection, id: &str, amount: f64, date: &str) {
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES (?1, 'Test', ?2, 'Payee', 'Category', ?3, 0, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES (?1, 'Test', ?2, 'Payee', 'Category', ?3, 'USD', 0, 0)",
             params![id, date, amount],
         ).unwrap();
 }
@@ -325,8 +325,8 @@ fn test_get_candidate_transactions_excludes_matched() {
 fn test_get_candidate_transactions_excludes_archived_accounts() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month)
-             VALUES ('t1', 'ArchivedAccount', '2025-02-15', 'Payee', 'Category', -15.99, 0, 'USD', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month)
+             VALUES ('t1', 'ArchivedAccount', '2025-02-15', 'Payee', 'Category', -15.99, 'USD', 0, 0)",
             [],
         ).unwrap();
     conn.execute(

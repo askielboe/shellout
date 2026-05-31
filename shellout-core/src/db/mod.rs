@@ -111,11 +111,11 @@ pub fn query_err(e: rusqlite::Error) -> DbError {
 ///
 /// Expects the row to have columns in standard order:
 /// id, account_name, date, description, category_name, user_category,
-/// amount, balance, currency, cleared, next_month, notes.
+/// amount, currency, cleared, next_month, notes.
 /// Column list for transaction `SELECT`s, in the positional order expected by
 /// [`row_to_transaction`]. Keep the two in sync when adding columns.
 const TX_COLUMNS: &str = "id, account_name, date, description, category_name, \
-     user_category, amount, balance, currency, cleared, next_month, notes";
+     user_category, amount, currency, cleared, next_month, notes";
 
 pub fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> {
     Ok(Transaction {
@@ -126,11 +126,10 @@ pub fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> 
         category_name: row.get(4)?,
         user_category: row.get(5)?,
         amount: decimal_from_db(row.get(6)?),
-        balance: decimal_from_db(row.get(7)?),
-        currency: row.get(8)?,
-        cleared: row.get::<_, i32>(9)? != 0,
-        next_month: row.get::<_, i32>(10)? != 0,
-        notes: row.get(11)?,
+        currency: row.get(7)?,
+        cleared: row.get::<_, i32>(8)? != 0,
+        next_month: row.get::<_, i32>(9)? != 0,
+        notes: row.get(10)?,
     })
 }
 

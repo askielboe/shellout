@@ -512,7 +512,6 @@ fn make_transaction(account: &str, date: &str, category: &str, amount: Decimal) 
         category_name: category.to_string(),
         user_category: None,
         amount,
-        balance: Decimal::ZERO,
         currency: "DKK".to_string(),
         cleared: false,
         next_month: false,

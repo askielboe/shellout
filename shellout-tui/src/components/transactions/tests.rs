@@ -239,9 +239,6 @@ fn test_cycle_sort_numeric_columns_default_descending() {
     view.cycle_sort(TransactionSortColumn::Amount);
     assert!(!view.sort_ascending);
 
-    view.cycle_sort(TransactionSortColumn::Balance);
-    assert!(!view.sort_ascending);
-
     view.cycle_sort(TransactionSortColumn::Date);
     assert!(!view.sort_ascending);
 }
@@ -255,8 +252,6 @@ fn test_sort_column_next_cycles_through_all() {
     assert_eq!(col, TransactionSortColumn::Category);
     let col = col.next();
     assert_eq!(col, TransactionSortColumn::Amount);
-    let col = col.next();
-    assert_eq!(col, TransactionSortColumn::Balance);
     let col = col.next();
     assert_eq!(col, TransactionSortColumn::Account);
     let col = col.next();

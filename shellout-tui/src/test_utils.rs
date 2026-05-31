@@ -35,7 +35,6 @@ pub struct TestTransaction {
     category: Option<String>,
     user_category: Option<String>,
     amount: Option<Decimal>,
-    balance: Option<Decimal>,
     currency: Option<String>,
     cleared: Option<bool>,
     next_month: Option<bool>,
@@ -83,11 +82,6 @@ impl TestTransaction {
         self
     }
 
-    pub fn balance(mut self, balance: Decimal) -> Self {
-        self.balance = Some(balance);
-        self
-    }
-
     pub fn currency(mut self, currency: impl Into<String>) -> Self {
         self.currency = Some(currency.into());
         self
@@ -112,7 +106,6 @@ impl TestTransaction {
             category_name: self.category.unwrap_or_default(),
             user_category: self.user_category,
             amount: self.amount.unwrap_or(Decimal::ZERO),
-            balance: self.balance.unwrap_or(Decimal::ZERO),
             currency: self.currency.unwrap_or_else(|| "DKK".to_string()),
             cleared: self.cleared.unwrap_or(false),
             next_month: self.next_month.unwrap_or(false),

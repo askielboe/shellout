@@ -14,8 +14,8 @@ fn setup_test_db() -> Connection {
 
 fn insert_tx(conn: &Connection, id: &str, account: &str, date: &str, amount: f64) {
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES (?1, ?2, ?3, 'Test', 'Food', ?4, 0, 'DKK', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
+             VALUES (?1, ?2, ?3, 'Test', 'Food', ?4, 'DKK', 0, 0)",
             rusqlite::params![id, account, date, amount],
         )
         .unwrap();
@@ -52,8 +52,8 @@ fn test_load_transactions_excludes_archived() {
 fn test_load_transactions_parses_fields() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-15', 'Grocery', 'Shopping', 'Food', -50.25, 1000.0, 'DKK', 1, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, next_month) \
+             VALUES ('t1', 'Checking', '2025-06-15', 'Grocery', 'Shopping', 'Food', -50.25, 'DKK', 1, 0)",
             [],
         ).unwrap();
 
@@ -67,7 +67,6 @@ fn test_load_transactions_parses_fields() {
     assert_eq!(t.category_name, "Shopping");
     assert_eq!(t.user_category, Some("Food".to_string()));
     assert_eq!(t.amount, dec!(-50.25));
-    assert_eq!(t.balance, dec!(1000));
     assert_eq!(t.currency, "DKK");
     assert!(t.cleared);
     assert!(!t.next_month);
@@ -96,8 +95,8 @@ fn test_load_all_transactions_includes_archived() {
 fn test_load_categories_from_transactions_and_order() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-01', 'Test', 'Food', 'Groceries', -50, 0, 'DKK', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, next_month) \
+             VALUES ('t1', 'Checking', '2025-06-01', 'Test', 'Food', 'Groceries', -50, 'DKK', 0, 0)",
             [],
         ).unwrap();
     conn.execute(
@@ -137,13 +136,13 @@ fn test_load_categories_excludes_headers() {
 fn test_load_payees() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-01', 'Netto', 'Food', -50, 0, 'DKK', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
+             VALUES ('t1', 'Checking', '2025-06-01', 'Netto', 'Food', -50, 'DKK', 0, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t2', 'Checking', '2025-06-02', 'Aldi', 'Food', -30, 0, 'DKK', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
+             VALUES ('t2', 'Checking', '2025-06-02', 'Aldi', 'Food', -30, 'DKK', 0, 0)",
             [],
         ).unwrap();
 
@@ -378,23 +377,34 @@ fn test_load_accounts_empty() {
 }
 
 #[test]
-fn test_load_accounts_returns_most_recent_balance() {
+fn test_load_accounts_returns_balance_from_account_balances() {
     let conn = setup_test_db();
+    // Accounts are listed from transactions; their balance/currency come from
+    // the account_balances table (populated from the bank source).
+    insert_tx(&conn, "t1", "Checking", "2025-06-01", -50.0);
+    insert_tx(&conn, "t2", "Checking", "2025-06-15", -30.0);
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-01', 'Test', 'Food', -50, 1000, 'DKK', 0, 0)",
-            [],
-        ).unwrap();
-    conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t2', 'Checking', '2025-06-15', 'Test', 'Food', -30, 950, 'DKK', 0, 0)",
-            [],
-        ).unwrap();
+        "INSERT INTO account_balances (account_name, balance, currency) VALUES ('Checking', 950, 'EUR')",
+        [],
+    )
+    .unwrap();
 
     let accounts = load_accounts(&conn).unwrap();
     assert_eq!(accounts.len(), 1);
     assert_eq!(accounts[0].name, "Checking");
     assert_eq!(accounts[0].balance, dec!(950));
+    assert_eq!(accounts[0].currency, "EUR");
+}
+
+#[test]
+fn test_load_accounts_defaults_balance_to_zero_without_balance_row() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "t1", "Checking", "2025-06-01", -50.0);
+
+    let accounts = load_accounts(&conn).unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].name, "Checking");
+    assert_eq!(accounts[0].balance, dec!(0));
     assert_eq!(accounts[0].currency, "DKK");
 }
 
@@ -467,8 +477,8 @@ fn test_get_candidate_transactions_excludes_matched() {
 fn test_get_candidate_transactions_excludes_archived() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'ArchivedAccount', '2025-02-15', 'Payee', 'Category', -15.99, 0, 'DKK', 0, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
+             VALUES ('t1', 'ArchivedAccount', '2025-02-15', 'Payee', 'Category', -15.99, 'DKK', 0, 0)",
             [],
         ).unwrap();
     conn.execute(
@@ -546,13 +556,13 @@ fn test_load_ignored_recurring_suggestions_returns_data() {
 fn test_row_to_transaction() {
     let conn = setup_test_db();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-01-15', 'Grocery', 'Shopping', 'Food', -50.25, 1000.0, 'DKK', 1, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, next_month) \
+             VALUES ('t1', 'Checking', '2025-01-15', 'Grocery', 'Shopping', 'Food', -50.25, 'DKK', 1, 0)",
             [],
         ).unwrap();
 
     let mut stmt = conn.prepare(
-            "SELECT id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, next_month, notes FROM transactions"
+            "SELECT id, account_name, date, description, category_name, user_category, amount, currency, cleared, next_month, notes FROM transactions"
         ).unwrap();
     let tx = stmt.query_row([], row_to_transaction).unwrap();
 
@@ -580,13 +590,13 @@ fn test_budget_view_load_pipeline_integration() {
 
     // Insert some transactions
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-15', 'Groceries', 'Food', -200, 1000, 'DKK', 1, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
+             VALUES ('t1', 'Checking', '2025-06-15', 'Groceries', 'Food', -200, 'DKK', 1, 0)",
             [],
         ).unwrap();
     conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, balance, currency, cleared, next_month) \
-             VALUES ('t2', 'Checking', '2025-06-01', 'Salary', 'Income', 5000, 5000, 'DKK', 1, 0)",
+            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
+             VALUES ('t2', 'Checking', '2025-06-01', 'Salary', 'Income', 5000, 'DKK', 1, 0)",
             [],
         ).unwrap();
 
@@ -722,7 +732,6 @@ mod import_tests {
         String,
         String,
         f64,
-        f64,
         String,
         i32,
         i32,
@@ -731,7 +740,7 @@ mod import_tests {
     ) {
         conn.query_row(
             "SELECT account_name, date, description, category_name, currency,
-                    amount, balance, currency, cleared, next_month, user_category, notes
+                    amount, currency, cleared, next_month, user_category, notes
              FROM transactions WHERE id = ?1",
             rusqlite::params![id],
             |row| {
@@ -742,12 +751,11 @@ mod import_tests {
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, f64>(5)?,
-                    row.get::<_, f64>(6)?,
-                    row.get::<_, String>(7)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, i32>(7)?,
                     row.get::<_, i32>(8)?,
-                    row.get::<_, i32>(9)?,
+                    row.get::<_, Option<String>>(9)?,
                     row.get::<_, Option<String>>(10)?,
-                    row.get::<_, Option<String>>(11)?,
                 ))
             },
         )
@@ -798,13 +806,12 @@ mod import_tests {
             "Description": "Grocery Store",
             "CategoryName": "Groceries",
             "Amount": -123.45,
-            "Balance": 876.55,
             "Currency": "USD"
         }]"#;
 
         import_transactions(&conn, json).unwrap();
 
-        let (acct, date, desc, cat, _, amt, bal, ccy, cleared, next, ucat, notes) =
+        let (acct, date, desc, cat, _, amt, ccy, cleared, next, ucat, notes) =
             read_full_tx(&conn, "tx-full");
         assert_eq!(acct, "Checking");
         assert_eq!(date, "2025-06-15");
@@ -812,7 +819,6 @@ mod import_tests {
         assert_eq!(cat, "Groceries");
         assert_eq!(ccy, "USD");
         assert!((amt - -123.45).abs() < 1e-9);
-        assert!((bal - 876.55).abs() < 1e-9);
         // Schema defaults: cleared / next_month are 0; user_category and
         // notes are NULL. The importer doesn't touch any of these.
         assert_eq!(cleared, 0);
@@ -837,7 +843,7 @@ mod import_tests {
         )
         .unwrap();
 
-        // Re-import the same record (this is what Spiir does on overlapping fetches).
+        // Re-import the same record (this is what a re-sync does on overlapping fetches).
         // The user's edits must survive.
         let second = one_record("dup1", "2025-01-01", -10.0);
         let (imp2, skip2) = import_transactions(&conn, &second).unwrap();
@@ -845,7 +851,7 @@ mod import_tests {
         assert_eq!(imp2, 0);
         assert_eq!(skip2, 1);
         assert_eq!(count_rows(&conn), 1);
-        let (_, _, _, _, _, _, _, _, cleared, next, ucat, notes) = read_full_tx(&conn, "dup1");
+        let (_, _, _, _, _, _, _, cleared, next, ucat, notes) = read_full_tx(&conn, "dup1");
         assert_eq!(cleared, 1, "user's cleared flag must survive re-import");
         assert_eq!(next, 1, "user's next_month flag must survive re-import");
         assert_eq!(
@@ -985,7 +991,7 @@ mod import_tests {
         let id: String = conn
             .query_row("SELECT id FROM transactions LIMIT 1", [], |r| r.get(0))
             .unwrap();
-        let (acct, _, desc, cat, _, _, _, ccy, _, _, _, _) = read_full_tx(&conn, &id);
+        let (acct, _, desc, cat, _, _, ccy, _, _, _, _) = read_full_tx(&conn, &id);
         assert_eq!(acct, "");
         assert_eq!(desc, "");
         assert_eq!(cat, "");
@@ -1013,7 +1019,7 @@ mod import_tests {
 
     #[test]
     fn import_partial_batch_with_mix_of_explicit_and_synthesised_ids() {
-        // Real-world Spiir dumps can mix records that have IDs with ones
+        // Real-world exports can mix records that have IDs with ones
         // that don't (e.g. older imports from a previous tool). Both paths
         // must work in the same array.
         let conn = setup_test_db();
@@ -1050,7 +1056,7 @@ mod import_tests {
         }]"#;
         import_transactions(&conn, json).unwrap();
 
-        let (_, _, _, _, _, _, _, ccy, _, _, _, _) = read_full_tx(&conn, "ccy1");
+        let (_, _, _, _, _, _, ccy, _, _, _, _) = read_full_tx(&conn, "ccy1");
         assert_eq!(ccy, "EUR");
     }
 }
@@ -1120,10 +1126,10 @@ fn rename_category_renames_user_category_on_transactions_and_returns_ids() {
     let conn = setup_test_db();
     conn.execute(
         "INSERT INTO transactions (id, account_name, date, description, category_name, \
-         user_category, amount, balance, currency, cleared, next_month) \
-         VALUES ('t1','Bank','2025-01-01','x','imp','OldCat',-1.0,0.0,'DKK',0,0), \
-                ('t2','Bank','2025-01-02','y','imp','OldCat',-2.0,0.0,'DKK',0,0), \
-                ('t3','Bank','2025-01-03','z','imp','Other',-3.0,0.0,'DKK',0,0)",
+         user_category, amount, currency, cleared, next_month) \
+         VALUES ('t1','Bank','2025-01-01','x','imp','OldCat',-1.0,'DKK',0,0), \
+                ('t2','Bank','2025-01-02','y','imp','OldCat',-2.0,'DKK',0,0), \
+                ('t3','Bank','2025-01-03','z','imp','Other',-3.0,'DKK',0,0)",
         [],
     )
     .unwrap();
@@ -1224,10 +1230,10 @@ fn rename_payee_returns_affected_ids_and_updates_descriptions() {
     let conn = setup_test_db();
     conn.execute(
         "INSERT INTO transactions (id, account_name, date, description, category_name, \
-         amount, balance, currency, cleared, next_month) VALUES \
-         ('p1','Bank','2025-01-01','OldPayee','c',-1.0,0.0,'DKK',0,0), \
-         ('p2','Bank','2025-01-02','OldPayee','c',-2.0,0.0,'DKK',0,0), \
-         ('p3','Bank','2025-01-03','Other','c',-3.0,0.0,'DKK',0,0)",
+         amount, currency, cleared, next_month) VALUES \
+         ('p1','Bank','2025-01-01','OldPayee','c',-1.0,'DKK',0,0), \
+         ('p2','Bank','2025-01-02','OldPayee','c',-2.0,'DKK',0,0), \
+         ('p3','Bank','2025-01-03','Other','c',-3.0,'DKK',0,0)",
         [],
     )
     .unwrap();
@@ -1251,10 +1257,10 @@ fn unassign_category_returns_ids_and_nulls_user_category() {
     let conn = setup_test_db();
     conn.execute(
         "INSERT INTO transactions (id, account_name, date, description, category_name, \
-         user_category, amount, balance, currency, cleared, next_month) VALUES \
-         ('u1','Bank','2025-01-01','x','imp','Cat',-1.0,0.0,'DKK',0,0), \
-         ('u2','Bank','2025-01-02','y','imp','Cat',-2.0,0.0,'DKK',0,0), \
-         ('u3','Bank','2025-01-03','z','imp','Other',-3.0,0.0,'DKK',0,0)",
+         user_category, amount, currency, cleared, next_month) VALUES \
+         ('u1','Bank','2025-01-01','x','imp','Cat',-1.0,'DKK',0,0), \
+         ('u2','Bank','2025-01-02','y','imp','Cat',-2.0,'DKK',0,0), \
+         ('u3','Bank','2025-01-03','z','imp','Other',-3.0,'DKK',0,0)",
         [],
     )
     .unwrap();
@@ -1278,9 +1284,9 @@ fn reassign_category_moves_rows_and_returns_affected() {
     let conn = setup_test_db();
     conn.execute(
         "INSERT INTO transactions (id, account_name, date, description, category_name, \
-         user_category, amount, balance, currency, cleared, next_month) VALUES \
-         ('r1','Bank','2025-01-01','x','imp','From',-1.0,0.0,'DKK',0,0), \
-         ('r2','Bank','2025-01-02','y','imp','From',-2.0,0.0,'DKK',0,0)",
+         user_category, amount, currency, cleared, next_month) VALUES \
+         ('r1','Bank','2025-01-01','x','imp','From',-1.0,'DKK',0,0), \
+         ('r2','Bank','2025-01-02','y','imp','From',-2.0,'DKK',0,0)",
         [],
     )
     .unwrap();

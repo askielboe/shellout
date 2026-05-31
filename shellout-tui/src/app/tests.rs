@@ -25,7 +25,6 @@ fn create_test_transaction(
         category_name: category.to_string(),
         user_category: None,
         amount,
-        balance: dec!(0),
         currency: "DKK".to_string(),
         cleared: false,
         next_month: false,
@@ -52,6 +51,7 @@ fn build_test_app_with_repo(
     let filtered: Vec<usize> = (0..len).collect();
     let budget_view = BudgetView::new(
         &transactions,
+        &[],
         &[],
         vec![],
         HashMap::new(),
@@ -98,7 +98,7 @@ fn build_test_app_with_repo(
         navigation_history: NavigationHistory::new(50),
         component_areas: ComponentAreas::default(),
         import_state: ImportState::with_last_sync(None),
-        spiir_sync_rx: None,
+        synci_sync_rx: None,
         notification_queue: NotificationQueue::new(),
         status_message: StatusMessage::default(),
         matched_ids_cache: HashSet::new(),
@@ -118,13 +118,12 @@ fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, PathBuf, Tem
 
     for t in &transactions {
         let amount_f64: f64 = t.amount.try_into().unwrap();
-        let balance_f64: f64 = t.balance.try_into().unwrap();
         conn.execute(
-                "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, balance, currency, cleared, reconciled, next_month)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11)",
+                "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, reconciled, next_month)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10)",
                 params![
                     t.id, t.account_name, t.date, t.description, t.category_name,
-                    t.user_category, amount_f64, balance_f64, t.currency,
+                    t.user_category, amount_f64, t.currency,
                     t.cleared as i32, t.next_month as i32
                 ],
             ).unwrap();

@@ -33,7 +33,7 @@ Shellout is a Cargo workspace with two crates:
 | Crate | Description |
 |-------|-------------|
 | `shellout-core` | Shared library -- budget calculations, all SQLite read/write operations (rusqlite), fuzzy matching (nucleo-matcher), category suggestion, recurring detection |
-| `shellout-tui` | TUI binary (ratatui) -- opens the local SQLite DB, drives the Spiir client, runs the UI |
+| `shellout-tui` | TUI binary (ratatui) -- opens the local SQLite DB, drives the Synci client, runs the UI |
 
 ```
 shellout-core/src/     # Shared library
@@ -48,12 +48,12 @@ shellout-core/src/     # Shared library
   ...
 
 shellout-tui/src/      # Terminal UI
-  main.rs              # CLI entry point (import, spiir-fetch, view)
+  main.rs              # CLI entry point (import, synci-fetch, view)
   app/                 # Application state, rendering, key handling
   components/          # UI components (budget view, transaction list, etc.)
   modals/              # Modal dialogs (category picker, editors, etc.)
   repository/          # Repository trait + SqliteRepository (against local DB)
-  spiir/               # Blocking Spiir client (login + CSRF + JSON export)
+  synci/               # Blocking Synci client (bearer token + paged JSON fetch)
   ...
 ```
 
@@ -102,7 +102,7 @@ just coverage-check    # Verify 70% threshold
 - **Components**: Each screen is a component in `shellout-tui/src/components/`
 - **One component per file**
 - **Repository pattern**: Data access uses traits (`TransactionRepository`, etc.) with a `SqliteRepository` (production) and an in-memory `MockRepository` (test) impl
-- **Table alignment**: Right-align numeric columns (Amount, Balance, Budget), left-align text columns (Payee, Category, Date)
+- **Table alignment**: Right-align numeric columns (Amount, Budget), left-align text columns (Payee, Category, Date)
 
 ## Making Changes
 
@@ -119,7 +119,6 @@ just coverage-check    # Verify 70% threshold
 - Keep PRs focused -- one logical change per PR
 - Write a clear description of what changed and why
 - If your change affects budget calculation logic, ensure the relevant tests in `shellout-core/src/{calculations,rollover,stats}` still pass and add new coverage for the new branches
-- Breaking changes to the REST API should be documented
 
 ### What to Work On
 
