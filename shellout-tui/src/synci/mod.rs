@@ -14,7 +14,7 @@
 //! mapping is confined to [`fetch_with_base`] so it is easy to adjust once
 //! confirmed against a live token.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use reqwest::blocking::Client;
@@ -48,11 +48,13 @@ struct AccountsResponse {
 
 #[derive(serde::Deserialize)]
 struct SynciAccount {
-    id: String,
+    id: i64,
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
     display_name: Option<String>,
+    #[serde(default)]
+    custom_name: Option<String>,
     #[serde(default)]
     currency: Option<String>,
     #[serde(default)]
@@ -75,25 +77,30 @@ struct TransactionsResponse {
 
 #[derive(serde::Deserialize)]
 struct SynciTransaction {
-    id: String,
+    id: i64,
+    /// Stringified decimal, e.g. "-42.50".
     #[serde(default)]
-    amount: f64,
+    amount: Option<String>,
     #[serde(default)]
     currency: Option<String>,
     /// Absent → assume booked (the list endpoint may omit it); an explicit
     /// `false` (pending) is skipped.
     #[serde(default = "default_true")]
     booked: bool,
+    /// Foreign key to [`SynciAccount::id`].
     #[serde(default)]
-    bank_account_id: Option<String>,
+    financial_account_id: Option<i64>,
+    /// Enriched/normalised fields (date, payee, description).
     #[serde(default)]
-    generated: Option<SynciGenerated>,
+    mapped_fields: Option<SynciMapped>,
     #[serde(default)]
     booking_date: Option<String>,
+    #[serde(default)]
+    value_date: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
-struct SynciGenerated {
+struct SynciMapped {
     #[serde(default)]
     date: Option<String>,
     #[serde(default)]
@@ -127,9 +134,15 @@ struct ImportTx {
 /// disk). `import_after` (a `YYYY-MM-DD` date) drops transactions dated on or
 /// before it — used at a bank-source cutover so the historical overlap
 /// already in the local DB isn't re-imported under Synci's different IDs.
-pub fn fetch(token: &str, import_after: Option<&str>) -> Result<SyncData, String> {
+/// `exclude_accounts` drops whole accounts (matched by Synci's account name)
+/// along with their transactions.
+pub fn fetch(
+    token: &str,
+    import_after: Option<&str>,
+    exclude_accounts: &[String],
+) -> Result<SyncData, String> {
     let token = resolve_token(token)?;
-    fetch_with_base(API_BASE, &token, import_after)
+    fetch_with_base(API_BASE, &token, import_after, exclude_accounts)
 }
 
 /// Resolves an `op://` reference via the 1Password CLI; passes a literal token
@@ -160,6 +173,7 @@ pub(crate) fn fetch_with_base(
     base_url: &str,
     token: &str,
     import_after: Option<&str>,
+    exclude_accounts: &[String],
 ) -> Result<SyncData, String> {
     let client = Client::builder()
         .timeout(Duration::from_secs(60))
@@ -174,18 +188,27 @@ pub(crate) fn fetch_with_base(
         &[],
     )?;
 
-    let mut name_by_id: HashMap<String, String> = HashMap::new();
-    let mut currency_by_id: HashMap<String, String> = HashMap::new();
+    let mut name_by_id: HashMap<i64, String> = HashMap::new();
+    let mut currency_by_id: HashMap<i64, String> = HashMap::new();
+    let mut excluded_ids: HashSet<i64> = HashSet::new();
     let mut accounts: Vec<Account> = Vec::with_capacity(accounts_resp.data.len());
     for a in accounts_resp.data {
-        let name = a.display_name.or(a.name).unwrap_or_else(|| a.id.clone());
+        let name = a
+            .custom_name
+            .or(a.display_name)
+            .or(a.name)
+            .unwrap_or_else(|| a.id.to_string());
+        if exclude_accounts.iter().any(|e| e == &name) {
+            excluded_ids.insert(a.id);
+            continue;
+        }
         let currency = a.currency.unwrap_or_else(|| "DKK".to_string());
         let cleared = a
             .balance
             .and_then(|b| b.cleared.or(b.available))
             .unwrap_or(0.0);
-        name_by_id.insert(a.id.clone(), name.clone());
-        currency_by_id.insert(a.id.clone(), currency.clone());
+        name_by_id.insert(a.id, name.clone());
+        currency_by_id.insert(a.id, currency.clone());
         accounts.push(Account {
             name,
             balance: Decimal::from_f64(cleared).unwrap_or(Decimal::ZERO),
@@ -211,18 +234,22 @@ pub(crate) fn fetch_with_base(
             if !t.booked {
                 continue;
             }
-            let account_id = t.bank_account_id.unwrap_or_default();
-            let account_name = name_by_id.get(&account_id).cloned().unwrap_or_default();
-            let generated = t.generated.unwrap_or(SynciGenerated {
+            if let Some(id) = t.financial_account_id
+                && excluded_ids.contains(&id)
+            {
+                continue;
+            }
+            let mapped = t.mapped_fields.unwrap_or(SynciMapped {
                 date: None,
                 payee: None,
                 description: None,
             });
-            // Truncate to YYYY-MM-DD; Synci sends plain dates but be defensive
-            // about a possible timestamp suffix.
-            let date = generated
+            // Date: prefer the mapped/normalised date, else booking/value date.
+            // Truncate to YYYY-MM-DD (defensive against a timestamp suffix).
+            let date = mapped
                 .date
                 .or(t.booking_date)
+                .or(t.value_date)
                 .map(|d| d.chars().take(10).collect::<String>());
             let Some(date) = date else {
                 // No date → cannot place the transaction in a month; skip.
@@ -235,21 +262,29 @@ pub(crate) fn fetch_with_base(
             {
                 continue;
             }
-            let description = generated
-                .payee
-                .or(generated.description)
+            // Amount arrives as a stringified decimal (e.g. "-42.50").
+            let Some(amount) = t.amount.as_deref().and_then(|s| s.parse::<f64>().ok()) else {
+                continue;
+            };
+            let account_name = t
+                .financial_account_id
+                .and_then(|id| name_by_id.get(&id).cloned())
                 .unwrap_or_default();
+            let description = mapped.payee.or(mapped.description).unwrap_or_default();
             let currency = t
                 .currency
-                .or_else(|| currency_by_id.get(&account_id).cloned())
+                .or_else(|| {
+                    t.financial_account_id
+                        .and_then(|id| currency_by_id.get(&id).cloned())
+                })
                 .unwrap_or_else(|| "DKK".to_string());
             import_txs.push(ImportTx {
-                id: t.id,
+                id: t.id.to_string(),
                 account_name,
                 date,
                 description,
                 category_name: String::new(),
-                amount: t.amount,
+                amount,
                 currency,
             });
         }

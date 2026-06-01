@@ -412,6 +412,10 @@ impl SettingsRepository for MockRepository {
         Ok(())
     }
 
+    fn load_synci_exclude_accounts(&self) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
         *self.last_sync.borrow_mut() = Some(ts);
         Ok(())

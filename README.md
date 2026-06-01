@@ -262,6 +262,10 @@ transactions on or before that date are skipped -- they were already imported
 under their old IDs -- so the historical overlap isn't duplicated. Later syncs are
 unaffected. Clear `synci_import_after` to re-import the overlap.
 
+To leave a Synci account out of shellout entirely, list its Synci name in
+`synci_exclude_accounts` (e.g. `synci_exclude_accounts = ["Budget"]`) — that
+account and its transactions are skipped on every sync.
+
 You can also fetch without launching the TUI:
 
 ```bash

@@ -62,8 +62,12 @@ fn main() -> Result<()> {
                 cfg_path.display()
             )
         })?;
-        let data = synci::fetch(token, config.synci_import_after.as_deref())
-            .map_err(|e| color_eyre::eyre::eyre!("Synci fetch failed: {}", e))?;
+        let data = synci::fetch(
+            token,
+            config.synci_import_after.as_deref(),
+            &config.synci_exclude_accounts,
+        )
+        .map_err(|e| color_eyre::eyre::eyre!("Synci fetch failed: {}", e))?;
         for acc in &data.accounts {
             eprintln!("  account {}: {} {}", acc.name, acc.balance, acc.currency);
         }

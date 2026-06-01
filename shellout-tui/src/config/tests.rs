@@ -40,6 +40,7 @@ fn test_roundtrip_toml() {
         right_panel_width: Some(45),
         synci_token: Some("op://Private/Synci/API Tokens/shellout".into()),
         synci_import_after: Some("2026-05-29".into()),
+        synci_exclude_accounts: vec!["Budget".into()],
         last_sync: Some("2025-12-01T10:00:00+01:00".into()),
     };
     let toml_str = toml::to_string_pretty(&config).unwrap();
@@ -49,6 +50,7 @@ fn test_roundtrip_toml() {
     assert_eq!(parsed.right_panel_width, config.right_panel_width);
     assert_eq!(parsed.synci_token, config.synci_token);
     assert_eq!(parsed.synci_import_after, config.synci_import_after);
+    assert_eq!(parsed.synci_exclude_accounts, config.synci_exclude_accounts);
 }
 
 #[test]

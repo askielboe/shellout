@@ -60,7 +60,7 @@ shellout-core/    # Shared library (Rust)
 shellout-tui/     # TUI binary application
   src/
     main.rs         # CLI entry point: import / synci-fetch / view subcommands
-    config.rs       # ~/.config/shellout/config.toml (db_path, panel sizes, Synci token, import cutover, last_sync)
+    config.rs       # ~/.config/shellout/config.toml (db_path, panel sizes, Synci token, import cutover, account excludes, last_sync)
     synci/          # Blocking Synci REST client (bearer token → paged fetch → JSON)
     models.rs       # Re-exports from shellout-core
     action.rs       # Action enum for state changes
@@ -116,7 +116,7 @@ shellout-tui/     # TUI binary application
 - **Local database**: `~/Library/Application Support/shellout/transactions.db`
   (macOS). Override with `db_path` in the config file.
 - **TUI config**: `~/.config/shellout/config.toml`
-  (`db_path`, panel sizes, Synci token, `synci_import_after` cutover, `last_sync`).
+  (`db_path`, panel sizes, Synci token, `synci_import_after` cutover, `synci_exclude_accounts`, `last_sync`).
 - **Logs**: `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling).
 - **Schema**: `transactions` table with `id`, `account_name`, `date`,
   `description` (displayed as "Payee"), `category_name`, `user_category`,

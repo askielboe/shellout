@@ -94,7 +94,7 @@ src/
                        SqliteRepository, runs App.
   config.rs            LocalConfig (TOML at ~/.config/shellout/config.toml):
                        db_path, panel sizes, synci_token, synci_import_after,
-                       last_sync.
+                       synci_exclude_accounts, last_sync.
   synci/               Blocking Synci client (reqwest::blocking + json, Bearer
                        token). fetch(token) → SyncData (transactions JSON +
                        per-account balances; pages through booked transactions,

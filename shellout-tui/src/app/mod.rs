@@ -1004,10 +1004,12 @@ impl App {
             }
         };
 
+        let exclude = self.repo.load_synci_exclude_accounts().unwrap_or_default();
+
         self.import_state.set_syncing();
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let result = crate::synci::fetch(&token, import_after.as_deref())
+            let result = crate::synci::fetch(&token, import_after.as_deref(), &exclude)
                 .map_err(|e| color_eyre::eyre::eyre!("Synci fetch failed: {}", e));
             let _ = tx.send(result);
         });

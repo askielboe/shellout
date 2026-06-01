@@ -29,6 +29,9 @@ pub struct LocalConfig {
     /// over pre-existing data, so the historical overlap isn't re-imported as
     /// duplicates under Synci's different transaction IDs.
     pub synci_import_after: Option<String>,
+    /// Synci account names (as Synci labels them) to exclude from import
+    /// entirely — the account and its transactions are skipped.
+    pub synci_exclude_accounts: Vec<String>,
     pub last_sync: Option<String>,
 }
 

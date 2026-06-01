@@ -97,6 +97,8 @@ pub trait SettingsRepository {
     fn load_synci_import_after(&self) -> Result<Option<String>>;
     /// Persists the Synci import cutover date. Pass `None` to clear it.
     fn save_synci_import_after(&self, date: Option<&str>) -> Result<()>;
+    /// Returns Synci account names to exclude from import.
+    fn load_synci_exclude_accounts(&self) -> Result<Vec<String>>;
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()>;
 }
 

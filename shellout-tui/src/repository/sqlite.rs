@@ -300,6 +300,10 @@ impl SettingsRepository for SqliteRepository {
         self.save_config()
     }
 
+    fn load_synci_exclude_accounts(&self) -> Result<Vec<String>> {
+        Ok(self.config.borrow().synci_exclude_accounts.clone())
+    }
+
     fn save_last_sync(&self, ts: DateTime<Local>) -> Result<()> {
         {
             let mut cfg = self.config.borrow_mut();
