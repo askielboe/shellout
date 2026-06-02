@@ -155,7 +155,7 @@ Expected JSON format:
 ### Basic workflow
 
 1. **Categorize** -- Navigate with `j/k`, press `c` to assign a category. Smart suggestions appear automatically.
-2. **Budget** -- Press `1` for Budget view. Press `b` on a category to set a monthly budget.
+2. **Budget** -- Press `Ctrl+1` for Budget view. Press `b` on a category to set a monthly budget.
 3. **Review** -- Press `Space` to approve transactions. Press `H` to hide approved ones.
 4. **Targets** -- Press `t` on a category to set a savings target with a date.
 
@@ -167,7 +167,7 @@ Press `?` in the TUI for a full keybindings reference. Here are the essentials:
 
 | Key | Action |
 |-----|--------|
-| `1/2/3/4` | Switch views: Budget / Transactions / Schedule / Settings |
+| `Ctrl+1/2/3/4` | Switch views: Budget / Transactions / Schedule / Settings |
 | `Ctrl+e` | Toggle account panel |
 | `Tab` | Switch focus between panels |
 | `Ctrl+Q` | Quit |
@@ -188,6 +188,7 @@ Press `?` in the TUI for a full keybindings reference. Here are the essentials:
 | Key | Action |
 |-----|--------|
 | `c` | Change category |
+| `1/2/3` | Approve inline suggestion #1/#2/#3 (selected uncategorized row) |
 | `r` | Rename payee |
 | `Space` | Toggle approved (checkmark) |
 | `m` | Toggle next month |

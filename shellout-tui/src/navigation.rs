@@ -260,6 +260,18 @@ impl TableNavigator {
         }
     }
 
+    /// Selects `index` and scrolls the viewport so the row stays visible,
+    /// matching the feel of `next`/`previous` (unlike `select`, which leaves
+    /// the offset untouched).
+    pub fn select_visible(&mut self, index: usize) {
+        if self.len == 0 {
+            return;
+        }
+        let i = index.min(self.len - 1);
+        self.select(Some(i));
+        self.adjust_scroll(i);
+    }
+
     fn adjust_scroll(&mut self, new_selection: usize) {
         adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
     }
@@ -350,6 +362,12 @@ impl TableNavigator {
 
     pub fn set_viewport_height(&mut self, height: usize) {
         self.viewport_height = height;
+    }
+
+    /// The most recent viewport height set during render. Used to bound how many
+    /// rows the background suggestion worker scores (only the visible window).
+    pub fn viewport_height(&self) -> usize {
+        self.viewport_height
     }
 
     pub fn scroll_viewport(&mut self, delta: i16) {

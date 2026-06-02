@@ -2,6 +2,7 @@ mod handlers;
 mod keys;
 mod mouse;
 mod render;
+mod suggestions;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc;
@@ -152,6 +153,16 @@ pub struct App {
     /// HTTP round-trip to Synci; importing into the local DB, persisting
     /// account balances, and the UI reload run on the main thread on arrival.
     synci_sync_rx: Option<mpsc::Receiver<color_eyre::Result<crate::synci::SyncData>>>,
+    /// Background category-suggestion worker (see `app::suggestions`). The
+    /// thread scores the visible uncategorized rows off the UI thread; results
+    /// are drained into the view's cache each loop iteration.
+    suggestion_req_tx: Option<mpsc::Sender<suggestions::SuggestionRequest>>,
+    suggestion_res_rx: Option<mpsc::Receiver<(String, Vec<String>)>>,
+    /// Transaction ids whose suggestion has been requested but not yet returned.
+    suggestion_pending: HashSet<String>,
+    /// Set when the transaction set changed, so the next request reships the
+    /// snapshot to the worker.
+    suggestion_snapshot_dirty: bool,
     pub(crate) notification_queue: NotificationQueue,
     pub(crate) status_message: StatusMessage,
     pub(crate) matched_ids_cache: HashSet<String>,
@@ -193,7 +204,7 @@ impl App {
             hide_cleared: false,
             transaction_filter: FilterState::new(),
 
-            transactions_view: TransactionsView::new(len),
+            transactions_view: TransactionsView::new(len).with_suggestions(),
             category_panel_view: TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
             account_panel: AccountPanel::new(
                 config.accounts,
@@ -222,6 +233,10 @@ impl App {
             component_areas: ComponentAreas::default(),
             import_state: ImportState::with_last_sync(config.last_sync),
             synci_sync_rx: None,
+            suggestion_req_tx: None,
+            suggestion_res_rx: None,
+            suggestion_pending: HashSet::new(),
+            suggestion_snapshot_dirty: true,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
             matched_ids_cache: config.matched_ids,
@@ -282,6 +297,12 @@ impl App {
     /// staleness checks. With the local SQLite repo, writes are sub-ms
     /// and synchronous; the queue + thread + seq machinery is gone.
     pub(crate) fn enqueue_write(&mut self, op: WriteOp) {
+        // Category/payee writes change what suggestions are derived from, so the
+        // worker's snapshot must refresh (idempotent: many edits coalesce into a
+        // single reclone on the next settled selection).
+        if crate::write_queue::affects_suggestions(&op) {
+            self.invalidate_suggestion_snapshot();
+        }
         if let Err(e) = execute_write_via_repo(self.repo.as_ref(), op) {
             self.notify_error("Write failed", e);
         }
@@ -304,6 +325,7 @@ impl App {
         };
 
         self.all_transactions = new_transactions;
+        self.invalidate_suggestion_snapshot();
         let len = self.all_transactions.len();
         self.filtered_indices = (0..len).collect();
         self.transactions_view.update_count(len);
@@ -808,6 +830,8 @@ impl App {
             terminal.draw(|frame| self.draw(frame))?;
 
             self.poll_sync();
+            self.poll_suggestions();
+            self.request_visible_suggestions();
             self.notification_queue.tick();
             self.clear_expired_status();
 
@@ -845,7 +869,15 @@ impl App {
 
                         let in_input_field = self.view_mode == ViewMode::Settings
                             && self.settings_view.as_ref().is_some_and(|s| s.editing);
-                        if !in_input_field {
+                        if !in_input_field && key.modifiers.contains(KeyModifiers::CONTROL) {
+                            // Ctrl+1/2/3/4 switch views, leaving bare digits free
+                            // to approve inline category suggestions (handled
+                            // per-view in handle_transactions_key). This relies on
+                            // the Kitty keyboard protocol (negotiated in tui.rs) to
+                            // disambiguate Ctrl+digit from a bare digit: supporting
+                            // terminals deliver Char('1') + CONTROL here. (Alt is
+                            // unusable on macOS, where Option composes a glyph
+                            // before the app sees any key event.)
                             let view = match key.code {
                                 KeyCode::Char('1') => Some(ViewSelection::Budget),
                                 KeyCode::Char('2') => Some(ViewSelection::Transactions),

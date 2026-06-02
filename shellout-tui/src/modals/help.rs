@@ -55,7 +55,7 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(&mut lines, "Ctrl+e", "Toggle account panel");
     add_key(
         &mut lines,
-        "1/2/3/4",
+        "Ctrl+1/2/3/4",
         "Switch to Budget/Transactions/Schedule/Settings",
     );
     add_key(&mut lines, "h/l", "Focus left/right panels");
@@ -83,6 +83,11 @@ fn build_keybindings_lines() -> Vec<Line<'static>> {
     add_key(&mut lines, "s", "Find similar transactions");
     add_key(&mut lines, "S", "Make recurring (create schedule)");
     add_key(&mut lines, "c", "Change category");
+    add_key(
+        &mut lines,
+        "1/2/3",
+        "Approve suggestion #1/#2/#3 (uncategorized)",
+    );
     add_key(&mut lines, "r", "Rename payee");
     add_key(&mut lines, "e", "Edit note");
     add_key(&mut lines, "Space", "Toggle approved status (✓)");

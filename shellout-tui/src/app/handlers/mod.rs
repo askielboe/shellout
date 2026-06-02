@@ -44,7 +44,8 @@ impl App {
             | Action::ToggleHideCleared
             | Action::OpenCategoryPickerForTransaction(_)
             | Action::ToggleClearedForTransaction(_)
-            | Action::ToggleNextMonthForTransaction(_) => {
+            | Action::ToggleNextMonthForTransaction(_)
+            | Action::ApproveSuggestion(_) => {
                 self.handle_category_action(action);
             }
 

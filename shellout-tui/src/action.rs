@@ -105,6 +105,10 @@ pub enum Action {
     ToggleClearedForTransaction(usize),
     ToggleNextMonthForTransaction(usize),
 
+    /// Approve the inline category suggestion at the given zero-based rank
+    /// (0/1/2 for the top three) for the selected uncategorized transaction.
+    ApproveSuggestion(usize),
+
     ApplyCategory(String),
     ApplyCategoryBulk(String),
     SetBudget(String, rust_decimal::Decimal),

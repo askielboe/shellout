@@ -133,6 +133,21 @@ pub enum WriteOp {
     },
 }
 
+/// Whether a write changes the data category suggestions are derived from
+/// (assigned categories or payee text). When it does, the background suggestion
+/// worker's snapshot must be refreshed so in-session categorizations are learned.
+pub fn affects_suggestions(op: &WriteOp) -> bool {
+    matches!(
+        op,
+        WriteOp::UpdateUserCategory { .. }
+            | WriteOp::UpdateUserCategoryBulk { .. }
+            | WriteOp::RenamePayee { .. }
+            | WriteOp::RenameCategory { .. }
+            | WriteOp::ReassignCategory { .. }
+            | WriteOp::UnassignCategory { .. }
+    )
+}
+
 /// Dispatches a [`WriteOp`] to the underlying repository synchronously.
 pub fn execute_write_via_repo(repo: &dyn Repository, op: WriteOp) -> color_eyre::Result<()> {
     match op {

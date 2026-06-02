@@ -108,6 +108,7 @@ shellout-tui/     # TUI binary application
       keys.rs       # Key binding definitions
       mouse.rs      # Mouse event handling
       render.rs     # UI rendering
+      suggestions.rs # Background category-suggestion worker (off-thread scoring)
       handlers/     # Action handlers (budget, category, navigation, rename, schedule, search)
 ```
 
@@ -160,12 +161,13 @@ shellout-tui/     # TUI binary application
 | `s` | Find similar transactions (by payee) |
 | `S` | Make recurring (create schedule from transaction) |
 | `Ctrl+e` | Toggle account panel |
-| `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
+| `Ctrl+1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Tab` | Switch focus between panels |
 | `Ctrl+h/l` | Focus left/right panels |
 | `Enter` | Select account/budget, or fold/unfold Archived header (in account panel) |
 | `A` | Archive/unarchive account (in account panel) |
 | `c` | Change category (opens picker with smart suggestions) |
+| `1/2/3` | Approve inline suggestion #1/#2/#3 for the selected uncategorized transaction |
 | `r` | Rename payee (changes payee name across all matching transactions) |
 | `Space` | Toggle approved status |
 | `m` | Toggle next month budget |
@@ -206,7 +208,7 @@ shellout-tui/     # TUI binary application
 | `Enter` | Fold/unfold header, or show category details panel |
 | `h/l` or `Ctrl+h/l` | Focus left/right panels |
 | `Ctrl+e` | Toggle account panel |
-| `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
+| `Ctrl+1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `Esc` | Close panel/unfocus details |
 | `Ctrl+Q` | Quit |
 
@@ -241,7 +243,7 @@ shellout-tui/     # TUI binary application
 | `Enter` | Create schedule from suggestion (in suggestions section) |
 | `I` | Ignore suggestion (in suggestions section) |
 | `Ctrl+e` | Toggle account panel |
-| `1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
+| `Ctrl+1/2/3/4` | Switch to Budget/Transactions/Schedule/Settings view |
 | `o` | Cycle sort column (Next Date -> Payee -> Category -> Amount -> Recurrence) |
 | `O` | Toggle sort direction (ascending/descending) |
 | `Ctrl+Q` | Quit |
@@ -388,6 +390,7 @@ When pressing `c` to categorize a transaction, the picker shows smart suggestion
 - **Immediate accept**: Press Enter with empty input to accept the suggestion
 - **Search reranking**: Typing filters and reranks suggestions (search term gets 3x weight)
 - **Create new category**: When typing, a "+ Create: <text>" option appears at the bottom
+- **Inline in the transaction list**: every uncategorized row shows its single best guess as dim "ghost" text in the Category column (`Groceries·`, with a trailing `·` marking it as an un-applied guess), so you can triage the whole list at a glance. The *selected* uncategorized row's full top-3 appear in the footer as `Suggest  [1] Groceries  [2] Dining  [3] Household   · c: more` (cyan rank brackets, grey names). Press `1`/`2`/`3` to approve suggestion #1/#2/#3 on the selected row without opening the picker (same apply path — sets the category and approves it). Scoring a row against the full history is O(history), so it runs on a **background worker thread** (`app/suggestions.rs`), never in `render`: the main loop requests suggestions for all *visible* uncategorized rows (bounded by the viewport), the worker computes them against a transaction snapshot, and results are drained into the view cache each iteration and filled in gracefully. The ghost, footer, and `1/2/3` handler all read the same cache, so display and action can never diverge. The snapshot refreshes on reload and after category/payee edits (via `write_queue::affects_suggestions`) so in-session categorizations are learned.
 
 The suggester uses fuzzy matching (nucleo-matcher) to find similar payees.
 

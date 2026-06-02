@@ -99,6 +99,10 @@ fn build_test_app_with_repo(
         component_areas: ComponentAreas::default(),
         import_state: ImportState::with_last_sync(None),
         synci_sync_rx: None,
+        suggestion_req_tx: None,
+        suggestion_res_rx: None,
+        suggestion_pending: HashSet::new(),
+        suggestion_snapshot_dirty: true,
         notification_queue: NotificationQueue::new(),
         status_message: StatusMessage::default(),
         matched_ids_cache: HashSet::new(),
@@ -796,6 +800,338 @@ fn test_handle_action_apply_category_creates_undo_entry() {
         }
         _ => panic!("Expected SetCategory"),
     }
+}
+
+/// A single uncategorized transaction (id "1", index 0) to select and approve a
+/// cached suggestion for. The background worker normally fills the cache; these
+/// handler tests inject it directly via `insert_suggestion`.
+fn approve_suggestion_fixture() -> Vec<Transaction> {
+    let mut query = create_test_transaction("1", "Checking", "2025-01-02", "", dec!(-50));
+    query.description = "Netto".to_string();
+    vec![query]
+}
+
+#[test]
+fn test_approve_suggestion_applies_cached_category_and_clears() {
+    let (mut app, _, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+    app.transactions_view
+        .insert_suggestion("1".to_string(), vec!["Groceries".to_string()]);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    assert_eq!(
+        app.all_transactions[0].user_category,
+        Some("Groceries".to_string())
+    );
+    assert!(app.all_transactions[0].cleared);
+    assert_eq!(app.undo_stack.len(), 1);
+    assert!(matches!(app.undo_stack[0], UndoAction::SetCategory { .. }));
+    assert_eq!(
+        app.last_repeatable_action,
+        Some(Action::ApplyCategory("Groceries".to_string()))
+    );
+}
+
+#[test]
+fn test_approve_suggestion_persists_to_db() {
+    let (mut app, db_path, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+    app.transactions_view
+        .insert_suggestion("1".to_string(), vec!["Groceries".to_string()]);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    let conn = Connection::open(&db_path).unwrap();
+    let category: Option<String> = conn
+        .query_row(
+            "SELECT user_category FROM transactions WHERE id = ?1",
+            params!["1"],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(category, Some("Groceries".to_string()));
+}
+
+#[test]
+fn test_approve_suggestion_selects_correct_rank() {
+    // Rank 1 (key `2`) applies the second cached suggestion.
+    let (mut app, _, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+    app.transactions_view.insert_suggestion(
+        "1".to_string(),
+        vec!["Groceries".to_string(), "Dining".to_string()],
+    );
+
+    app.handle_action(Action::ApproveSuggestion(1)).unwrap();
+
+    assert_eq!(
+        app.all_transactions[0].user_category,
+        Some("Dining".to_string())
+    );
+}
+
+#[test]
+fn test_approve_suggestion_advances_to_next_uncategorized() {
+    // Rows in display order: 0 uncategorized, 1 categorized, 2 uncategorized.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "", dec!(-50));
+    t0.description = "Netto".to_string();
+    let t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "", dec!(-20));
+    t2.description = "Rema".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    app.transactions_view.select(0);
+    app.transactions_view
+        .insert_suggestion("1".to_string(), vec!["Groceries".to_string()]);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    // The categorized row 1 is skipped; the cursor lands on uncategorized row 2.
+    assert_eq!(app.transactions_view.selected_index(), Some(2));
+}
+
+#[test]
+fn test_apply_category_advances_to_next_uncategorized() {
+    // The `c` picker path (Action::ApplyCategory) also advances the cursor to
+    // the next uncategorized row, skipping the categorized one in between.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "", dec!(-50));
+    t0.description = "Netto".to_string();
+    let t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "", dec!(-20));
+    t2.description = "Rema".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ApplyCategory("Groceries".to_string()))
+        .unwrap();
+
+    assert_eq!(
+        app.all_transactions[0].user_category,
+        Some("Groceries".to_string())
+    );
+    assert_eq!(app.transactions_view.selected_index(), Some(2));
+}
+
+#[test]
+fn test_approve_suggestion_keeps_selection_when_no_next_uncategorized() {
+    // Only the selected row is uncategorized: selection stays put after approve.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-02", "", dec!(-50));
+    t0.description = "Netto".to_string();
+    let t1 = create_test_transaction("2", "Checking", "2025-01-01", "Food", dec!(-30));
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1]);
+
+    app.transactions_view.select(0);
+    app.transactions_view
+        .insert_suggestion("1".to_string(), vec!["Groceries".to_string()]);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    assert_eq!(app.transactions_view.selected_index(), Some(0));
+}
+
+#[test]
+fn test_approve_suggestion_noop_when_already_categorized() {
+    // Already-categorized rows are skipped before the cache is even consulted.
+    let mut txs = approve_suggestion_fixture();
+    txs[0].category_name = "Food".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(txs);
+    app.transactions_view.select(0);
+    app.transactions_view
+        .insert_suggestion("1".to_string(), vec!["Groceries".to_string()]);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    assert_eq!(app.all_transactions[0].user_category, None);
+    assert!(app.undo_stack.is_empty());
+}
+
+#[test]
+fn test_approve_suggestion_noop_when_rank_out_of_range() {
+    // Only one suggestion cached; rank 2 (key `3`) is out of range.
+    let (mut app, _, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+    app.transactions_view
+        .insert_suggestion("1".to_string(), vec!["Groceries".to_string()]);
+
+    app.handle_action(Action::ApproveSuggestion(2)).unwrap();
+
+    assert_eq!(app.all_transactions[0].user_category, None);
+    assert!(app.undo_stack.is_empty());
+}
+
+#[test]
+fn test_approve_suggestion_noop_when_not_yet_computed() {
+    // No cached suggestion (the worker hasn't returned): nothing to approve.
+    let (mut app, _, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    assert_eq!(app.all_transactions[0].user_category, None);
+    assert!(app.undo_stack.is_empty());
+}
+
+#[test]
+fn test_approve_suggestion_noop_when_nothing_selected() {
+    // Empty list: nothing is selected, so the handler must not panic.
+    let (mut app, _, _temp) = create_test_app_with_db(vec![]);
+
+    app.handle_action(Action::ApproveSuggestion(0)).unwrap();
+
+    assert!(app.all_transactions.is_empty());
+    assert!(app.undo_stack.is_empty());
+}
+
+#[test]
+fn test_background_worker_computes_and_caches_suggestion() {
+    // End-to-end: an uncategorized "Netto" row plus a categorized "Netto"
+    // neighbor. The worker should score it and cache "Groceries".
+    let mut query = create_test_transaction("1", "Checking", "2025-01-02", "", dec!(-50));
+    query.description = "Netto".to_string();
+    let mut anchor = create_test_transaction("2", "Checking", "2025-01-01", "Groceries", dec!(-50));
+    anchor.description = "Netto".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(vec![query, anchor]);
+    app.transactions_view.select(0);
+
+    app.request_visible_suggestions();
+
+    // Drain results until the worker returns (bounded wait, normally <1ms).
+    let mut waited = std::time::Duration::ZERO;
+    let limit = std::time::Duration::from_secs(5);
+    while !app.transactions_view.has_suggestion("1") && waited < limit {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        waited += std::time::Duration::from_millis(10);
+        app.poll_suggestions();
+    }
+
+    assert_eq!(
+        app.transactions_view.cached_suggestion("1"),
+        Some(&vec!["Groceries".to_string()])
+    );
+}
+
+#[test]
+fn test_request_visible_enqueues_all_visible_uncategorized() {
+    // Two uncategorized rows ("Netto", "Rema") each with a categorized neighbor.
+    // request_visible_suggestions must score the whole visible window, not just
+    // the selected row, so BOTH end up cached.
+    let mut netto = create_test_transaction("1", "Checking", "2025-01-04", "", dec!(-50));
+    netto.description = "Netto".to_string();
+    let mut rema = create_test_transaction("2", "Checking", "2025-01-03", "", dec!(-40));
+    rema.description = "Rema".to_string();
+    let mut netto_anchor =
+        create_test_transaction("3", "Checking", "2025-01-02", "Groceries", dec!(-50));
+    netto_anchor.description = "Netto".to_string();
+    let mut rema_anchor =
+        create_test_transaction("4", "Checking", "2025-01-01", "Household", dec!(-40));
+    rema_anchor.description = "Rema".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(vec![netto, rema, netto_anchor, rema_anchor]);
+    app.transactions_view.select(0);
+
+    app.request_visible_suggestions();
+
+    let mut waited = std::time::Duration::ZERO;
+    let limit = std::time::Duration::from_secs(5);
+    while !(app.transactions_view.has_suggestion("1") && app.transactions_view.has_suggestion("2"))
+        && waited < limit
+    {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        waited += std::time::Duration::from_millis(10);
+        app.poll_suggestions();
+    }
+
+    assert!(
+        app.transactions_view.has_suggestion("1"),
+        "selected uncategorized row should be cached"
+    );
+    assert!(
+        app.transactions_view.has_suggestion("2"),
+        "non-selected visible uncategorized row should also be cached"
+    );
+}
+
+#[test]
+fn test_footer_suggestion_hint() {
+    // The footer hint surfaces for the selected uncategorized row when its
+    // suggestions are cached, and is absent for a categorized selection.
+    let (mut app, _, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+
+    assert!(
+        app.transaction_suggestion_hint().is_none(),
+        "no hint before the worker has cached anything"
+    );
+
+    app.transactions_view.insert_suggestion(
+        "1".to_string(),
+        vec!["Groceries".to_string(), "Dining".to_string()],
+    );
+    assert!(
+        app.transaction_suggestion_hint().is_some(),
+        "hint shows once the selected uncategorized row is cached"
+    );
+
+    // Categorized selection: no hint even with a cache entry.
+    app.all_transactions[0].user_category = Some("Groceries".to_string());
+    assert!(
+        app.transaction_suggestion_hint().is_none(),
+        "categorized rows have no suggestion hint"
+    );
+}
+
+#[test]
+fn test_transactions_digit_keys_map_to_approve_suggestion() {
+    use crossterm::event::{KeyCode, KeyEvent};
+
+    let (mut app, _, _temp) = create_test_app_with_db(approve_suggestion_fixture());
+    app.transactions_view.select(0);
+
+    assert_eq!(
+        app.map_key_to_action(KeyEvent::from(KeyCode::Char('1'))),
+        Action::ApproveSuggestion(0)
+    );
+    assert_eq!(
+        app.map_key_to_action(KeyEvent::from(KeyCode::Char('2'))),
+        Action::ApproveSuggestion(1)
+    );
+    assert_eq!(
+        app.map_key_to_action(KeyEvent::from(KeyCode::Char('3'))),
+        Action::ApproveSuggestion(2)
+    );
+}
+
+#[test]
+fn test_render_never_computes_suggestions() {
+    use crate::components::Component;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    // 100 uncategorized transactions. Rendering must NEVER compute suggestions
+    // (the original all-rows approach did, O(rows × history), and froze the app);
+    // they are now computed off-thread and only read from the cache here.
+    let txs: Vec<Transaction> = (0..100)
+        .map(|i| {
+            let mut t =
+                create_test_transaction(&i.to_string(), "Acct", "2025-01-01", "", dec!(-50));
+            t.description = format!("Merchant {}", i % 10);
+            t
+        })
+        .collect();
+    let state = crate::state::AppState::new(txs);
+    let mut view = crate::components::transactions::TransactionsView::new(100).with_suggestions();
+    view.select(0);
+
+    let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
+    terminal
+        .draw(|f| view.render(f, f.area(), &state, true))
+        .unwrap();
+
+    assert_eq!(
+        view.suggestion_cache_len(),
+        0,
+        "render must not compute suggestions; the background worker does"
+    );
 }
 
 #[test]

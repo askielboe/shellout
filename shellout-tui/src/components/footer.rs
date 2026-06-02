@@ -20,6 +20,7 @@ impl Footer {
         sync_status: Option<&ImportStatus>,
         notifications: impl Iterator<Item = &'a Notification>,
         status_message: Option<&StatusMessage>,
+        suggestion_hint: Option<Line<'static>>,
     ) {
         let sync_width = if sync_status.is_some() { 20 } else { 0 };
         let status_width = Self::status_message_width(status_message);
@@ -42,10 +43,14 @@ impl Footer {
             })
             .collect();
 
-        let left_line = if notification_spans.is_empty() {
-            Line::from(help_text).style(Style::new().fg(Color::Gray))
-        } else {
+        // Left-region precedence: notifications first (warnings/errors must not
+        // be hidden), then the inline suggestion hint, then the default help text.
+        let left_line = if !notification_spans.is_empty() {
             Line::from(notification_spans)
+        } else if let Some(hint) = suggestion_hint {
+            hint
+        } else {
+            Line::from(help_text).style(Style::new().fg(Color::Gray))
         };
 
         frame.render_widget(left_line, chunks[0]);

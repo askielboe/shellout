@@ -50,13 +50,36 @@ impl CategorySuggester {
 
         let now_days = Self::parse_date_to_days(&current.date);
 
+        // The current transaction is fixed across the loop, so payee similarity
+        // and account match depend only on the historical value. Memoize them by
+        // that value to collapse the (expensive, fuzzy) payee comparison to one
+        // computation per distinct payee instead of one per transaction — the
+        // dominant cost when scoring a large history.
+        let mut payee_memo: HashMap<&str, u32> = HashMap::new();
+        let mut account_memo: HashMap<&str, u32> = HashMap::new();
+        let mut amount_memo: HashMap<Decimal, u32> = HashMap::new();
+        let mut recency_memo: HashMap<&str, u32> = HashMap::new();
+
         for tx in all_transactions {
             let category = tx.display_category();
             if category.is_empty() {
                 continue;
             }
 
-            let score = Self::score_transaction(current, tx, now_days);
+            let payee_score = *payee_memo
+                .entry(tx.description.as_str())
+                .or_insert_with(|| Self::payee_score(&current.description, &tx.description));
+            let account_score = *account_memo
+                .entry(tx.account_name.as_str())
+                .or_insert_with(|| Self::account_score(&current.account_name, &tx.account_name));
+            let amount_score = *amount_memo
+                .entry(tx.amount)
+                .or_insert_with(|| Self::amount_score(current.amount, tx.amount));
+            let recency_score = *recency_memo
+                .entry(tx.date.as_str())
+                .or_insert_with(|| Self::recency_score(&tx.date, now_days));
+            let score =
+                Self::weighted_score(payee_score, account_score, amount_score, recency_score);
 
             category_scores
                 .entry(category.to_string())
@@ -77,16 +100,12 @@ impl CategorySuggester {
         suggestions
     }
 
-    fn score_transaction(
-        current: &Transaction,
-        historical: &Transaction,
-        current_days: i64,
+    fn weighted_score(
+        payee_score: u32,
+        account_score: u32,
+        amount_score: u32,
+        recency_score: u32,
     ) -> u32 {
-        let payee_score = Self::payee_score(&current.description, &historical.description);
-        let account_score = Self::account_score(&current.account_name, &historical.account_name);
-        let amount_score = Self::amount_score(current.amount, historical.amount);
-        let recency_score = Self::recency_score(&historical.date, current_days);
-
         let weighted = (payee_score as f64 * WEIGHT_PAYEE)
             + (account_score as f64 * WEIGHT_ACCOUNT)
             + (amount_score as f64 * WEIGHT_AMOUNT)

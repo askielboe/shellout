@@ -644,7 +644,42 @@ impl App {
             sync_status,
             self.notification_queue.visible(),
             status_message,
+            self.transaction_suggestion_hint(),
         );
+    }
+
+    /// The footer hint listing the selected uncategorized row's top-3 category
+    /// suggestions (`Suggest  [1] … [2] … [3] …`), or `None` when not applicable.
+    /// Reads the same worker-filled cache the inline ghost and the `1/2/3` approve
+    /// handler use, so all three stay consistent.
+    pub(crate) fn transaction_suggestion_hint(&self) -> Option<Line<'static>> {
+        if self.view_mode != ViewMode::Transactions || self.focus != Focus::Main {
+            return None;
+        }
+        let tx = self.selected_transaction()?;
+        if !tx.display_category().is_empty() {
+            return None;
+        }
+        let cats = self.transactions_view.cached_suggestion(&tx.id)?;
+        if cats.is_empty() {
+            return None;
+        }
+        let mut spans = vec![Span::styled(" Suggest  ", Style::new().fg(Color::Gray))];
+        for (i, c) in cats.iter().enumerate() {
+            if i > 0 {
+                spans.push(Span::raw("  "));
+            }
+            spans.push(Span::styled(
+                format!("[{}] ", i + 1),
+                Style::new().fg(Color::Cyan),
+            ));
+            spans.push(Span::styled(c.clone(), Style::new().fg(Color::Gray)));
+        }
+        spans.push(Span::styled(
+            "   · c: more",
+            Style::new().fg(Color::DarkGray),
+        ));
+        Some(Line::from(spans))
     }
 
     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {

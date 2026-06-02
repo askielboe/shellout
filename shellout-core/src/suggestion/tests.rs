@@ -24,6 +24,18 @@ fn make_tx(
     }
 }
 
+/// Composes the weighted score for a single (current, historical) pair the same
+/// way `compute_suggestions` does, for asserting the scoring weights directly.
+fn pair_score(current: &Transaction, historical: &Transaction) -> u32 {
+    let current_days = CategorySuggester::parse_date_to_days(&current.date);
+    CategorySuggester::weighted_score(
+        CategorySuggester::payee_score(&current.description, &historical.description),
+        CategorySuggester::account_score(&current.account_name, &historical.account_name),
+        CategorySuggester::amount_score(current.amount, historical.amount),
+        CategorySuggester::recency_score(&historical.date, current_days),
+    )
+}
+
 #[test]
 fn test_exact_payee_match_scores_highest() {
     let current = make_tx("1", "Netto", "", "Checking", dec!(-100), "2024-01-15");
@@ -381,8 +393,7 @@ fn test_score_transaction_weights() {
         "2024-01-10",
     );
 
-    let current_days = CategorySuggester::parse_date_to_days(&current.date);
-    let score = CategorySuggester::score_transaction(&current, &historical, current_days);
+    let score = pair_score(&current, &historical);
 
     assert_eq!(score, 1000);
 }
@@ -399,8 +410,7 @@ fn test_score_transaction_different_account() {
         "2024-01-10",
     );
 
-    let current_days = CategorySuggester::parse_date_to_days(&current.date);
-    let score = CategorySuggester::score_transaction(&current, &historical, current_days);
+    let score = pair_score(&current, &historical);
 
     assert_eq!(score, 800);
 }

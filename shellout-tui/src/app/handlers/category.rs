@@ -4,7 +4,7 @@ use crate::models::Transaction;
 use crate::status::StatusMessage;
 use crate::write_queue::WriteOp;
 
-use super::super::{ActiveModal, App, Focus};
+use super::super::{ActiveModal, App, Focus, ViewMode};
 
 #[derive(Clone, Copy)]
 enum ToggleField {
@@ -151,6 +151,7 @@ impl App {
                 self.category_picker_bulk_indices = Some(indices);
             }
             Action::ApplyCategory(category) => self.apply_category(&category),
+            Action::ApproveSuggestion(rank) => self.approve_suggestion(rank),
             Action::ApplyCategoryBulk(category) => {
                 let selected_indices = self
                     .category_picker_bulk_indices
@@ -252,6 +253,7 @@ impl App {
             self.apply_category_to_category_panel(category);
         } else {
             self.apply_category_to_selected(category);
+            self.select_next_uncategorized();
         }
         self.last_repeatable_action = Some(Action::ApplyCategory(category.to_string()));
         self.active_modal = ActiveModal::None;
@@ -330,6 +332,62 @@ impl App {
             transaction.cleared = true;
         }
         self.refresh_budget_view();
+    }
+
+    /// Applies the inline category suggestion at `rank` (0/1/2) to the selected
+    /// transaction. No-op if nothing is selected, the transaction is already
+    /// categorized, or there is no suggestion at that rank. Reuses the same
+    /// suggester as the inline display and the same apply path as the picker.
+    fn approve_suggestion(&mut self, rank: usize) {
+        let Some(id) = self
+            .selected_transaction()
+            .filter(|t| t.display_category().is_empty())
+            .map(|t| t.id.clone())
+        else {
+            return;
+        };
+        // Read the same cached suggestion the list displays — computed off the
+        // UI thread by the background worker (see `app::suggestions`). A miss
+        // means it isn't ready yet (the hint isn't shown either), so there is
+        // nothing to approve; an out-of-range rank is likewise a no-op.
+        let category = self
+            .transactions_view
+            .cached_suggestion(&id)
+            .and_then(|cats| cats.get(rank).cloned());
+        if let Some(category) = category {
+            self.apply_category_to_selected(&category);
+            self.last_repeatable_action = Some(Action::ApplyCategory(category.clone()));
+            self.set_status(StatusMessage::success(format!("Applied: {category}")));
+            self.select_next_uncategorized();
+        }
+    }
+
+    /// Moves the selection to the next uncategorized transaction below the
+    /// current one in display order, scrolling it into view. No-op if there is
+    /// none. Called after categorizing a row in the main transaction list
+    /// (inline `1`/`2`/`3` approve or the `c` picker) so the cursor advances to
+    /// the next row needing a category. Guarded to the main transaction list so
+    /// it never moves the cursor while a picker is targeting another context.
+    fn select_next_uncategorized(&mut self) {
+        if self.view_mode != ViewMode::Transactions || self.focus != Focus::Main {
+            return;
+        }
+        let Some(current) = self.transactions_view.selected_index() else {
+            return;
+        };
+        let count = self.transactions_view.item_count();
+        for display_row in (current + 1)..count {
+            let is_uncategorized = self
+                .transactions_view
+                .sorted_index(display_row)
+                .and_then(|filtered_pos| self.filtered_indices.get(filtered_pos))
+                .map(|&idx| self.all_transactions[idx].display_category().is_empty())
+                .unwrap_or(false);
+            if is_uncategorized {
+                self.transactions_view.select_visible(display_row);
+                return;
+            }
+        }
     }
 
     fn toggle_cleared_selected(&mut self) {

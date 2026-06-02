@@ -2,9 +2,11 @@ use ratatui::{
     Frame,
     layout::{Constraint, Rect},
     style::{Color, Modifier, Style, Stylize},
+    text::Span,
     widgets::{Block, BorderType, Borders, Cell, Row, Table},
 };
 use rust_decimal::Decimal;
+use std::collections::HashMap;
 use unicode_width::UnicodeWidthStr;
 
 use crate::components::render_vertical_scrollbar;
@@ -95,6 +97,17 @@ pub struct TransactionsView {
     pub sort_column: TransactionSortColumn,
     pub sort_ascending: bool,
     sorted_indices: Vec<usize>,
+    /// When true, the selected uncategorized row shows its top-3 category
+    /// suggestions inline in the Category column (approve with `1`/`2`/`3`).
+    /// Only the main transactions list enables this; embedded instances
+    /// (sidebar, modals) leave it off.
+    show_suggestions: bool,
+    /// Cache of top-3 suggestions keyed by transaction id, so re-rendering or
+    /// revisiting a row doesn't recompute. Cleared whenever the transaction set
+    /// changes (see [`Self::update_count`]). Scoring a row against the full
+    /// history is non-trivial, so it is computed off the UI thread by the
+    /// background worker for the visible uncategorized rows, never in render.
+    suggestion_cache: HashMap<String, Vec<String>>,
 }
 
 impl TransactionsView {
@@ -109,12 +122,43 @@ impl TransactionsView {
             sort_column: TransactionSortColumn::Date,
             sort_ascending: false,
             sorted_indices: (0..count).collect(),
+            show_suggestions: false,
+            suggestion_cache: HashMap::new(),
         }
     }
 
     pub fn with_columns(mut self, columns: ColumnVisibility) -> Self {
         self.columns = columns;
         self
+    }
+
+    /// Enables inline category suggestions for uncategorized rows. Used only by
+    /// the main transactions list, not by embedded instances.
+    pub fn with_suggestions(mut self) -> Self {
+        self.show_suggestions = true;
+        self
+    }
+
+    /// Stores a background-computed top-3 suggestion for a transaction id.
+    pub fn insert_suggestion(&mut self, id: String, cats: Vec<String>) {
+        self.suggestion_cache.insert(id, cats);
+    }
+
+    /// Whether a suggestion is already cached (or in-flight cache) for this id.
+    pub fn has_suggestion(&self, id: &str) -> bool {
+        self.suggestion_cache.contains_key(id)
+    }
+
+    /// The cached top-3 suggestions for a transaction id, if computed yet.
+    pub fn cached_suggestion(&self, id: &str) -> Option<&Vec<String>> {
+        self.suggestion_cache.get(id)
+    }
+
+    /// Number of rows whose suggestions are cached. Used by tests to assert that
+    /// rendering never computes suggestions (the background worker does).
+    #[cfg(test)]
+    pub(crate) fn suggestion_cache_len(&self) -> usize {
+        self.suggestion_cache.len()
     }
 
     pub fn set_title(&mut self, title: String) {
@@ -126,6 +170,9 @@ impl TransactionsView {
     }
 
     pub fn update_count(&mut self, count: usize) {
+        // The transaction set may have changed (reload, import, filter); drop
+        // cached suggestions so they are recomputed against current data.
+        self.suggestion_cache.clear();
         let old_count = self.nav.len();
         self.nav.update_len(count);
         if count != old_count {
@@ -162,8 +209,19 @@ impl TransactionsView {
         self.nav.select(Some(index));
     }
 
+    /// Selects the given display row, scrolling the viewport to keep it visible.
+    pub fn select_visible(&mut self, display_row: usize) {
+        self.nav.select_visible(display_row);
+    }
+
     pub fn scroll_offset(&self) -> usize {
         self.nav.table_state.offset()
+    }
+
+    /// The viewport height from the last render. Used to bound the background
+    /// suggestion worker to the visible window.
+    pub fn viewport_height(&self) -> usize {
+        self.nav.viewport_height()
     }
 
     pub fn set_scroll_offset(&mut self, offset: usize) {
@@ -273,6 +331,12 @@ impl ListNavigable for TransactionsView {
     }
 }
 
+/// The dim "ghost" text shown in the Category column for an uncategorized row:
+/// the single best guess plus a trailing `·` marking it as an un-applied guess.
+fn ghost_text(top: &str) -> String {
+    format!("{top}·")
+}
+
 impl super::Component for TransactionsView {
     fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool) {
         let viewport_height = area.height.saturating_sub(3) as usize;
@@ -295,15 +359,32 @@ impl super::Component for TransactionsView {
             }
         };
 
+        // Collect the visible transactions once; reused for width and rows.
+        let visible: Vec<&Transaction> = state.visible_transactions().collect();
+
+        // The Category column shows each uncategorized row's top-1 suggestion as
+        // dim "ghost" text, read from the cache the background worker fills (see
+        // `app::suggestions`); render never computes — scoring here is O(history)
+        // and would block input. A miss simply shows nothing until the worker
+        // fills it in. The `1/2/3` approve handler reads the same cache, so the
+        // hint and the action never diverge.
         let (max_payee, max_category, max_account) = {
-            let transactions = state.visible_transactions();
             let mut max_p = 5_u16;
             let mut max_c = 8_u16;
             let mut max_a = 7_u16;
-            for t in transactions {
+            for t in &visible {
                 max_p = max_p.max(t.description.width() as u16);
                 max_c = max_c.max(t.display_category().width() as u16);
                 max_a = max_a.max(t.account_name.width() as u16);
+                // Fold in the ghost width so the column fits the guess. This
+                // depends only on cache contents, not on the selection, so the
+                // width stays stable as the cursor moves (no jitter).
+                if self.show_suggestions
+                    && t.display_category().is_empty()
+                    && let Some(top) = self.suggestion_cache.get(&t.id).and_then(|c| c.first())
+                {
+                    max_c = max_c.max(ghost_text(top).width() as u16);
+                }
             }
             (max_p, max_c, max_a)
         };
@@ -364,7 +445,6 @@ impl super::Component for TransactionsView {
             .height(1);
 
         let selection_range = self.selected_range();
-        let visible: Vec<&Transaction> = state.visible_transactions().collect();
 
         let rows: Vec<Row> = self
             .sorted_indices
@@ -449,7 +529,25 @@ impl super::Component for TransactionsView {
                     cells.push(Cell::from(t.description.clone()).style(base_style));
                 }
                 if cols.category {
-                    cells.push(Cell::from(t.display_category().to_string()).style(base_style));
+                    // Uncategorized non-grey rows show their cached top-1 guess
+                    // as dim ghost text; a cache miss shows the (empty) category
+                    // until the worker fills it in. Grey rows stay blank.
+                    let ghost = if self.show_suggestions
+                        && t.display_category().is_empty()
+                        && !should_grey_out
+                    {
+                        self.suggestion_cache.get(&t.id).and_then(|c| c.first())
+                    } else {
+                        None
+                    };
+                    let cat_cell = match ghost {
+                        Some(top) => Cell::from(Span::styled(
+                            ghost_text(top),
+                            Style::new().fg(Color::DarkGray),
+                        )),
+                        None => Cell::from(t.display_category().to_string()).style(base_style),
+                    };
+                    cells.push(cat_cell);
                 }
                 if cols.amount {
                     cells.push(
