@@ -11,7 +11,7 @@ use crate::action::{Action, UndoAction};
 use crate::modals::{budget_help, keybindings_help};
 use crate::write_queue::WriteOp;
 
-use super::{ActiveModal, App};
+use super::{ActiveModal, App, Focus, ViewMode};
 
 impl App {
     pub(crate) fn handle_action(&mut self, action: Action) -> Result<bool> {
@@ -166,6 +166,7 @@ impl App {
             return;
         };
         let redo_action = self.apply_undo_action(&undo_action);
+        self.focus_undone_transaction(&undo_action);
         self.redo_stack.push(redo_action);
     }
 
@@ -174,7 +175,40 @@ impl App {
             return;
         };
         let undo_action = self.apply_undo_action(&redo_action);
+        self.focus_undone_transaction(&redo_action);
         self.undo_stack.push(undo_action);
+    }
+
+    /// Moves the cursor onto the transaction an undo/redo just reverted, so the
+    /// cursor advance done by the original categorize/approve is also undone and
+    /// the reverted row is visible. No-op outside the main transaction list, for
+    /// non-transaction actions (e.g. budget edits), or if the row is filtered out.
+    fn focus_undone_transaction(&mut self, action: &UndoAction) {
+        if self.view_mode != ViewMode::Transactions || self.focus != Focus::Main {
+            return;
+        }
+        let Some(id) = Self::undone_transaction_id(action) else {
+            return;
+        };
+        let Some(all_idx) = self.all_transactions.iter().position(|t| t.id == id) else {
+            return;
+        };
+        if let Some(display_row) = self.display_row_for_all_idx(all_idx) {
+            self.transactions_view.select_visible(display_row);
+        }
+    }
+
+    /// The transaction id an undo action targets, if any. For a batch, the first
+    /// transaction-affecting entry; `None` for non-transaction actions.
+    fn undone_transaction_id(action: &UndoAction) -> Option<&str> {
+        match action {
+            UndoAction::SetCategory { transaction_id, .. }
+            | UndoAction::SetCleared { transaction_id, .. }
+            | UndoAction::SetNextMonth { transaction_id, .. }
+            | UndoAction::SetNote { transaction_id, .. } => Some(transaction_id),
+            UndoAction::Batch(actions) => actions.iter().find_map(Self::undone_transaction_id),
+            UndoAction::SetBudget { .. } => None,
+        }
     }
 
     fn apply_undo_action(&mut self, undo_action: &UndoAction) -> UndoAction {

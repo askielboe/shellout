@@ -363,12 +363,18 @@ impl App {
     }
 
     /// Moves the selection to the next uncategorized transaction below the
-    /// current one in display order, scrolling it into view. No-op if there is
-    /// none. Called after categorizing a row in the main transaction list
-    /// (inline `1`/`2`/`3` approve or the `c` picker) so the cursor advances to
-    /// the next row needing a category. Guarded to the main transaction list so
-    /// it never moves the cursor while a picker is targeting another context.
+    /// current one in display order. Called after categorizing a row in the main
+    /// transaction list (inline `1`/`2`/`3` approve or the `c` picker) so the
+    /// cursor advances to the next row needing a category.
     fn select_next_uncategorized(&mut self) {
+        self.select_next_matching(|t| t.display_category().is_empty());
+    }
+
+    /// Moves the selection to the next transaction below the current one (in
+    /// display order) for which `predicate` holds, scrolling it into view. No-op
+    /// if there is none, or if focus isn't the main transaction list — so it
+    /// never moves the cursor while a picker is targeting another context.
+    fn select_next_matching(&mut self, predicate: impl Fn(&Transaction) -> bool) {
         if self.view_mode != ViewMode::Transactions || self.focus != Focus::Main {
             return;
         }
@@ -377,13 +383,13 @@ impl App {
         };
         let count = self.transactions_view.item_count();
         for display_row in (current + 1)..count {
-            let is_uncategorized = self
+            let matches = self
                 .transactions_view
                 .sorted_index(display_row)
                 .and_then(|filtered_pos| self.filtered_indices.get(filtered_pos))
-                .map(|&idx| self.all_transactions[idx].display_category().is_empty())
+                .map(|&idx| predicate(&self.all_transactions[idx]))
                 .unwrap_or(false);
-            if is_uncategorized {
+            if matches {
                 self.transactions_view.select_visible(display_row);
                 return;
             }
@@ -404,6 +410,11 @@ impl App {
             transaction.cleared = !transaction.cleared;
         }
         self.finish_toggle(was, ToggleField::Cleared);
+        // Advance only when we just approved (checked) a row, so a quick run of
+        // Space marches down the unchecked rows; un-approving leaves the cursor.
+        if was == Some(false) {
+            self.select_next_matching(|t| !t.cleared);
+        }
     }
 
     fn toggle_cleared_category_panel(&mut self) {

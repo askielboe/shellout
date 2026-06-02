@@ -915,6 +915,87 @@ fn test_apply_category_advances_to_next_uncategorized() {
 }
 
 #[test]
+fn test_undo_restores_selection_after_approve_advance() {
+    // Space approves row 0 and advances to row 2; undo reverts the approval AND
+    // brings the cursor back to row 0.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "Food", dec!(-50));
+    t0.cleared = false;
+    let mut t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    t1.cleared = true;
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "Food", dec!(-20));
+    t2.cleared = false;
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    app.transactions_view.select(0);
+    app.handle_action(Action::ToggleCleared).unwrap();
+    assert_eq!(app.transactions_view.selected_index(), Some(2));
+
+    app.handle_action(Action::Undo).unwrap();
+
+    assert!(!app.all_transactions[0].cleared);
+    assert_eq!(app.transactions_view.selected_index(), Some(0));
+}
+
+#[test]
+fn test_undo_restores_selection_after_categorize_advance() {
+    // The `c` picker path advances; undo reverts the category AND restores the
+    // cursor to the categorized row.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "", dec!(-50));
+    t0.description = "Netto".to_string();
+    let t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "", dec!(-20));
+    t2.description = "Rema".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    app.transactions_view.select(0);
+    app.handle_action(Action::ApplyCategory("Groceries".to_string()))
+        .unwrap();
+    assert_eq!(app.transactions_view.selected_index(), Some(2));
+
+    app.handle_action(Action::Undo).unwrap();
+
+    assert_eq!(app.all_transactions[0].user_category, None);
+    assert_eq!(app.transactions_view.selected_index(), Some(0));
+}
+
+#[test]
+fn test_toggle_cleared_advances_to_next_unchecked() {
+    // Space approves a row and advances to the next unchecked one, skipping the
+    // already-cleared row in between.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "Food", dec!(-50));
+    t0.cleared = false;
+    let mut t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    t1.cleared = true;
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "Food", dec!(-20));
+    t2.cleared = false;
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ToggleCleared).unwrap();
+
+    assert!(app.all_transactions[0].cleared);
+    assert_eq!(app.transactions_view.selected_index(), Some(2));
+}
+
+#[test]
+fn test_toggle_cleared_does_not_advance_when_unchecking() {
+    // Un-approving (checked -> unchecked) leaves the cursor where it is.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-02", "Food", dec!(-50));
+    t0.cleared = true;
+    let mut t1 = create_test_transaction("2", "Checking", "2025-01-01", "Food", dec!(-30));
+    t1.cleared = false;
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1]);
+
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ToggleCleared).unwrap();
+
+    assert!(!app.all_transactions[0].cleared);
+    assert_eq!(app.transactions_view.selected_index(), Some(0));
+}
+
+#[test]
 fn test_approve_suggestion_keeps_selection_when_no_next_uncategorized() {
     // Only the selected row is uncategorized: selection stays put after approve.
     let mut t0 = create_test_transaction("1", "Checking", "2025-01-02", "", dec!(-50));

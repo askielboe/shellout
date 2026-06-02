@@ -566,19 +566,20 @@ impl App {
             .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())
     }
 
+    /// The display row that currently shows the transaction at the given
+    /// `all_transactions` index, or `None` if it is filtered out.
+    pub(crate) fn display_row_for_all_idx(&self, all_idx: usize) -> Option<usize> {
+        let filtered_pos = self.filtered_indices.iter().position(|&i| i == all_idx)?;
+        self.transactions_view
+            .find_display_row_for_filtered_pos(filtered_pos)
+    }
+
     /// Selects the transaction at the given `all_transactions` index.
     /// Centers the view on the selected transaction.
     pub(crate) fn select_transaction_by_all_idx(&mut self, all_idx: usize) {
-        // Find position in filtered_indices
-        if let Some(filtered_pos) = self.filtered_indices.iter().position(|&i| i == all_idx) {
-            // Find display row for that filtered position
-            if let Some(display_row) = self
-                .transactions_view
-                .find_display_row_for_filtered_pos(filtered_pos)
-            {
-                self.transactions_view.select(display_row);
-                self.transactions_view.center();
-            }
+        if let Some(display_row) = self.display_row_for_all_idx(all_idx) {
+            self.transactions_view.select(display_row);
+            self.transactions_view.center();
         }
     }
 
