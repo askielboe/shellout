@@ -721,11 +721,10 @@ fn test_delete_budget() {
 mod import_tests {
     use super::*;
 
-    /// Reads a single row's textual columns for cross-check assertions.
-    fn read_full_tx(
-        conn: &Connection,
-        id: &str,
-    ) -> (
+    /// Columns read by [`read_full_tx`]: account_name, date, description,
+    /// category_name, currency, amount, currency, cleared, next_month,
+    /// user_category, notes.
+    type FullTxRow = (
         String,
         String,
         String,
@@ -737,7 +736,10 @@ mod import_tests {
         i32,
         Option<String>,
         Option<String>,
-    ) {
+    );
+
+    /// Reads a single row's textual columns for cross-check assertions.
+    fn read_full_tx(conn: &Connection, id: &str) -> FullTxRow {
         conn.query_row(
             "SELECT account_name, date, description, category_name, currency,
                     amount, currency, cleared, next_month, user_category, notes

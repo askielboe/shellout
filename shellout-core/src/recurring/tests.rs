@@ -679,7 +679,7 @@ fn test_variance_display_just_under_threshold() {
 // Tests for amount_stats calculation
 #[test]
 fn test_calculate_amount_stats() {
-    let txns = vec![
+    let txns = [
         tx("1", "2025-10-15", "Test", dec!(-100)),
         tx("2", "2025-11-15", "Test", dec!(-100)),
         tx("3", "2025-12-15", "Test", dec!(-100)),
@@ -695,7 +695,7 @@ fn test_calculate_amount_stats() {
 
 #[test]
 fn test_calculate_amount_stats_with_variance() {
-    let txns = vec![
+    let txns = [
         tx("1", "2025-10-15", "Test", dec!(-90)),
         tx("2", "2025-11-15", "Test", dec!(-100)),
         tx("3", "2025-12-15", "Test", dec!(-110)),

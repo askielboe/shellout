@@ -38,7 +38,7 @@ fmt-check:
 
 # Run clippy lints
 lint:
-    cargo clippy --all-features -- -D warnings
+    cargo clippy --all-targets --all-features -- -D warnings
 
 # Run all checks (fmt, lint, test)
 check: fmt-check lint test
