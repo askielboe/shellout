@@ -1013,6 +1013,61 @@ fn test_approve_suggestion_keeps_selection_when_no_next_uncategorized() {
 }
 
 #[test]
+fn test_undo_restores_selection_after_batch() {
+    // A batched undo (e.g. bulk approve) restores the cursor to the first
+    // transaction-affecting entry of the batch, not just single-action undos.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "Food", dec!(-50));
+    t0.cleared = true;
+    let mut t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    t1.cleared = true;
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "Food", dec!(-20));
+    t2.cleared = true;
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    // Pretend a bulk approve cleared rows 0 and 2 and left the cursor on row 2.
+    app.push_undo(UndoAction::Batch(vec![
+        UndoAction::SetCleared {
+            transaction_id: "1".to_string(),
+            old_cleared: false,
+        },
+        UndoAction::SetCleared {
+            transaction_id: "3".to_string(),
+            old_cleared: false,
+        },
+    ]));
+    app.transactions_view.select(2);
+
+    app.handle_action(Action::Undo).unwrap();
+
+    assert!(!app.all_transactions[0].cleared);
+    assert!(!app.all_transactions[2].cleared);
+    // Cursor jumps back to the first batched row ("1" → display row 0).
+    assert_eq!(app.transactions_view.selected_index(), Some(0));
+}
+
+#[test]
+fn test_categorize_does_not_advance_outside_transactions_view() {
+    // The cursor-advance guard: categorizing while not in the main transaction
+    // list (here, the Budget view) must not move the transaction-list cursor,
+    // even though row 2 is uncategorized.
+    let mut t0 = create_test_transaction("1", "Checking", "2025-01-03", "", dec!(-50));
+    t0.description = "Netto".to_string();
+    let t1 = create_test_transaction("2", "Checking", "2025-01-02", "Food", dec!(-30));
+    let mut t2 = create_test_transaction("3", "Checking", "2025-01-01", "", dec!(-20));
+    t2.description = "Rema".to_string();
+    let (mut app, _, _temp) = create_test_app_with_db(vec![t0, t1, t2]);
+
+    app.transactions_view.select(0);
+    app.view_mode = ViewMode::Budget;
+
+    app.handle_action(Action::ApplyCategory("Groceries".to_string()))
+        .unwrap();
+
+    // The guard short-circuits the advance: selection stays on row 0.
+    assert_eq!(app.transactions_view.selected_index(), Some(0));
+}
+
+#[test]
 fn test_approve_suggestion_noop_when_already_categorized() {
     // Already-categorized rows are skipped before the cache is even consulted.
     let mut txs = approve_suggestion_fixture();
