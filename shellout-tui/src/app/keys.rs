@@ -304,8 +304,10 @@ impl App {
             KeyCode::Char('O') => Action::CycleTransactionSort(self.transactions_view.sort_column),
             KeyCode::Char('.') => Action::Repeat,
             // Approve the inline category suggestion at rank 0/1/2 for the
-            // selected uncategorized transaction. Filter editing returns early
-            // above, so digits typed into the filter box are unaffected.
+            // selected uncategorized transaction (ranks < suggestions::MAX_SUGGESTIONS;
+            // out-of-range ranks no-op via bounds-checked cache lookup). Filter
+            // editing returns early above, so digits typed into the filter box
+            // are unaffected.
             KeyCode::Char('1') => Action::ApproveSuggestion(0),
             KeyCode::Char('2') => Action::ApproveSuggestion(1),
             KeyCode::Char('3') => Action::ApproveSuggestion(2),

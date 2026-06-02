@@ -17,6 +17,13 @@ use crate::suggestion::CategorySuggester;
 
 use super::{App, ViewMode};
 
+/// How many top-ranked category suggestions the worker caches per transaction.
+/// This is the single source of truth for the "top-N" contract: the inline
+/// ghost reads rank 0, the footer hint lists ranks `0..N`, and the `1`/`2`/`3`
+/// approve keys map to ranks `0..N` (see `keys.rs`). Raising it past the number
+/// of bound digit keys leaves later ranks reachable only via the footer/picker.
+pub(crate) const MAX_SUGGESTIONS: usize = 3;
+
 /// A message to the suggestion worker thread.
 pub(crate) enum SuggestionRequest {
     /// Replace the history the worker scores against.
@@ -44,7 +51,7 @@ impl App {
                         let cats = CategorySuggester::new(&tx, snapshot.as_slice())
                             .sorted_categories()
                             .into_iter()
-                            .take(3)
+                            .take(MAX_SUGGESTIONS)
                             .collect::<Vec<_>>();
                         if res_tx.send((id, cats)).is_err() {
                             break; // UI gone — stop working.
