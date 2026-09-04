@@ -64,11 +64,5 @@ pub fn payee_similarity(payee1: &str, payee2: &str) -> u32 {
     score1.max(score2).min(MAX_SIMILARITY_SCORE)
 }
 
-/// Returns whether `query` fuzzy-matches `target`.
-#[cfg(test)]
-pub fn fuzzy_match(query: &str, target: &str) -> bool {
-    fuzzy_score(query, target).is_some()
-}
-
 #[cfg(test)]
 mod tests;

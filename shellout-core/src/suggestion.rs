@@ -68,7 +68,7 @@ impl CategorySuggester {
 
             let payee_score = *payee_memo
                 .entry(tx.description.as_str())
-                .or_insert_with(|| Self::payee_score(&current.description, &tx.description));
+                .or_insert_with(|| payee_similarity(&current.description, &tx.description));
             let account_score = *account_memo
                 .entry(tx.account_name.as_str())
                 .or_insert_with(|| Self::account_score(&current.account_name, &tx.account_name));
@@ -112,10 +112,6 @@ impl CategorySuggester {
             + (recency_score as f64 * WEIGHT_RECENCY);
 
         weighted as u32
-    }
-
-    fn payee_score(current: &str, historical: &str) -> u32 {
-        payee_similarity(current, historical)
     }
 
     fn account_score(current: &str, historical: &str) -> u32 {
@@ -171,21 +167,15 @@ impl CategorySuggester {
     /// which pushes them into the lowest recency bucket. Uses real calendar
     /// math so month lengths and leap years are counted accurately.
     fn parse_date_to_days(date: &str) -> i64 {
-        let parts: Vec<&str> = date.split(&['-', 'T', ' '][..]).collect();
-        if parts.len() < 3 {
-            return 0;
-        }
-        let (Ok(year), Ok(month), Ok(day)) = (
-            parts[0].parse::<i32>(),
-            parts[1].parse::<u32>(),
-            parts[2].parse::<u32>(),
-        ) else {
-            return 0;
-        };
-        match NaiveDate::from_ymd_opt(year, month, day) {
-            Some(date) => date.num_days_from_ce() as i64,
-            None => 0,
-        }
+        NaiveDate::parse_and_remainder(date, "%Y-%m-%d")
+            .ok()
+            .filter(|(_, remainder)| {
+                matches!(
+                    remainder.as_bytes().first(),
+                    None | Some(b'T' | b' ' | b'-')
+                )
+            })
+            .map_or(0, |(date, _)| date.num_days_from_ce() as i64)
     }
 
     /// Returns the highest-scoring category, if any.

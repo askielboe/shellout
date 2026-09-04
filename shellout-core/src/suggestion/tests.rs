@@ -29,7 +29,7 @@ fn make_tx(
 fn pair_score(current: &Transaction, historical: &Transaction) -> u32 {
     let current_days = CategorySuggester::parse_date_to_days(&current.date);
     CategorySuggester::weighted_score(
-        CategorySuggester::payee_score(&current.description, &historical.description),
+        payee_similarity(&current.description, &historical.description),
         CategorySuggester::account_score(&current.account_name, &historical.account_name),
         CategorySuggester::amount_score(current.amount, historical.amount),
         CategorySuggester::recency_score(&historical.date, current_days),
@@ -195,189 +195,77 @@ fn test_skips_empty_categories() {
     assert_eq!(suggester.top_suggestion(), Some("Valid"));
 }
 
-// Direct tests for amount_score
 #[test]
-fn test_amount_score_exact_match() {
-    let score = CategorySuggester::amount_score(dec!(100), dec!(100));
-    assert_eq!(score, MAX_SIMILARITY_SCORE);
+fn amount_score_cases() {
+    for (current, historical, expected) in [
+        (dec!(100), dec!(100), 1000),
+        (dec!(0), dec!(0), 1000),
+        (dec!(0), dec!(100), 0),
+        (dec!(50), dec!(100), 500),
+        (dec!(90), dec!(100), 900),
+        (dec!(-100), dec!(-100), 1000),
+        (dec!(-50), dec!(100), 500),
+    ] {
+        assert_eq!(
+            CategorySuggester::amount_score(current, historical),
+            expected
+        );
+    }
 }
 
 #[test]
-fn test_amount_score_both_zero() {
-    let score = CategorySuggester::amount_score(dec!(0), dec!(0));
-    assert_eq!(score, MAX_SIMILARITY_SCORE);
+fn recency_score_cases() {
+    for (current, historical, expected) in [
+        ("2024-06-15", "2024-06-10", 1000),
+        ("2024-06-15", "2024-06-08", 1000),
+        ("2024-06-15", "2024-06-07", 800),
+        ("2024-06-30", "2024-05-31", 800),
+        ("2024-07-01", "2024-05-31", 600),
+        ("2024-06-15", "2024-03-17", 600),
+        ("2024-06-15", "2024-03-16", 400),
+        ("2024-06-15", "2023-06-16", 400),
+        ("2024-06-15", "2023-06-15", 200),
+    ] {
+        let current_days = CategorySuggester::parse_date_to_days(current);
+        assert_eq!(
+            CategorySuggester::recency_score(historical, current_days),
+            expected
+        );
+    }
 }
 
 #[test]
-fn test_amount_score_one_zero() {
-    let score = CategorySuggester::amount_score(dec!(0), dec!(100));
-    assert_eq!(score, 0);
-}
-
-#[test]
-fn test_amount_score_half_difference() {
-    let score = CategorySuggester::amount_score(dec!(50), dec!(100));
-    assert_eq!(score, 500);
-}
-
-#[test]
-fn test_amount_score_small_difference() {
-    let score = CategorySuggester::amount_score(dec!(90), dec!(100));
-    assert_eq!(score, 900);
-}
-
-#[test]
-fn test_amount_score_negative_amounts() {
-    let score = CategorySuggester::amount_score(dec!(-100), dec!(-100));
-    assert_eq!(score, MAX_SIMILARITY_SCORE);
-}
-
-#[test]
-fn test_amount_score_mixed_signs() {
-    let score = CategorySuggester::amount_score(dec!(-50), dec!(100));
-    assert_eq!(score, 500);
-}
-
-// Direct tests for recency_score
-#[test]
-fn test_recency_score_within_7_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    let historical_days_str = "2024-06-10";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, MAX_SIMILARITY_SCORE);
-}
-
-#[test]
-fn test_recency_score_exactly_7_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    let historical_days_str = "2024-06-08";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, MAX_SIMILARITY_SCORE);
-}
-
-#[test]
-fn test_recency_score_8_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    let historical_days_str = "2024-06-07";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 800);
-}
-
-#[test]
-fn test_recency_score_exactly_30_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-30");
-    // 2024-05-31 is exactly 30 calendar days before 2024-06-30.
-    let historical_days_str = "2024-05-31";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 800);
-}
-
-#[test]
-fn test_recency_score_31_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-07-01");
-    // 2024-05-31 is 31 calendar days before 2024-07-01.
-    let historical_days_str = "2024-05-31";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 600);
-}
-
-#[test]
-fn test_recency_score_exactly_90_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    // 2024-03-17 is exactly 90 calendar days before 2024-06-15.
-    let historical_days_str = "2024-03-17";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 600);
-}
-
-#[test]
-fn test_recency_score_91_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    // 2024-03-16 is 91 calendar days before 2024-06-15.
-    let historical_days_str = "2024-03-16";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 400);
-}
-
-#[test]
-fn test_recency_score_exactly_365_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    // 2023-06-16 is exactly 365 calendar days before 2024-06-15
-    // (2024 is a leap year, so a full year here spans 366 days).
-    let historical_days_str = "2023-06-16";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 400);
-}
-
-#[test]
-fn test_recency_score_over_365_days() {
-    let current_days = CategorySuggester::parse_date_to_days("2024-06-15");
-    // 2023-06-15 is 366 calendar days before 2024-06-15 (leap year span).
-    let historical_days_str = "2023-06-15";
-    let score = CategorySuggester::recency_score(historical_days_str, current_days);
-    assert_eq!(score, 200);
-}
-
-// Direct tests for parse_date_to_days
-#[test]
-fn test_parse_date_to_days_basic() {
-    let days = CategorySuggester::parse_date_to_days("2024-01-15");
+fn parse_date_to_days_cases() {
     let expected = NaiveDate::from_ymd_opt(2024, 1, 15)
         .unwrap()
         .num_days_from_ce() as i64;
-    assert_eq!(days, expected);
-}
+    for date in [
+        "2024-01-15",
+        "2024-1-15",
+        "2024-01-15T10:30:00",
+        "2024-01-15 10:30:00",
+        "2024-01-15-extra",
+    ] {
+        assert_eq!(
+            CategorySuggester::parse_date_to_days(date),
+            expected,
+            "{date}"
+        );
+    }
+    for date in ["invalid", "", "2024-01", "2024-01-15suffix", "2024-02-30"] {
+        assert_eq!(CategorySuggester::parse_date_to_days(date), 0, "{date}");
+    }
 
-#[test]
-fn test_parse_date_to_days_with_time() {
-    let days = CategorySuggester::parse_date_to_days("2024-01-15T10:30:00");
-    let expected = NaiveDate::from_ymd_opt(2024, 1, 15)
-        .unwrap()
-        .num_days_from_ce() as i64;
-    assert_eq!(days, expected);
-}
-
-#[test]
-fn test_parse_date_to_days_with_space() {
-    let days = CategorySuggester::parse_date_to_days("2024-01-15 10:30:00");
-    let expected = NaiveDate::from_ymd_opt(2024, 1, 15)
-        .unwrap()
-        .num_days_from_ce() as i64;
-    assert_eq!(days, expected);
-}
-
-#[test]
-fn test_parse_date_to_days_invalid() {
-    let days = CategorySuggester::parse_date_to_days("invalid");
-    assert_eq!(days, 0);
-}
-
-#[test]
-fn test_parse_date_to_days_empty() {
-    let days = CategorySuggester::parse_date_to_days("");
-    assert_eq!(days, 0);
-}
-
-#[test]
-fn test_parse_date_to_days_partial() {
-    let days = CategorySuggester::parse_date_to_days("2024-01");
-    assert_eq!(days, 0);
-}
-
-#[test]
-fn test_parse_date_to_days_different_years() {
-    let days_2024 = CategorySuggester::parse_date_to_days("2024-06-15");
-    let days_2023 = CategorySuggester::parse_date_to_days("2023-06-15");
-    // The span includes Feb 29, 2024 (leap day), so it covers 366 days.
-    assert_eq!(days_2024 - days_2023, 366);
-}
-
-#[test]
-fn test_parse_date_to_days_different_months() {
-    let days_june = CategorySuggester::parse_date_to_days("2024-06-15");
-    let days_may = CategorySuggester::parse_date_to_days("2024-05-15");
-    // May has 31 days, so mid-May to mid-June spans 31 days.
-    assert_eq!(days_june - days_may, 31);
+    assert_eq!(
+        CategorySuggester::parse_date_to_days("2024-06-15")
+            - CategorySuggester::parse_date_to_days("2023-06-15"),
+        366
+    );
+    assert_eq!(
+        CategorySuggester::parse_date_to_days("2024-06-15")
+            - CategorySuggester::parse_date_to_days("2024-05-15"),
+        31
+    );
 }
 
 // Test score_transaction weighted formula

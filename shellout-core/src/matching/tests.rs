@@ -1,41 +1,24 @@
 use super::*;
 
 #[test]
-fn test_fuzzy_match_empty_query_matches_all() {
-    assert!(fuzzy_match("", "anything"));
-    assert!(fuzzy_match("", ""));
-}
-
-#[test]
-fn test_fuzzy_match_exact_match() {
-    assert!(fuzzy_match("test", "test"));
-    assert!(fuzzy_match("food", "food"));
-}
-
-#[test]
-fn test_fuzzy_match_substring() {
-    assert!(fuzzy_match("foo", "foobar"));
-    assert!(fuzzy_match("bar", "foobar"));
-}
-
-#[test]
-fn test_fuzzy_match_character_sequence() {
-    assert!(fuzzy_match("fb", "foobar"));
-    assert!(fuzzy_match("fob", "foobar"));
-    assert!(fuzzy_match("fbr", "foobar"));
-}
-
-#[test]
-fn test_fuzzy_match_case_insensitive() {
-    assert!(fuzzy_match("FOO", "foobar"));
-    assert!(fuzzy_match("foo", "FOOBAR"));
-    assert!(fuzzy_match("FoO", "FoObAr"));
-}
-
-#[test]
-fn test_fuzzy_match_no_match() {
-    assert!(!fuzzy_match("xyz", "foobar"));
-    assert!(!fuzzy_match("fob", "food"));
+fn fuzzy_match_cases() {
+    for (query, target, expected) in [
+        ("", "anything", true),
+        ("", "", true),
+        ("test", "test", true),
+        ("foo", "foobar", true),
+        ("bar", "foobar", true),
+        ("fb", "foobar", true),
+        ("fob", "foobar", true),
+        ("fbr", "foobar", true),
+        ("FOO", "foobar", true),
+        ("foo", "FOOBAR", true),
+        ("FoO", "FoObAr", true),
+        ("xyz", "foobar", false),
+        ("fob", "food", false),
+    ] {
+        assert_eq!(fuzzy_score(query, target).is_some(), expected);
+    }
 }
 
 #[test]
