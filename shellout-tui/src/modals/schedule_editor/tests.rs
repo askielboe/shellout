@@ -7,7 +7,7 @@ fn test_new_creates_empty_form() {
     assert!(modal.id.is_none());
     assert!(modal.description.is_empty());
     assert!(modal.amount.text.is_empty());
-    assert_eq!(modal.recurrence, Recurrence::Once);
+    assert_eq!(modal.recurrence_picker.input.text, "Once");
     assert_eq!(modal.field_focus, ScheduleField::Description);
 }
 
@@ -124,7 +124,7 @@ fn test_recurrence_picker_select() {
     modal.recurrence_picker.list_state.select(Some(1));
 
     modal.handle_key(key(KeyCode::Enter), &test_state());
-    assert_eq!(modal.recurrence, Recurrence::all_options()[1]);
+    assert_eq!(modal.recurrence_picker.input.text, "Weekly");
     assert_eq!(modal.field_focus, ScheduleField::NextDate);
 }
 
@@ -156,7 +156,7 @@ fn test_to_scheduled_transaction_valid() {
     modal.category = "Housing".into();
     modal.amount = TextInput::with_text("1000.00".into());
     modal.next_date = TextInput::with_text("2025-01-15".into());
-    modal.recurrence = Recurrence::Monthly(15);
+    modal.recurrence_picker = init_recurrence_picker(Recurrence::Monthly(15));
 
     let schedule = modal.to_scheduled_transaction();
     assert!(schedule.is_some());
@@ -174,7 +174,7 @@ fn test_to_scheduled_transaction_monthly_uses_next_date_day() {
     modal.description = "Rent".into();
     modal.amount = TextInput::with_text("1000.00".into());
     modal.next_date = TextInput::with_text("2025-01-20".into());
-    modal.recurrence = Recurrence::Monthly(1);
+    modal.recurrence_picker = init_recurrence_picker(Recurrence::Monthly(1));
 
     let schedule = modal.to_scheduled_transaction().unwrap();
     assert!(matches!(schedule.recurrence, Recurrence::Monthly(20)));
@@ -318,7 +318,7 @@ fn test_from_transaction_populates_fields() {
     assert_eq!(modal.amount.text, "-15.99");
     assert_eq!(modal.currency, "USD");
     assert_eq!(modal.next_date.text, "2025-01-15");
-    assert!(matches!(modal.recurrence, Recurrence::Monthly(15)));
+    assert_eq!(modal.recurrence_picker.input.text, "Monthly");
 }
 
 #[test]
@@ -353,7 +353,7 @@ fn test_from_transaction_handles_datetime_format() {
     let modal = ScheduleEditorModal::from_transaction(&transaction, vec![], vec![]);
 
     assert_eq!(modal.next_date.text, "2025-01-20");
-    assert!(matches!(modal.recurrence, Recurrence::Monthly(20)));
+    assert_eq!(modal.recurrence_picker.input.text, "Monthly");
 }
 
 #[test]
@@ -405,7 +405,7 @@ fn test_from_suggestion_populates_fields() {
     assert_eq!(modal.category, suggestion.category);
     assert_eq!(modal.amount.text, "-1200.25");
     assert_eq!(modal.currency, "DKK");
-    assert_eq!(modal.recurrence, suggestion.recurrence);
+    assert_eq!(modal.recurrence_picker.input.text, "Monthly");
     assert_eq!(modal.next_date.text, suggestion.next_date);
 }
 
