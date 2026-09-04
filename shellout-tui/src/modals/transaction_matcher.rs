@@ -8,7 +8,6 @@ use ratatui::{
 
 use crate::action::Action;
 use crate::app::create_temp_state;
-use crate::components::Component;
 use crate::components::transactions::{ColumnVisibility, TransactionsView};
 use crate::models::Transaction;
 use crate::navigation::handle_list_navigation_key;

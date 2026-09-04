@@ -226,8 +226,14 @@ fn mask_password(s: &str) -> String {
     "•".repeat(s.len().min(20))
 }
 
-impl super::Component for SettingsView {
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+impl SettingsView {
+    pub(crate) fn render(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _state: &AppState,
+        focused: bool,
+    ) {
         let (border_style, border_type) = if focused {
             (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {

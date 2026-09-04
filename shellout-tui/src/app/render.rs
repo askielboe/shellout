@@ -8,7 +8,7 @@ use ratatui::{
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
-use crate::components::{CategorySum, Component, Footer, calculate_cleared_accounts};
+use crate::components::{CategorySum, Footer, calculate_cleared_accounts};
 use crate::filter::FilterState;
 use crate::modals::Modal;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};

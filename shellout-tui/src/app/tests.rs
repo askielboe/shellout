@@ -1353,7 +1353,6 @@ fn test_transactions_digit_keys_map_to_approve_suggestion() {
 
 #[test]
 fn test_render_never_computes_suggestions() {
-    use crate::components::Component;
     use ratatui::{Terminal, backend::TestBackend};
 
     // 100 uncategorized transactions. Rendering must NEVER compute suggestions

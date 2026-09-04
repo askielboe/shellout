@@ -347,8 +347,14 @@ impl AccountPanel {
     }
 }
 
-impl super::Component for AccountPanel {
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+impl AccountPanel {
+    pub(crate) fn render(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _state: &AppState,
+        focused: bool,
+    ) {
         let (border_style, border_type) = if focused {
             (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {

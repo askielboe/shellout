@@ -337,8 +337,14 @@ fn ghost_text(top: &str) -> String {
     format!("{top}·")
 }
 
-impl super::Component for TransactionsView {
-    fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool) {
+impl TransactionsView {
+    pub(crate) fn render(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        state: &AppState,
+        focused: bool,
+    ) {
         let viewport_height = area.height.saturating_sub(3) as usize;
         self.nav.set_viewport_height(viewport_height);
 

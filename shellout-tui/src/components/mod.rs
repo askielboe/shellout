@@ -4,12 +4,6 @@ use ratatui::{
     widgets::{Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
-use crate::state::AppState;
-
-pub trait Component {
-    fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState, focused: bool);
-}
-
 /// Render a vertical scrollbar on the right edge of a bordered table.
 ///
 /// Uses the standard `↑`/`↓` arrow glyphs and positions the scrollbar inside

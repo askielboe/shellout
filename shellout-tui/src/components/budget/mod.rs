@@ -1514,8 +1514,14 @@ impl ListNavigable for BudgetView {
     }
 }
 
-impl super::Component for BudgetView {
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+impl BudgetView {
+    pub(crate) fn render(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _state: &AppState,
+        focused: bool,
+    ) {
         let (border_style, border_type) = if focused {
             (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {

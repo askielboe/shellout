@@ -443,8 +443,14 @@ where
     (max_p, max_c, max_r)
 }
 
-impl super::Component for ScheduleView {
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState, focused: bool) {
+impl ScheduleView {
+    pub(crate) fn render(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _state: &AppState,
+        focused: bool,
+    ) {
         let total_rows = self.total_suggestion_rows();
         let has_suggestions = total_rows > 0;
         let suggestions_height = if has_suggestions {
