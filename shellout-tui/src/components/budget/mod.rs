@@ -536,49 +536,6 @@ impl BudgetView {
         }
     }
 
-    pub fn next(&mut self) {
-        if self.filtered_indices.is_empty() {
-            return;
-        }
-        let current_pos = self.current_filtered_pos();
-        let new_pos = (current_pos + 1).min(self.filtered_indices.len() - 1);
-        self.select_filtered_pos(new_pos);
-        self.adjust_scroll(new_pos);
-    }
-
-    pub fn previous(&mut self) {
-        if self.filtered_indices.is_empty() {
-            return;
-        }
-        let new_pos = self.current_filtered_pos().saturating_sub(1);
-        self.select_filtered_pos(new_pos);
-        self.adjust_scroll(new_pos);
-    }
-
-    pub fn page_down(&mut self, page_size: usize) {
-        if self.filtered_indices.is_empty() {
-            return;
-        }
-        let current_offset = self.table_state.offset();
-        let current_pos = self.current_filtered_pos();
-        let new_pos = (current_pos + page_size).min(self.filtered_indices.len() - 1);
-        self.select_filtered_pos(new_pos);
-        let new_offset =
-            (current_offset + page_size).min(self.filtered_indices.len().saturating_sub(1));
-        *self.table_state.offset_mut() = new_offset;
-    }
-
-    pub fn page_up(&mut self, page_size: usize) {
-        if self.filtered_indices.is_empty() {
-            return;
-        }
-        let current_offset = self.table_state.offset();
-        let new_pos = self.current_filtered_pos().saturating_sub(page_size);
-        self.select_filtered_pos(new_pos);
-        let new_offset = current_offset.saturating_sub(page_size);
-        *self.table_state.offset_mut() = new_offset;
-    }
-
     fn adjust_scroll(&mut self, new_selection: usize) {
         adjust_table_offset(&mut self.table_state, new_selection, self.viewport_height);
     }
@@ -1083,36 +1040,6 @@ impl BudgetView {
         }
     }
 
-    pub fn center(&mut self) {
-        if let Some(selected) = self.table_state.selected()
-            && let Some(pos) = self.position_in_filtered(selected)
-        {
-            let half = DEFAULT_VIEWPORT / 2;
-            let offset = pos.saturating_sub(half);
-            *self.table_state.offset_mut() = offset;
-        }
-    }
-
-    pub fn home(&mut self) {
-        if let Some(&first_idx) = self.filtered_indices.first() {
-            self.table_state.select(Some(first_idx));
-            self.scroll_state = self.scroll_state.position(0);
-            *self.table_state.offset_mut() = 0;
-        }
-    }
-
-    pub fn end(&mut self) {
-        if let Some(&last_idx) = self.filtered_indices.last() {
-            let last_pos = self.filtered_indices.len() - 1;
-            self.table_state.select(Some(last_idx));
-            self.scroll_state = self.scroll_state.position(last_pos);
-            *self.table_state.offset_mut() = self
-                .filtered_indices
-                .len()
-                .saturating_sub(self.viewport_height);
-        }
-    }
-
     pub fn set_viewport_height(&mut self, height: usize) {
         self.viewport_height = height;
     }
@@ -1513,31 +1440,76 @@ impl BudgetView {
 
 impl ListNavigable for BudgetView {
     fn navigate_down(&mut self) {
-        self.next();
+        if self.filtered_indices.is_empty() {
+            return;
+        }
+        let current_pos = self.current_filtered_pos();
+        let new_pos = (current_pos + 1).min(self.filtered_indices.len() - 1);
+        self.select_filtered_pos(new_pos);
+        self.adjust_scroll(new_pos);
     }
 
     fn navigate_up(&mut self) {
-        self.previous();
+        if self.filtered_indices.is_empty() {
+            return;
+        }
+        let new_pos = self.current_filtered_pos().saturating_sub(1);
+        self.select_filtered_pos(new_pos);
+        self.adjust_scroll(new_pos);
     }
 
     fn page_down(&mut self, page_size: usize) {
-        self.page_down(page_size);
+        if self.filtered_indices.is_empty() {
+            return;
+        }
+        let current_offset = self.table_state.offset();
+        let current_pos = self.current_filtered_pos();
+        let new_pos = (current_pos + page_size).min(self.filtered_indices.len() - 1);
+        self.select_filtered_pos(new_pos);
+        let new_offset =
+            (current_offset + page_size).min(self.filtered_indices.len().saturating_sub(1));
+        *self.table_state.offset_mut() = new_offset;
     }
 
     fn page_up(&mut self, page_size: usize) {
-        self.page_up(page_size);
+        if self.filtered_indices.is_empty() {
+            return;
+        }
+        let current_offset = self.table_state.offset();
+        let new_pos = self.current_filtered_pos().saturating_sub(page_size);
+        self.select_filtered_pos(new_pos);
+        let new_offset = current_offset.saturating_sub(page_size);
+        *self.table_state.offset_mut() = new_offset;
     }
 
     fn home(&mut self) {
-        self.home();
+        if let Some(&first_idx) = self.filtered_indices.first() {
+            self.table_state.select(Some(first_idx));
+            self.scroll_state = self.scroll_state.position(0);
+            *self.table_state.offset_mut() = 0;
+        }
     }
 
     fn end(&mut self) {
-        self.end();
+        if let Some(&last_idx) = self.filtered_indices.last() {
+            let last_pos = self.filtered_indices.len() - 1;
+            self.table_state.select(Some(last_idx));
+            self.scroll_state = self.scroll_state.position(last_pos);
+            *self.table_state.offset_mut() = self
+                .filtered_indices
+                .len()
+                .saturating_sub(self.viewport_height);
+        }
     }
 
     fn center(&mut self) {
-        self.center();
+        if let Some(selected) = self.table_state.selected()
+            && let Some(pos) = self.position_in_filtered(selected)
+        {
+            let half = DEFAULT_VIEWPORT / 2;
+            let offset = pos.saturating_sub(half);
+            *self.table_state.offset_mut() = offset;
+        }
     }
 }
 

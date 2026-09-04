@@ -163,28 +163,6 @@ impl ScheduleView {
         }
     }
 
-    pub fn next(&mut self) {
-        match self.section {
-            ScheduleSection::Schedules => {
-                self.nav.next();
-            }
-            ScheduleSection::Suggestions => {
-                self.suggestions_nav.next();
-            }
-        }
-    }
-
-    pub fn previous(&mut self) {
-        match self.section {
-            ScheduleSection::Schedules => {
-                self.nav.previous();
-            }
-            ScheduleSection::Suggestions => {
-                self.suggestions_nav.previous();
-            }
-        }
-    }
-
     pub fn toggle_section(&mut self) {
         let has_suggestions = self.total_suggestion_rows() > 0;
         match self.section {
@@ -309,42 +287,6 @@ impl ScheduleView {
         self.section = ScheduleSection::Schedules;
     }
 
-    pub fn center(&mut self) {
-        match self.section {
-            ScheduleSection::Schedules => self.nav.center(20),
-            ScheduleSection::Suggestions => self.suggestions_nav.center(20),
-        }
-    }
-
-    pub fn page_down(&mut self, page_size: usize) {
-        match self.section {
-            ScheduleSection::Schedules => self.nav.page_down(page_size),
-            ScheduleSection::Suggestions => self.suggestions_nav.page_down(page_size),
-        }
-    }
-
-    pub fn page_up(&mut self, page_size: usize) {
-        match self.section {
-            ScheduleSection::Schedules => self.nav.page_up(page_size),
-            ScheduleSection::Suggestions => self.suggestions_nav.page_up(page_size),
-        }
-    }
-
-    pub fn home(&mut self) {
-        self.section = ScheduleSection::Schedules;
-        self.nav.home();
-    }
-
-    pub fn end(&mut self) {
-        if self.total_suggestion_rows() > 0 {
-            self.section = ScheduleSection::Suggestions;
-            self.suggestions_nav.end();
-        } else {
-            self.section = ScheduleSection::Schedules;
-            self.nav.end();
-        }
-    }
-
     pub fn selected_schedule_index(&self) -> Option<usize> {
         self.nav.selected()
     }
@@ -431,31 +373,53 @@ impl ScheduleView {
 
 impl ListNavigable for ScheduleView {
     fn navigate_down(&mut self) {
-        self.next();
+        match self.section {
+            ScheduleSection::Schedules => self.nav.next(),
+            ScheduleSection::Suggestions => self.suggestions_nav.next(),
+        }
     }
 
     fn navigate_up(&mut self) {
-        self.previous();
+        match self.section {
+            ScheduleSection::Schedules => self.nav.previous(),
+            ScheduleSection::Suggestions => self.suggestions_nav.previous(),
+        }
     }
 
     fn page_down(&mut self, page_size: usize) {
-        self.page_down(page_size);
+        match self.section {
+            ScheduleSection::Schedules => self.nav.page_down(page_size),
+            ScheduleSection::Suggestions => self.suggestions_nav.page_down(page_size),
+        }
     }
 
     fn page_up(&mut self, page_size: usize) {
-        self.page_up(page_size);
+        match self.section {
+            ScheduleSection::Schedules => self.nav.page_up(page_size),
+            ScheduleSection::Suggestions => self.suggestions_nav.page_up(page_size),
+        }
     }
 
     fn home(&mut self) {
-        self.home();
+        self.section = ScheduleSection::Schedules;
+        self.nav.home();
     }
 
     fn end(&mut self) {
-        self.end();
+        if self.total_suggestion_rows() > 0 {
+            self.section = ScheduleSection::Suggestions;
+            self.suggestions_nav.end();
+        } else {
+            self.section = ScheduleSection::Schedules;
+            self.nav.end();
+        }
     }
 
     fn center(&mut self) {
-        self.center();
+        match self.section {
+            ScheduleSection::Schedules => self.nav.center(20),
+            ScheduleSection::Suggestions => self.suggestions_nav.center(20),
+        }
     }
 }
 

@@ -102,22 +102,22 @@ fn test_schedule_view_navigation() {
 
     assert_eq!(view.nav.selected(), Some(0));
 
-    view.next();
+    view.navigate_down();
     assert_eq!(view.nav.selected(), Some(1));
 
-    view.next();
+    view.navigate_down();
     assert_eq!(view.nav.selected(), Some(2));
 
-    view.next();
+    view.navigate_down();
     assert_eq!(view.nav.selected(), Some(2));
 
-    view.previous();
+    view.navigate_up();
     assert_eq!(view.nav.selected(), Some(1));
 
-    view.previous();
+    view.navigate_up();
     assert_eq!(view.nav.selected(), Some(0));
 
-    view.previous();
+    view.navigate_up();
     assert_eq!(view.nav.selected(), Some(0));
 }
 
@@ -167,7 +167,7 @@ fn test_schedule_view_delete() {
     ];
 
     let mut view = ScheduleView::new(schedules);
-    view.next();
+    view.navigate_down();
     assert_eq!(view.nav.selected(), Some(1));
 
     let deleted_id = view.delete_selected();
@@ -185,7 +185,7 @@ fn test_schedule_view_delete_last() {
     ];
 
     let mut view = ScheduleView::new(schedules);
-    view.next();
+    view.navigate_down();
     assert_eq!(view.nav.selected(), Some(1));
 
     let deleted_id = view.delete_selected();
