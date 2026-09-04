@@ -146,6 +146,9 @@ impl Recurrence {
             Recurrence::Weekly => date.checked_add_signed(Duration::days(7))?,
             Recurrence::Biweekly => date.checked_add_signed(Duration::days(14))?,
             Recurrence::Monthly(day) => {
+                if *day == 0 {
+                    return None;
+                }
                 let first = date.with_day(1)?.checked_add_months(Months::new(1))?;
                 first
                     .with_day((*day).into())

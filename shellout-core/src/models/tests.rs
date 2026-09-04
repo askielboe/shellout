@@ -153,3 +153,11 @@ fn json_round_trip_uses_conversion_path() {
     assert_eq!(transaction.amount, dec!(999.99));
     assert_eq!(transaction.currency, "EUR");
 }
+
+#[test]
+fn monthly_day_zero_has_no_next_date() {
+    assert_eq!(
+        Recurrence::Monthly(0).calculate_next_date("2025-01-15"),
+        None
+    );
+}
