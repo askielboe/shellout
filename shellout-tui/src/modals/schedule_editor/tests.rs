@@ -355,3 +355,78 @@ fn test_from_transaction_handles_datetime_format() {
     assert_eq!(modal.next_date.text, "2025-01-20");
     assert!(matches!(modal.recurrence, Recurrence::Monthly(20)));
 }
+
+#[test]
+fn test_from_schedule_preserves_unedited_fuzzy_values() {
+    let schedule = ScheduledTransaction {
+        id: "schedule-1".into(),
+        description: "fo".into(),
+        category: "tr".into(),
+        amount: "-42.50".parse().unwrap(),
+        currency: "EUR".into(),
+        recurrence: Recurrence::Biweekly,
+        next_date: "2026-09-12".into(),
+        created_at: "2026-09-01 12:00:00".into(),
+    };
+
+    let modal = ScheduleEditorModal::from_schedule(
+        &schedule,
+        vec!["Transport".into()],
+        vec!["Food".into()],
+    );
+    let saved = modal.to_scheduled_transaction().unwrap();
+
+    assert_eq!(saved.id, schedule.id);
+    assert_eq!(saved.description, "fo");
+    assert_eq!(saved.category, "tr");
+    assert_eq!(saved.amount, schedule.amount);
+    assert_eq!(saved.currency, schedule.currency);
+    assert_eq!(saved.recurrence, schedule.recurrence);
+    assert_eq!(saved.next_date, schedule.next_date);
+}
+
+#[test]
+fn test_from_suggestion_populates_fields() {
+    let suggestion = RecurringSuggestion {
+        id: "suggestion-1".into(),
+        description: "Rent".into(),
+        category: "Housing".into(),
+        mean_amount: "-1200.25".parse().unwrap(),
+        amount_variance_pct: 0.0,
+        recurrence: Recurrence::Monthly(1),
+        next_date: "2026-10-01".into(),
+        confidence: 900,
+    };
+
+    let modal = ScheduleEditorModal::from_suggestion(&suggestion, vec![], vec![]);
+
+    assert!(modal.id.is_none());
+    assert_eq!(modal.description, suggestion.description);
+    assert_eq!(modal.category, suggestion.category);
+    assert_eq!(modal.amount.text, "-1200.25");
+    assert_eq!(modal.currency, "DKK");
+    assert_eq!(modal.recurrence, suggestion.recurrence);
+    assert_eq!(modal.next_date.text, suggestion.next_date);
+}
+
+#[test]
+fn test_arrow_selections_are_saved_without_enter() {
+    let mut modal = ScheduleEditorModal::new(
+        vec!["Food".into(), "Fuel".into()],
+        vec!["Foo".into(), "Bar".into()],
+    );
+
+    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.amount = TextInput::with_text("10".into());
+    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.next_date = TextInput::with_text("2026-09-12".into());
+
+    let saved = modal.to_scheduled_transaction().unwrap();
+    assert_eq!(saved.description, "Bar");
+    assert_eq!(saved.category, "Fuel");
+    assert_eq!(saved.recurrence, Recurrence::Weekly);
+}
