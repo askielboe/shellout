@@ -354,14 +354,6 @@ fn test_category_panel_selected_transaction() {
                 .map(|t| t.id.clone());
             assert!(second_id.is_some());
             assert_ne!(first_id, second_id);
-            app.category_panel_selected_transaction_mut().unwrap().notes = Some("selected".into());
-            assert_eq!(
-                app.all_transactions
-                    .iter()
-                    .find(|t| Some(&t.id) == second_id.as_ref())
-                    .and_then(|t| t.notes.as_deref()),
-                Some("selected")
-            );
         }
     }
 }
@@ -381,8 +373,6 @@ fn test_transaction_selection_maps_display_rows_to_all_indices() {
 
     assert_eq!(app.selected_transaction_all_idx(), Some(2));
     assert_eq!(app.selected_transaction().map(|t| t.id.as_str()), Some("3"));
-    app.selected_transaction_mut().unwrap().notes = Some("selected".into());
-    assert_eq!(app.all_transactions[2].notes.as_deref(), Some("selected"));
 
     app.transactions_view.enter_visual_mode();
     app.transactions_view.navigate_down();
@@ -1452,6 +1442,59 @@ fn test_handle_action_toggle_next_month_updates_memory() {
     assert!(!app.all_transactions[0].next_month);
     app.handle_action(Action::ToggleNextMonth).unwrap();
     assert!(app.all_transactions[0].next_month);
+}
+
+#[test]
+fn test_toggle_actions_resolve_main_and_explicit_targets() {
+    let transactions = vec![
+        create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-10)),
+        create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-20)),
+        create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-30)),
+    ];
+    let (mut app, _, _temp) = create_test_app_with_db(transactions);
+    app.filtered_indices = vec![0, 2];
+    app.transactions_view.update_count(2);
+    app.refresh_transaction_sort();
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ToggleCleared).unwrap();
+    assert!(app.all_transactions[2].cleared);
+    assert!(!app.all_transactions[0].cleared);
+
+    app.handle_action(Action::ToggleNextMonth).unwrap();
+    assert!(app.all_transactions[0].next_month);
+    assert!(!app.all_transactions[2].next_month);
+
+    app.handle_action(Action::ToggleClearedForTransaction(1))
+        .unwrap();
+    app.handle_action(Action::ToggleNextMonthForTransaction(1))
+        .unwrap();
+    assert!(app.all_transactions[1].cleared);
+    assert!(app.all_transactions[1].next_month);
+}
+
+#[test]
+fn test_toggle_actions_preserve_category_panel_context() {
+    let transactions = vec![
+        create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-10)),
+        create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-20)),
+    ];
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
+    app.budget_view.go_to_month(
+        "2025-01",
+        &app.all_transactions,
+        &app.archived_account_names,
+    );
+    app.reset_category_panel();
+    app.category_panel_view.select(1);
+    let main_selection = app.transactions_view.selected_index();
+
+    app.handle_action(Action::ToggleCleared).unwrap();
+    app.handle_action(Action::ToggleNextMonth).unwrap();
+
+    assert!(app.all_transactions[1].cleared);
+    assert!(app.all_transactions[1].next_month);
+    assert_eq!(app.transactions_view.selected_index(), main_selection);
 }
 
 #[test]

@@ -13,7 +13,6 @@ enum ToggleField {
 }
 
 impl ToggleField {
-    /// Status message shown when the field is turned on.
     fn on_msg(self) -> &'static str {
         match self {
             ToggleField::Cleared => "Approved",
@@ -21,25 +20,29 @@ impl ToggleField {
         }
     }
 
-    /// Status message shown when the field is turned off.
     fn off_msg(self) -> &'static str {
         match self {
             ToggleField::Cleared => "Unapproved",
             ToggleField::NextMonth => "Next month off",
         }
     }
-}
 
-impl App {
-    /// Records the DB write + undo entry for flipping `field` on a single
-    /// transaction, given its `(id, old_value)` if one is selected.
-    fn apply_toggle_db(&mut self, info: &Option<(String, bool)>, field: ToggleField) {
-        if let Some((id, old_value)) = info {
-            self.toggle_field_db_and_undo(id, *old_value, field);
+    fn value(self, transaction: &Transaction) -> bool {
+        match self {
+            ToggleField::Cleared => transaction.cleared,
+            ToggleField::NextMonth => transaction.next_month,
         }
     }
 
-    /// Refreshes the budget view and shows the on/off status message after a toggle.
+    fn set(self, transaction: &mut Transaction, value: bool) {
+        match self {
+            ToggleField::Cleared => transaction.cleared = value,
+            ToggleField::NextMonth => transaction.next_month = value,
+        }
+    }
+}
+
+impl App {
     fn finish_toggle(&mut self, was_set: Option<bool>, field: ToggleField) {
         self.refresh_budget_view();
         let msg = if was_set == Some(true) {
@@ -76,12 +79,7 @@ impl App {
         }
     }
 
-    fn toggle_field_bulk(
-        &mut self,
-        field: ToggleField,
-        get_field: fn(&Transaction) -> bool,
-        set_field: fn(&mut Transaction, bool),
-    ) {
+    fn toggle_field_bulk(&mut self, field: ToggleField) {
         let selected_indices = self.get_selected_all_indices();
         if selected_indices.is_empty() {
             return;
@@ -89,7 +87,7 @@ impl App {
 
         let any_false = selected_indices
             .iter()
-            .any(|&idx| !get_field(&self.all_transactions[idx]));
+            .any(|&idx| !field.value(&self.all_transactions[idx]));
         let new_value = any_false;
 
         let undo_actions: Vec<UndoAction> = selected_indices
@@ -127,7 +125,7 @@ impl App {
         }
 
         for &idx in &selected_indices {
-            set_field(&mut self.all_transactions[idx], new_value);
+            field.set(&mut self.all_transactions[idx], new_value);
         }
     }
 
@@ -189,26 +187,26 @@ impl App {
                 self.refresh_budget_view();
                 self.active_modal = ActiveModal::None;
             }
-            Action::ToggleCleared => self.toggle_cleared_selected(),
-            Action::ToggleClearedForTransaction(idx) => self.toggle_cleared_for_index(idx),
+            Action::ToggleCleared => self.toggle_field(ToggleField::Cleared, None),
+            Action::ToggleClearedForTransaction(idx) => {
+                self.toggle_field(ToggleField::Cleared, Some(idx));
+            }
             Action::ToggleClearedBulk => {
                 let count = self.get_selected_all_indices().len();
-                self.toggle_field_bulk(ToggleField::Cleared, |t| t.cleared, |t, v| t.cleared = v);
+                self.toggle_field_bulk(ToggleField::Cleared);
                 if count > 0 {
                     self.set_status(StatusMessage::success(format!("{} approved", count)));
                 }
                 self.refresh_budget_view();
                 self.refresh_similar_transactions_modal();
             }
-            Action::ToggleNextMonth => self.toggle_next_month_selected(),
-            Action::ToggleNextMonthForTransaction(idx) => self.toggle_next_month_for_index(idx),
+            Action::ToggleNextMonth => self.toggle_field(ToggleField::NextMonth, None),
+            Action::ToggleNextMonthForTransaction(idx) => {
+                self.toggle_field(ToggleField::NextMonth, Some(idx));
+            }
             Action::ToggleNextMonthBulk => {
                 let count = self.get_selected_all_indices().len();
-                self.toggle_field_bulk(
-                    ToggleField::NextMonth,
-                    |t| t.next_month,
-                    |t, v| t.next_month = v,
-                );
+                self.toggle_field_bulk(ToggleField::NextMonth);
                 if count > 0 {
                     self.set_status(StatusMessage::success(format!(
                         "{} next month toggled",
@@ -347,93 +345,33 @@ impl App {
         }
     }
 
-    fn toggle_cleared_selected(&mut self) {
-        if self.focus == Focus::CategoryPanel {
-            self.toggle_cleared_category_panel();
-            return;
-        }
-        let info = self
-            .selected_transaction()
-            .map(|t| (t.id.clone(), t.cleared));
-        let was = info.as_ref().map(|(_, v)| *v);
-        self.apply_toggle_db(&info, ToggleField::Cleared);
-        if let Some(transaction) = self.selected_transaction_mut() {
-            transaction.cleared = !transaction.cleared;
-        }
-        self.finish_toggle(was, ToggleField::Cleared);
-        // Advance only when we just approved (checked) a row, so a quick run of
-        // Space marches down the unchecked rows; un-approving leaves the cursor.
-        if was == Some(false) {
-            self.select_next_matching(|t| !t.cleared);
-        }
-    }
+    fn toggle_field(&mut self, field: ToggleField, explicit_idx: Option<usize>) {
+        let explicit_target = explicit_idx.is_some();
+        let category_panel_target = self.focus == Focus::CategoryPanel;
+        let all_idx = explicit_idx.or_else(|| self.focused_transaction_all_idx());
+        let info = all_idx
+            .and_then(|idx| self.all_transactions.get(idx))
+            .map(|transaction| (transaction.id.clone(), field.value(transaction)));
+        let was_set = info.as_ref().map(|(_, value)| *value);
 
-    fn toggle_cleared_category_panel(&mut self) {
-        let info = self
-            .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.cleared));
-        let was = info.as_ref().map(|(_, v)| *v);
-        self.apply_toggle_db(&info, ToggleField::Cleared);
-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
-            transaction.cleared = !transaction.cleared;
+        if let Some((id, old_value)) = info {
+            self.toggle_field_db_and_undo(&id, old_value, field);
+            if let Some(transaction) = all_idx.and_then(|idx| self.all_transactions.get_mut(idx)) {
+                field.set(transaction, !old_value);
+            }
         }
-        self.finish_toggle(was, ToggleField::Cleared);
-    }
+        if explicit_target {
+            self.refresh_similar_transactions_modal();
+        }
+        self.finish_toggle(was_set, field);
 
-    fn toggle_cleared_for_index(&mut self, idx: usize) {
-        let info = self
-            .all_transactions
-            .get(idx)
-            .map(|t| (t.id.clone(), t.cleared));
-        let was = info.as_ref().map(|(_, v)| *v);
-        self.apply_toggle_db(&info, ToggleField::Cleared);
-        if let Some(transaction) = self.all_transactions.get_mut(idx) {
-            transaction.cleared = !transaction.cleared;
+        if matches!(field, ToggleField::Cleared)
+            && !explicit_target
+            && !category_panel_target
+            && was_set == Some(false)
+        {
+            self.select_next_matching(|transaction| !transaction.cleared);
         }
-        self.refresh_similar_transactions_modal();
-        self.finish_toggle(was, ToggleField::Cleared);
-    }
-
-    fn toggle_next_month_selected(&mut self) {
-        if self.focus == Focus::CategoryPanel {
-            self.toggle_next_month_category_panel();
-            return;
-        }
-        let info = self
-            .selected_transaction()
-            .map(|t| (t.id.clone(), t.next_month));
-        let was = info.as_ref().map(|(_, v)| *v);
-        self.apply_toggle_db(&info, ToggleField::NextMonth);
-        if let Some(transaction) = self.selected_transaction_mut() {
-            transaction.next_month = !transaction.next_month;
-        }
-        self.finish_toggle(was, ToggleField::NextMonth);
-    }
-
-    fn toggle_next_month_category_panel(&mut self) {
-        let info = self
-            .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.next_month));
-        let was = info.as_ref().map(|(_, v)| *v);
-        self.apply_toggle_db(&info, ToggleField::NextMonth);
-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
-            transaction.next_month = !transaction.next_month;
-        }
-        self.finish_toggle(was, ToggleField::NextMonth);
-    }
-
-    fn toggle_next_month_for_index(&mut self, idx: usize) {
-        let info = self
-            .all_transactions
-            .get(idx)
-            .map(|t| (t.id.clone(), t.next_month));
-        let was = info.as_ref().map(|(_, v)| *v);
-        self.apply_toggle_db(&info, ToggleField::NextMonth);
-        if let Some(transaction) = self.all_transactions.get_mut(idx) {
-            transaction.next_month = !transaction.next_month;
-        }
-        self.refresh_similar_transactions_modal();
-        self.finish_toggle(was, ToggleField::NextMonth);
     }
 
     pub(crate) fn refresh_similar_transactions_modal(&mut self) {

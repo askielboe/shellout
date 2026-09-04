@@ -533,11 +533,6 @@ impl App {
             .map(|idx| &self.all_transactions[idx])
     }
 
-    pub(crate) fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let all_idx = self.selected_transaction_all_idx()?;
-        self.all_transactions.get_mut(all_idx)
-    }
-
     /// Returns the index in `all_transactions` of the currently selected transaction.
     pub(crate) fn selected_transaction_all_idx(&self) -> Option<usize> {
         self.transactions_view
@@ -644,11 +639,6 @@ impl App {
     pub(crate) fn category_panel_selected_transaction(&self) -> Option<&Transaction> {
         self.category_panel_selected_all_idx()
             .and_then(|idx| self.all_transactions.get(idx))
-    }
-
-    pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let all_idx = self.category_panel_selected_all_idx()?;
-        self.all_transactions.get_mut(all_idx)
     }
 
     pub(crate) fn reset_category_panel(&mut self) {
