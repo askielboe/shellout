@@ -2,23 +2,17 @@ use ratatui::widgets::{ListState, ScrollbarState};
 
 use crate::input::TextInput;
 
-// Re-export matching logic from shellout-core
 pub use shellout_core::matching::{fuzzy_score, payee_similarity};
 
-/// A generic fuzzy-search picker for selecting items from a list.
-///
-/// Supports real-time filtering as the user types, with items
-/// ranked by match quality.
-pub struct FuzzyPicker<T> {
+pub struct StringPicker {
     pub input: TextInput,
-    all_items: Vec<T>,
-    pub filtered: Vec<T>,
+    all_items: Vec<String>,
+    pub filtered: Vec<String>,
     pub list_state: ListState,
     pub scroll_state: ScrollbarState,
-    display_fn: fn(&T) -> &str,
 }
 
-impl<T> Default for FuzzyPicker<T> {
+impl Default for StringPicker {
     fn default() -> Self {
         Self {
             input: TextInput::new(),
@@ -26,13 +20,12 @@ impl<T> Default for FuzzyPicker<T> {
             filtered: Vec::new(),
             list_state: ListState::default(),
             scroll_state: ScrollbarState::new(0),
-            display_fn: |_| "",
         }
     }
 }
 
-impl<T: Clone> FuzzyPicker<T> {
-    pub fn with_display_fn(items: Vec<T>, display_fn: fn(&T) -> &str) -> Self {
+impl StringPicker {
+    pub fn new(items: Vec<String>) -> Self {
         let filtered = items.clone();
         let len = filtered.len();
         let mut picker = Self {
@@ -41,7 +34,6 @@ impl<T: Clone> FuzzyPicker<T> {
             filtered,
             list_state: ListState::default(),
             scroll_state: ScrollbarState::new(len),
-            display_fn,
         };
         if !picker.filtered.is_empty() {
             picker.list_state.select(Some(0));
@@ -54,8 +46,7 @@ impl<T: Clone> FuzzyPicker<T> {
             .all_items
             .iter()
             .filter_map(|item| {
-                fuzzy_score(&self.input.text, (self.display_fn)(item))
-                    .map(|score| (item.clone(), score))
+                fuzzy_score(&self.input.text, item).map(|score| (item.clone(), score))
             })
             .collect();
 
@@ -95,22 +86,14 @@ impl<T: Clone> FuzzyPicker<T> {
         self.scroll_state = self.scroll_state.position(i);
     }
 
-    pub fn selected_item(&self) -> Option<&T> {
+    pub fn selected_item(&self) -> Option<&String> {
         self.list_state
             .selected()
             .and_then(|i| self.filtered.get(i))
     }
 
     pub fn selected_display(&self) -> Option<&str> {
-        self.selected_item().map(|item| (self.display_fn)(item))
-    }
-}
-
-pub type StringPicker = FuzzyPicker<String>;
-
-impl StringPicker {
-    pub fn new(items: Vec<String>) -> Self {
-        FuzzyPicker::with_display_fn(items, |s| s.as_str())
+        self.selected_item().map(String::as_str)
     }
 
     pub fn input_or_selected(&self) -> &str {
