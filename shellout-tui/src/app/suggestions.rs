@@ -91,18 +91,13 @@ impl App {
         }
         rows.extend(offset..offset.saturating_add(vh));
 
-        // Resolve each display row to an uncategorized, uncached, not-pending
-        // transaction (same mapping as `selected_transaction`). Owned clones so
-        // we hold no borrow of `self` across the sends below.
+        // Owned clones avoid holding a borrow of `self` across the sends below.
         let mut to_compute: Vec<(String, Transaction)> = Vec::new();
-        for d in rows {
-            let Some(fpos) = self.transactions_view.sorted_index(d) else {
+        for display_row in rows {
+            let Some(all_idx) = self.all_idx_for_display_row(display_row) else {
                 continue;
             };
-            let Some(&aidx) = self.filtered_indices.get(fpos) else {
-                continue;
-            };
-            let Some(t) = self.all_transactions.get(aidx) else {
+            let Some(t) = self.all_transactions.get(all_idx) else {
                 continue;
             };
             if !t.display_category().is_empty()

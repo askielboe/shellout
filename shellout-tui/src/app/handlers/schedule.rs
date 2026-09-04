@@ -7,7 +7,7 @@ use crate::models::Transaction;
 use crate::status::StatusMessage;
 use crate::write_queue::WriteOp;
 
-use super::super::{ActiveModal, App, Focus};
+use super::super::{ActiveModal, App};
 
 impl App {
     pub(crate) fn handle_schedule_action(&mut self, action: Action) {
@@ -74,11 +74,10 @@ impl App {
                 }
             }
             Action::OpenScheduleEditorFromTransaction => {
-                let transaction = if self.focus == Focus::CategoryPanel {
-                    self.category_panel_selected_transaction().cloned()
-                } else {
-                    self.selected_transaction().cloned()
-                };
+                let transaction = self
+                    .focused_transaction_all_idx()
+                    .and_then(|idx| self.all_transactions.get(idx))
+                    .cloned();
                 if let Some(transaction) = transaction {
                     let categories = self.load_categories_or_empty();
                     let payees = self.load_payees_or_empty();

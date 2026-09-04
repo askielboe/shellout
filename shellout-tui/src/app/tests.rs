@@ -354,8 +354,39 @@ fn test_category_panel_selected_transaction() {
                 .map(|t| t.id.clone());
             assert!(second_id.is_some());
             assert_ne!(first_id, second_id);
+            app.category_panel_selected_transaction_mut().unwrap().notes = Some("selected".into());
+            assert_eq!(
+                app.all_transactions
+                    .iter()
+                    .find(|t| Some(&t.id) == second_id.as_ref())
+                    .and_then(|t| t.notes.as_deref()),
+                Some("selected")
+            );
         }
     }
+}
+
+#[test]
+fn test_transaction_selection_maps_display_rows_to_all_indices() {
+    let transactions = vec![
+        create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-10)),
+        create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-20)),
+        create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-30)),
+    ];
+    let (mut app, _, _temp) = create_test_app_with_db(transactions);
+    app.filtered_indices = vec![0, 2];
+    app.transactions_view.update_count(2);
+    app.refresh_transaction_sort();
+    app.transactions_view.select(0);
+
+    assert_eq!(app.selected_transaction_all_idx(), Some(2));
+    assert_eq!(app.selected_transaction().map(|t| t.id.as_str()), Some("3"));
+    app.selected_transaction_mut().unwrap().notes = Some("selected".into());
+    assert_eq!(app.all_transactions[2].notes.as_deref(), Some("selected"));
+
+    app.transactions_view.enter_visual_mode();
+    app.transactions_view.navigate_down();
+    assert_eq!(app.get_selected_all_indices(), vec![2, 0]);
 }
 
 #[test]

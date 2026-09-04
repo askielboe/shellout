@@ -229,13 +229,10 @@ impl App {
     fn open_category_picker(&mut self, target_idx: Option<usize>) {
         let categories = self.load_categories_or_empty();
 
-        let current_tx = match target_idx {
-            Some(idx) => self.all_transactions.get(idx).cloned(),
-            None if self.focus == Focus::CategoryPanel => {
-                self.category_panel_selected_transaction().cloned()
-            }
-            None => self.selected_transaction().cloned(),
-        };
+        let current_tx = target_idx
+            .or_else(|| self.focused_transaction_all_idx())
+            .and_then(|idx| self.all_transactions.get(idx))
+            .cloned();
 
         self.category_picker_target_index = target_idx;
         self.active_modal = ActiveModal::CategoryPicker(CategoryPickerModal::new(
@@ -383,10 +380,8 @@ impl App {
         let count = self.transactions_view.item_count();
         for display_row in (current + 1)..count {
             let matches = self
-                .transactions_view
-                .sorted_index(display_row)
-                .and_then(|filtered_pos| self.filtered_indices.get(filtered_pos))
-                .map(|&idx| predicate(&self.all_transactions[idx]))
+                .all_idx_for_display_row(display_row)
+                .map(|idx| predicate(&self.all_transactions[idx]))
                 .unwrap_or(false);
             if matches {
                 self.transactions_view.select_visible(display_row);

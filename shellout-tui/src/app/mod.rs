@@ -351,13 +351,7 @@ impl App {
         let Some(all_idx) = self.all_transactions.iter().position(|t| t.id == id) else {
             return;
         };
-        let Some(filtered_pos) = self.filtered_indices.iter().position(|&i| i == all_idx) else {
-            return;
-        };
-        if let Some(display_row) = self
-            .transactions_view
-            .find_display_row_for_filtered_pos(filtered_pos)
-        {
+        if let Some(display_row) = self.display_row_for_all_idx(all_idx) {
             self.transactions_view.select(display_row);
             let max_offset = self.transactions_view.item_count().saturating_sub(1);
             self.transactions_view
@@ -535,28 +529,40 @@ impl App {
     }
 
     pub(crate) fn selected_transaction(&self) -> Option<&Transaction> {
-        self.transactions_view
-            .selected_index()
-            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
-            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx))
-            .map(|&idx| &self.all_transactions[idx])
+        self.selected_transaction_all_idx()
+            .map(|idx| &self.all_transactions[idx])
     }
 
     pub(crate) fn selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let actual_idx = self
-            .transactions_view
-            .selected_index()
-            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
-            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied());
-        actual_idx.map(|idx| &mut self.all_transactions[idx])
+        let all_idx = self.selected_transaction_all_idx()?;
+        self.all_transactions.get_mut(all_idx)
     }
 
     /// Returns the index in `all_transactions` of the currently selected transaction.
     pub(crate) fn selected_transaction_all_idx(&self) -> Option<usize> {
         self.transactions_view
             .selected_index()
-            .and_then(|display_idx| self.transactions_view.sorted_index(display_idx))
-            .and_then(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())
+            .and_then(|display_row| self.all_idx_for_display_row(display_row))
+    }
+
+    fn all_idx_for_display_row(&self, display_row: usize) -> Option<usize> {
+        let filtered_pos = self.transactions_view.sorted_index(display_row)?;
+        self.filtered_indices.get(filtered_pos).copied()
+    }
+
+    fn category_panel_selected_all_idx(&self) -> Option<usize> {
+        let panel_row = self.category_panel_view.selected_index()?;
+        self.category_panel_transaction_indices()
+            .get(panel_row)
+            .copied()
+    }
+
+    fn focused_transaction_all_idx(&self) -> Option<usize> {
+        if self.focus == Focus::CategoryPanel {
+            self.category_panel_selected_all_idx()
+        } else {
+            self.selected_transaction_all_idx()
+        }
     }
 
     /// The display row that currently shows the transaction at the given
@@ -591,8 +597,7 @@ impl App {
             }
         } else if let Some((start, end)) = self.transactions_view.selected_range() {
             (start..=end)
-                .filter_map(|display_idx| self.transactions_view.sorted_index(display_idx))
-                .filter_map(|filtered_idx| self.filtered_indices.get(filtered_idx).copied())
+                .filter_map(|display_row| self.all_idx_for_display_row(display_row))
                 .collect()
         } else {
             vec![]
@@ -637,35 +642,13 @@ impl App {
     }
 
     pub(crate) fn category_panel_selected_transaction(&self) -> Option<&Transaction> {
-        let selected = self.category_panel_view.selected_index()?;
-        self.category_panel_transactions().get(selected).copied()
+        self.category_panel_selected_all_idx()
+            .and_then(|idx| self.all_transactions.get(idx))
     }
 
     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let category = self.budget_view.selected_category()?;
-        let month = self.budget_view.selected_month();
-        let selected = self.category_panel_view.selected_index()?;
-
-        self.all_transactions
-            .iter_mut()
-            .filter(|t| {
-                if self.archived_account_names.contains(&t.account_name) {
-                    return false;
-                }
-                if t.display_category() != category {
-                    return false;
-                }
-                // Show transactions that count toward this month's budget
-                if t.effective_month() == month {
-                    return true;
-                }
-                // Also show transactions dated in this month but moved to next month
-                if t.next_month && t.date.get(0..7) == Some(month) {
-                    return true;
-                }
-                false
-            })
-            .nth(selected)
+        let all_idx = self.category_panel_selected_all_idx()?;
+        self.all_transactions.get_mut(all_idx)
     }
 
     pub(crate) fn reset_category_panel(&mut self) {
