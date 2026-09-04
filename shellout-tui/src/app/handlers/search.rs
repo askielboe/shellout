@@ -18,17 +18,11 @@ impl App {
             Action::NavigateToTransaction(id) => {
                 self.push_navigation_state();
                 self.active_modal = ActiveModal::None;
-                if let Some(t) = self.all_transactions.iter().find(|t| t.id == id) {
-                    let account_name = t.account_name.clone();
+                if let Some(all_idx) = self.all_transactions.iter().position(|t| t.id == id) {
+                    let account_name = self.all_transactions[all_idx].account_name.clone();
                     self.account_panel.select_account_by_name(&account_name);
                     self.update_filter();
-                    if let Some(idx) = self
-                        .filtered_indices
-                        .iter()
-                        .position(|&i| self.all_transactions.get(i).is_some_and(|t| t.id == id))
-                    {
-                        self.transactions_view.select(idx);
-                    }
+                    self.select_transaction_by_all_idx(all_idx);
                     self.category_panel_open = false;
                     self.focus = Focus::Main;
                     self.view_mode = ViewMode::Transactions;

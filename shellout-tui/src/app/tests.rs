@@ -930,6 +930,27 @@ fn test_transaction_selection_maps_display_rows_to_all_indices() {
 }
 
 #[test]
+fn test_navigate_to_transaction_respects_display_sort() {
+    let mut transactions = vec![
+        create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-10)),
+        create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-20)),
+        create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-30)),
+    ];
+    transactions[0].description = "Zulu".into();
+    transactions[1].description = "Alpha".into();
+    transactions[2].description = "Mike".into();
+    let (mut app, _, _temp) = create_test_app_with_db(transactions);
+    app.transactions_view
+        .cycle_sort(crate::components::transactions::TransactionSortColumn::Payee);
+    app.refresh_transaction_sort();
+
+    app.handle_action(Action::NavigateToTransaction("1".into()))
+        .unwrap();
+
+    assert_eq!(app.selected_transaction().map(|t| t.id.as_str()), Some("1"));
+}
+
+#[test]
 fn test_category_panel_shows_next_month_transactions() {
     // Transaction dated in January but moved to February budget
     let mut tx_next_month = create_test_transaction("1", "Bank", "2025-01-15", "Food", dec!(-50));
