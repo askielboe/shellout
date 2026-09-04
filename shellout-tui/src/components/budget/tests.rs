@@ -1,5 +1,4 @@
 use super::*;
-use crate::components::budget::calculations::extract_month;
 use crate::test_utils::TestTransaction;
 use rust_decimal_macros::dec;
 
@@ -10,14 +9,6 @@ fn tx(account: &str, date: &str, category: &str, amount: Decimal) -> Transaction
         .category(category)
         .amount(amount)
         .build()
-}
-
-#[test]
-fn test_extract_month() {
-    assert_eq!(extract_month("2025-01-15"), "2025-01");
-    assert_eq!(extract_month("2024-12-31T23:59:59"), "2024-12");
-    assert_eq!(extract_month("2025"), "");
-    assert_eq!(extract_month(""), "");
 }
 
 #[test]

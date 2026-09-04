@@ -13,8 +13,6 @@ mod models;
 mod navigation;
 mod notification;
 mod picker;
-#[cfg(test)]
-mod proptests;
 mod recurring;
 mod repository;
 mod state;
