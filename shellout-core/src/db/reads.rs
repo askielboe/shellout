@@ -5,6 +5,14 @@ use rusqlite::OptionalExtension;
 // Query functions
 // ---------------------------------------------------------------------------
 
+fn load_strings(conn: &Connection, sql: &str) -> Result<Vec<String>, DbError> {
+    let mut stmt = conn.prepare(sql).map_err(query_err)?;
+    stmt.query_map([], |row| row.get(0))
+        .map_err(query_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(query_err)
+}
+
 /// Loads all transactions, excluding those from archived accounts.
 pub fn load_transactions(
     conn: &Connection,
@@ -184,27 +192,33 @@ pub fn load_category_targets(conn: &Connection) -> Result<Vec<CategoryTarget>, D
 
 /// Loads the category display order.
 pub fn load_category_order(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_order(conn, "category_order", "category_name")
+    load_strings(
+        conn,
+        "SELECT category_name FROM category_order ORDER BY position",
+    )
 }
 
 /// Loads the account display order.
 pub fn load_account_order(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_order(conn, "account_order", "account_name")
+    load_strings(
+        conn,
+        "SELECT account_name FROM account_order ORDER BY position",
+    )
 }
 
 /// Loads hidden category names.
 pub fn load_hidden_categories(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_string_set(conn, "hidden_categories", "category_name")
+    load_strings(conn, "SELECT category_name FROM hidden_categories")
 }
 
 /// Loads ignored category names.
 pub fn load_ignored_categories(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_string_set(conn, "ignored_categories", "category_name")
+    load_strings(conn, "SELECT category_name FROM ignored_categories")
 }
 
 /// Loads inflow category names.
 pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_string_set(conn, "inflow_categories", "category_name")
+    load_strings(conn, "SELECT category_name FROM inflow_categories")
 }
 
 /// Loads the budget start date setting.
@@ -221,7 +235,7 @@ pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>, DbErr
 
 /// Loads archived account names.
 pub fn load_archived_accounts(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_string_set(conn, "archived_accounts", "account_name")
+    load_strings(conn, "SELECT account_name FROM archived_accounts")
 }
 
 /// Loads accounts (those with transactions) and their current balance.
@@ -332,5 +346,5 @@ pub fn load_buffer_target(conn: &Connection) -> Result<Option<String>, DbError> 
 
 /// Loads folded headers from the database.
 pub fn load_folded_headers(conn: &Connection) -> Result<Vec<String>, DbError> {
-    load_string_set(conn, "folded_headers", "header_name")
+    load_strings(conn, "SELECT header_name FROM folded_headers")
 }

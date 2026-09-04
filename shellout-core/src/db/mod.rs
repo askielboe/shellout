@@ -64,41 +64,6 @@ pub fn decimal_to_db(value: Decimal) -> f64 {
     value.to_f64().unwrap_or(0.0)
 }
 
-/// Allowed table/column pairs for dynamic SQL queries.
-const ALLOWED_STRING_SET_QUERIES: &[(&str, &str)] = &[
-    ("hidden_categories", "category_name"),
-    ("ignored_categories", "category_name"),
-    ("inflow_categories", "category_name"),
-    ("archived_accounts", "account_name"),
-    ("folded_headers", "header_name"),
-];
-
-/// Loads all values from a single-column table.
-///
-/// Only accepts table/column pairs from a hardcoded allowlist to prevent SQL injection.
-pub fn load_string_set(
-    conn: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<Vec<String>, DbError> {
-    if !ALLOWED_STRING_SET_QUERIES
-        .iter()
-        .any(|(t, c)| *t == table && *c == column)
-    {
-        return Err(DbError::QueryFailed {
-            message: format!("Disallowed table/column pair: {}/{}", table, column),
-        });
-    }
-    let sql = format!("SELECT {} FROM {}", column, table);
-    let mut stmt = conn.prepare(&sql).map_err(query_err)?;
-    let items = stmt
-        .query_map([], |row| row.get(0))
-        .map_err(query_err)?
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(query_err)?;
-    Ok(items)
-}
-
 /// Converts a `rusqlite::Error` into a `DbError::QueryFailed`.
 pub fn query_err(e: rusqlite::Error) -> DbError {
     DbError::QueryFailed {
@@ -130,34 +95,6 @@ pub fn row_to_transaction(row: &rusqlite::Row) -> rusqlite::Result<Transaction> 
         next_month: row.get::<_, i32>(9)? != 0,
         notes: row.get(10)?,
     })
-}
-
-/// Allowed table/column pairs for ordered queries.
-const ALLOWED_ORDER_QUERIES: &[(&str, &str)] = &[
-    ("category_order", "category_name"),
-    ("account_order", "account_name"),
-];
-
-/// Loads an ordered list of strings from a table with a position column.
-///
-/// Only accepts table/column pairs from a hardcoded allowlist to prevent SQL injection.
-pub fn load_order(conn: &Connection, table: &str, column: &str) -> Result<Vec<String>, DbError> {
-    if !ALLOWED_ORDER_QUERIES
-        .iter()
-        .any(|(t, c)| *t == table && *c == column)
-    {
-        return Err(DbError::QueryFailed {
-            message: format!("Disallowed table/column pair: {}/{}", table, column),
-        });
-    }
-    let sql = format!("SELECT {} FROM {} ORDER BY position", column, table);
-    let mut stmt = conn.prepare(&sql).map_err(query_err)?;
-    let order = stmt
-        .query_map([], |row| row.get(0))
-        .map_err(query_err)?
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(query_err)?;
-    Ok(order)
 }
 
 // ---------------------------------------------------------------------------
