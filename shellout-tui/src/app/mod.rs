@@ -34,7 +34,7 @@ use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::ListNavigable;
 use crate::notification::{Notification, NotificationQueue};
 use crate::recurring::RecurringDetector;
-use crate::repository::Repository;
+use crate::repository::SqliteRepository;
 use crate::status::{STATUS_MESSAGE_TIMEOUT_SECS, StatusMessage};
 use crate::write_queue::{WriteOp, execute_write_via_repo};
 
@@ -88,7 +88,7 @@ pub struct ComponentAreas {
 }
 
 pub struct AppConfig {
-    pub repo: Box<dyn Repository>,
+    pub repo: SqliteRepository,
     pub transactions: Vec<Transaction>,
     pub accounts: Vec<Account>,
     pub archived: Vec<String>,
@@ -108,7 +108,7 @@ pub struct AppConfig {
 }
 
 pub struct App {
-    pub(crate) repo: Box<dyn Repository>,
+    pub(crate) repo: SqliteRepository,
     pub(crate) all_transactions: Vec<Transaction>,
     pub(crate) filtered_indices: Vec<usize>,
     pub(crate) archived_account_names: Vec<String>,
@@ -303,7 +303,7 @@ impl App {
         if crate::write_queue::affects_suggestions(&op) {
             self.invalidate_suggestion_snapshot();
         }
-        if let Err(e) = execute_write_via_repo(self.repo.as_ref(), op) {
+        if let Err(e) = execute_write_via_repo(&self.repo, op) {
             self.notify_error("Write failed", e);
         }
     }

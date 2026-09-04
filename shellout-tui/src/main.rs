@@ -28,10 +28,7 @@ use color_eyre::Result;
 
 use app::{App, AppConfig};
 use config::LocalConfig;
-use repository::{
-    AccountRepository, BudgetRepository, CategoryRepository, ScheduleRepository,
-    SettingsRepository, SqliteRepository, TransactionRepository,
-};
+use repository::SqliteRepository;
 
 fn print_usage() {
     eprintln!("Usage: shellout <command>");
@@ -131,7 +128,7 @@ fn main() -> Result<()> {
             let ignored_suggestions = repo.load_ignored_suggestions().unwrap_or_default();
 
             let mut app = App::new(AppConfig {
-                repo: Box::new(repo),
+                repo,
                 transactions,
                 accounts,
                 archived,

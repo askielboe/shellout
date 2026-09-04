@@ -16,7 +16,7 @@
 use rust_decimal::Decimal;
 
 use crate::models::{CategoryTarget, ScheduledTransaction};
-use crate::repository::Repository;
+use crate::repository::SqliteRepository;
 
 /// Data-only description of a write operation.
 pub enum WriteOp {
@@ -149,7 +149,7 @@ pub fn affects_suggestions(op: &WriteOp) -> bool {
 }
 
 /// Dispatches a [`WriteOp`] to the underlying repository synchronously.
-pub fn execute_write_via_repo(repo: &dyn Repository, op: WriteOp) -> color_eyre::Result<()> {
+pub fn execute_write_via_repo(repo: &SqliteRepository, op: WriteOp) -> color_eyre::Result<()> {
     match op {
         WriteOp::SetCleared { id, cleared } => repo.set_cleared(&id, cleared),
         WriteOp::SetNextMonth { id, next_month } => repo.set_next_month(&id, next_month),

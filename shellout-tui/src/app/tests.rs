@@ -64,10 +64,10 @@ fn build_test_app(
         .unwrap();
     }
 
-    let repo = Box::new(crate::repository::SqliteRepository::new(
+    let repo = crate::repository::SqliteRepository::new(
         db_path.clone(),
         crate::config::LocalConfig::default(),
-    ));
+    );
     let len = transactions.len();
     let filtered: Vec<usize> = (0..len).collect();
     let budget_view = BudgetView::new(
