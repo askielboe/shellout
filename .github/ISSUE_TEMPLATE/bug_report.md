@@ -33,4 +33,4 @@ What actually happened.
 
 ## Additional Context
 
-Any other information (screenshots, logs from `~/Library/Application Support/shellout/logs/`, etc.).
+Any other information, such as screenshots or terminal output.

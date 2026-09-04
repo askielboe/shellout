@@ -35,27 +35,7 @@ Shellout is a Cargo workspace with two crates:
 | `shellout-core` | Shared library -- budget calculations, all SQLite read/write operations (rusqlite), fuzzy matching (nucleo-matcher), category suggestion, recurring detection |
 | `shellout-tui` | TUI binary (ratatui) -- opens the local SQLite DB, drives the Synci client, runs the UI |
 
-```
-shellout-core/src/     # Shared library
-  lib.rs               # Entry point, calculate_budget_for_month
-  models.rs            # Shared types (Transaction, CategorySum, Recurrence, JsonTransaction)
-  calculations.rs      # Monthly totals, scheduled savings, category sums
-  rollover.rs          # Per-category rollover across months
-  matching.rs          # Fuzzy matching using nucleo-matcher
-  suggestion.rs        # Category suggestion scoring
-  recurring.rs         # Recurring transaction detection
-  db/                  # All SQLite operations (schema, reads, writes, dedup)
-  ...
-
-shellout-tui/src/      # Terminal UI
-  main.rs              # CLI entry point (import, synci-fetch, view)
-  app/                 # Application state, rendering, key handling
-  components/          # UI components (budget view, transaction list, etc.)
-  modals/              # Modal dialogs (category picker, editors, etc.)
-  repository/          # Repository trait + SqliteRepository (against local DB)
-  synci/               # Blocking Synci client (bearer token + paged JSON fetch)
-  ...
-```
+See [docs/architecture.md](docs/architecture.md) for structure and data flow.
 
 ## Building and Running
 
@@ -90,7 +70,6 @@ just coverage-check    # Verify 70% threshold
 ### Conventions
 
 - **Money**: Always use `Decimal` (from `rust_decimal`), never `f64`
-- **Errors**: Use `thiserror` for library code (`shellout-core`), `color-eyre` for the TUI app
 - **Unwrap**: Never in event handlers or production code; OK in tests
 - **Dead code**: Remove unused functions, methods, fields, and variants. Do not use `#[allow(dead_code)]`
 - **Reuse utilities**: Check `shellout-tui/src/utils.rs` and `shellout-core/src/` before writing new calculation logic
@@ -101,7 +80,6 @@ just coverage-check    # Verify 70% threshold
 - **Actions**: State changes go through the `Action` enum -- no direct state mutation from event handlers
 - **Components**: Each screen is a component in `shellout-tui/src/components/`
 - **One component per file**
-- **Repository pattern**: Data access uses traits (`TransactionRepository`, etc.) with a `SqliteRepository` (production) and an in-memory `MockRepository` (test) impl
 - **Table alignment**: Right-align numeric columns (Amount, Budget), left-align text columns (Payee, Category, Date)
 
 ## Making Changes
@@ -132,4 +110,4 @@ just coverage-check    # Verify 70% threshold
 just ci                # Runs: format check, lint, test, coverage check
 ```
 
-This matches what CI runs on every push and PR.
+`just check` mirrors tracked CI; `just ci` additionally runs the local coverage threshold.

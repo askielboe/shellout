@@ -631,20 +631,7 @@ fn test_delete_budget() {
     );
 }
 
-// ============================================================================
-// import_transactions — characterization tests.
-//
-// These pin the dedup contract:
-//   - new IDs land as new rows,
-//   - duplicate IDs are skipped without modifying the existing row
-//     (so user edits like `cleared` / `user_category` / `notes` survive),
-//   - records with no JSON `Id` get a deterministic `gen_<hex>` ID
-//     and the second-time-the-same-record-is-imported path skips them.
-//
-// Behaviour previously only tested via the HTTP layer in
-// `shellout-server/tests/api_tests.rs::import_*`. Lifting it here means
-// the coverage survives the server's removal in Phase 4.
-// ============================================================================
+// These tests keep import idempotency and user edits protected at the DB boundary.
 
 mod import_tests {
     use super::*;
@@ -1172,12 +1159,7 @@ fn save_account_order_replaces_existing_order_entirely() {
     assert_eq!(order, vec!["Savings".to_string()]);
 }
 
-// ============================================================================
-// Single-field writes — happy-path smoke for the simpler functions so the
-// remaining writes.rs surface has at least one direct caller each. Each
-// asserts the SQL ran and the row landed; edge cases (multi-row, missing
-// id) are left for opportunistic coverage later.
-// ============================================================================
+// Each simple write keeps one direct assertion after removing the TUI DB wrappers.
 
 #[test]
 fn set_transaction_notes_writes_sanitised_value() {

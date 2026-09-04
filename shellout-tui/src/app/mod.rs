@@ -295,12 +295,7 @@ impl App {
         self.schedule_view.set_suggestions(suggestions, ignored);
     }
 
-    /// Executes a write operation synchronously against the local repository.
-    ///
-    /// Pre-teardown this dispatched through a BackgroundWriter that fired
-    /// HTTP calls to shellout-server with seq-tracked optimistic-reload
-    /// staleness checks. With the local SQLite repo, writes are sub-ms
-    /// and synchronous; the queue + thread + seq machinery is gone.
+    /// Keeps short local SQLite writes synchronous.
     pub(crate) fn enqueue_write(&mut self, op: WriteOp) {
         // Category/payee writes change what suggestions are derived from, so the
         // worker's snapshot must refresh (idempotent: many edits coalesce into a

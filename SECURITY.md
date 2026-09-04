@@ -25,7 +25,7 @@ field in `~/.config/shellout/config.toml`. If set to a literal token, it lives
   token need ever touch disk.
 - Restrict file permissions on the config file: `chmod 600 ~/.config/shellout/config.toml`
 - Do not share or commit the config file
-- Clear the token via Settings (`4`) by pressing `x` on the Synci Token field when no longer needed
+- Clear the token via Settings (`Ctrl+4`) by pressing `x` on the Synci Token field when no longer needed
 
 ### Database
 

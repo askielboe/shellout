@@ -1,24 +1,11 @@
-//! Data-only description of mutations the TUI can dispatch.
-//!
-//! Originally this module wrapped a background HTTP writer thread that
-//! sent ops to the now-deleted `shellout-server` and tracked an
-//! `X-Latest-Seq` header for optimistic-reload staleness checks. After
-//! Phase 4 it is purely a tagged-union dispatch:
-//! `App::enqueue_write(op)` → [`execute_write_via_repo`] → repo trait
-//! method. Synchronous, local SQLite, no threads.
-//!
-//! The enum survives the seq machinery because handlers across the
-//! codebase already construct it; collapsing every call site to direct
-//! `repo.foo(...)` calls is mechanical churn that would touch ~25
-//! handler files for no behaviour change. Keeping the enum keeps the
-//! diff focused on what actually died — the HTTP layer.
+//! `WriteOp` keeps persistence commands explicit across handlers; direct
+//! repository calls would spread the same dispatch without changing behavior.
 
 use rust_decimal::Decimal;
 
 use crate::models::{CategoryTarget, ScheduledTransaction};
 use crate::repository::SqliteRepository;
 
-/// Data-only description of a write operation.
 pub enum WriteOp {
     SetCleared {
         id: String,

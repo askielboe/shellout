@@ -53,75 +53,14 @@ The workspace has two members.
 
 ### `shellout-core`
 
-Pure library, no I/O beyond `rusqlite` against an already-open connection.
-
-```
-src/
-  lib.rs              calculate_budget_for_month — composes calculations + rollover
-  models.rs           Transaction, CategorySum, Recurrence, JsonTransaction
-                      (incl. the deterministic-hash ID fallback for missing
-                       JSON `Id` fields)
-  calculations.rs     monthly totals, scheduled savings, per-category sums
-  rollover.rs         per-category rollover across months
-  month_utils.rs      "YYYY-MM" arithmetic
-  stats.rs            avg-all-time, avg-12m, avg-6m, avg-3m, monthly sparkline
-  matching.rs         fuzzy_score, payee_similarity (nucleo-matcher)
-  suggestion.rs       category suggestion scoring
-  recurring.rs        recurring-transaction detection (weekly/biweekly/...)
-  db/
-    mod.rs            open_readonly, open_readwrite, helpers, DbError
-    schema.rs         init_db — idempotent CREATE TABLE / ALTER TABLE
-    reads.rs          load_transactions, load_accounts (balances from
-                      account_balances), load_all_budgets, ...
-    writes.rs         import_transactions (INSERT OR IGNORE on PK),
-                      save_account_balances, save_budget,
-                      set_transaction_cleared, rename_category,
-                      sanitize_notes, ...
-```
-
-The `serde` derives are hard-coded (no feature gate). The `rusqlite`
-dependency is the bundled SQLite with no session feature.
+The shared library owns domain models, budget calculations, matching,
+recurring detection, and all SQLite schema, read, and write operations.
 
 ### `shellout-tui`
 
-The binary. Opens a single SQLite connection via `SqliteRepository` and runs
-the ratatui event loop.
-
-```
-src/
-  main.rs              CLI: `import <file>`, `synci-fetch [file]`, `view`
-                       (default). Resolves db_path, runs init_db, constructs
-                       SqliteRepository, runs App.
-  config.rs            LocalConfig (TOML at ~/.config/shellout/config.toml):
-                       db_path, panel sizes, synci_token, synci_import_after,
-                       synci_exclude_accounts, last_sync.
-  synci/               Blocking Synci client (reqwest::blocking + json, Bearer
-                       token). fetch(token) → SyncData (transactions JSON +
-                       per-account balances; pages through booked transactions,
-                       maps to the import JSON format).
-  app/                 App struct, main loop, key handling, render.
-                       trigger_sync spawns the Synci HTTP fetch on a worker
-                       thread; poll_sync imports the returned transactions and
-                       persists account balances synchronously on the main
-                       thread, then re-reads the transaction list.
-  components/          Budget view, Transactions view, Schedule view,
-                       Settings view, AccountPanel, Footer.
-  modals/              CategoryPicker, BudgetEditor, BulkBudgetPicker,
-                       TargetEditor, ScheduleEditor, ... etc.
-  repository/          Repository trait + SqliteRepository (prod) +
-                       MockRepository (test-only).
-  write_queue.rs       WriteOp enum + execute_write_via_repo (synchronous
-                       dispatch through the Repository trait — no threads,
-                       no seq tracking).
-  db/                  Thin shellout-core wrappers (color_eyre error mapping).
-  import_status/       Synci-import status display (Idle / Syncing / Success /
-                       Error + relative-time formatting).
-  history.rs           Navigation jumplist (Ctrl+O / Ctrl+I).
-  picker.rs            FuzzyPicker widget.
-  action.rs            Action enum (state changes go through actions).
-  state.rs             AppState.
-  ...
-```
+The binary owns configuration, the concrete `SqliteRepository`, the Synci
+client, and the ratatui event loop. `App` holds the loaded data and concrete
+views; actions route mutations through `WriteOp` to the repository.
 
 ## Data flow
 
@@ -139,14 +78,15 @@ src/
 
 ### Reads
 
-Handlers read in-memory state (`App.all_transactions`, the BudgetView's
-derived data). The repo is queried only at startup and after a Synci import.
+Handlers primarily read in-memory state. The repository loads data at startup,
+after a Synci import, and when a view refresh needs current budgets, targets,
+or settings.
 
 ### Writes
 
 Handlers call `App::enqueue_write(WriteOp::Foo{...})`. That dispatches
-synchronously through `execute_write_via_repo(repo, op)` to the trait method,
-which calls into `shellout_core::db::*` against the local connection.
+directly to a concrete `SqliteRepository` method, which opens a connection and
+calls `shellout_core::db::*`.
 SQLite writes against the local file are sub-ms for typical operations.
 
 Undo/redo is handled separately via `UndoAction`s the handlers push onto
@@ -209,19 +149,15 @@ stored running balance.
 - The `INSERT OR IGNORE` semantic preserves user-applied edits
   (`user_category`, `cleared`, `next_month`, `notes`) on a re-import.
 
-Dedup is the highest-priority piece of code in the codebase. It is
-characterized by 12 direct tests in `shellout-core/src/db/tests.rs::
-import_tests` and 27 model-level tests in `shellout-core/src/models/tests.rs`
-(covering the `JsonTransaction → Transaction` conversion and the
-deterministic-hash fallback).
+Core DB and model tests preserve both explicit-ID and synthesized-ID dedup
+contracts.
 
 ## Storage layout
 
 | Path | Purpose |
 |---|---|
 | `~/Library/Application Support/shellout/transactions.db` (macOS) | The SQLite database. Override via `db_path` in the config file |
-| `~/.config/shellout/config.toml` | `LocalConfig`: db_path, panel sizes, `synci_token`, `last_sync` |
-| `~/Library/Application Support/shellout/logs/shellout.log` | Daily rolling tracing log |
+| `~/.config/shellout/config.toml` | `LocalConfig`: db_path, panel sizes, `synci_token`, `synci_import_after`, `synci_exclude_accounts`, `last_sync` |
 
 ## Schema
 
@@ -240,54 +176,6 @@ All tables live in the single SQLite database. Created idempotently by
 | `ignored_recurring_suggestions` | dismissed recurring-detection suggestions |
 | `settings` | KV for `budget_start_date`, `buffer_target` |
 
-TUI-local settings (panel sizes, `synci_token`, `last_sync`) live in the
-TOML config, not the SQLite settings table — they don't need to travel with
-the database.
-
-## Dependencies
-
-- `rusqlite` 0.32 (bundled SQLite, no session feature).
-- `ratatui` 0.29, `crossterm` 0.28 — the TUI.
-- `reqwest` 0.12 with `blocking` + `json` features — the Synci client.
-- `serde` + `serde_json` — model serialization, JSON import.
-- `chrono`, `rust_decimal`, `nucleo-matcher` — domain primitives.
-- `color-eyre` — error reporting in the TUI binary.
-- `tracing` + `tracing-subscriber` + `tracing-appender` — logging.
-- `directories` — XDG / platform paths for the DB and config files.
-
-## What the architecture is *not*
-
-This is a deliberately small surface. For historical context on why these
-things were removed, see `docs/teardown/`:
-
-- No HTTP server. The TUI does not connect to anything except Synci.
-- No multi-device or multi-user sync. The SQLite session API, the
-  `changeset_log` table, the `sync_state` table, the device-ID/seq machinery,
-  the `BackgroundWriter` thread, the `X-Latest-Seq` happens-before guard
-  — all gone.
-- No iOS / Swift client. No xcodegen. No Swift toolchain.
-- No Docker image, no Kubernetes manifests, no GHCR push.
-- No outbound writes. Data flows from Synci into the local DB, never the
-  other way. The TUI does not push edits anywhere.
-
-## Verification
-
-The full local-first end-to-end flow is exercisable from any clean checkout:
-
-```bash
-# Build
-cargo build --release
-
-# Fetch transactions from Synci into a JSON file (requires synci_token in config)
-./target/release/shellout synci-fetch today.json
-
-# Import into the local DB (no network needed)
-./target/release/shellout import today.json
-
-# Run the TUI against the local DB (no network needed)
-./target/release/shellout
-```
-
-`cargo nextest run --workspace` runs 1168 tests; `cargo clippy --all-features
--- -D warnings` and `cargo fmt -- --check` are both clean on the current
-codebase.
+TUI-local settings (panel sizes, Synci configuration, `last_sync`) live in the
+TOML config, not the SQLite settings table — they don't need to travel with the
+database.

@@ -202,7 +202,7 @@ Press `?` in the TUI for a full keybindings reference. Here are the essentials:
 
 | Key | Action |
 |-----|--------|
-| `h/l` or arrows | Navigate months |
+| arrows | Navigate months |
 | `.` | Go to current month |
 | `b` | Set monthly budget |
 | `B` | Bulk budget assignment |
@@ -222,7 +222,7 @@ Every dollar gets assigned a job. The Budget view shows four columns per categor
 | **Budget** | Amount budgeted this month |
 | **Activity** | Actual spending or income |
 | **Obligations** | Reserved for scheduled payments and targets |
-| **Available** | What you can freely spend (`max(0, Balance - Obligations)`) |
+| **Available** | Balance minus obligations, floored at zero unless the balance is already negative |
 
 ### Status indicator
 
@@ -241,7 +241,7 @@ Press `O` to mark income sources. Their balance flows into the global pool of fu
 Shellout can fetch transactions directly from [Synci](https://www.synci.io), a bank aggregation service.
 
 Generate a Personal Access Token in the Synci dashboard (Developers → Tokens),
-then set it as **Synci Token** in the Settings view (`4`).
+then set it as **Synci Token** in the Settings view (`Ctrl+4`).
 
 The token field accepts either a literal token or a [1Password](https://1password.com/)
 secret reference like `op://Private/Synci/API Tokens/shellout`. References
@@ -284,30 +284,12 @@ See [SECURITY.md](SECURITY.md) for the implications.
 |-----------|------|
 | SQLite database | `~/Library/Application Support/shellout/transactions.db` (macOS) |
 | TUI config | `~/.config/shellout/config.toml` |
-| Logs | `~/Library/Application Support/shellout/logs/shellout.log` (daily rolling) |
 
 Override the database path with `db_path` in the config file.
 
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide including environment setup, testing, code style, and PR process.
-
-### Quick start
-
-```bash
-just test             # Run tests
-just check            # Format + lint + test
-just coverage         # HTML coverage report
-just coverage-check   # Verify 70% threshold
-just clean            # Remove build artifacts
-```
-
-
-### CI
-
-| Workflow | Trigger | Purpose |
-|----------|---------|---------|
-| `ci.yml` | Push/PR | Formatting, linting, build, tests |
 
 ## Troubleshooting
 
