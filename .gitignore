@@ -2,10 +2,6 @@
 /transactions
 spiir_export.json
 
-# Coverage output
-lcov.info
-coverage.json
-
 # Nix / devenv
 result
 .devenv

@@ -51,21 +51,16 @@ coverage:
     @echo "Report: target/llvm-cov/html/index.html"
     @open target/llvm-cov/html/index.html 2>/dev/null || xdg-open target/llvm-cov/html/index.html 2>/dev/null || true
 
-# Generate LCOV coverage report (for CI)
-coverage-lcov:
-    cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
-
 # Check if coverage meets threshold (70%)
 coverage-check:
     cargo llvm-cov --all-features --workspace --fail-under-lines 70
 
 # === Housekeeping ===
 
-# Clean build artifacts and coverage data
+# Clean build artifacts
 clean:
     cargo clean
-    rm -f lcov.info coverage.json
 
-# Run what CI runs locally
+# Run all local checks, including coverage
 ci: check coverage-check
     @echo "CI checks passed!"
