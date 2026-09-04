@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_utils::{key, test_state};
+use crate::test_utils::key;
 use rust_decimal_macros::dec;
 
 #[test]
@@ -34,7 +34,7 @@ fn test_new_with_recurrence() {
 #[test]
 fn test_escape_closes() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
@@ -43,51 +43,51 @@ fn test_tab_switches_field() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
     assert_eq!(modal.field, Field::Amount);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field, Field::Date);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field, Field::Recurrence);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field, Field::Amount);
 }
 
 #[test]
 fn test_backtab_switches_field() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
-    modal.handle_key(key(KeyCode::BackTab), &test_state());
+    modal.handle_key(key(KeyCode::BackTab));
     assert_eq!(modal.field, Field::Recurrence);
 }
 
 #[test]
 fn test_typing_amount() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
-    modal.handle_key(key(KeyCode::Char('1')), &test_state());
-    modal.handle_key(key(KeyCode::Char('2')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('1')));
+    modal.handle_key(key(KeyCode::Char('2')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('0')));
     assert_eq!(modal.amount_input, "1200");
 }
 
 #[test]
 fn test_typing_date() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
-    modal.handle_key(key(KeyCode::Tab), &test_state());
-    modal.handle_key(key(KeyCode::Char('2')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('2')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('-')), &test_state());
-    modal.handle_key(key(KeyCode::Char('1')), &test_state());
-    modal.handle_key(key(KeyCode::Char('2')), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
+    modal.handle_key(key(KeyCode::Char('2')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('2')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('-')));
+    modal.handle_key(key(KeyCode::Char('1')));
+    modal.handle_key(key(KeyCode::Char('2')));
     assert_eq!(modal.date_input, "2025-12");
 }
 
 #[test]
 fn test_backspace() {
     let mut modal = TargetEditorModal::new("Food".into(), Some(dec!(1200)), None, None);
-    modal.handle_key(key(KeyCode::Backspace), &test_state());
+    modal.handle_key(key(KeyCode::Backspace));
     assert_eq!(modal.amount_input, "1200.0");
 }
 
@@ -97,7 +97,7 @@ fn test_enter_saves_onetime_target() {
     modal.amount_input = "1200".into();
     modal.date_input = "2025-12".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetTarget(cat, amount, date, recurrence)) => {
             assert_eq!(cat, "Food");
@@ -115,7 +115,7 @@ fn test_enter_saves_recurring_target_without_date() {
     modal.amount_input = "100".into();
     modal.date_input = "".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetTarget(cat, amount, date, recurrence)) => {
             assert_eq!(cat, "Food");
@@ -133,7 +133,7 @@ fn test_enter_saves_recurring_target_with_end_date() {
     modal.amount_input = "1200".into();
     modal.date_input = "2030-01".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetTarget(cat, amount, date, recurrence)) => {
             assert_eq!(cat, "Food");
@@ -148,7 +148,7 @@ fn test_enter_saves_recurring_target_with_end_date() {
 #[test]
 fn test_enter_with_empty_amount_deletes() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::DeleteTarget(cat)) => {
             assert_eq!(cat, "Food");
@@ -163,7 +163,7 @@ fn test_enter_with_zero_amount_deletes() {
     modal.amount_input = "0".into();
     modal.date_input = "2025-12".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(
         result,
         ModalResult::Action(Action::DeleteTarget(_))
@@ -175,18 +175,18 @@ fn test_enter_continues_without_date_for_onetime() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
     modal.amount_input = "1200".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Continue));
 }
 
 #[test]
 fn test_rejects_invalid_chars() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
-    modal.handle_key(key(KeyCode::Char('a')), &test_state());
+    modal.handle_key(key(KeyCode::Char('a')));
     assert_eq!(modal.amount_input, "");
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
-    modal.handle_key(key(KeyCode::Char('a')), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
+    modal.handle_key(key(KeyCode::Char('a')));
     assert_eq!(modal.date_input, "");
 }
 
@@ -196,7 +196,7 @@ fn test_enter_rejects_invalid_month() {
     modal.amount_input = "1200".into();
     modal.date_input = "2025-99".into(); // invalid month
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Continue));
 }
 
@@ -206,7 +206,7 @@ fn test_enter_rejects_short_date() {
     modal.amount_input = "1200".into();
     modal.date_input = "2025".into(); // too short
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Continue));
 }
 
@@ -216,17 +216,17 @@ fn test_cycle_recurrence_forward() {
     modal.field = Field::Recurrence;
 
     assert!(modal.recurrence.is_none());
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert!(matches!(modal.recurrence, Some(Recurrence::Monthly(_))));
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.recurrence, Some(Recurrence::Bimonthly));
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.recurrence, Some(Recurrence::Quarterly));
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.recurrence, Some(Recurrence::Semiannual));
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.recurrence, Some(Recurrence::Yearly));
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert!(modal.recurrence.is_none()); // wraps around
 }
 
@@ -236,9 +236,9 @@ fn test_cycle_recurrence_backward() {
     modal.field = Field::Recurrence;
 
     assert!(modal.recurrence.is_none());
-    modal.handle_key(key(KeyCode::Up), &test_state());
+    modal.handle_key(key(KeyCode::Up));
     assert_eq!(modal.recurrence, Some(Recurrence::Yearly));
-    modal.handle_key(key(KeyCode::Up), &test_state());
+    modal.handle_key(key(KeyCode::Up));
     assert_eq!(modal.recurrence, Some(Recurrence::Semiannual));
 }
 
@@ -247,8 +247,8 @@ fn test_j_k_navigation_in_recurrence() {
     let mut modal = TargetEditorModal::new("Food".into(), None, None, None);
     modal.field = Field::Recurrence;
 
-    modal.handle_key(key(KeyCode::Char('j')), &test_state());
+    modal.handle_key(key(KeyCode::Char('j')));
     assert!(matches!(modal.recurrence, Some(Recurrence::Monthly(_))));
-    modal.handle_key(key(KeyCode::Char('k')), &test_state());
+    modal.handle_key(key(KeyCode::Char('k')));
     assert!(modal.recurrence.is_none());
 }

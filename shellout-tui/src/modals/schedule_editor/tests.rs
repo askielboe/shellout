@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_utils::{key, test_state};
+use crate::test_utils::key;
 
 #[test]
 fn test_new_creates_empty_form() {
@@ -14,7 +14,7 @@ fn test_new_creates_empty_form() {
 #[test]
 fn test_escape_closes() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
@@ -23,36 +23,36 @@ fn test_tab_moves_to_next_field() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
     assert_eq!(modal.field_focus, ScheduleField::Description);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field_focus, ScheduleField::Category);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field_focus, ScheduleField::Amount);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field_focus, ScheduleField::Recurrence);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field_focus, ScheduleField::NextDate);
 
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
     assert_eq!(modal.field_focus, ScheduleField::Description);
 }
 
 #[test]
 fn test_backtab_moves_to_prev_field() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
-    modal.handle_key(key(KeyCode::BackTab), &test_state());
+    modal.handle_key(key(KeyCode::BackTab));
     assert_eq!(modal.field_focus, ScheduleField::NextDate);
 }
 
 #[test]
 fn test_typing_in_description() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
-    modal.handle_key(key(KeyCode::Char('R')), &test_state());
-    modal.handle_key(key(KeyCode::Char('e')), &test_state());
-    modal.handle_key(key(KeyCode::Char('n')), &test_state());
-    modal.handle_key(key(KeyCode::Char('t')), &test_state());
+    modal.handle_key(key(KeyCode::Char('R')));
+    modal.handle_key(key(KeyCode::Char('e')));
+    modal.handle_key(key(KeyCode::Char('n')));
+    modal.handle_key(key(KeyCode::Char('t')));
 
     assert_eq!(modal.description, "Rent");
 }
@@ -63,12 +63,12 @@ fn test_typing_in_amount() {
     modal.field_focus = ScheduleField::Amount;
     modal.amount.cursor_pos = 0;
 
-    modal.handle_key(key(KeyCode::Char('1')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('.')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('1')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('.')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
     assert_eq!(modal.amount.text, "100.50");
 }
@@ -79,8 +79,8 @@ fn test_amount_rejects_letters() {
     modal.field_focus = ScheduleField::Amount;
     modal.amount.cursor_pos = 0;
 
-    modal.handle_key(key(KeyCode::Char('a')), &test_state());
-    modal.handle_key(key(KeyCode::Char('b')), &test_state());
+    modal.handle_key(key(KeyCode::Char('a')));
+    modal.handle_key(key(KeyCode::Char('b')));
 
     assert!(modal.amount.text.is_empty());
 }
@@ -92,7 +92,7 @@ fn test_backspace_removes_char() {
     modal.payee_picker.input.cursor_pos = 4;
     modal.description = "Test".into();
 
-    modal.handle_key(key(KeyCode::Backspace), &test_state());
+    modal.handle_key(key(KeyCode::Backspace));
     assert_eq!(modal.payee_picker.input.text, "Tes");
 }
 
@@ -101,7 +101,7 @@ fn test_enter_on_recurrence_moves_to_next_field() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
     modal.field_focus = ScheduleField::Recurrence;
 
-    modal.handle_key(key(KeyCode::Enter), &test_state());
+    modal.handle_key(key(KeyCode::Enter));
     assert_eq!(modal.field_focus, ScheduleField::NextDate);
 }
 
@@ -110,10 +110,10 @@ fn test_recurrence_picker_navigation() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
     modal.field_focus = ScheduleField::Recurrence;
 
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.recurrence_picker.list_state.selected(), Some(1));
 
-    modal.handle_key(key(KeyCode::Up), &test_state());
+    modal.handle_key(key(KeyCode::Up));
     assert_eq!(modal.recurrence_picker.list_state.selected(), Some(0));
 }
 
@@ -123,7 +123,7 @@ fn test_recurrence_picker_select() {
     modal.field_focus = ScheduleField::Recurrence;
     modal.recurrence_picker.list_state.select(Some(1));
 
-    modal.handle_key(key(KeyCode::Enter), &test_state());
+    modal.handle_key(key(KeyCode::Enter));
     assert_eq!(modal.recurrence_picker.input.text, "Weekly");
     assert_eq!(modal.field_focus, ScheduleField::NextDate);
 }
@@ -133,7 +133,7 @@ fn test_recurrence_escape_closes() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
     modal.field_focus = ScheduleField::Recurrence;
 
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
@@ -145,7 +145,7 @@ fn test_enter_saves_schedule() {
     modal.amount = TextInput::with_text("1000".into());
     modal.field_focus = ScheduleField::NextDate;
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Action(Action::SaveSchedule)));
 }
 
@@ -217,10 +217,10 @@ fn test_cursor_movement() {
     modal.payee_picker.input.text = "Test".into();
     modal.payee_picker.input.cursor_pos = 2;
 
-    modal.handle_key(key(KeyCode::Left), &test_state());
+    modal.handle_key(key(KeyCode::Left));
     assert_eq!(modal.payee_picker.input.cursor_pos, 1);
 
-    modal.handle_key(key(KeyCode::Right), &test_state());
+    modal.handle_key(key(KeyCode::Right));
     assert_eq!(modal.payee_picker.input.cursor_pos, 2);
 }
 
@@ -230,11 +230,11 @@ fn test_cursor_boundaries() {
     modal.payee_picker.input.text = "Hi".into();
     modal.payee_picker.input.cursor_pos = 0;
 
-    modal.handle_key(key(KeyCode::Left), &test_state());
+    modal.handle_key(key(KeyCode::Left));
     assert_eq!(modal.payee_picker.input.cursor_pos, 0);
 
     modal.payee_picker.input.cursor_pos = 2;
-    modal.handle_key(key(KeyCode::Right), &test_state());
+    modal.handle_key(key(KeyCode::Right));
     assert_eq!(modal.payee_picker.input.cursor_pos, 2);
 }
 
@@ -246,7 +246,7 @@ fn test_enter_on_category_fills_selected() {
     modal.category_picker.update_filter();
     modal.category_picker.list_state.select(Some(0));
 
-    modal.handle_key(key(KeyCode::Enter), &test_state());
+    modal.handle_key(key(KeyCode::Enter));
 
     assert_eq!(modal.category, "Food");
     assert_eq!(modal.category_picker.input.text, "Food");
@@ -260,7 +260,7 @@ fn test_enter_on_category_keeps_custom_input() {
     modal.category_picker.input.text = "Custom Category".into();
     modal.category_picker.update_filter();
 
-    modal.handle_key(key(KeyCode::Enter), &test_state());
+    modal.handle_key(key(KeyCode::Enter));
 
     assert_eq!(modal.category, "Custom Category");
     assert_eq!(modal.category_picker.input.text, "Custom Category");
@@ -270,8 +270,8 @@ fn test_enter_on_category_keeps_custom_input() {
 #[test]
 fn test_unicode_input_in_description() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
-    modal.handle_key(key(KeyCode::Char('ø')), &test_state());
-    modal.handle_key(key(KeyCode::Char('l')), &test_state());
+    modal.handle_key(key(KeyCode::Char('ø')));
+    modal.handle_key(key(KeyCode::Char('l')));
     assert_eq!(modal.payee_picker.input.text, "øl");
     assert_eq!(modal.payee_picker.input.cursor_pos, 2);
 }
@@ -281,7 +281,7 @@ fn test_unicode_backspace_in_description() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
     modal.payee_picker.input.text = "æøå".into();
     modal.payee_picker.input.cursor_pos = 3;
-    modal.handle_key(key(KeyCode::Backspace), &test_state());
+    modal.handle_key(key(KeyCode::Backspace));
     assert_eq!(modal.payee_picker.input.text, "æø");
     assert_eq!(modal.payee_picker.input.cursor_pos, 2);
 }
@@ -291,7 +291,7 @@ fn test_unicode_cursor_insert_middle() {
     let mut modal = ScheduleEditorModal::new(vec![], vec![]);
     modal.payee_picker.input.text = "æå".into();
     modal.payee_picker.input.cursor_pos = 1;
-    modal.handle_key(key(KeyCode::Char('ø')), &test_state());
+    modal.handle_key(key(KeyCode::Char('ø')));
     assert_eq!(modal.payee_picker.input.text, "æøå");
     assert_eq!(modal.payee_picker.input.cursor_pos, 2);
 }
@@ -416,13 +416,13 @@ fn test_arrow_selections_are_saved_without_enter() {
         vec!["Foo".into(), "Bar".into()],
     );
 
-    modal.handle_key(key(KeyCode::Down), &test_state());
-    modal.handle_key(key(KeyCode::Tab), &test_state());
-    modal.handle_key(key(KeyCode::Down), &test_state());
-    modal.handle_key(key(KeyCode::Tab), &test_state());
+    modal.handle_key(key(KeyCode::Down));
+    modal.handle_key(key(KeyCode::Tab));
+    modal.handle_key(key(KeyCode::Down));
+    modal.handle_key(key(KeyCode::Tab));
     modal.amount = TextInput::with_text("10".into());
-    modal.handle_key(key(KeyCode::Tab), &test_state());
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Tab));
+    modal.handle_key(key(KeyCode::Down));
     modal.next_date = TextInput::with_text("2026-09-12".into());
 
     let saved = modal.to_scheduled_transaction().unwrap();

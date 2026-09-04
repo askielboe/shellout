@@ -8,7 +8,6 @@ use ratatui::{
 use rust_decimal::Decimal;
 
 use crate::action::Action;
-use crate::state::AppState;
 use crate::utils::{display_width, truncate};
 
 use super::{ModalResult, render_popup_frame};
@@ -115,7 +114,7 @@ impl BudgetEditorModal {
 }
 
 impl BudgetEditorModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Down | KeyCode::Char('j') => {
@@ -148,7 +147,7 @@ impl BudgetEditorModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let popup_height = (self.options.len() as u16 + 3).min(area.height.saturating_sub(4));
         let display_name = if self.category.is_empty() {
             "Uncategorized"

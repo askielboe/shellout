@@ -8,7 +8,6 @@ use ratatui::{
 
 use crate::action::Action;
 use crate::input::TextInput;
-use crate::state::AppState;
 
 use super::{ModalResult, render_popup_frame};
 
@@ -73,7 +72,7 @@ impl TextEditorModal {
 }
 
 impl TextEditorModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
@@ -136,7 +135,7 @@ impl TextEditorModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
 
         let (text, style) = match &self.kind {

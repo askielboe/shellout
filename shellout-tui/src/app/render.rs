@@ -13,7 +13,7 @@ use crate::filter::FilterState;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::utils::{calculate_category_stats, calculate_header_stats, truncate};
 
-use super::{ActiveModal, App, Focus, ViewMode, create_temp_state, dummy_state};
+use super::{ActiveModal, App, Focus, ViewMode};
 
 /// Renders a filter input box at the bottom and returns the remaining area for content.
 /// Returns the original area if filter should not be shown.
@@ -89,45 +89,41 @@ impl App {
             self.budget_start_date.as_deref(),
         );
         self.account_panel
-            .render(frame, area, &dummy_state(), self.focus == Focus::Accounts);
+            .render(frame, area, self.focus == Focus::Accounts);
     }
 
     pub(crate) fn render_transactions(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
-        let state = create_temp_state(&self.all_transactions, &self.filtered_indices);
         self.transactions_view.budget_start_date = self.budget_start_date.clone();
 
         let content_area = render_filter_box(frame, &self.transaction_filter, area);
-        self.transactions_view
-            .render(frame, content_area, &state, self.focus == Focus::Main);
+        self.transactions_view.render(
+            frame,
+            content_area,
+            &self.all_transactions,
+            &self.filtered_indices,
+            self.focus == Focus::Main,
+        );
     }
 
     pub(crate) fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         let content_area = render_filter_box(frame, &self.budget_view.filter, area);
-        self.budget_view.render(
-            frame,
-            content_area,
-            &dummy_state(),
-            self.focus == Focus::Main,
-        );
+        self.budget_view
+            .render(frame, content_area, self.focus == Focus::Main);
     }
 
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         let content_area = render_filter_box(frame, &self.schedule_view.filter, area);
-        self.schedule_view.render(
-            frame,
-            content_area,
-            &dummy_state(),
-            self.focus == Focus::Main,
-        );
+        self.schedule_view
+            .render(frame, content_area, self.focus == Focus::Main);
     }
 
     pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
         self.settings_view
-            .render(frame, area, &dummy_state(), self.focus == Focus::Main);
+            .render(frame, area, self.focus == Focus::Main);
     }
 
     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
@@ -509,9 +505,8 @@ impl App {
         self.category_panel_view.budget_start_date = self.budget_start_date.clone();
         self.category_panel_view.current_month = Some(month.to_string());
 
-        let state = create_temp_state(&transactions, &indices);
         self.category_panel_view
-            .render(frame, area, &state, focused);
+            .render(frame, area, &transactions, &indices, focused);
     }
 
     fn render_header_categories(
@@ -672,17 +667,17 @@ impl App {
 
     pub(crate) fn render_modal(&mut self, frame: &mut Frame, area: Rect) {
         match &mut self.active_modal {
-            ActiveModal::CategoryPicker(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::TextEditor(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::BudgetEditor(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::ScheduleEditor(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::TransactionMatcher(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::TargetEditor(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::SimilarTransactions(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::ScrollableText(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::Confirm(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area, &dummy_state()),
-            ActiveModal::CategoryDeletePicker(modal) => modal.render(frame, area, &dummy_state()),
+            ActiveModal::CategoryPicker(modal) => modal.render(frame, area),
+            ActiveModal::TextEditor(modal) => modal.render(frame, area),
+            ActiveModal::BudgetEditor(modal) => modal.render(frame, area),
+            ActiveModal::ScheduleEditor(modal) => modal.render(frame, area),
+            ActiveModal::TransactionMatcher(modal) => modal.render(frame, area),
+            ActiveModal::TargetEditor(modal) => modal.render(frame, area),
+            ActiveModal::SimilarTransactions(modal) => modal.render(frame, area),
+            ActiveModal::ScrollableText(modal) => modal.render(frame, area),
+            ActiveModal::Confirm(modal) => modal.render(frame, area),
+            ActiveModal::BulkBudgetPicker(modal) => modal.render(frame, area),
+            ActiveModal::CategoryDeletePicker(modal) => modal.render(frame, area),
             ActiveModal::None => {}
         }
     }

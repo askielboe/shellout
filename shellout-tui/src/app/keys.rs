@@ -5,22 +5,22 @@ use crate::action::Action;
 use crate::modals::{ModalResult, TextEditorKind};
 use crate::navigation::{ListNavigable, handle_list_navigation_key};
 
-use super::{ActiveModal, App, Focus, ViewMode, dummy_state};
+use super::{ActiveModal, App, Focus, ViewMode};
 
 impl App {
     pub(crate) fn handle_modal_key(&mut self, key: event::KeyEvent) -> Result<bool> {
         let result = match &mut self.active_modal {
-            ActiveModal::CategoryPicker(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::TextEditor(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::BudgetEditor(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::ScheduleEditor(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::TransactionMatcher(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::TargetEditor(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::SimilarTransactions(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::ScrollableText(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::Confirm(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key, &dummy_state()),
-            ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key, &dummy_state()),
+            ActiveModal::CategoryPicker(modal) => modal.handle_key(key),
+            ActiveModal::TextEditor(modal) => modal.handle_key(key),
+            ActiveModal::BudgetEditor(modal) => modal.handle_key(key),
+            ActiveModal::ScheduleEditor(modal) => modal.handle_key(key),
+            ActiveModal::TransactionMatcher(modal) => modal.handle_key(key),
+            ActiveModal::TargetEditor(modal) => modal.handle_key(key),
+            ActiveModal::SimilarTransactions(modal) => modal.handle_key(key),
+            ActiveModal::ScrollableText(modal) => modal.handle_key(key),
+            ActiveModal::Confirm(modal) => modal.handle_key(key),
+            ActiveModal::BulkBudgetPicker(modal) => modal.handle_key(key),
+            ActiveModal::CategoryDeletePicker(modal) => modal.handle_key(key),
             ActiveModal::None => ModalResult::Continue,
         };
 

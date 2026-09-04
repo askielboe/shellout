@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_utils::{key, test_state};
+use crate::test_utils::key;
 
 #[test]
 fn test_new_creates_empty_input() {
@@ -11,14 +11,14 @@ fn test_new_creates_empty_input() {
 #[test]
 fn test_escape_closes() {
     let mut modal = TextEditorModal::new(TextEditorKind::Category);
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
 #[test]
 fn test_enter_with_empty_closes() {
     let mut modal = TextEditorModal::new(TextEditorKind::Header);
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Close));
 }
 
@@ -27,7 +27,7 @@ fn test_enter_with_text_applies() {
     let mut modal = TextEditorModal::new(TextEditorKind::Category);
     modal.input.text = "Groceries".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::ApplyCategory(name)) => assert_eq!(name, "Groceries"),
         _ => panic!("Expected ApplyCategory action"),
@@ -37,10 +37,10 @@ fn test_enter_with_text_applies() {
 #[test]
 fn test_typing_updates_input() {
     let mut modal = TextEditorModal::new(TextEditorKind::Header);
-    modal.handle_key(key(KeyCode::Char('T')), &test_state());
-    modal.handle_key(key(KeyCode::Char('e')), &test_state());
-    modal.handle_key(key(KeyCode::Char('s')), &test_state());
-    modal.handle_key(key(KeyCode::Char('t')), &test_state());
+    modal.handle_key(key(KeyCode::Char('T')));
+    modal.handle_key(key(KeyCode::Char('e')));
+    modal.handle_key(key(KeyCode::Char('s')));
+    modal.handle_key(key(KeyCode::Char('t')));
 
     assert_eq!(modal.input.text, "Test");
 }
@@ -51,7 +51,7 @@ fn test_backspace_removes_char() {
     modal.input.text = "Test".into();
     modal.input.cursor_pos = 4;
 
-    modal.handle_key(key(KeyCode::Backspace), &test_state());
+    modal.handle_key(key(KeyCode::Backspace));
     assert_eq!(modal.input.text, "Tes");
 }
 
@@ -106,7 +106,7 @@ fn test_rename_category_enter_returns_rename_action() {
     let mut modal = TextEditorModal::new(TextEditorKind::RenameCategory("Food".to_string()));
     modal.input.text = "Groceries".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::RenameCategory(old, new)) => {
             assert_eq!(old, "Food");
@@ -121,7 +121,7 @@ fn test_rename_payee_enter_returns_rename_action() {
     let mut modal = TextEditorModal::new(TextEditorKind::RenamePayee("NETTO".to_string()));
     modal.input.text = "Netto Store".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::RenamePayee(old, new)) => {
             assert_eq!(old, "NETTO");
@@ -149,7 +149,7 @@ fn test_rename_schedule_payee_enter_returns_rename_action() {
         TextEditorModal::new(TextEditorKind::RenameSchedulePayee("Netflix".to_string()));
     modal.input.text = "Netflix Subscription".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::RenameSchedulePayee(old, new)) => {
             assert_eq!(old, "Netflix");
@@ -163,6 +163,6 @@ fn test_rename_schedule_payee_enter_returns_rename_action() {
 fn test_rename_unchanged_closes_without_action() {
     let mut modal = TextEditorModal::new(TextEditorKind::RenameCategory("Food".to_string()));
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Close));
 }

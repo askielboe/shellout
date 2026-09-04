@@ -1366,13 +1366,13 @@ fn test_render_never_computes_suggestions() {
             t
         })
         .collect();
-    let state = crate::state::AppState::new(txs);
+    let indices: Vec<_> = (0..txs.len()).collect();
     let mut view = crate::components::transactions::TransactionsView::new(100).with_suggestions();
     view.select(0);
 
     let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
     terminal
-        .draw(|f| view.render(f, f.area(), &state, true))
+        .draw(|f| view.render(f, f.area(), &txs, &indices, true))
         .unwrap();
 
     assert_eq!(

@@ -14,7 +14,6 @@ use crate::input::TextInput;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::{CategoryPicker, PayeePicker, StringPicker};
 use crate::recurring::RecurringSuggestion;
-use crate::state::AppState;
 
 use super::ModalResult;
 
@@ -578,11 +577,11 @@ impl ScheduleEditorModal {
 }
 
 impl ScheduleEditorModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         self.handle_field_key(key)
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let popup_width = 60.min(area.width.saturating_sub(4));
         let popup_height = 24.min(area.height.saturating_sub(4));
 

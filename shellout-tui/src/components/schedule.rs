@@ -12,7 +12,6 @@ use crate::filter::FilterState;
 use crate::models::ScheduledTransaction;
 use crate::navigation::{ListNavigable, TableNavigator};
 use crate::recurring::RecurringSuggestion;
-use crate::state::AppState;
 use crate::utils::truncate;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -444,13 +443,7 @@ where
 }
 
 impl ScheduleView {
-    pub(crate) fn render(
-        &mut self,
-        frame: &mut Frame,
-        area: Rect,
-        _state: &AppState,
-        focused: bool,
-    ) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let total_rows = self.total_suggestion_rows();
         let has_suggestions = total_rows > 0;
         let suggestions_height = if has_suggestions {

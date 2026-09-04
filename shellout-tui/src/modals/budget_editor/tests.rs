@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_utils::{key, test_state};
+use crate::test_utils::key;
 use rust_decimal_macros::dec;
 
 #[test]
@@ -64,7 +64,7 @@ fn test_enter_applies_clear_option() {
     modal.selected = 2;
     assert!(matches!(modal.options[2], BudgetOption::Clear));
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::ClearBudget(cat)) => {
             assert_eq!(cat, "Food");
@@ -76,7 +76,7 @@ fn test_enter_applies_clear_option() {
 #[test]
 fn test_escape_closes() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
@@ -85,10 +85,10 @@ fn test_navigation_down() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
     assert_eq!(modal.selected, 0);
 
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.selected, 1);
 
-    modal.handle_key(key(KeyCode::Char('j')), &test_state());
+    modal.handle_key(key(KeyCode::Char('j')));
     assert_eq!(modal.selected, 2);
 }
 
@@ -97,10 +97,10 @@ fn test_navigation_up() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
     modal.selected = 2;
 
-    modal.handle_key(key(KeyCode::Up), &test_state());
+    modal.handle_key(key(KeyCode::Up));
     assert_eq!(modal.selected, 1);
 
-    modal.handle_key(key(KeyCode::Char('k')), &test_state());
+    modal.handle_key(key(KeyCode::Char('k')));
     assert_eq!(modal.selected, 0);
 }
 
@@ -108,11 +108,11 @@ fn test_navigation_up() {
 fn test_navigation_boundaries() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
 
-    modal.handle_key(key(KeyCode::Up), &test_state());
+    modal.handle_key(key(KeyCode::Up));
     assert_eq!(modal.selected, 0);
 
     modal.selected = modal.options.len() - 1;
-    modal.handle_key(key(KeyCode::Down), &test_state());
+    modal.handle_key(key(KeyCode::Down));
     assert_eq!(modal.selected, modal.options.len() - 1);
 }
 
@@ -121,7 +121,7 @@ fn test_enter_applies_selected_average() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
     modal.selected = 0;
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(cat, amount)) => {
             assert_eq!(cat, "Food");
@@ -136,7 +136,7 @@ fn test_typing_switches_to_manual() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
     assert_eq!(modal.selected, 0);
 
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
+    modal.handle_key(key(KeyCode::Char('5')));
     assert_eq!(modal.selected, modal.options.len() - 2);
     assert_eq!(modal.manual_input, "5");
 }
@@ -144,12 +144,12 @@ fn test_typing_switches_to_manual() {
 #[test]
 fn test_manual_input_accumulates() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
-    modal.handle_key(key(KeyCode::Char('1')), &test_state());
-    modal.handle_key(key(KeyCode::Char('2')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('.')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('1')));
+    modal.handle_key(key(KeyCode::Char('2')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('.')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
     assert_eq!(modal.manual_input, "125.50");
 }
@@ -160,7 +160,7 @@ fn test_backspace_on_manual() {
     modal.selected = modal.options.len() - 2;
     modal.manual_input = "123".into();
 
-    modal.handle_key(key(KeyCode::Backspace), &test_state());
+    modal.handle_key(key(KeyCode::Backspace));
     assert_eq!(modal.manual_input, "12");
 }
 
@@ -170,7 +170,7 @@ fn test_enter_with_manual_input() {
     modal.selected = modal.options.len() - 2;
     modal.manual_input = "200.50".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(_, amount)) => {
             assert_eq!(amount, dec!(200.50));
@@ -184,7 +184,7 @@ fn test_enter_with_empty_manual_continues() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
     modal.selected = modal.options.len() - 2;
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Continue));
 }
 
@@ -207,13 +207,13 @@ fn test_is_manual_selected() {
 #[test]
 fn test_minus_subtracts_from_current_budget() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), Some(dec!(500)));
-    modal.handle_key(key(KeyCode::Char('-')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('-')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
     assert_eq!(modal.manual_input, "-50");
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(_, amount)) => {
             assert_eq!(amount, dec!(450));
@@ -225,14 +225,14 @@ fn test_minus_subtracts_from_current_budget() {
 #[test]
 fn test_plus_adds_to_current_budget() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), Some(dec!(500)));
-    modal.handle_key(key(KeyCode::Char('+')), &test_state());
-    modal.handle_key(key(KeyCode::Char('1')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('+')));
+    modal.handle_key(key(KeyCode::Char('1')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
     assert_eq!(modal.manual_input, "+100");
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(_, amount)) => {
             assert_eq!(amount, dec!(600));
@@ -244,11 +244,11 @@ fn test_plus_adds_to_current_budget() {
 #[test]
 fn test_minus_with_zero_current_budget() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), None);
-    modal.handle_key(key(KeyCode::Char('-')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('-')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(_, amount)) => {
             assert_eq!(amount, dec!(-50));
@@ -260,16 +260,16 @@ fn test_minus_with_zero_current_budget() {
 #[test]
 fn test_plus_with_decimal() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), Some(dec!(200)));
-    modal.handle_key(key(KeyCode::Char('+')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('.')), &test_state());
-    modal.handle_key(key(KeyCode::Char('5')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('+')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('.')));
+    modal.handle_key(key(KeyCode::Char('5')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
     assert_eq!(modal.manual_input, "+50.50");
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(_, amount)) => {
             assert_eq!(amount, dec!(250.50));
@@ -281,11 +281,11 @@ fn test_plus_with_decimal() {
 #[test]
 fn test_plain_number_overwrites() {
     let mut modal = BudgetEditorModal::new("Food".into(), None, None, dec!(100), Some(dec!(500)));
-    modal.handle_key(key(KeyCode::Char('3')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
-    modal.handle_key(key(KeyCode::Char('0')), &test_state());
+    modal.handle_key(key(KeyCode::Char('3')));
+    modal.handle_key(key(KeyCode::Char('0')));
+    modal.handle_key(key(KeyCode::Char('0')));
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::SetBudget(_, amount)) => {
             assert_eq!(amount, dec!(300));
@@ -300,6 +300,6 @@ fn test_invalid_manual_input_continues() {
     modal.selected = modal.options.len() - 2;
     modal.manual_input = "5-0".into();
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Continue));
 }

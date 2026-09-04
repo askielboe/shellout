@@ -13,7 +13,6 @@ mod notification;
 mod picker;
 mod recurring;
 mod repository;
-mod state;
 mod status;
 mod suggestion;
 mod synci;

@@ -43,13 +43,13 @@ fn test_navigation_via_handle_key() {
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
     assert_eq!(modal.view.selected_index(), Some(0));
 
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')));
     assert_eq!(modal.view.selected_index(), Some(1));
 
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('j')));
     assert_eq!(modal.view.selected_index(), Some(2));
 
-    modal.handle_key(key(KeyCode::Char('k')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('k')));
     assert_eq!(modal.view.selected_index(), Some(1));
 }
 
@@ -78,9 +78,9 @@ fn test_visual_mode_selects_range() {
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
     // Enter visual mode at row 0, move down twice → range [0,2].
-    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('v')));
+    modal.handle_key(key(KeyCode::Char('j')));
+    modal.handle_key(key(KeyCode::Char('j')));
 
     assert!(modal.is_visual_mode());
     assert_eq!(modal.selected_global_indices(), vec![1, 2, 3]);
@@ -120,7 +120,7 @@ fn test_handle_key_escape_closes_in_normal_mode() {
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(key(KeyCode::Esc), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
@@ -134,10 +134,10 @@ fn test_handle_key_escape_exits_visual_mode_without_closing() {
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('v')));
     assert!(modal.is_visual_mode());
 
-    let result = modal.handle_key(key(KeyCode::Esc), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Continue));
     assert!(!modal.is_visual_mode());
 }
@@ -148,7 +148,7 @@ fn test_handle_key_enter_navigates_to_transaction() {
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(key(KeyCode::Enter), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(
         matches!(result, ModalResult::Action(Action::NavigateToTransaction(ref id)) if id == "1")
     );
@@ -160,7 +160,7 @@ fn test_c_in_normal_mode_emits_single_picker() {
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(key(KeyCode::Char('c')), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Char('c')));
     assert!(matches!(
         result,
         ModalResult::Action(Action::OpenCategoryPickerForTransaction(1))
@@ -177,10 +177,10 @@ fn test_c_in_visual_mode_emits_bulk_picker() {
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('v')));
+    modal.handle_key(key(KeyCode::Char('j')));
 
-    let result = modal.handle_key(key(KeyCode::Char('c')), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Char('c')));
     assert!(matches!(
         result,
         ModalResult::Action(Action::OpenCategoryPickerBulk)
@@ -193,7 +193,7 @@ fn test_space_in_normal_mode_toggles_single() {
     let all = vec![ref_tx.clone(), tx("1", "NETTO 1", None)];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    let result = modal.handle_key(key(KeyCode::Char(' ')), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Char(' ')));
     assert!(matches!(
         result,
         ModalResult::Action(Action::ToggleClearedForTransaction(1))
@@ -210,10 +210,10 @@ fn test_space_in_visual_mode_emits_bulk() {
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('v')));
+    modal.handle_key(key(KeyCode::Char('j')));
 
-    let result = modal.handle_key(key(KeyCode::Char(' ')), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Char(' ')));
     assert!(matches!(
         result,
         ModalResult::Action(Action::ToggleClearedBulk)
@@ -230,10 +230,10 @@ fn test_m_in_visual_mode_emits_bulk() {
     ];
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
 
-    modal.handle_key(key(KeyCode::Char('v')), &crate::app::dummy_state());
-    modal.handle_key(key(KeyCode::Char('j')), &crate::app::dummy_state());
+    modal.handle_key(key(KeyCode::Char('v')));
+    modal.handle_key(key(KeyCode::Char('j')));
 
-    let result = modal.handle_key(key(KeyCode::Char('m')), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Char('m')));
     assert!(matches!(
         result,
         ModalResult::Action(Action::ToggleNextMonthBulk)
@@ -247,9 +247,9 @@ fn test_handle_key_on_empty_modal() {
     let mut modal = SimilarTransactionsModal::new(&ref_tx, &all);
     assert!(modal.is_empty());
 
-    let result = modal.handle_key(key(KeyCode::Char('c')), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Char('c')));
     assert!(matches!(result, ModalResult::Continue));
 
-    let result = modal.handle_key(key(KeyCode::Enter), &crate::app::dummy_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     assert!(matches!(result, ModalResult::Close));
 }

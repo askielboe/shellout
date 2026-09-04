@@ -2,12 +2,10 @@ use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{Frame, layout::Rect, style::Color};
 
 use crate::action::Action;
-use crate::app::create_temp_state;
 use crate::components::transactions::TransactionsView;
 use crate::models::Transaction;
 use crate::navigation::handle_list_navigation_key;
 use crate::picker::payee_similarity;
-use crate::state::AppState;
 use crate::utils::truncate;
 
 use super::{ModalResult, render_popup_frame};
@@ -97,7 +95,7 @@ impl SimilarTransactionsModal {
 }
 
 impl SimilarTransactionsModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         let nav_result = handle_list_navigation_key(&mut self.view, key, self.pending_nav_key);
         self.pending_nav_key = nav_result.pending;
         if nav_result.action.is_some() {
@@ -161,14 +159,14 @@ impl SimilarTransactionsModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let title = format!(" Similar to: {} ", truncate(&self.reference_payee, 40));
         let inner = render_popup_frame(frame, area, 140, 40, &title, Color::Cyan);
 
         let indices: Vec<usize> = (0..self.transactions.len()).collect();
-        let state = create_temp_state(&self.transactions, &indices);
         self.view.update_count(self.transactions.len());
-        self.view.render(frame, inner, &state, true);
+        self.view
+            .render(frame, inner, &self.transactions, &indices, true);
     }
 
     pub(crate) fn handle_mouse_scroll(&mut self, delta: i16) {

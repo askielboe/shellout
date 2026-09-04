@@ -21,7 +21,6 @@ use crate::components::render_vertical_scrollbar;
 use crate::filter::FilterState;
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
-use crate::state::AppState;
 
 // Re-export shared types from shellout-core
 pub use shellout_core::models::{CategorySum, ObligationStatus};
@@ -1515,13 +1514,7 @@ impl ListNavigable for BudgetView {
 }
 
 impl BudgetView {
-    pub(crate) fn render(
-        &mut self,
-        frame: &mut Frame,
-        area: Rect,
-        _state: &AppState,
-        focused: bool,
-    ) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let (border_style, border_type) = if focused {
             (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {

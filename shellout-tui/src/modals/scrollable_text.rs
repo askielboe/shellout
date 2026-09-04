@@ -7,8 +7,6 @@ use ratatui::{
     widgets::{Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
-use crate::state::AppState;
-
 use super::{ModalResult, render_popup_frame};
 
 pub struct ScrollableTextModal {
@@ -54,7 +52,7 @@ impl ScrollableTextModal {
 }
 
 impl ScrollableTextModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         let content_height = self.content_height();
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') => ModalResult::Close,
@@ -80,7 +78,7 @@ impl ScrollableTextModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let inner = render_popup_frame(
             frame,
             area,

@@ -7,11 +7,9 @@ use ratatui::{
 };
 
 use crate::action::Action;
-use crate::app::create_temp_state;
 use crate::components::transactions::{ColumnVisibility, TransactionsView};
 use crate::models::Transaction;
 use crate::navigation::handle_list_navigation_key;
-use crate::state::AppState;
 
 use super::{ModalResult, render_popup_frame};
 
@@ -48,7 +46,7 @@ impl TransactionMatcherModal {
 }
 
 impl TransactionMatcherModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         let nav_result = handle_list_navigation_key(&mut self.view, key, self.pending_nav_key);
         self.pending_nav_key = nav_result.pending;
         if nav_result.action.is_some() {
@@ -72,7 +70,7 @@ impl TransactionMatcherModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let inner = render_popup_frame(frame, area, 80, 20, " Match Transaction ", Color::Cyan);
 
         if self.candidates.is_empty() {
@@ -83,9 +81,9 @@ impl TransactionMatcherModal {
         }
 
         let indices: Vec<usize> = (0..self.candidates.len()).collect();
-        let state = create_temp_state(&self.candidates, &indices);
         self.view.update_count(self.candidates.len());
-        self.view.render(frame, inner, &state, true);
+        self.view
+            .render(frame, inner, &self.candidates, &indices, true);
     }
 
     pub(crate) fn handle_mouse_scroll(&mut self, delta: i16) {

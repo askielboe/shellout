@@ -10,7 +10,6 @@ use ratatui::{
 
 use crate::models::Account;
 use crate::navigation::scroll_bounds;
-use crate::state::AppState;
 use crate::utils::{pad_to_width, truncate};
 
 #[derive(Clone)]
@@ -348,13 +347,7 @@ impl AccountPanel {
 }
 
 impl AccountPanel {
-    pub(crate) fn render(
-        &mut self,
-        frame: &mut Frame,
-        area: Rect,
-        _state: &AppState,
-        focused: bool,
-    ) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let (border_style, border_type) = if focused {
             (Style::new().fg(Color::Cyan), BorderType::Double)
         } else {

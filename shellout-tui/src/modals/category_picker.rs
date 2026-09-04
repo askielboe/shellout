@@ -11,7 +11,6 @@ use crate::action::Action;
 use crate::input::TextInput;
 use crate::models::Transaction;
 use crate::picker::fuzzy_score;
-use crate::state::AppState;
 use crate::suggestion::CategorySuggester;
 
 use super::{ModalResult, render_popup_frame_top};
@@ -222,7 +221,7 @@ impl CategoryPickerModal {
 }
 
 impl CategoryPickerModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
@@ -255,7 +254,7 @@ impl CategoryPickerModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let title = if self.reassign_from.is_some() {
             " Reassign to Category "
         } else if self.bulk {

@@ -12,7 +12,6 @@ use unicode_width::UnicodeWidthStr;
 use crate::components::render_vertical_scrollbar;
 use crate::models::Transaction;
 use crate::navigation::{ListNavigable, TableNavigator};
-use crate::state::AppState;
 use crate::utils::truncate;
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -342,7 +341,8 @@ impl TransactionsView {
         &mut self,
         frame: &mut Frame,
         area: Rect,
-        state: &AppState,
+        transactions: &[Transaction],
+        filtered_indices: &[usize],
         focused: bool,
     ) {
         let viewport_height = area.height.saturating_sub(3) as usize;
@@ -365,8 +365,10 @@ impl TransactionsView {
             }
         };
 
-        // Collect the visible transactions once; reused for width and rows.
-        let visible: Vec<&Transaction> = state.visible_transactions().collect();
+        let visible: Vec<&Transaction> = filtered_indices
+            .iter()
+            .map(|&index| &transactions[index])
+            .collect();
 
         // The Category column shows each uncategorized row's top-1 suggestion as
         // dim "ghost" text, read from the cache the background worker fills (see
@@ -589,10 +591,10 @@ impl TransactionsView {
             if self.is_visual_mode() {
                 format!(" Transactions ({} selected) ", end - start + 1)
             } else {
-                format!(" Transactions ({}) ", state.filtered_indices.len())
+                format!(" Transactions ({}) ", filtered_indices.len())
             }
         } else {
-            format!(" Transactions ({}) ", state.filtered_indices.len())
+            format!(" Transactions ({}) ", filtered_indices.len())
         };
 
         let highlight_style = if focused {

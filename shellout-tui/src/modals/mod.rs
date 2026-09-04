@@ -7,7 +7,6 @@ use ratatui::{
 };
 
 use crate::action::Action;
-use crate::state::AppState;
 
 pub enum ModalResult {
     Continue,
@@ -144,7 +143,7 @@ impl<F> OptionPickerModal<F>
 where
     F: Fn(usize) -> Action,
 {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Up | KeyCode::Char('k') => {
@@ -170,7 +169,7 @@ where
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let inner = render_popup_frame(
             frame,
             area,

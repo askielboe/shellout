@@ -2,9 +2,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
 
 #[cfg(test)]
-use crate::state::AppState;
-
-#[cfg(test)]
 use crate::models::Transaction;
 
 #[cfg(test)]
@@ -18,11 +15,6 @@ pub fn key(code: KeyCode) -> KeyEvent {
         kind: KeyEventKind::Press,
         state: KeyEventState::NONE,
     }
-}
-
-#[cfg(test)]
-pub fn test_state() -> AppState {
-    AppState::new(vec![])
 }
 
 #[cfg(test)]

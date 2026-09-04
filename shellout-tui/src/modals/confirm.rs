@@ -7,7 +7,6 @@ use ratatui::{
 };
 
 use crate::action::Action;
-use crate::state::AppState;
 
 use super::{ModalResult, render_popup_frame};
 
@@ -30,7 +29,7 @@ impl ConfirmModal {
 }
 
 impl ConfirmModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         match key.code {
             KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => ModalResult::Close,
             KeyCode::Left | KeyCode::Char('h') => {
@@ -59,7 +58,7 @@ impl ConfirmModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let title = format!(" {} ", self.title);
         let inner = render_popup_frame(frame, area, 40, 7, &title, Color::Yellow);
 

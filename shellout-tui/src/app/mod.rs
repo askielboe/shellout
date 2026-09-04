@@ -1074,18 +1074,5 @@ impl App {
     }
 }
 
-pub(crate) fn dummy_state() -> crate::state::AppState {
-    crate::state::AppState::new(vec![])
-}
-
-pub(crate) fn create_temp_state(
-    transactions: &[Transaction],
-    filtered: &[usize],
-) -> crate::state::AppState {
-    let mut state = crate::state::AppState::new(transactions.to_vec());
-    state.filtered_indices = filtered.to_vec();
-    state
-}
-
 #[cfg(test)]
 mod tests;

@@ -9,7 +9,6 @@ use rust_decimal::Decimal;
 
 use crate::action::Action;
 use crate::models::Recurrence;
-use crate::state::AppState;
 use crate::utils::{display_width, is_valid_month, truncate};
 
 use super::{ModalResult, render_popup_frame};
@@ -129,7 +128,7 @@ impl TargetEditorModal {
 }
 
 impl TargetEditorModal {
-    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Tab => {
@@ -189,7 +188,7 @@ impl TargetEditorModal {
         }
     }
 
-    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         let display_name = if self.category.is_empty() {
             "Uncategorized"
         } else {

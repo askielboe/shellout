@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_utils::{TestTransaction, key, test_state};
+use crate::test_utils::{TestTransaction, key};
 use rust_decimal_macros::dec;
 
 fn tx(desc: &str, category: &str) -> Transaction {
@@ -92,14 +92,14 @@ fn test_input_or_selected_uses_input_when_no_matches() {
 #[test]
 fn test_escape_closes() {
     let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
+    let result = modal.handle_key(key(KeyCode::Esc));
     assert!(matches!(result, ModalResult::Close));
 }
 
 #[test]
 fn test_enter_applies_category() {
     let mut modal = CategoryPickerModal::new(vec!["Food".into()], None, &[]);
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
 
     match result {
         ModalResult::Action(Action::ApplyCategory(cat)) => assert_eq!(cat, "Food"),
@@ -110,7 +110,7 @@ fn test_enter_applies_category() {
 #[test]
 fn test_down_navigates() {
     let mut modal = CategoryPickerModal::new(vec!["A".into(), "B".into()], None, &[]);
-    let result = modal.handle_key(key(KeyCode::Down), &test_state());
+    let result = modal.handle_key(key(KeyCode::Down));
 
     assert!(matches!(result, ModalResult::Continue));
     assert_eq!(modal.list_state.selected(), Some(1));
@@ -123,7 +123,7 @@ fn test_typing_filters() {
         None,
         &[],
     );
-    modal.handle_key(key(KeyCode::Char('F')), &test_state());
+    modal.handle_key(key(KeyCode::Char('F')));
 
     assert_eq!(modal.filtered.len(), 2);
 }
@@ -145,7 +145,7 @@ fn test_enter_accepts_suggestion() {
 
     let mut modal = CategoryPickerModal::new(vec!["Groceries".into()], Some(&current), &history);
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::ApplyCategory(cat)) => assert_eq!(cat, "Groceries"),
         _ => panic!("Expected ApplyCategory action"),
@@ -199,7 +199,7 @@ fn test_search_reranks_suggestions() {
 #[test]
 fn test_bulk_mode_returns_bulk_action() {
     let mut modal = CategoryPickerModal::new_bulk(vec!["Food".into()], None, &[]);
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
 
     match result {
         ModalResult::Action(Action::ApplyCategoryBulk(cat)) => assert_eq!(cat, "Food"),
@@ -295,7 +295,7 @@ fn test_enter_creates_new_category() {
     modal.next();
     assert!(modal.create_new_selected);
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::ApplyCategory(cat)) => {
             assert_eq!(cat, "New Category")
@@ -337,7 +337,7 @@ fn test_bulk_mode_create_new_returns_bulk_action() {
     modal.update_filter();
     modal.create_new_selected = true;
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::ApplyCategoryBulk(cat)) => {
             assert_eq!(cat, "New Category")
@@ -394,7 +394,7 @@ fn test_reassign_mode_create_new_returns_reassign_action() {
     modal.update_filter();
     modal.create_new_selected = true;
 
-    let result = modal.handle_key(key(KeyCode::Enter), &test_state());
+    let result = modal.handle_key(key(KeyCode::Enter));
     match result {
         ModalResult::Action(Action::DeleteCategoryReassign(old, new)) => {
             assert_eq!(old, "Old");
