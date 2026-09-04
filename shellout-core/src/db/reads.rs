@@ -1,4 +1,5 @@
 use super::*;
+use rusqlite::OptionalExtension;
 
 // ---------------------------------------------------------------------------
 // Query functions
@@ -208,16 +209,14 @@ pub fn load_inflow_categories(conn: &Connection) -> Result<Vec<String>, DbError>
 
 /// Loads the budget start date setting.
 pub fn load_budget_start_date(conn: &Connection) -> Result<Option<String>, DbError> {
-    let mut stmt = conn
-        .prepare("SELECT text_value FROM settings WHERE key = 'budget_start_date'")
-        .map_err(query_err)?;
-    let mut rows = stmt.query([]).map_err(query_err)?;
-    if let Some(row) = rows.next().map_err(query_err)? {
-        let value: Option<String> = row.get(0).map_err(query_err)?;
-        Ok(value)
-    } else {
-        Ok(None)
-    }
+    conn.query_row(
+        "SELECT text_value FROM settings WHERE key = 'budget_start_date'",
+        [],
+        |row| row.get::<_, Option<String>>(0),
+    )
+    .optional()
+    .map(Option::flatten)
+    .map_err(query_err)
 }
 
 /// Loads archived account names.

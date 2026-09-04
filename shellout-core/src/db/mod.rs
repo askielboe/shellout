@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::Connection;
-use rusqlite::OptionalExtension;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::*;
 
