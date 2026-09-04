@@ -146,9 +146,7 @@ fn main() -> Result<()> {
                 matched_ids,
                 ignored_suggestions,
             });
-            if let Some(ref mut settings) = app.settings_view {
-                settings.set_synci_token(synci_token);
-            }
+            app.settings_view.set_synci_token(synci_token);
 
             let terminal = tui::init()?;
             let result = app.run(terminal);

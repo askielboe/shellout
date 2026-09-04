@@ -71,10 +71,7 @@ impl App {
     }
 
     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
-        if self.view_mode == ViewMode::Settings
-            && let Some(ref settings) = self.settings_view
-            && settings.editing_key.is_some()
-        {
+        if self.view_mode == ViewMode::Settings && self.settings_view.editing_key.is_some() {
             return self.handle_settings_key(key);
         }
 
@@ -581,51 +578,30 @@ impl App {
     }
 
     fn handle_settings_key(&mut self, key: event::KeyEvent) -> Action {
-        if let Some(ref mut settings) = self.settings_view {
-            if settings.editing_key.is_some() {
-                match key.code {
-                    KeyCode::Enter => {
-                        if let Some((setting_key, value)) = settings.confirm_editing() {
-                            return Self::setting_key_to_action(setting_key, value);
-                        }
-                        return Action::Noop;
+        let settings = &mut self.settings_view;
+        if settings.editing_key.is_some() {
+            match key.code {
+                KeyCode::Enter => {
+                    if let Some((setting_key, value)) = settings.confirm_editing() {
+                        return Self::setting_key_to_action(setting_key, value);
                     }
-                    KeyCode::Esc => {
-                        settings.cancel_editing();
-                        return Action::Noop;
-                    }
-                    KeyCode::Backspace => {
-                        settings.pop_char();
-                        return Action::Noop;
-                    }
-                    KeyCode::Char(c) => {
-                        settings.push_char(c);
-                        return Action::Noop;
-                    }
-                    _ => return Action::Noop,
                 }
-            } else {
-                match key.code {
-                    KeyCode::Enter => {
-                        settings.start_editing();
-                        return Action::Noop;
+                KeyCode::Esc => settings.cancel_editing(),
+                KeyCode::Backspace => settings.pop_char(),
+                KeyCode::Char(c) => settings.push_char(c),
+                _ => {}
+            }
+        } else {
+            match key.code {
+                KeyCode::Enter => settings.start_editing(),
+                KeyCode::Char('x') => {
+                    if let Some((setting_key, value)) = settings.clear_value() {
+                        return Self::setting_key_to_action(setting_key, value);
                     }
-                    KeyCode::Char('x') => {
-                        if let Some((setting_key, value)) = settings.clear_value() {
-                            return Self::setting_key_to_action(setting_key, value);
-                        }
-                        return Action::Noop;
-                    }
-                    KeyCode::Char('j') | KeyCode::Down => {
-                        settings.move_down();
-                        return Action::Noop;
-                    }
-                    KeyCode::Char('k') | KeyCode::Up => {
-                        settings.move_up();
-                        return Action::Noop;
-                    }
-                    _ => return Action::Noop,
                 }
+                KeyCode::Char('j') | KeyCode::Down => settings.move_down(),
+                KeyCode::Char('k') | KeyCode::Up => settings.move_up(),
+                _ => {}
             }
         }
         Action::Noop

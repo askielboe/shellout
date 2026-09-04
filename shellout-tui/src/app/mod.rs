@@ -127,7 +127,7 @@ pub struct App {
     pub(crate) account_panel: AccountPanel,
     pub(crate) budget_view: Option<BudgetView>,
     pub(crate) schedule_view: Option<ScheduleView>,
-    pub(crate) settings_view: Option<SettingsView>,
+    pub(crate) settings_view: SettingsView,
 
     pub(crate) active_modal: ActiveModal,
     pub(crate) category_picker_target_index: Option<usize>,
@@ -213,10 +213,7 @@ impl App {
             ),
             budget_view: None,
             schedule_view: Some(ScheduleView::new(config.schedules)),
-            settings_view: Some(SettingsView::new(
-                config.budget_start_date,
-                config.buffer_target,
-            )),
+            settings_view: SettingsView::new(config.budget_start_date, config.buffer_target),
 
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
@@ -869,10 +866,7 @@ impl App {
                         }
 
                         let in_input_field = self.view_mode == ViewMode::Settings
-                            && self
-                                .settings_view
-                                .as_ref()
-                                .is_some_and(|s| s.editing_key.is_some());
+                            && self.settings_view.editing_key.is_some();
                         if !in_input_field && key.modifiers.contains(KeyModifiers::CONTROL) {
                             // Ctrl+1/2/3/4 switch views, leaving bare digits free
                             // to approve inline category suggestions (handled

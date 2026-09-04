@@ -41,9 +41,7 @@ impl App {
     pub(crate) fn handle_save_budget_start_date(&mut self, date: Option<String>) {
         self.enqueue_write(WriteOp::SaveBudgetStartDate { date: date.clone() });
         self.budget_start_date = date.clone();
-        if let Some(ref mut settings) = self.settings_view {
-            settings.budget_start_date = date;
-        }
+        self.settings_view.budget_start_date = date;
     }
 
     pub(crate) fn handle_save_buffer_target(&mut self, value: Option<String>) {
@@ -53,9 +51,7 @@ impl App {
         self.buffer_target = value
             .as_deref()
             .and_then(|v| v.parse::<rust_decimal::Decimal>().ok());
-        if let Some(ref mut settings) = self.settings_view {
-            settings.buffer_target = value;
-        }
+        self.settings_view.buffer_target = value;
         if let Some(ref mut budget) = self.budget_view {
             budget.buffer_target = self.buffer_target;
         }
@@ -65,8 +61,6 @@ impl App {
         if let Err(e) = self.repo.save_synci_token(value.as_deref()) {
             self.notify_error("Save Synci token", e);
         }
-        if let Some(ref mut settings) = self.settings_view {
-            settings.synci_token = value;
-        }
+        self.settings_view.synci_token = value;
     }
 }

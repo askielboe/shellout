@@ -105,7 +105,7 @@ fn build_test_app(
         account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
         budget_view: Some(budget_view),
         schedule_view: None,
-        settings_view: None,
+        settings_view: crate::components::settings::SettingsView::new(None, None),
         active_modal: ActiveModal::None,
         category_picker_target_index: None,
         category_picker_bulk_indices: None,

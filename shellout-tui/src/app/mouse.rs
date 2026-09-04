@@ -109,9 +109,7 @@ impl App {
                     }
                 }
                 ViewMode::Settings => {
-                    if let Some(ref mut settings) = self.settings_view {
-                        settings.handle_mouse_scroll(delta);
-                    }
+                    self.settings_view.handle_mouse_scroll(delta);
                 }
             }
         }
@@ -193,9 +191,7 @@ impl App {
                     }
                 }
                 ViewMode::Settings => {
-                    if let Some(ref mut settings) = self.settings_view
-                        && settings.handle_mouse_click(row, area)
-                    {
+                    if self.settings_view.handle_mouse_click(row, area) {
                         self.focus = Focus::Main;
                     }
                 }

@@ -131,9 +131,8 @@ impl App {
 
     pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
-        if let Some(ref mut settings) = self.settings_view {
-            settings.render(frame, area, &dummy_state(), self.focus == Focus::Main);
-        }
+        self.settings_view
+            .render(frame, area, &dummy_state(), self.focus == Focus::Main);
     }
 
     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
