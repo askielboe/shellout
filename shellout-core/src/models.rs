@@ -1,5 +1,4 @@
 use rust_decimal::Decimal;
-use rust_decimal_macros::dec;
 
 /// A financial transaction record.
 ///
@@ -139,54 +138,29 @@ impl Recurrence {
     ///
     /// Returns `None` for `Once` recurrence.
     pub fn calculate_next_date(&self, current_date: &str) -> Option<String> {
-        use chrono::{Datelike, NaiveDate};
+        use chrono::{Datelike, Duration, Months, NaiveDate};
 
         let date = NaiveDate::parse_from_str(current_date, "%Y-%m-%d").ok()?;
-
-        match self {
-            Recurrence::Once => None,
-            Recurrence::Weekly => {
-                let next = date + chrono::Duration::days(7);
-                Some(next.format("%Y-%m-%d").to_string())
-            }
-            Recurrence::Biweekly => {
-                let next = date + chrono::Duration::days(14);
-                Some(next.format("%Y-%m-%d").to_string())
-            }
+        let next = match self {
+            Recurrence::Once => return None,
+            Recurrence::Weekly => date.checked_add_signed(Duration::days(7))?,
+            Recurrence::Biweekly => date.checked_add_signed(Duration::days(14))?,
             Recurrence::Monthly(day) => {
-                let (mut year, mut month) = (date.year(), date.month());
-                month += 1;
-                if month > 12 {
-                    month = 1;
-                    year += 1;
-                }
-                let days_in_month = days_in_month(year, month);
-                let actual_day = (*day as u32).min(days_in_month);
-                Some(
-                    NaiveDate::from_ymd_opt(year, month, actual_day)?
-                        .format("%Y-%m-%d")
-                        .to_string(),
-                )
+                let first = date.with_day(1)?.checked_add_months(Months::new(1))?;
+                first
+                    .with_day((*day).into())
+                    .unwrap_or(first.checked_add_months(Months::new(1))?.pred_opt()?)
             }
-            Recurrence::MonthlyLast => {
-                let (mut year, mut month) = (date.year(), date.month());
-                month += 1;
-                if month > 12 {
-                    month = 1;
-                    year += 1;
-                }
-                let last_day = days_in_month(year, month);
-                Some(
-                    NaiveDate::from_ymd_opt(year, month, last_day)?
-                        .format("%Y-%m-%d")
-                        .to_string(),
-                )
-            }
-            Recurrence::Bimonthly => add_months(&date, 2),
-            Recurrence::Quarterly => add_months(&date, 3),
-            Recurrence::Semiannual => add_months(&date, 6),
-            Recurrence::Yearly => add_months(&date, 12),
-        }
+            Recurrence::MonthlyLast => date
+                .with_day(1)?
+                .checked_add_months(Months::new(2))?
+                .pred_opt()?,
+            Recurrence::Bimonthly => date.checked_add_months(Months::new(2))?,
+            Recurrence::Quarterly => date.checked_add_months(Months::new(3))?,
+            Recurrence::Semiannual => date.checked_add_months(Months::new(6))?,
+            Recurrence::Yearly => date.checked_add_months(Months::new(12))?,
+        };
+        Some(next.format("%Y-%m-%d").to_string())
     }
 
     /// Returns all available recurrence options for UI selection.
@@ -219,44 +193,16 @@ impl Recurrence {
     /// Returns average monthly frequency for budget calculations.
     pub fn occurrences_per_month(&self) -> Decimal {
         match self {
-            Recurrence::Once => dec!(0),
+            Recurrence::Once => Decimal::ZERO,
             Recurrence::Weekly => Decimal::from(52) / Decimal::from(12),
             Recurrence::Biweekly => Decimal::from(26) / Decimal::from(12),
-            Recurrence::Monthly(_) | Recurrence::MonthlyLast => dec!(1),
+            Recurrence::Monthly(_) | Recurrence::MonthlyLast => Decimal::ONE,
             Recurrence::Bimonthly => Decimal::from(1) / Decimal::from(2),
             Recurrence::Quarterly => Decimal::from(1) / Decimal::from(3),
             Recurrence::Semiannual => Decimal::from(1) / Decimal::from(6),
             Recurrence::Yearly => Decimal::from(1) / Decimal::from(12),
         }
     }
-}
-
-fn days_in_month(year: i32, month: u32) -> u32 {
-    use chrono::{Datelike, NaiveDate};
-    let (next_year, next_month) = if month == 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    };
-    NaiveDate::from_ymd_opt(next_year, next_month, 1)
-        .and_then(|d| d.pred_opt())
-        .map(|d| d.day())
-        .unwrap_or(30)
-}
-
-fn add_months(date: &chrono::NaiveDate, months: u32) -> Option<String> {
-    use chrono::{Datelike, NaiveDate};
-
-    let total_months = date.month0() + months;
-    let year = date.year() + (total_months / 12) as i32;
-    let month = (total_months % 12) + 1;
-    let days_in_target = days_in_month(year, month);
-    let day = date.day().min(days_in_target);
-    Some(
-        NaiveDate::from_ymd_opt(year, month, day)?
-            .format("%Y-%m-%d")
-            .to_string(),
-    )
 }
 
 /// A recurring or one-time scheduled transaction.

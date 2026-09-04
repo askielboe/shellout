@@ -1,4 +1,5 @@
 use super::*;
+use rust_decimal_macros::dec;
 
 fn minimal_transaction() -> JsonTransaction {
     JsonTransaction {
