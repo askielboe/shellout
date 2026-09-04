@@ -105,15 +105,13 @@ impl App {
 
     pub(crate) fn render_budget(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
-        if let Some(ref mut budget) = self.budget_view {
-            let content_area = render_filter_box(frame, &budget.filter, area);
-            budget.render(
-                frame,
-                content_area,
-                &dummy_state(),
-                self.focus == Focus::Main,
-            );
-        }
+        let content_area = render_filter_box(frame, &self.budget_view.filter, area);
+        self.budget_view.render(
+            frame,
+            content_area,
+            &dummy_state(),
+            self.focus == Focus::Main,
+        );
     }
 
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
@@ -136,9 +134,7 @@ impl App {
     pub(crate) fn render_category_detail(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.category_panel = Some(area);
         let focused = self.focus == Focus::CategoryPanel;
-        let Some(ref budget) = self.budget_view else {
-            return;
-        };
+        let budget = &self.budget_view;
 
         // Check if a category or header is selected
         let (display_name, is_header, categories) = if let Some(cat) = budget.selected_category() {
@@ -541,20 +537,16 @@ impl App {
             .title_style(Style::new().bold());
 
         // Get category sums for display
-        let budget = self.budget_view.as_ref();
-        let category_sums: Vec<_> = budget
-            .map(|b| {
-                categories
+        let category_sums: Vec<_> = categories
+            .iter()
+            .filter_map(|cat| {
+                self.budget_view
+                    .all_category_sums
                     .iter()
-                    .filter_map(|cat| {
-                        b.all_category_sums
-                            .iter()
-                            .find(|cs| &cs.category == cat)
-                            .map(|cs| (cat.as_str(), cs))
-                    })
-                    .collect::<Vec<_>>()
+                    .find(|cs| &cs.category == cat)
+                    .map(|cs| (cat.as_str(), cs))
             })
-            .unwrap_or_default();
+            .collect();
 
         let text: Vec<Line> = if category_sums.is_empty() {
             vec![Line::from(" No categories".fg(Color::DarkGray))]

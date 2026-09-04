@@ -48,14 +48,8 @@ impl App {
                 ));
             }
             Action::RenameHeader(old_name, new_name) => {
-                let was_folded = self
-                    .budget_view
-                    .as_ref()
-                    .map(|b| b.folded_headers.contains(&old_name))
-                    .unwrap_or(false);
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.rename_header(&old_name, &new_name);
-                }
+                let was_folded = self.budget_view.folded_headers.contains(&old_name);
+                self.budget_view.rename_header(&old_name, &new_name);
                 self.save_category_order();
                 if was_folded {
                     self.save_folded_header(&old_name, false);
@@ -85,10 +79,9 @@ impl App {
                     old_name: old_name.clone(),
                     new_name: new_name.clone(),
                 });
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.rename_category(&old_name, &new_name);
-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
-                }
+                self.budget_view.rename_category(&old_name, &new_name);
+                self.budget_view
+                    .refresh(&self.all_transactions, &self.archived_account_names);
                 for schedule in &mut self.schedule_view.schedules {
                     if schedule.category == old_name {
                         schedule.category = new_name.clone();

@@ -52,9 +52,7 @@ impl App {
             .as_deref()
             .and_then(|v| v.parse::<rust_decimal::Decimal>().ok());
         self.settings_view.buffer_target = value;
-        if let Some(ref mut budget) = self.budget_view {
-            budget.buffer_target = self.buffer_target;
-        }
+        self.budget_view.buffer_target = self.buffer_target;
     }
 
     pub(crate) fn handle_save_synci_token(&mut self, value: Option<String>) {

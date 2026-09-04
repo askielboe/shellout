@@ -22,9 +22,7 @@ impl App {
                     ActiveModal::TextEditor(TextEditorModal::new(TextEditorKind::Category));
             }
             Action::ConfirmDeleteHeader => {
-                if let Some(ref budget) = self.budget_view
-                    && let Some(header) = budget.selected_header()
-                {
+                if let Some(header) = self.budget_view.selected_header() {
                     self.active_modal = ActiveModal::Confirm(ConfirmModal::new(
                         "Delete Header".into(),
                         format!("Delete header \"{}\"?", header),
@@ -33,9 +31,9 @@ impl App {
                 }
             }
             Action::DeleteHeader => {
-                if let Some(ref mut budget) = self.budget_view
-                    && let Some(deleted_header) =
-                        budget.delete_header(&self.all_transactions, &self.archived_account_names)
+                if let Some(deleted_header) = self
+                    .budget_view
+                    .delete_header(&self.all_transactions, &self.archived_account_names)
                 {
                     self.save_category_order();
                     self.save_folded_header(&deleted_header, false);
@@ -43,9 +41,7 @@ impl App {
                 }
             }
             Action::ConfirmDeleteCategory => {
-                if let Some(ref budget) = self.budget_view
-                    && let Some(category) = budget.selected_category()
-                {
+                if let Some(category) = self.budget_view.selected_category() {
                     self.active_modal = ActiveModal::CategoryDeletePicker(
                         category_delete_picker::new(category.to_string()),
                     );
@@ -101,9 +97,7 @@ impl App {
                 self.set_status(StatusMessage::success("Category deleted"));
             }
             Action::OpenBudgetEditor => {
-                if let Some(ref budget) = self.budget_view
-                    && let Some(cs) = budget.selected_category_sum()
-                {
+                if let Some(cs) = self.budget_view.selected_category_sum() {
                     let category = cs.category.clone();
                     let stats = calculate_category_stats(
                         &self.all_transactions,
@@ -111,13 +105,14 @@ impl App {
                         &self.archived_account_names,
                         self.budget_start_date.as_deref(),
                     );
-                    let selected_month = budget.selected_month().to_string();
+                    let selected_month = self.budget_view.selected_month().to_string();
                     let last_month_budget =
                         crate::components::budget::previous_month(&selected_month)
-                            .and_then(|prev| budget.all_budgets.get(&prev))
+                            .and_then(|prev| self.budget_view.all_budgets.get(&prev))
                             .and_then(|m| m.get(&category))
                             .copied();
-                    let current_budget = budget
+                    let current_budget = self
+                        .budget_view
                         .all_budgets
                         .get(&selected_month)
                         .and_then(|m| m.get(&category))
@@ -133,121 +128,110 @@ impl App {
                 }
             }
             Action::SetBudget(category, amount) => {
-                if let Some(ref mut budget) = self.budget_view {
-                    let month = budget.selected_month().to_string();
-                    let old_amount = budget
-                        .all_budgets
-                        .get(&month)
-                        .and_then(|m| m.get(&category))
-                        .copied();
-                    budget.set_budget(
-                        &category,
-                        amount,
-                        &self.all_transactions,
-                        &self.archived_account_names,
-                    );
-                    self.enqueue_write(WriteOp::SaveBudget {
-                        category: category.clone(),
-                        month: month.clone(),
-                        amount,
-                    });
+                let month = self.budget_view.selected_month().to_string();
+                let old_amount = self
+                    .budget_view
+                    .all_budgets
+                    .get(&month)
+                    .and_then(|m| m.get(&category))
+                    .copied();
+                self.budget_view.set_budget(
+                    &category,
+                    amount,
+                    &self.all_transactions,
+                    &self.archived_account_names,
+                );
+                self.enqueue_write(WriteOp::SaveBudget {
+                    category: category.clone(),
+                    month: month.clone(),
+                    amount,
+                });
+                self.push_undo(UndoAction::SetBudget {
+                    category,
+                    month,
+                    old_amount,
+                });
+                self.set_status(StatusMessage::success("Budget saved"));
+            }
+            Action::ClearBudget(category) => {
+                let month = self.budget_view.selected_month().to_string();
+                let old_amount = self
+                    .budget_view
+                    .all_budgets
+                    .get(&month)
+                    .and_then(|m| m.get(&category))
+                    .copied();
+                self.budget_view.clear_budget(
+                    &category,
+                    &self.all_transactions,
+                    &self.archived_account_names,
+                );
+                self.enqueue_write(WriteOp::DeleteBudget {
+                    category: category.clone(),
+                    month: month.clone(),
+                });
+                if old_amount.is_some() {
                     self.push_undo(UndoAction::SetBudget {
                         category,
                         month,
                         old_amount,
                     });
-                    self.set_status(StatusMessage::success("Budget saved"));
-                }
-            }
-            Action::ClearBudget(category) => {
-                if let Some(ref mut budget) = self.budget_view {
-                    let month = budget.selected_month().to_string();
-                    let old_amount = budget
-                        .all_budgets
-                        .get(&month)
-                        .and_then(|m| m.get(&category))
-                        .copied();
-                    budget.clear_budget(
-                        &category,
-                        &self.all_transactions,
-                        &self.archived_account_names,
-                    );
-                    self.enqueue_write(WriteOp::DeleteBudget {
-                        category: category.clone(),
-                        month: month.clone(),
-                    });
-                    if old_amount.is_some() {
-                        self.push_undo(UndoAction::SetBudget {
-                            category,
-                            month,
-                            old_amount,
-                        });
-                        self.set_status(StatusMessage::success("Budget cleared"));
-                    }
+                    self.set_status(StatusMessage::success("Budget cleared"));
                 }
             }
             Action::OpenBulkBudgetPicker => {
                 self.active_modal = ActiveModal::BulkBudgetPicker(bulk_budget_picker::new());
             }
             Action::ApplyBulkBudget(option) => {
-                let assignments_and_month = if let Some(ref budget) = self.budget_view {
-                    let month = budget.selected_month().to_string();
-                    let assignments = budget.get_bulk_budget_assignments(option);
-                    let old_values: Vec<_> = assignments
-                        .iter()
-                        .map(|(cat, _)| {
-                            let old = budget
-                                .all_budgets
-                                .get(&month)
-                                .and_then(|m| m.get(cat))
-                                .copied();
-                            (cat.clone(), old)
-                        })
-                        .collect();
-                    Some((assignments, month, old_values))
-                } else {
-                    None
-                };
-                if let Some((assignments, month, old_values)) = assignments_and_month {
-                    let count = assignments.len();
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.set_budgets_bulk(
-                            &assignments,
-                            &self.all_transactions,
-                            &self.archived_account_names,
-                        );
-                    }
-                    for (category, amount) in &assignments {
-                        self.enqueue_write(WriteOp::SaveBudget {
-                            category: category.clone(),
-                            month: month.clone(),
-                            amount: *amount,
-                        });
-                    }
-                    let undo_actions: Vec<_> = old_values
-                        .into_iter()
-                        .map(|(category, old_amount)| UndoAction::SetBudget {
-                            category,
-                            month: month.clone(),
-                            old_amount,
-                        })
-                        .collect();
-                    if !undo_actions.is_empty() {
-                        self.push_undo(UndoAction::Batch(undo_actions));
-                    }
-                    if count > 0 {
-                        self.set_status(StatusMessage::success(format!(
-                            "{} budgets updated",
-                            count
-                        )));
-                    }
+                let month = self.budget_view.selected_month().to_string();
+                let assignments = self.budget_view.get_bulk_budget_assignments(option);
+                let old_values: Vec<_> = assignments
+                    .iter()
+                    .map(|(cat, _)| {
+                        let old = self
+                            .budget_view
+                            .all_budgets
+                            .get(&month)
+                            .and_then(|m| m.get(cat))
+                            .copied();
+                        (cat.clone(), old)
+                    })
+                    .collect();
+                let count = assignments.len();
+                self.budget_view.set_budgets_bulk(
+                    &assignments,
+                    &self.all_transactions,
+                    &self.archived_account_names,
+                );
+                for (category, amount) in &assignments {
+                    self.enqueue_write(WriteOp::SaveBudget {
+                        category: category.clone(),
+                        month: month.clone(),
+                        amount: *amount,
+                    });
+                }
+                let undo_actions: Vec<_> = old_values
+                    .into_iter()
+                    .map(|(category, old_amount)| UndoAction::SetBudget {
+                        category,
+                        month: month.clone(),
+                        old_amount,
+                    })
+                    .collect();
+                if !undo_actions.is_empty() {
+                    self.push_undo(UndoAction::Batch(undo_actions));
+                }
+                if count > 0 {
+                    self.set_status(StatusMessage::success(format!("{} budgets updated", count)));
                 }
             }
             Action::OpenTargetEditor => {
-                if let Some(ref budget) = self.budget_view
-                    && let Some(category) = budget.selected_category()
-                {
-                    let existing = budget.targets.iter().find(|t| t.category_name == category);
+                if let Some(category) = self.budget_view.selected_category() {
+                    let existing = self
+                        .budget_view
+                        .targets
+                        .iter()
+                        .find(|t| t.category_name == category);
                     self.active_modal = ActiveModal::TargetEditor(TargetEditorModal::new(
                         category.to_string(),
                         existing.map(|t| t.target_amount),
@@ -269,12 +253,10 @@ impl App {
                 self.enqueue_write(WriteOp::SaveTarget {
                     target: target.clone(),
                 });
-                // Update targets locally
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.targets.retain(|t| t.id != target.id);
-                    budget.targets.push(target);
-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
-                }
+                self.budget_view.targets.retain(|t| t.id != target.id);
+                self.budget_view.targets.push(target);
+                self.budget_view
+                    .refresh(&self.all_transactions, &self.archived_account_names);
                 let msg = if recurrence.is_some() {
                     "Recurring target saved"
                 } else {
@@ -285,18 +267,14 @@ impl App {
             Action::DeleteTarget(category) => {
                 let id = format!("target-{}", category);
                 self.enqueue_write(WriteOp::DeleteTarget { id: id.clone() });
-                // Update targets locally
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.targets.retain(|t| t.id != id);
-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
-                }
+                self.budget_view.targets.retain(|t| t.id != id);
+                self.budget_view
+                    .refresh(&self.all_transactions, &self.archived_account_names);
                 self.set_status(StatusMessage::success("Target deleted"));
             }
             Action::ToggleHidden => {
-                if let Some(ref mut budget) = self.budget_view
-                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
-                {
-                    let is_now_hidden = budget.toggle_hidden(
+                if let Some(category) = self.budget_view.selected_category().map(str::to_string) {
+                    let is_now_hidden = self.budget_view.toggle_hidden(
                         &category,
                         &self.all_transactions,
                         &self.archived_account_names,
@@ -305,11 +283,9 @@ impl App {
                 }
             }
             Action::ToggleIgnored => {
-                if let Some(ref mut budget) = self.budget_view
-                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
-                {
-                    let was_hidden = budget.hidden_categories.contains(&category);
-                    let is_now_ignored = budget.toggle_ignored(
+                if let Some(category) = self.budget_view.selected_category().map(str::to_string) {
+                    let was_hidden = self.budget_view.hidden_categories.contains(&category);
+                    let is_now_ignored = self.budget_view.toggle_ignored(
                         &category,
                         &self.all_transactions,
                         &self.archived_account_names,
@@ -321,10 +297,8 @@ impl App {
                 }
             }
             Action::ToggleInflowCategory => {
-                if let Some(ref mut budget) = self.budget_view
-                    && let Some(category) = budget.selected_category().map(|s| s.to_string())
-                {
-                    let is_now_inflow = budget.toggle_inflow_category(
+                if let Some(category) = self.budget_view.selected_category().map(str::to_string) {
+                    let is_now_inflow = self.budget_view.toggle_inflow_category(
                         &category,
                         &self.all_transactions,
                         &self.archived_account_names,
@@ -332,32 +306,23 @@ impl App {
                     self.save_inflow_category(&category, is_now_inflow);
                 }
             }
-            Action::ToggleCategoryPanel
-                if self
-                    .budget_view
-                    .as_ref()
-                    .and_then(|b| b.selected_category())
-                    .is_some() =>
-            {
+            Action::ToggleCategoryPanel if self.budget_view.selected_category().is_some() => {
                 self.category_panel_open = !self.category_panel_open;
                 self.reset_category_panel();
             }
             Action::GoToCurrentMonth => {
-                if let ViewMode::Budget = self.view_mode
-                    && let Some(ref mut budget) = self.budget_view
-                {
-                    budget
+                if let ViewMode::Budget = self.view_mode {
+                    self.budget_view
                         .go_to_current_month(&self.all_transactions, &self.archived_account_names);
-                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                    self.budget_view
+                        .ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                     self.reload_budgets();
                     self.reset_category_panel();
                 }
             }
             Action::ToggleFold => {
-                if let Some(ref mut budget) = self.budget_view
-                    && let Some(header) = budget.selected_header().map(|s| s.to_string())
-                {
-                    let is_now_folded = budget.toggle_fold(
+                if let Some(header) = self.budget_view.selected_header().map(str::to_string) {
+                    let is_now_folded = self.budget_view.toggle_fold(
                         &header,
                         &self.all_transactions,
                         &self.archived_account_names,
@@ -411,9 +376,8 @@ impl App {
                     self.set_status(StatusMessage::success(msg));
                 }
 
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
-                }
+                self.budget_view
+                    .refresh(&self.all_transactions, &self.archived_account_names);
                 self.reset_category_panel();
             }
             _ => {}
@@ -421,13 +385,11 @@ impl App {
     }
 
     fn finalize_category_deletion(&mut self, category: &str) {
-        if let Some(ref mut budget) = self.budget_view {
-            budget.delete_category(
-                category,
-                &self.all_transactions,
-                &self.archived_account_names,
-            );
-        }
+        self.budget_view.delete_category(
+            category,
+            &self.all_transactions,
+            &self.archived_account_names,
+        );
         self.save_category_order();
     }
 }

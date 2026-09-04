@@ -33,6 +33,45 @@ fn create_test_transaction(
     }
 }
 
+#[test]
+fn test_app_new_initializes_concrete_views() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+    let conn = Connection::open(&db_path).unwrap();
+    init_db(&conn).unwrap();
+    shellout_core::db::save_budget(&conn, "Food", "2025-01", dec!(500)).unwrap();
+
+    let app = App::new(AppConfig {
+        repo: crate::repository::SqliteRepository::new(
+            db_path,
+            crate::config::LocalConfig::default(),
+        ),
+        transactions: vec![],
+        accounts: vec![],
+        archived: vec![],
+        account_order: vec![],
+        category_order: vec!["Food".to_string()],
+        hidden_categories: vec![],
+        ignored_categories: vec![],
+        inflow_categories: vec![],
+        folded_headers: vec![],
+        schedules: vec![],
+        panel_sizes: (30, 40),
+        budget_start_date: Some("2025-01".to_string()),
+        buffer_target: Some("1000".to_string()),
+        last_sync: None,
+        matched_ids: HashSet::new(),
+        ignored_suggestions: HashSet::new(),
+    });
+
+    assert_eq!(
+        app.settings_view.budget_start_date.as_deref(),
+        Some("2025-01")
+    );
+    assert_eq!(app.budget_view.all_budgets["2025-01"]["Food"], dec!(500));
+    assert!(app.schedule_view.schedules.is_empty());
+}
+
 fn build_test_app(
     transactions: Vec<Transaction>,
     view_mode: ViewMode,
@@ -103,7 +142,7 @@ fn build_test_app(
         category_panel_view: crate::components::transactions::TransactionsView::new(0)
             .with_columns(ColumnVisibility::compact()),
         account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
-        budget_view: Some(budget_view),
+        budget_view,
         schedule_view: crate::components::schedule::ScheduleView::new(vec![]),
         settings_view: crate::components::settings::SettingsView::new(None, None),
         active_modal: ActiveModal::None,
@@ -149,7 +188,8 @@ fn test_category_panel_navigate_down() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -179,7 +219,8 @@ fn test_category_panel_navigate_down_at_boundary() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -206,7 +247,8 @@ fn test_category_panel_navigate_up() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -231,7 +273,8 @@ fn test_category_panel_navigate_up_at_boundary() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -265,7 +308,8 @@ fn test_category_panel_transactions_filters_by_category() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -285,7 +329,8 @@ fn test_category_panel_selected_transaction() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -326,7 +371,8 @@ fn test_category_panel_shows_next_month_transactions() {
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     // Select Food category and view January
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -364,7 +410,8 @@ fn test_category_panel_count_updates_after_recategorize() {
     ];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -390,7 +437,8 @@ fn test_category_panel_count_updates_after_recategorize() {
     app.handle_action(Action::ApplyCategory("Transport".to_string()))
         .unwrap();
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         let food_idx = budget
                 .items
                 .iter()
@@ -413,7 +461,8 @@ fn test_budget_refresh_after_category_change() {
     ];
     let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -421,20 +470,33 @@ fn test_budget_refresh_after_category_change() {
         );
     }
 
-    let food_spending_before = app.budget_view.as_ref()
-            .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
-            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.outflow, _ => dec!(0) });
+    let food_spending_before = app
+        .budget_view
+        .items
+        .iter()
+        .find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food"))
+        .map(|i| match i {
+            crate::components::budget::BudgetItem::Category(s) => s.outflow,
+            _ => dec!(0),
+        });
     assert_eq!(food_spending_before, Some(dec!(80)));
 
     app.all_transactions[0].user_category = Some("Transport".to_string());
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.refresh(&app.all_transactions, &app.archived_account_names);
     }
 
-    let food_spending_after = app.budget_view.as_ref()
-            .and_then(|b| b.items.iter().find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food")))
-            .map(|i| match i { crate::components::budget::BudgetItem::Category(s) => s.outflow, _ => dec!(0) });
+    let food_spending_after = app
+        .budget_view
+        .items
+        .iter()
+        .find(|i| matches!(i, crate::components::budget::BudgetItem::Category(s) if s.category == "Food"))
+        .map(|i| match i {
+            crate::components::budget::BudgetItem::Category(s) => s.outflow,
+            _ => dec!(0),
+        });
     assert_eq!(food_spending_after, Some(dec!(30)));
 }
 
@@ -1517,7 +1579,8 @@ fn test_handle_action_set_budget_updates_budget_view() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1530,8 +1593,8 @@ fn test_handle_action_set_budget_updates_budget_view() {
 
     let budget = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"));
     assert_eq!(budget, Some(&dec!(500)));
 }
@@ -1547,7 +1610,8 @@ fn test_handle_action_set_budget_persists_to_db() {
     )];
     let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1580,7 +1644,8 @@ fn test_handle_action_clear_budget_removes_budget() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1592,8 +1657,8 @@ fn test_handle_action_clear_budget_removes_budget() {
         .unwrap();
     assert!(
         app.budget_view
-            .as_ref()
-            .and_then(|b| b.all_budgets.get("2025-01"))
+            .all_budgets
+            .get("2025-01")
             .and_then(|m| m.get("Food"))
             .is_some()
     );
@@ -1603,8 +1668,8 @@ fn test_handle_action_clear_budget_removes_budget() {
 
     let budget = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"));
     assert!(budget.is_none());
 }
@@ -1620,7 +1685,8 @@ fn test_handle_action_clear_budget_persists_to_db() {
     )];
     let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1655,7 +1721,8 @@ fn test_handle_action_set_budget_creates_undo_entry() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1692,7 +1759,8 @@ fn test_handle_action_set_budget_undo_entry_captures_old_value() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1725,7 +1793,8 @@ fn test_handle_action_undo_reverses_budget_change() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1737,8 +1806,8 @@ fn test_handle_action_undo_reverses_budget_change() {
         .unwrap();
     assert!(
         app.budget_view
-            .as_ref()
-            .and_then(|b| b.all_budgets.get("2025-01"))
+            .all_budgets
+            .get("2025-01")
             .and_then(|m| m.get("Food"))
             .is_some()
     );
@@ -1747,8 +1816,8 @@ fn test_handle_action_undo_reverses_budget_change() {
 
     let budget = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"));
     assert!(budget.is_none());
 }
@@ -1764,7 +1833,8 @@ fn test_handle_action_undo_budget_restores_old_value() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1780,8 +1850,8 @@ fn test_handle_action_undo_budget_restores_old_value() {
 
     let budget = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"));
     assert_eq!(budget, Some(&dec!(300)));
 }
@@ -1797,7 +1867,8 @@ fn test_handle_action_redo_restores_budget_change() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1812,8 +1883,8 @@ fn test_handle_action_redo_restores_budget_change() {
 
     let budget = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"));
     assert_eq!(budget, Some(&dec!(500)));
 }
@@ -1829,7 +1900,8 @@ fn test_handle_action_clear_budget_creates_undo_entry() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1869,7 +1941,8 @@ fn test_handle_action_clear_budget_no_undo_when_no_budget() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1894,7 +1967,8 @@ fn test_handle_action_undo_budget_persists_to_db() {
     )];
     let (mut app, db_path, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1925,7 +1999,8 @@ fn test_handle_action_apply_bulk_budget_creates_batch_undo() {
     ];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1956,7 +2031,8 @@ fn test_handle_action_undo_reverses_bulk_budget() {
     ];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
     app.view_mode = ViewMode::Budget;
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -1968,8 +2044,8 @@ fn test_handle_action_undo_reverses_bulk_budget() {
         .unwrap();
     let food_budget_after_bulk = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"))
         .copied();
     assert!(food_budget_after_bulk.is_some());
@@ -1978,8 +2054,8 @@ fn test_handle_action_undo_reverses_bulk_budget() {
 
     let food_budget = app
         .budget_view
-        .as_ref()
-        .and_then(|b| b.all_budgets.get("2025-01"))
+        .all_budgets
+        .get("2025-01")
         .and_then(|m| m.get("Food"));
     assert!(food_budget.is_none());
 }
@@ -1993,7 +2069,8 @@ fn test_approve_category_transactions_sets_all_cleared() {
     ];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -2029,7 +2106,8 @@ fn test_approve_category_transactions_creates_batch_undo() {
     ];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -2066,7 +2144,8 @@ fn test_approve_category_transactions_toggles_to_uncleared() {
     let transactions = vec![tx1, tx2];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -2282,7 +2361,8 @@ fn test_apply_bulk_budget_last_month() {
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
     // Set a budget for January
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -2303,7 +2383,8 @@ fn test_apply_bulk_budget_last_month() {
     app.repo.save_budget("Food", "2025-01", dec!(200)).unwrap();
 
     // Move to February and apply bulk budget
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-02",
             &app.all_transactions,
@@ -2315,7 +2396,8 @@ fn test_apply_bulk_budget_last_month() {
         .unwrap();
 
     // Verify budget was applied
-    if let Some(ref budget) = app.budget_view {
+    {
+        let budget = &app.budget_view;
         let feb_budget = budget
             .all_budgets
             .get("2025-02")
@@ -2335,7 +2417,8 @@ fn test_set_budget_creates_undo() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -2369,7 +2452,8 @@ fn test_clear_budget_only_creates_undo_if_existed() {
     )];
     let (mut app, _, _temp) = create_test_app_with_db(transactions);
 
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2025-01",
             &app.all_transactions,
@@ -2402,7 +2486,8 @@ fn test_go_to_current_month_in_budget_view() {
     let (mut app, _, _temp) = build_test_app(transactions, ViewMode::Budget, Focus::Main);
 
     // Navigate to old month first
-    if let Some(ref mut budget) = app.budget_view {
+    {
+        let budget = &mut app.budget_view;
         budget.go_to_month(
             "2024-06",
             &app.all_transactions,
@@ -2414,7 +2499,8 @@ fn test_go_to_current_month_in_budget_view() {
     app.handle_action(Action::GoToCurrentMonth).unwrap();
 
     // Should be at current month now (depends on actual date, so just verify it changed)
-    if let Some(ref budget) = app.budget_view {
+    {
+        let budget = &app.budget_view;
         assert_ne!(budget.selected_month(), "2024-06");
     }
 }
@@ -2448,11 +2534,3 @@ fn test_batch_undo_applies_all_actions() {
     assert!(app.all_transactions[0].cleared);
     assert!(app.all_transactions[1].cleared);
 }
-
-// The background-reload ordering guard tests that lived here (test_reload_*
-// and test_stale_reload_does_not_overwrite_optimistic_edit) tested the
-// snapshot-seq < latest_acked_seq race that only existed in the
-// HTTP-thin-client architecture. Phase 4 deleted that whole machinery
-// (BackgroundWriter, ReloadData, reload_is_safe, apply_reload) — writes
-// are synchronous and local now, so there is no race to guard against.
-// The tests went with the code they covered.

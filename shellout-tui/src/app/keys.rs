@@ -36,16 +36,14 @@ impl App {
             ModalResult::Action(Action::ApplyCategory(ref name))
                 if matches!(self.active_modal, ActiveModal::TextEditor(_)) =>
             {
-                if let ActiveModal::TextEditor(ref editor) = self.active_modal
-                    && let Some(ref mut budget) = self.budget_view
-                {
+                if let ActiveModal::TextEditor(ref editor) = self.active_modal {
                     match &editor.kind {
-                        TextEditorKind::Header => budget.add_header(
+                        TextEditorKind::Header => self.budget_view.add_header(
                             name.clone(),
                             &self.all_transactions,
                             &self.archived_account_names,
                         ),
-                        TextEditorKind::Category => budget.add_category(
+                        TextEditorKind::Category => self.budget_view.add_category(
                             name.clone(),
                             &self.all_transactions,
                             &self.archived_account_names,
@@ -95,10 +93,7 @@ impl App {
         // Check if any filter is showing (editing or has text applied)
         let filter_showing = match self.view_mode {
             ViewMode::Transactions => self.transaction_filter.should_show(),
-            ViewMode::Budget => self
-                .budget_view
-                .as_ref()
-                .is_some_and(|b| b.filter.should_show()),
+            ViewMode::Budget => self.budget_view.filter.should_show(),
             ViewMode::Schedule => self.schedule_view.filter.should_show(),
             ViewMode::Settings => false,
         };
@@ -106,10 +101,7 @@ impl App {
         // Check if a filter is actively being edited (receiving text input)
         let filter_editing = match self.view_mode {
             ViewMode::Transactions => self.transaction_filter.is_editing(),
-            ViewMode::Budget => self
-                .budget_view
-                .as_ref()
-                .is_some_and(|b| b.filter.is_editing()),
+            ViewMode::Budget => self.budget_view.filter.is_editing(),
             ViewMode::Schedule => self.schedule_view.filter.is_editing(),
             ViewMode::Settings => false,
         };
@@ -308,38 +300,31 @@ impl App {
 
     fn handle_budget_key(&mut self, key: event::KeyEvent) -> Action {
         // Handle filter editing mode first
-        if let Some(ref mut budget) = self.budget_view
-            && budget.filter.is_editing()
-        {
+        if self.budget_view.filter.is_editing() {
             // Esc clears filter, so center view after to keep selection visible
             let is_esc = key.code == KeyCode::Esc;
-            if budget.filter.handle_key(key.code) {
-                budget.update_filter();
+            if self.budget_view.filter.handle_key(key.code) {
+                self.budget_view.update_filter();
                 if is_esc {
-                    budget.center();
+                    self.budget_view.center();
                 }
                 return Action::Noop;
             }
         }
 
         // Handle Esc when filter is applied but not editing
-        if key.code == KeyCode::Esc
-            && let Some(ref mut budget) = self.budget_view
-            && budget.filter.has_filter()
-        {
-            budget.filter.deactivate();
-            budget.update_filter();
-            budget.center();
+        if key.code == KeyCode::Esc && self.budget_view.filter.has_filter() {
+            self.budget_view.filter.deactivate();
+            self.budget_view.update_filter();
+            self.budget_view.center();
             return Action::Noop;
         }
 
-        if let Some(ref mut budget) = self.budget_view {
-            let result = handle_list_navigation_key(budget, key, self.pending_nav_key);
-            self.pending_nav_key = result.pending;
-            if result.action.is_some() {
-                self.reset_category_panel();
-                return Action::Noop;
-            }
+        let result = handle_list_navigation_key(&mut self.budget_view, key, self.pending_nav_key);
+        self.pending_nav_key = result.pending;
+        if result.action.is_some() {
+            self.reset_category_panel();
+            return Action::Noop;
         }
 
         match key.code {
@@ -350,14 +335,10 @@ impl App {
             KeyCode::Char('n') => Action::OpenCategoryEditor,
             KeyCode::Char('N') => Action::OpenHeaderEditor,
             KeyCode::Char('x') => {
-                if let Some(ref budget) = self.budget_view {
-                    if budget.selected_header().is_some() {
-                        Action::ConfirmDeleteHeader
-                    } else if budget.selected_category().is_some() {
-                        Action::ConfirmDeleteCategory
-                    } else {
-                        Action::Noop
-                    }
+                if self.budget_view.selected_header().is_some() {
+                    Action::ConfirmDeleteHeader
+                } else if self.budget_view.selected_category().is_some() {
+                    Action::ConfirmDeleteCategory
                 } else {
                     Action::Noop
                 }
@@ -372,33 +353,23 @@ impl App {
             KeyCode::Char('.') => Action::GoToCurrentMonth,
             KeyCode::Char(' ') => Action::ApproveCategoryTransactions,
             KeyCode::Char('/') => {
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.filter.activate();
-                }
+                self.budget_view.filter.activate();
                 Action::Noop
             }
             KeyCode::Char('r') => {
-                if let Some(ref budget) = self.budget_view {
-                    if let Some(header) = budget.selected_header() {
-                        Action::OpenRenameHeader(header.to_string())
-                    } else if let Some(category) = budget.selected_category() {
-                        Action::OpenRenameCategory(category.to_string())
-                    } else {
-                        Action::Noop
-                    }
+                if let Some(header) = self.budget_view.selected_header() {
+                    Action::OpenRenameHeader(header.to_string())
+                } else if let Some(category) = self.budget_view.selected_category() {
+                    Action::OpenRenameCategory(category.to_string())
                 } else {
                     Action::Noop
                 }
             }
             KeyCode::Enter => {
-                if let Some(ref budget) = self.budget_view {
-                    if budget.selected_header().is_some() {
-                        Action::ToggleFold
-                    } else {
-                        Action::ToggleCategoryPanel
-                    }
+                if self.budget_view.selected_header().is_some() {
+                    Action::ToggleFold
                 } else {
-                    Action::Noop
+                    Action::ToggleCategoryPanel
                 }
             }
             _ => Action::Noop,

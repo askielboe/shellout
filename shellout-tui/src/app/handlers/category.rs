@@ -284,9 +284,8 @@ impl App {
     }
 
     fn refresh_budget_view(&mut self) {
-        if let Some(ref mut budget) = self.budget_view {
-            budget.refresh(&self.all_transactions, &self.archived_account_names);
-        }
+        self.budget_view
+            .refresh(&self.all_transactions, &self.archived_account_names);
         self.reset_category_panel();
     }
 

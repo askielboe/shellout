@@ -28,21 +28,21 @@ impl App {
                 self.focus = Focus::Main;
             }
             Action::NavigateLeft => {
-                if let ViewMode::Budget = self.view_mode
-                    && let Some(ref mut budget) = self.budget_view
-                {
-                    budget.previous_month(&self.all_transactions, &self.archived_account_names);
-                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                if let ViewMode::Budget = self.view_mode {
+                    self.budget_view
+                        .previous_month(&self.all_transactions, &self.archived_account_names);
+                    self.budget_view
+                        .ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                     self.reload_budgets();
                     self.reset_category_panel();
                 }
             }
             Action::NavigateRight => {
-                if let ViewMode::Budget = self.view_mode
-                    && let Some(ref mut budget) = self.budget_view
-                {
-                    budget.next_month(&self.all_transactions, &self.archived_account_names);
-                    budget.ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
+                if let ViewMode::Budget = self.view_mode {
+                    self.budget_view
+                        .next_month(&self.all_transactions, &self.archived_account_names);
+                    self.budget_view
+                        .ensure_selected_visible(DEFAULT_VISIBLE_MONTHS);
                     self.reload_budgets();
                     self.reset_category_panel();
                 }
@@ -71,10 +71,9 @@ impl App {
             }
             Action::MoveDown => {
                 if matches!(self.view_mode, ViewMode::Budget) {
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.move_down(&self.all_transactions, &self.archived_account_names);
-                        self.save_category_order();
-                    }
+                    self.budget_view
+                        .move_down(&self.all_transactions, &self.archived_account_names);
+                    self.save_category_order();
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_down() {
                         self.enqueue_write(WriteOp::SaveAccountOrder {
@@ -86,10 +85,9 @@ impl App {
             }
             Action::MoveUp => {
                 if matches!(self.view_mode, ViewMode::Budget) {
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.move_up(&self.all_transactions, &self.archived_account_names);
-                        self.save_category_order();
-                    }
+                    self.budget_view
+                        .move_up(&self.all_transactions, &self.archived_account_names);
+                    self.save_category_order();
                 } else if self.focus == Focus::Accounts {
                     if self.account_panel.move_up() {
                         self.enqueue_write(WriteOp::SaveAccountOrder {

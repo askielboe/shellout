@@ -99,9 +99,7 @@ impl App {
                     self.transactions_view.handle_mouse_scroll(delta);
                 }
                 ViewMode::Budget => {
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget.handle_mouse_scroll(delta);
-                    }
+                    self.budget_view.handle_mouse_scroll(delta);
                 }
                 ViewMode::Schedule => {
                     self.schedule_view.handle_mouse_scroll(delta);
@@ -155,14 +153,12 @@ impl App {
                     }
                 }
                 ViewMode::Budget => {
-                    if let Some(ref mut budget) = self.budget_view
-                        && let Some(action) = budget.handle_mouse_click(col, row, area)
-                    {
+                    if let Some(action) = self.budget_view.handle_mouse_click(col, row, area) {
                         self.focus = Focus::Main;
                         match action {
                             BudgetClickAction::SelectRow => {}
                             BudgetClickAction::SelectMonth(idx) => {
-                                budget.select_month_by_index(
+                                self.budget_view.select_month_by_index(
                                     idx,
                                     &self.all_transactions,
                                     &self.archived_account_names,
@@ -171,7 +167,7 @@ impl App {
                                 self.reset_category_panel();
                             }
                             BudgetClickAction::ToggleFold(header) => {
-                                let is_now_folded = budget.toggle_fold(
+                                let is_now_folded = self.budget_view.toggle_fold(
                                     &header,
                                     &self.all_transactions,
                                     &self.archived_account_names,

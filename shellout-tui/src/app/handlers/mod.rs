@@ -232,9 +232,8 @@ impl App {
                 {
                     tx.user_category = old_category.clone();
                 }
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
-                }
+                self.budget_view
+                    .refresh(&self.all_transactions, &self.archived_account_names);
                 UndoAction::SetCategory {
                     transaction_id: transaction_id.clone(),
                     old_category: current.flatten(),
@@ -324,8 +323,8 @@ impl App {
             } => {
                 let current = self
                     .budget_view
-                    .as_ref()
-                    .and_then(|b| b.all_budgets.get(month))
+                    .all_budgets
+                    .get(month)
                     .and_then(|m| m.get(category))
                     .copied();
                 if let Some(amount) = old_amount {
@@ -334,27 +333,22 @@ impl App {
                         month: month.clone(),
                         amount: *amount,
                     });
-                    if let Some(ref mut budget) = self.budget_view {
-                        budget
-                            .all_budgets
-                            .entry(month.clone())
-                            .or_default()
-                            .insert(category.clone(), *amount);
-                    }
+                    self.budget_view
+                        .all_budgets
+                        .entry(month.clone())
+                        .or_default()
+                        .insert(category.clone(), *amount);
                 } else {
                     self.enqueue_write(WriteOp::DeleteBudget {
                         category: category.clone(),
                         month: month.clone(),
                     });
-                    if let Some(ref mut budget) = self.budget_view
-                        && let Some(m) = budget.all_budgets.get_mut(month)
-                    {
+                    if let Some(m) = self.budget_view.all_budgets.get_mut(month) {
                         m.remove(category);
                     }
                 }
-                if let Some(ref mut budget) = self.budget_view {
-                    budget.refresh(&self.all_transactions, &self.archived_account_names);
-                }
+                self.budget_view
+                    .refresh(&self.all_transactions, &self.archived_account_names);
                 UndoAction::SetBudget {
                     category: category.clone(),
                     month: month.clone(),

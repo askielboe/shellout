@@ -124,7 +124,7 @@ pub struct App {
     pub(crate) transactions_view: TransactionsView,
     pub(crate) category_panel_view: TransactionsView,
     pub(crate) account_panel: AccountPanel,
-    pub(crate) budget_view: Option<BudgetView>,
+    pub(crate) budget_view: BudgetView,
     pub(crate) schedule_view: ScheduleView,
     pub(crate) settings_view: SettingsView,
 
@@ -170,31 +170,65 @@ pub struct App {
 
 impl App {
     pub fn new(config: AppConfig) -> Self {
-        let len = config.transactions.len();
-        let filtered: Vec<usize> = (0..len).collect();
-        let archived_names = config.archived.clone();
+        let AppConfig {
+            repo,
+            transactions,
+            accounts,
+            archived,
+            account_order,
+            category_order,
+            hidden_categories,
+            ignored_categories,
+            inflow_categories,
+            folded_headers,
+            schedules,
+            panel_sizes,
+            budget_start_date,
+            buffer_target,
+            last_sync,
+            matched_ids,
+            ignored_suggestions,
+        } = config;
 
-        // The category-list state has a single owner: the eagerly-constructed
-        // BudgetView (built below). Capture its seeds out of `config` before the
-        // struct literal consumes the rest of `config`.
-        let seed_category_order = config.category_order;
-        let seed_hidden = config.hidden_categories;
-        let seed_ignored = config.ignored_categories;
-        let seed_inflow = config.inflow_categories;
-        let seed_folded = config.folded_headers;
-        let seed_schedules = config.schedules.clone();
-        let buffer_target = config
-            .buffer_target
+        let len = transactions.len();
+        let filtered: Vec<usize> = (0..len).collect();
+        let archived_names = archived.clone();
+        let parsed_buffer_target = buffer_target
             .as_deref()
             .and_then(|v| v.parse::<Decimal>().ok());
 
+        let (all_budgets, budget_error) = match repo.load_all_budgets() {
+            Ok(budgets) => (budgets, None),
+            Err(error) => (HashMap::new(), Some(error)),
+        };
+        let (targets, target_error) = match repo.load_targets() {
+            Ok(targets) => (targets, None),
+            Err(error) => (Vec::new(), Some(error)),
+        };
+        let account_panel = AccountPanel::new(accounts, archived, account_order);
+        let mut budget_view = BudgetView::new(
+            &transactions,
+            &archived_names,
+            &account_panel.all_accounts(),
+            category_order,
+            all_budgets,
+            hidden_categories,
+            ignored_categories,
+            inflow_categories,
+            folded_headers,
+            schedules.clone(),
+            targets,
+            budget_start_date.clone(),
+        );
+        budget_view.buffer_target = parsed_buffer_target;
+
         let mut s = Self {
-            repo: config.repo,
-            all_transactions: config.transactions,
+            repo,
+            all_transactions: transactions,
             filtered_indices: filtered,
             archived_account_names: archived_names,
-            budget_start_date: config.budget_start_date.clone(),
-            buffer_target,
+            budget_start_date: budget_start_date.clone(),
+            buffer_target: parsed_buffer_target,
 
             view_mode: ViewMode::Budget,
             focus: Focus::Main,
@@ -205,21 +239,17 @@ impl App {
 
             transactions_view: TransactionsView::new(len).with_suggestions(),
             category_panel_view: TransactionsView::new(0).with_columns(ColumnVisibility::compact()),
-            account_panel: AccountPanel::new(
-                config.accounts,
-                config.archived,
-                config.account_order,
-            ),
-            budget_view: None,
-            schedule_view: ScheduleView::new(config.schedules),
-            settings_view: SettingsView::new(config.budget_start_date, config.buffer_target),
+            account_panel,
+            budget_view,
+            schedule_view: ScheduleView::new(schedules),
+            settings_view: SettingsView::new(budget_start_date, buffer_target),
 
             active_modal: ActiveModal::None,
             category_picker_target_index: None,
             category_picker_bulk_indices: None,
 
-            left_panel_width: config.panel_sizes.0,
-            right_panel_width: config.panel_sizes.1,
+            left_panel_width: panel_sizes.0,
+            right_panel_width: panel_sizes.1,
             drag_state: DragState::None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -227,7 +257,7 @@ impl App {
             pending_nav_key: None,
             navigation_history: NavigationHistory::new(50),
             component_areas: ComponentAreas::default(),
-            import_state: ImportState::with_last_sync(config.last_sync),
+            import_state: ImportState::with_last_sync(last_sync),
             synci_sync_rx: None,
             suggestion_req_tx: None,
             suggestion_res_rx: None,
@@ -235,31 +265,16 @@ impl App {
             suggestion_snapshot_dirty: true,
             notification_queue: NotificationQueue::new(),
             status_message: StatusMessage::default(),
-            matched_ids_cache: config.matched_ids,
-            ignored_suggestions_cache: config.ignored_suggestions,
+            matched_ids_cache: matched_ids,
+            ignored_suggestions_cache: ignored_suggestions,
         };
 
-        // Build the BudgetView eagerly so it owns the category-list state for
-        // the whole App lifetime. load_* borrow `s` mutably, so resolve them
-        // before borrowing `s` immutably for BudgetView::new.
-        let all_budgets = s.load_all_budgets();
-        let targets = s.load_targets();
-        let mut budget_view = BudgetView::new(
-            &s.all_transactions,
-            &s.archived_account_names,
-            &s.account_panel.all_accounts(),
-            seed_category_order,
-            all_budgets,
-            seed_hidden,
-            seed_ignored,
-            seed_inflow,
-            seed_folded,
-            seed_schedules,
-            targets,
-            s.budget_start_date.clone(),
-        );
-        budget_view.buffer_target = s.buffer_target;
-        s.budget_view = Some(budget_view);
+        if let Some(error) = budget_error {
+            s.notify_warning(format!("Failed to load budgets: {error}"));
+        }
+        if let Some(error) = target_error {
+            s.notify_warning(format!("Failed to load targets: {error}"));
+        }
 
         s.detect_recurring_suggestions();
         s.update_filter();
@@ -358,11 +373,9 @@ impl App {
             .map(|t| t.display_category().to_string())
             .collect();
         // Include categories from category_order that may not have transactions
-        if let Some(ref budget) = self.budget_view {
-            for cat in &budget.category_order {
-                if !cat.starts_with("---") {
-                    categories.push(cat.clone());
-                }
+        for cat in &self.budget_view.category_order {
+            if !cat.starts_with("---") {
+                categories.push(cat.clone());
             }
         }
         categories.sort();
@@ -388,17 +401,15 @@ impl App {
             let all_budgets = self.load_all_budgets();
             let schedules = self.schedule_view.schedules.clone();
             let targets = self.load_targets();
-            if let Some(ref mut bv) = self.budget_view {
-                bv.refresh_data(
-                    &self.all_transactions,
-                    &self.archived_account_names,
-                    &self.account_panel.all_accounts(),
-                    all_budgets,
-                    schedules,
-                    targets,
-                    self.budget_start_date.clone(),
-                );
-            }
+            self.budget_view.refresh_data(
+                &self.all_transactions,
+                &self.archived_account_names,
+                &self.account_panel.all_accounts(),
+                all_budgets,
+                schedules,
+                targets,
+                self.budget_start_date.clone(),
+            );
         } else if self.account_panel.is_schedule_selected() {
             self.view_mode = ViewMode::Schedule;
             self.close_category_panel();
@@ -483,19 +494,15 @@ impl App {
 
     pub(crate) fn reload_budgets(&mut self) {
         let all_budgets = self.load_all_budgets();
-        if let Some(ref mut budget) = self.budget_view {
-            budget.update_budgets(
-                all_budgets,
-                &self.all_transactions,
-                &self.archived_account_names,
-            );
-        }
+        self.budget_view.update_budgets(
+            all_budgets,
+            &self.all_transactions,
+            &self.archived_account_names,
+        );
     }
 
     pub(crate) fn save_category_order(&mut self) {
-        let Some(categories) = self.budget_view.as_ref().map(|b| b.category_order.clone()) else {
-            return;
-        };
+        let categories = self.budget_view.category_order.clone();
         self.enqueue_write(WriteOp::SaveCategoryOrder { categories });
     }
 
@@ -593,13 +600,10 @@ impl App {
     }
 
     fn category_panel_transaction_indices(&self) -> Vec<usize> {
-        let Some(ref budget) = self.budget_view else {
+        let Some(category) = self.budget_view.selected_category() else {
             return vec![];
         };
-        let Some(category) = budget.selected_category() else {
-            return vec![];
-        };
-        let month = budget.selected_month();
+        let month = self.budget_view.selected_month();
 
         self.all_transactions
             .iter()
@@ -638,9 +642,8 @@ impl App {
     }
 
     pub(crate) fn category_panel_selected_transaction_mut(&mut self) -> Option<&mut Transaction> {
-        let budget = self.budget_view.as_ref()?;
-        let category = budget.selected_category()?;
-        let month = budget.selected_month();
+        let category = self.budget_view.selected_category()?;
+        let month = self.budget_view.selected_month();
         let selected = self.category_panel_view.selected_index()?;
 
         self.all_transactions
@@ -708,16 +711,9 @@ impl App {
         let schedule_suggestions_selected = self.schedule_view.selected_suggestion_index();
         let schedule_suggestions_offset = self.schedule_view.suggestion_offset();
 
-        let (budget_month, budget_category_idx, budget_category_offset) =
-            if let Some(ref bv) = self.budget_view {
-                (
-                    Some(bv.selected_month().to_string()),
-                    bv.table_state.selected(),
-                    bv.table_state.offset(),
-                )
-            } else {
-                (None, None, 0)
-            };
+        let budget_month = Some(self.budget_view.selected_month().to_string());
+        let budget_category_idx = self.budget_view.table_state.selected();
+        let budget_category_offset = self.budget_view.table_state.offset();
 
         NavigationSnapshot {
             view_mode: self.view_mode,
@@ -764,17 +760,15 @@ impl App {
         self.transactions_view
             .set_scroll_offset(snapshot.transaction_offset);
 
-        if let Some(ref bv_month) = snapshot.budget_month
-            && let Some(ref mut bv) = self.budget_view
-        {
-            bv.go_to_month(
+        if let Some(ref bv_month) = snapshot.budget_month {
+            self.budget_view.go_to_month(
                 bv_month,
                 &self.all_transactions,
                 &self.archived_account_names,
             );
             if let Some(idx) = snapshot.budget_category_idx {
-                bv.table_state.select(Some(idx));
-                *bv.table_state.offset_mut() = snapshot.budget_category_offset;
+                self.budget_view.table_state.select(Some(idx));
+                *self.budget_view.table_state.offset_mut() = snapshot.budget_category_offset;
             }
         }
 
