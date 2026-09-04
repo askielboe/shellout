@@ -7,7 +7,6 @@ mod filter;
 mod history;
 mod import_status;
 mod input;
-mod logging;
 mod modals;
 mod models;
 mod navigation;
@@ -154,8 +153,6 @@ fn main() -> Result<()> {
             if let Some(ref mut settings) = app.settings_view {
                 settings.set_synci_token(synci_token);
             }
-
-            let _log_guard = logging::init();
 
             let terminal = tui::init()?;
             let result = app.run(terminal);
