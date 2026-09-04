@@ -16,13 +16,13 @@ devenv shell
 direnv allow
 ```
 
-This provides: Rust stable toolchain (1.85+), `just`, `cargo-llvm-cov`, `cargo-nextest`, and `bacon`.
+This provides: Rust stable toolchain (1.88+), `just`, `cargo-llvm-cov`, `cargo-nextest`, and `bacon`.
 
 ### Without Nix
 
 Install manually:
 
-- **Rust 1.85+** via [rustup](https://rustup.rs/)
+- **Rust 1.88+** via [rustup](https://rustup.rs/)
 - **[just](https://github.com/casey/just)** -- task runner (`cargo install just`)
 - Optional: `cargo-llvm-cov`, `cargo-nextest` for coverage and testing
 

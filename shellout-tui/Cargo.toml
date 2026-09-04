@@ -5,6 +5,7 @@ edition = "2024"
 description = "Terminal UI for Shellout — personal finance transaction viewer and budgeting tool"
 license.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 shellout-core = { path = "../shellout-core" }

@@ -50,7 +50,7 @@ See [docs/architecture.md](docs/architecture.md) for the full architecture descr
 You need one of the following:
 
 - **[Nix](https://nixos.org/download/) + [devenv](https://devenv.sh)** (recommended) -- handles all dependencies automatically
-- **Rust 1.85+** -- if you prefer a manual setup
+- **Rust 1.88+** -- if you prefer a manual setup
 
 ### Setup with Nix / devenv (recommended)
 
@@ -79,11 +79,11 @@ Run `just` with no arguments to see all available commands.
 
 ### Setup without Nix
 
-Install Rust 1.85+ via [rustup](https://rustup.rs/):
+Install Rust 1.88+ via [rustup](https://rustup.rs/):
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-rustup update stable   # ensure 1.85+
+rustup update stable   # ensure 1.88+
 ```
 
 Install [just](https://github.com/casey/just) (task runner):
@@ -293,7 +293,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide including 
 
 ## Troubleshooting
 
-**Build fails with "edition 2024 is unstable"** -- You need Rust 1.85+. Use `devenv shell` to get the correct version automatically, or run `rustup update stable`.
+**Build fails with "edition 2024 is unstable"** -- You need Rust 1.88+. Use `devenv shell` to get the correct version automatically, or run `rustup update stable`.
 
 **Import fails with JSON parse error** -- Ensure fields use PascalCase (`Id`, `Date`, `Description`, `Amount`). Validate with `python -m json.tool transactions.json > /dev/null`.
 
