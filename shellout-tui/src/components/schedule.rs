@@ -671,7 +671,7 @@ impl ScheduleView {
             Cell::from(s.description.clone()).style(base_style),
             Cell::from(s.category.clone()).style(base_style),
             Cell::from(s.variance_display()).style(amount_style),
-            Cell::from(s.recurrence_display()).style(base_style),
+            Cell::from(s.recurrence.display()).style(base_style),
             Cell::from(truncate(&s.next_date, 10)).style(base_style),
             Cell::from(s.confidence_display()).style(conf_style),
         ])
@@ -707,7 +707,7 @@ impl ScheduleView {
                 (
                     s.description.width() as u16,
                     s.category.width() as u16,
-                    s.recurrence_display().width() as u16,
+                    s.recurrence.display().width() as u16,
                 )
             },
         );

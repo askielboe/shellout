@@ -237,7 +237,9 @@ impl<'a> RecurringDetector<'a> {
 
         let last_date = dates.last()?;
         let avg_day = self.calculate_average_day_of_month(&dates);
-        let next_date = self.calculate_next_date(last_date, &pattern, avg_day)?;
+        let next_date = pattern
+            .to_recurrence(Some(avg_day))
+            .calculate_next_date(&last_date.format("%Y-%m-%d").to_string())?;
 
         self.build_suggestion(&sorted, pattern, next_date, confidence, avg_day)
     }
@@ -367,17 +369,6 @@ impl<'a> RecurringDetector<'a> {
         (sum / dates.len() as u32).min(28) as u8
     }
 
-    fn calculate_next_date(
-        &self,
-        last_date: &NaiveDate,
-        pattern: &IntervalPattern,
-        avg_day: u8,
-    ) -> Option<String> {
-        pattern
-            .to_recurrence(Some(avg_day))
-            .calculate_next_date(&last_date.format("%Y-%m-%d").to_string())
-    }
-
     fn matches_existing_schedule(&self, description: &str) -> bool {
         for schedule in self.existing_schedules {
             if payee_similarity(description, &schedule.description) >= PAYEE_SIMILARITY_THRESHOLD {
@@ -432,11 +423,6 @@ impl RecurringSuggestion {
     /// Formats the confidence as a percentage.
     pub fn confidence_display(&self) -> String {
         format!("{}%", self.confidence / 10)
-    }
-
-    /// Returns the display string for the recurrence pattern.
-    pub fn recurrence_display(&self) -> String {
-        self.recurrence.display()
     }
 }
 

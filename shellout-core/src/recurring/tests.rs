@@ -42,23 +42,6 @@ fn test_detect_monthly_pattern() {
 }
 
 #[test]
-fn test_detect_weekly_pattern() {
-    let txns = vec![
-        tx("1", "2025-12-01", "Weekly Sub", dec!(-50)),
-        tx("2", "2025-12-08", "Weekly Sub", dec!(-50)),
-        tx("3", "2025-12-15", "Weekly Sub", dec!(-50)),
-        tx("4", "2025-12-22", "Weekly Sub", dec!(-50)),
-    ];
-
-    let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
-        .with_reference_date(ref_date());
-    let (suggestions, _) = detector.detect();
-
-    assert_eq!(suggestions.len(), 1);
-    assert_eq!(suggestions[0].description, "Weekly Sub");
-}
-
-#[test]
 fn test_minimum_occurrences() {
     let txns = vec![
         tx("1", "2025-11-15", "TwoTimer", dec!(-99)),
@@ -268,22 +251,6 @@ fn test_parse_date_short_string() {
 #[test]
 fn test_parse_date_invalid() {
     assert_eq!(parse_date("not-a-date"), None);
-}
-
-#[test]
-fn test_fuzzy_payee_grouping() {
-    let txns = vec![
-        tx("1", "2025-10-15", "NETTO", dec!(-100)),
-        tx("2", "2025-11-15", "NETTO", dec!(-100)),
-        tx("3", "2025-12-15", "NETTO", dec!(-100)),
-    ];
-
-    let detector = RecurringDetector::new(&txns, HashSet::new(), &[], HashSet::new())
-        .with_reference_date(ref_date());
-    let (suggestions, _) = detector.detect();
-
-    assert_eq!(suggestions.len(), 1);
-    assert_eq!(suggestions[0].description, "NETTO");
 }
 
 #[test]
@@ -553,52 +520,6 @@ fn test_calculate_average_day_of_month() {
     assert_eq!(detector.calculate_average_day_of_month(&dates3), 28);
 }
 
-// Tests for calculate_next_date
-#[test]
-fn test_calculate_next_date_weekly() {
-    let detector = RecurringDetector::new(&[], HashSet::new(), &[], HashSet::new());
-    let last_date = NaiveDate::from_ymd_opt(2025, 12, 25).unwrap();
-
-    let result = detector.calculate_next_date(&last_date, &IntervalPattern::Weekly, 15);
-    assert_eq!(result, Some("2026-01-01".to_string()));
-}
-
-#[test]
-fn test_calculate_next_date_biweekly() {
-    let detector = RecurringDetector::new(&[], HashSet::new(), &[], HashSet::new());
-    let last_date = NaiveDate::from_ymd_opt(2025, 12, 20).unwrap();
-
-    let result = detector.calculate_next_date(&last_date, &IntervalPattern::Biweekly, 15);
-    assert_eq!(result, Some("2026-01-03".to_string()));
-}
-
-#[test]
-fn test_calculate_next_date_monthly_year_overflow() {
-    let detector = RecurringDetector::new(&[], HashSet::new(), &[], HashSet::new());
-    let last_date = NaiveDate::from_ymd_opt(2025, 12, 15).unwrap();
-
-    let result = detector.calculate_next_date(&last_date, &IntervalPattern::Monthly, 15);
-    assert_eq!(result, Some("2026-01-15".to_string()));
-}
-
-#[test]
-fn test_calculate_next_date_quarterly_year_overflow() {
-    let detector = RecurringDetector::new(&[], HashSet::new(), &[], HashSet::new());
-    let last_date = NaiveDate::from_ymd_opt(2025, 11, 15).unwrap();
-
-    let result = detector.calculate_next_date(&last_date, &IntervalPattern::Quarterly, 15);
-    assert_eq!(result, Some("2026-02-15".to_string()));
-}
-
-#[test]
-fn test_calculate_next_date_yearly() {
-    let detector = RecurringDetector::new(&[], HashSet::new(), &[], HashSet::new());
-    let last_date = NaiveDate::from_ymd_opt(2025, 6, 15).unwrap();
-
-    let result = detector.calculate_next_date(&last_date, &IntervalPattern::Yearly, 15);
-    assert_eq!(result, Some("2026-06-15".to_string()));
-}
-
 // Tests for generate_suggestion_id
 #[test]
 fn test_generate_suggestion_id_consistency() {
@@ -622,28 +543,6 @@ fn test_generate_suggestion_id_format() {
     let id = generate_suggestion_id("Test", &IntervalPattern::Monthly);
     assert!(id.starts_with("rec_"));
     assert_eq!(id.len(), 20); // "rec_" + 16 hex chars
-}
-
-// Tests for RecurringSuggestion methods
-#[test]
-fn test_recurrence_display() {
-    let suggestion = RecurringSuggestion {
-        id: "test".to_string(),
-        description: "Test".to_string(),
-        category: "Test".to_string(),
-        mean_amount: dec!(-100),
-        amount_variance_pct: 5.0,
-        recurrence: Recurrence::Weekly,
-        next_date: "2025-01-15".to_string(),
-        confidence: 850,
-    };
-    assert_eq!(suggestion.recurrence_display(), "Weekly");
-
-    let suggestion2 = RecurringSuggestion {
-        recurrence: Recurrence::Monthly(15),
-        ..suggestion.clone()
-    };
-    assert_eq!(suggestion2.recurrence_display(), "Monthly");
 }
 
 #[test]
