@@ -3,6 +3,7 @@ use crate::action::{Action, BulkBudgetOption, UndoAction};
 use crate::components::budget::BudgetView;
 use crate::models::Transaction;
 use crate::navigation::ListNavigable;
+use ratatui::{Terminal, backend::TestBackend, layout::Rect, text::Line};
 use rusqlite::{Connection, params};
 use rust_decimal_macros::dec;
 use std::collections::HashMap;
@@ -10,6 +11,21 @@ use std::path::PathBuf;
 use tempfile::TempDir;
 
 use shellout_core::db::init_db;
+
+const DRAW_WIDTH: u16 = 160;
+const DRAW_HEIGHT: u16 = 50;
+
+fn draw_app(app: &mut App) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(DRAW_WIDTH, DRAW_HEIGHT)).unwrap();
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect()
+}
 
 fn create_test_transaction(
     id: &str,
@@ -177,6 +193,264 @@ fn create_test_app_with_transactions(transactions: Vec<Transaction>) -> (App, Pa
 
 fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, PathBuf, TempDir) {
     build_test_app(transactions, ViewMode::Transactions, Focus::Main)
+}
+
+#[test]
+fn test_app_draws_view_and_panel_matrix() {
+    let transactions = vec![create_test_transaction(
+        "1",
+        "Checking",
+        "2025-01-15",
+        "Food",
+        dec!(-42),
+    )];
+    let (mut app, _, _temp) = build_test_app(transactions, ViewMode::Transactions, Focus::Main);
+    app.budget_view.go_to_month(
+        "2025-01",
+        &app.all_transactions,
+        &app.archived_account_names,
+    );
+
+    let full = Rect::new(0, 0, 160, 49);
+    let left = Rect::new(0, 0, 30, 49);
+    let after_left = Rect::new(30, 0, 130, 49);
+    let before_right = Rect::new(0, 0, 120, 49);
+    let middle = Rect::new(30, 0, 90, 49);
+    let right = Rect::new(120, 0, 40, 49);
+    let cases = [
+        (
+            ViewMode::Transactions,
+            false,
+            false,
+            None,
+            full,
+            None,
+            "Transactions (1)",
+            "/: filter",
+        ),
+        (
+            ViewMode::Transactions,
+            true,
+            false,
+            Some(left),
+            after_left,
+            None,
+            "Transactions (1)",
+            "/: filter",
+        ),
+        (
+            ViewMode::Budget,
+            false,
+            false,
+            None,
+            full,
+            None,
+            "Budget",
+            "F1: help",
+        ),
+        (
+            ViewMode::Budget,
+            true,
+            false,
+            Some(left),
+            after_left,
+            None,
+            "Budget",
+            "F1: help",
+        ),
+        (
+            ViewMode::Budget,
+            false,
+            true,
+            None,
+            before_right,
+            Some(right),
+            "Spending History",
+            "Transactions (2025-01)",
+        ),
+        (
+            ViewMode::Budget,
+            true,
+            true,
+            Some(left),
+            middle,
+            Some(right),
+            "Spending History",
+            "Transactions (2025-01)",
+        ),
+        (
+            ViewMode::Schedule,
+            false,
+            false,
+            None,
+            full,
+            None,
+            "Schedule (0)",
+            "n: new",
+        ),
+        (
+            ViewMode::Schedule,
+            true,
+            false,
+            Some(left),
+            after_left,
+            None,
+            "Schedule (0)",
+            "n: new",
+        ),
+        (
+            ViewMode::Settings,
+            false,
+            false,
+            None,
+            full,
+            None,
+            "Settings",
+            "Enter: edit",
+        ),
+        (
+            ViewMode::Settings,
+            true,
+            false,
+            Some(left),
+            after_left,
+            None,
+            "Settings",
+            "Enter: edit",
+        ),
+    ];
+
+    for (
+        view_mode,
+        panel_open,
+        category_panel_open,
+        expected_account,
+        expected_main,
+        expected_category,
+        view_marker,
+        footer_marker,
+    ) in cases
+    {
+        app.view_mode = view_mode;
+        app.panel_open = panel_open;
+        app.category_panel_open = category_panel_open;
+        let screen = draw_app(&mut app);
+
+        assert_eq!(app.component_areas.account_panel, expected_account);
+        assert_eq!(app.component_areas.main_view, Some(expected_main));
+        assert_eq!(app.component_areas.category_panel, expected_category);
+        assert!(screen.contains(view_marker), "missing {view_marker}");
+        assert!(screen.contains(footer_marker), "missing {footer_marker}");
+    }
+}
+
+#[test]
+fn test_app_draws_every_modal() {
+    let reference = create_test_transaction("1", "Checking", "2025-01-15", "Food", dec!(-42));
+    let mut similar = reference.clone();
+    similar.id = "2".to_string();
+    let similar_transactions = vec![reference.clone(), similar];
+    let (mut app, _, _temp) =
+        build_test_app(vec![reference.clone()], ViewMode::Transactions, Focus::Main);
+
+    let cases = vec![
+        (
+            ActiveModal::CategoryPicker(CategoryPickerModal::new(vec!["Food".into()], None, &[])),
+            "Set Category",
+            "Type to search",
+        ),
+        (
+            ActiveModal::TextEditor(TextEditorModal::new(
+                crate::modals::TextEditorKind::Category,
+            )),
+            "New Category",
+            "Type category name",
+        ),
+        (
+            ActiveModal::BudgetEditor(BudgetEditorModal::new(
+                "Food".into(),
+                Some(dec!(100)),
+                Some(dec!(80)),
+                dec!(90),
+                Some(dec!(75)),
+            )),
+            "Avg (12mo)",
+            "Type: manual",
+        ),
+        (
+            ActiveModal::BulkBudgetPicker(crate::modals::bulk_budget_picker::new()),
+            "Bulk Budget",
+            "quick select",
+        ),
+        (
+            ActiveModal::CategoryDeletePicker(crate::modals::category_delete_picker::new(
+                "Food".into(),
+            )),
+            "Delete \"Food\"",
+            "quick select",
+        ),
+        (
+            ActiveModal::ScheduleEditor(Box::new(ScheduleEditorModal::new(
+                vec!["Food".into()],
+                vec!["Merchant".into()],
+            ))),
+            "New Schedule",
+            "next field",
+        ),
+        (
+            ActiveModal::TransactionMatcher(TransactionMatcherModal::new(
+                "schedule-1".into(),
+                vec![reference.clone()],
+            )),
+            "Match Transaction",
+            "Enter: match",
+        ),
+        (
+            ActiveModal::TargetEditor(TargetEditorModal::new(
+                "Food".into(),
+                Some(dec!(1000)),
+                Some("2025-12"),
+                None,
+            )),
+            "Target: Food",
+            "switch field",
+        ),
+        (
+            ActiveModal::SimilarTransactions(Box::new(SimilarTransactionsModal::new(
+                &reference,
+                &similar_transactions,
+            ))),
+            "Similar to:",
+            "visual",
+        ),
+        (
+            ActiveModal::ScrollableText(ScrollableTextModal::new(
+                vec![Line::from("body")],
+                " Coverage Help ",
+                50,
+                10,
+                "close modal",
+            )),
+            "Coverage Help",
+            "close modal",
+        ),
+        (
+            ActiveModal::Confirm(ConfirmModal::new(
+                "Confirm".into(),
+                "Continue?".into(),
+                Action::Noop,
+            )),
+            "Confirm",
+            "yes",
+        ),
+    ];
+
+    for (modal, popup_marker, footer_marker) in cases {
+        app.active_modal = modal;
+        let screen = draw_app(&mut app);
+        assert!(screen.contains(popup_marker), "missing {popup_marker}");
+        assert!(screen.contains(footer_marker), "missing {footer_marker}");
+    }
 }
 
 #[test]
