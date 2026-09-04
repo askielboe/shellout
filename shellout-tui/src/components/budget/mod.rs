@@ -8,8 +8,8 @@ use ratatui::{
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span, Text},
     widgets::{
-        Block, BorderType, Borders, Cell, HighlightSpacing, Padding, Paragraph, Row, Scrollbar,
-        ScrollbarOrientation, ScrollbarState, Table, TableState,
+        Block, BorderType, Borders, Cell, HighlightSpacing, Padding, Paragraph, Row,
+        ScrollbarState, Table, TableState,
     },
 };
 use rust_decimal::Decimal;
@@ -17,6 +17,7 @@ use rust_decimal::prelude::ToPrimitive;
 use unicode_width::UnicodeWidthStr;
 
 use crate::action::BulkBudgetOption;
+use crate::components::render_vertical_scrollbar;
 use crate::filter::FilterState;
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 use crate::navigation::{DEFAULT_VIEWPORT, ListNavigable, adjust_table_offset};
@@ -1618,18 +1619,7 @@ impl super::Component for BudgetView {
 
         frame.render_stateful_widget(table, layout[2], &mut render_state);
 
-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
-            .begin_symbol(Some("↑"))
-            .end_symbol(Some("↓"));
-
-        let scrollbar_area = Rect {
-            x: layout[2].right().saturating_sub(1),
-            y: layout[2].y + 1,
-            width: 1,
-            height: layout[2].height.saturating_sub(2),
-        };
-
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut self.scroll_state);
+        render_vertical_scrollbar(frame, layout[2], &mut self.scroll_state);
     }
 }
 

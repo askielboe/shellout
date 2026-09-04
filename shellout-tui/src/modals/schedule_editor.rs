@@ -4,14 +4,12 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
-    widgets::{
-        Block, Borders, Clear, List, ListItem, ListState, Paragraph, Scrollbar,
-        ScrollbarOrientation,
-    },
+    widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph},
 };
 use rust_decimal::Decimal;
 
 use crate::action::Action;
+use crate::components::render_vertical_scrollbar;
 use crate::input::TextInput;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::picker::{CategoryPicker, PayeePicker, StringPicker};
@@ -119,18 +117,7 @@ fn render_picker_suggestions(
     frame.render_stateful_widget(list, suggestions_area, &mut list_state);
 
     if picker.filtered.len() > max_visible {
-        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
-            .begin_symbol(Some("↑"))
-            .end_symbol(Some("↓"));
-
-        let scrollbar_area = Rect {
-            x: suggestions_area.right().saturating_sub(1),
-            y: suggestions_area.y + 1,
-            width: 1,
-            height: suggestions_area.height.saturating_sub(2),
-        };
-
-        frame.render_stateful_widget(scrollbar, scrollbar_area, &mut picker.scroll_state.clone());
+        render_vertical_scrollbar(frame, suggestions_area, &mut picker.scroll_state.clone());
     }
 }
 
