@@ -283,13 +283,9 @@ impl ScheduleView {
         // Remember current selection before updating
         let current_selection = self.nav.selected();
 
-        if self.filter.has_filter() {
-            self.filtered_indices = self.filter.filter_indices(&self.schedules, |s| {
-                format!("{} {}", s.description, s.category)
-            });
-        } else {
-            self.filtered_indices = (0..self.schedules.len()).collect();
-        }
+        self.filtered_indices = self.filter.filter_indices(&self.schedules, |s| {
+            format!("{} {}", s.description, s.category)
+        });
 
         // Preserve selection if the item is still visible, otherwise select first item
         let selection_visible =

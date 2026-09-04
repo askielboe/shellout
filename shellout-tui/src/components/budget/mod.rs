@@ -447,14 +447,10 @@ impl BudgetView {
         // Remember current selection before updating
         let current_selection = self.table_state.selected();
 
-        if self.filter.has_filter() {
-            self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
-                BudgetItem::Header(name, _, _) => name.clone(),
-                BudgetItem::Category(sum) => sum.category.clone(),
-            });
-        } else {
-            self.filtered_indices = (0..self.items.len()).collect();
-        }
+        self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
+            BudgetItem::Header(name, _, _) => name.clone(),
+            BudgetItem::Category(sum) => sum.category.clone(),
+        });
 
         // Preserve selection if the item is still visible, otherwise select first item
         let selection_visible =
@@ -491,15 +487,10 @@ impl BudgetView {
             .map(|pm| calculate_net_worth(&self.accounts, transactions, archived, pm))
             .unwrap_or(Decimal::ZERO);
 
-        // Re-apply filter after items change
-        if self.filter.has_filter() {
-            self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
-                BudgetItem::Header(name, _, _) => name.clone(),
-                BudgetItem::Category(sum) => sum.category.clone(),
-            });
-        } else {
-            self.filtered_indices = (0..self.items.len()).collect();
-        }
+        self.filtered_indices = self.filter.filter_indices(&self.items, |item| match item {
+            BudgetItem::Header(name, _, _) => name.clone(),
+            BudgetItem::Category(sum) => sum.category.clone(),
+        });
 
         self.scroll_state = ScrollbarState::new(self.filtered_indices.len());
         let selected = self.table_state.selected().unwrap_or(0);
