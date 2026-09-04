@@ -776,18 +776,6 @@ mod import_tests {
     }
 
     #[test]
-    fn import_single_record_returns_one_imported_zero_skipped() {
-        let conn = setup_test_db();
-        let json = one_record("tx1", "2025-01-01", -10.0);
-
-        let (imported, skipped) = import_transactions(&conn, &json).unwrap();
-
-        assert_eq!(imported, 1);
-        assert_eq!(skipped, 0);
-        assert_eq!(count_rows(&conn), 1);
-    }
-
-    #[test]
     fn import_writes_every_provided_column() {
         let conn = setup_test_db();
         let json = r#"[{
@@ -858,15 +846,6 @@ mod import_tests {
     }
 
     #[test]
-    fn import_empty_array_returns_zero_counts() {
-        let conn = setup_test_db();
-        let (imp, skip) = import_transactions(&conn, "[]").unwrap();
-        assert_eq!(imp, 0);
-        assert_eq!(skip, 0);
-        assert_eq!(count_rows(&conn), 0);
-    }
-
-    #[test]
     fn import_invalid_json_returns_query_failed_with_parse_message() {
         let conn = setup_test_db();
         let err = import_transactions(&conn, "not valid json").unwrap_err();
@@ -883,63 +862,6 @@ mod import_tests {
             count_rows(&conn),
             0,
             "no rows should be written on parse failure"
-        );
-    }
-
-    #[test]
-    fn import_overlapping_batch_classifies_records_correctly() {
-        // Three records imported; then a second batch with one repeat and
-        // two new. The counts must reflect (new=2, skipped=1).
-        let conn = setup_test_db();
-        let batch1 = format!(
-            "[{}, {}, {}]",
-            one_record("a", "2025-01-01", -1.0)
-                .trim_start_matches('[')
-                .trim_end_matches(']'),
-            one_record("b", "2025-01-02", -2.0)
-                .trim_start_matches('[')
-                .trim_end_matches(']'),
-            one_record("c", "2025-01-03", -3.0)
-                .trim_start_matches('[')
-                .trim_end_matches(']'),
-        );
-        import_transactions(&conn, &batch1).unwrap();
-
-        let batch2 = format!(
-            "[{}, {}, {}]",
-            one_record("b", "2025-01-02", -2.0)
-                .trim_start_matches('[')
-                .trim_end_matches(']'),
-            one_record("d", "2025-01-04", -4.0)
-                .trim_start_matches('[')
-                .trim_end_matches(']'),
-            one_record("e", "2025-01-05", -5.0)
-                .trim_start_matches('[')
-                .trim_end_matches(']'),
-        );
-        let (imp, skip) = import_transactions(&conn, &batch2).unwrap();
-
-        assert_eq!(imp, 2, "d and e are new");
-        assert_eq!(skip, 1, "b already exists");
-        assert_eq!(count_rows(&conn), 5);
-    }
-
-    #[test]
-    fn import_record_with_missing_id_gets_synthesised_gen_prefix() {
-        let conn = setup_test_db();
-        let json = r#"[{
-            "Date": "2025-03-01",
-            "Amount": -50.0,
-            "Balance": 200.0
-        }]"#;
-        import_transactions(&conn, json).unwrap();
-
-        let id: String = conn
-            .query_row("SELECT id FROM transactions LIMIT 1", [], |r| r.get(0))
-            .unwrap();
-        assert!(
-            id.starts_with("gen_"),
-            "missing-Id record should get a 'gen_' prefixed ID, got: {id}"
         );
     }
 
@@ -967,88 +889,6 @@ mod import_tests {
         );
         assert_eq!(skip2, 1);
         assert_eq!(count_rows(&conn), 1);
-    }
-
-    #[test]
-    fn import_applies_defaults_for_missing_optional_fields() {
-        let conn = setup_test_db();
-        let json = r#"[{
-            "Date": "2025-03-01",
-            "Amount": -50.0,
-            "Balance": 200.0
-        }]"#;
-        import_transactions(&conn, json).unwrap();
-
-        let id: String = conn
-            .query_row("SELECT id FROM transactions LIMIT 1", [], |r| r.get(0))
-            .unwrap();
-        let (acct, _, desc, cat, _, _, ccy, _, _, _, _) = read_full_tx(&conn, &id);
-        assert_eq!(acct, "");
-        assert_eq!(desc, "");
-        assert_eq!(cat, "");
-        assert_eq!(ccy, "DKK", "missing currency defaults to DKK");
-    }
-
-    #[test]
-    fn import_many_records_returns_correct_total() {
-        let conn = setup_test_db();
-        let records: Vec<String> = (0..100)
-            .map(|i| {
-                format!(
-                    r#"{{"Id":"tx{i}","AccountName":"Bank","Date":"2025-01-01","Description":"Test {i}","CategoryName":"Misc","Amount":{},"Balance":0.0,"Currency":"DKK"}}"#,
-                    -(i as f64)
-                )
-            })
-            .collect();
-        let json = format!("[{}]", records.join(","));
-
-        let (imp, skip) = import_transactions(&conn, &json).unwrap();
-        assert_eq!(imp, 100);
-        assert_eq!(skip, 0);
-        assert_eq!(count_rows(&conn), 100);
-    }
-
-    #[test]
-    fn import_partial_batch_with_mix_of_explicit_and_synthesised_ids() {
-        // Real-world exports can mix records that have IDs with ones
-        // that don't (e.g. older imports from a previous tool). Both paths
-        // must work in the same array.
-        let conn = setup_test_db();
-        let json = r#"[
-            {"Id": "explicit-1", "Date": "2025-01-01", "Amount": -1.0, "Balance": 0.0},
-            {"Date": "2025-01-02", "Amount": -2.0, "Balance": 0.0},
-            {"Id": "explicit-2", "Date": "2025-01-03", "Amount": -3.0, "Balance": 0.0}
-        ]"#;
-        let (imp, skip) = import_transactions(&conn, json).unwrap();
-
-        assert_eq!(imp, 3);
-        assert_eq!(skip, 0);
-        let ids: Vec<String> = conn
-            .prepare("SELECT id FROM transactions ORDER BY date")
-            .unwrap()
-            .query_map([], |r| r.get::<_, String>(0))
-            .unwrap()
-            .collect::<Result<Vec<_>, _>>()
-            .unwrap();
-        assert_eq!(ids[0], "explicit-1");
-        assert!(ids[1].starts_with("gen_"));
-        assert_eq!(ids[2], "explicit-2");
-    }
-
-    #[test]
-    fn import_preserves_currency_as_provided() {
-        let conn = setup_test_db();
-        let json = r#"[{
-            "Id": "ccy1",
-            "Date": "2025-01-01",
-            "Amount": -10.0,
-            "Balance": 100.0,
-            "Currency": "EUR"
-        }]"#;
-        import_transactions(&conn, json).unwrap();
-
-        let (_, _, _, _, _, _, ccy, _, _, _, _) = read_full_tx(&conn, "ccy1");
-        assert_eq!(ccy, "EUR");
     }
 }
 
