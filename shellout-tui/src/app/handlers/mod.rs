@@ -153,9 +153,7 @@ impl App {
             }
 
             Action::CycleScheduleSort(column) => {
-                if let Some(ref mut schedule) = self.schedule_view {
-                    schedule.cycle_sort(column);
-                }
+                self.schedule_view.cycle_sort(column);
             }
         }
         Ok(false)

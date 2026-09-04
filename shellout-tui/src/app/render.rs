@@ -118,15 +118,13 @@ impl App {
 
     pub(crate) fn render_schedule(&mut self, frame: &mut Frame, area: Rect) {
         self.component_areas.main_view = Some(area);
-        if let Some(ref mut schedule) = self.schedule_view {
-            let content_area = render_filter_box(frame, &schedule.filter, area);
-            schedule.render(
-                frame,
-                content_area,
-                &dummy_state(),
-                self.focus == Focus::Main,
-            );
-        }
+        let content_area = render_filter_box(frame, &self.schedule_view.filter, area);
+        self.schedule_view.render(
+            frame,
+            content_area,
+            &dummy_state(),
+            self.focus == Focus::Main,
+        );
     }
 
     pub(crate) fn render_settings(&mut self, frame: &mut Frame, area: Rect) {

@@ -99,10 +99,7 @@ impl App {
                 .budget_view
                 .as_ref()
                 .is_some_and(|b| b.filter.should_show()),
-            ViewMode::Schedule => self
-                .schedule_view
-                .as_ref()
-                .is_some_and(|s| s.filter.should_show()),
+            ViewMode::Schedule => self.schedule_view.filter.should_show(),
             ViewMode::Settings => false,
         };
 
@@ -113,10 +110,7 @@ impl App {
                 .budget_view
                 .as_ref()
                 .is_some_and(|b| b.filter.is_editing()),
-            ViewMode::Schedule => self
-                .schedule_view
-                .as_ref()
-                .is_some_and(|s| s.filter.is_editing()),
+            ViewMode::Schedule => self.schedule_view.filter.is_editing(),
             ViewMode::Settings => false,
         };
 
@@ -477,52 +471,41 @@ impl App {
         use crate::components::schedule::ScheduleSection;
 
         // Handle filter editing mode first
-        if let Some(ref mut schedule) = self.schedule_view
-            && schedule.filter.is_editing()
-        {
+        if self.schedule_view.filter.is_editing() {
             // Esc clears filter, so center view after to keep selection visible
             let is_esc = key.code == KeyCode::Esc;
-            if schedule.filter.handle_key(key.code) {
-                schedule.update_filter();
+            if self.schedule_view.filter.handle_key(key.code) {
+                self.schedule_view.update_filter();
                 if is_esc {
-                    schedule.center();
+                    self.schedule_view.center();
                 }
                 return Action::Noop;
             }
         }
 
         // Handle Esc when filter is applied but not editing
-        if key.code == KeyCode::Esc
-            && let Some(ref mut schedule) = self.schedule_view
-            && schedule.filter.has_filter()
-        {
-            schedule.filter.deactivate();
-            schedule.update_filter();
-            schedule.center();
+        if key.code == KeyCode::Esc && self.schedule_view.filter.has_filter() {
+            self.schedule_view.filter.deactivate();
+            self.schedule_view.update_filter();
+            self.schedule_view.center();
             return Action::Noop;
         }
 
-        if let Some(ref mut schedule) = self.schedule_view {
-            let result = handle_list_navigation_key(schedule, key, self.pending_nav_key);
-            self.pending_nav_key = result.pending;
-            if let Some(action) = result.action {
-                return action;
-            }
+        let result = handle_list_navigation_key(&mut self.schedule_view, key, self.pending_nav_key);
+        self.pending_nav_key = result.pending;
+        if let Some(action) = result.action {
+            return action;
         }
 
         match key.code {
             KeyCode::Char('h') => Action::FocusLeft,
             KeyCode::Char('l') => Action::FocusRight,
             KeyCode::Tab => {
-                if let Some(ref mut schedule) = self.schedule_view {
-                    schedule.toggle_section();
-                }
+                self.schedule_view.toggle_section();
                 Action::Noop
             }
             KeyCode::Char('/') => {
-                if let Some(ref mut schedule) = self.schedule_view {
-                    schedule.filter.activate();
-                }
+                self.schedule_view.filter.activate();
                 Action::Noop
             }
             KeyCode::Char('n') => Action::OpenScheduleEditor,
@@ -530,49 +513,30 @@ impl App {
             KeyCode::Char('x') => Action::ConfirmDeleteSchedule,
             KeyCode::Char('m') => Action::OpenTransactionMatcher,
             KeyCode::Enter => {
-                if let Some(ref schedule) = self.schedule_view {
-                    if schedule.section == ScheduleSection::Suggestions {
-                        Action::OpenScheduleEditorFromSuggestion
-                    } else {
-                        Action::Noop
-                    }
+                if self.schedule_view.section == ScheduleSection::Suggestions {
+                    Action::OpenScheduleEditorFromSuggestion
                 } else {
                     Action::Noop
                 }
             }
             KeyCode::Char('I') => {
-                if let Some(ref schedule) = self.schedule_view
-                    && schedule.section == ScheduleSection::Suggestions
-                    && let Some(suggestion) = schedule.selected_suggestion()
+                if self.schedule_view.section == ScheduleSection::Suggestions
+                    && let Some(suggestion) = self.schedule_view.selected_suggestion()
                 {
                     return Action::IgnoreRecurringSuggestion(suggestion.id.clone());
                 }
                 Action::Noop
             }
             KeyCode::Char('r') => {
-                if let Some(ref schedule) = self.schedule_view
-                    && schedule.section == ScheduleSection::Schedules
-                    && let Some(selected) = schedule.selected()
+                if self.schedule_view.section == ScheduleSection::Schedules
+                    && let Some(selected) = self.schedule_view.selected()
                 {
                     return Action::OpenRenameSchedulePayee(selected.description.clone());
                 }
                 Action::Noop
             }
-            KeyCode::Char('o') => {
-                if let Some(ref schedule) = self.schedule_view {
-                    let next_col = schedule.sort_column.next();
-                    Action::CycleScheduleSort(next_col)
-                } else {
-                    Action::Noop
-                }
-            }
-            KeyCode::Char('O') => {
-                if let Some(ref schedule) = self.schedule_view {
-                    Action::CycleScheduleSort(schedule.sort_column)
-                } else {
-                    Action::Noop
-                }
-            }
+            KeyCode::Char('o') => Action::CycleScheduleSort(self.schedule_view.sort_column.next()),
+            KeyCode::Char('O') => Action::CycleScheduleSort(self.schedule_view.sort_column),
             _ => Action::Noop,
         }
     }

@@ -104,9 +104,7 @@ impl App {
                     }
                 }
                 ViewMode::Schedule => {
-                    if let Some(ref mut schedule) = self.schedule_view {
-                        schedule.handle_mouse_scroll(delta);
-                    }
+                    self.schedule_view.handle_mouse_scroll(delta);
                 }
                 ViewMode::Settings => {
                     self.settings_view.handle_mouse_scroll(delta);
@@ -184,9 +182,7 @@ impl App {
                     }
                 }
                 ViewMode::Schedule => {
-                    if let Some(ref mut schedule) = self.schedule_view
-                        && schedule.handle_mouse_click(row, area)
-                    {
+                    if self.schedule_view.handle_mouse_click(row, area) {
                         self.focus = Focus::Main;
                     }
                 }

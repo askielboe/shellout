@@ -89,11 +89,9 @@ impl App {
                     budget.rename_category(&old_name, &new_name);
                     budget.refresh(&self.all_transactions, &self.archived_account_names);
                 }
-                if let Some(ref mut schedule_view) = self.schedule_view {
-                    for schedule in &mut schedule_view.schedules {
-                        if schedule.category == old_name {
-                            schedule.category = new_name.clone();
-                        }
+                for schedule in &mut self.schedule_view.schedules {
+                    if schedule.category == old_name {
+                        schedule.category = new_name.clone();
                     }
                 }
                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_name)));
@@ -132,11 +130,9 @@ impl App {
                     old_payee: old_payee.clone(),
                     new_payee: new_payee.clone(),
                 });
-                if let Some(ref mut schedule_view) = self.schedule_view {
-                    for schedule in &mut schedule_view.schedules {
-                        if schedule.description == old_payee {
-                            schedule.description = new_payee.clone();
-                        }
+                for schedule in &mut self.schedule_view.schedules {
+                    if schedule.description == old_payee {
+                        schedule.description = new_payee.clone();
                     }
                 }
                 self.set_status(StatusMessage::success(format!("Renamed to {}", new_payee)));

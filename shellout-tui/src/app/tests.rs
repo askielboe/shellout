@@ -104,7 +104,7 @@ fn build_test_app(
             .with_columns(ColumnVisibility::compact()),
         account_panel: crate::components::account_panel::AccountPanel::new(vec![], vec![], vec![]),
         budget_view: Some(budget_view),
-        schedule_view: None,
+        schedule_view: crate::components::schedule::ScheduleView::new(vec![]),
         settings_view: crate::components::settings::SettingsView::new(None, None),
         active_modal: ActiveModal::None,
         category_picker_target_index: None,

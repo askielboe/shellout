@@ -17,7 +17,6 @@ use ratatui::{
 use rust_decimal::Decimal;
 
 use crate::action::UndoAction;
-use crate::components::schedule::ScheduleSection;
 use crate::components::{
     AccountPanel, BudgetView, ColumnVisibility, ScheduleView, SettingsView, TransactionsView,
     ViewSelection,
@@ -126,7 +125,7 @@ pub struct App {
     pub(crate) category_panel_view: TransactionsView,
     pub(crate) account_panel: AccountPanel,
     pub(crate) budget_view: Option<BudgetView>,
-    pub(crate) schedule_view: Option<ScheduleView>,
+    pub(crate) schedule_view: ScheduleView,
     pub(crate) settings_view: SettingsView,
 
     pub(crate) active_modal: ActiveModal,
@@ -212,7 +211,7 @@ impl App {
                 config.account_order,
             ),
             budget_view: None,
-            schedule_view: Some(ScheduleView::new(config.schedules)),
+            schedule_view: ScheduleView::new(config.schedules),
             settings_view: SettingsView::new(config.budget_start_date, config.buffer_target),
 
             active_modal: ActiveModal::None,
@@ -268,11 +267,7 @@ impl App {
     }
 
     fn detect_recurring_suggestions(&mut self) {
-        let schedules = if let Some(ref sv) = self.schedule_view {
-            sv.schedules.clone()
-        } else {
-            return;
-        };
+        let schedules = self.schedule_view.schedules.clone();
 
         let detector = RecurringDetector::new(
             &self.all_transactions,
@@ -282,9 +277,7 @@ impl App {
         );
         let (suggestions, ignored) = detector.detect();
 
-        if let Some(ref mut schedule_view) = self.schedule_view {
-            schedule_view.set_suggestions(suggestions, ignored);
-        }
+        self.schedule_view.set_suggestions(suggestions, ignored);
     }
 
     /// Executes a write operation synchronously against the local repository.
@@ -393,11 +386,7 @@ impl App {
         if self.account_panel.is_budget_selected() {
             self.view_mode = ViewMode::Budget;
             let all_budgets = self.load_all_budgets();
-            let schedules = self
-                .schedule_view
-                .as_ref()
-                .map(|sv| sv.schedules.clone())
-                .unwrap_or_default();
+            let schedules = self.schedule_view.schedules.clone();
             let targets = self.load_targets();
             if let Some(ref mut bv) = self.budget_view {
                 bv.refresh_data(
@@ -713,23 +702,11 @@ impl App {
     }
 
     pub(crate) fn capture_navigation_snapshot(&self) -> NavigationSnapshot {
-        let (
-            schedule_section,
-            schedule_selected,
-            schedule_offset,
-            schedule_suggestions_selected,
-            schedule_suggestions_offset,
-        ) = if let Some(ref sv) = self.schedule_view {
-            (
-                sv.section,
-                sv.selected_schedule_index(),
-                sv.schedule_offset(),
-                sv.selected_suggestion_index(),
-                sv.suggestion_offset(),
-            )
-        } else {
-            (ScheduleSection::Schedules, None, 0, None, 0)
-        };
+        let schedule_section = self.schedule_view.section;
+        let schedule_selected = self.schedule_view.selected_schedule_index();
+        let schedule_offset = self.schedule_view.schedule_offset();
+        let schedule_suggestions_selected = self.schedule_view.selected_suggestion_index();
+        let schedule_suggestions_offset = self.schedule_view.suggestion_offset();
 
         let (budget_month, budget_category_idx, budget_category_offset) =
             if let Some(ref bv) = self.budget_view {
@@ -807,15 +784,13 @@ impl App {
         self.category_panel_view
             .set_scroll_offset(snapshot.budget_detail_scroll);
 
-        if let Some(ref mut sv) = self.schedule_view {
-            sv.restore_state(
-                snapshot.schedule_section,
-                snapshot.schedule_selected,
-                snapshot.schedule_offset,
-                snapshot.schedule_suggestions_selected,
-                snapshot.schedule_suggestions_offset,
-            );
-        }
+        self.schedule_view.restore_state(
+            snapshot.schedule_section,
+            snapshot.schedule_selected,
+            snapshot.schedule_offset,
+            snapshot.schedule_suggestions_selected,
+            snapshot.schedule_suggestions_offset,
+        );
     }
 
     pub(crate) fn push_navigation_state(&mut self) {
