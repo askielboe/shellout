@@ -58,55 +58,6 @@ pub fn load_all_transactions(conn: &Connection) -> Result<Vec<Transaction>, DbEr
     rows.collect::<Result<Vec<_>, _>>().map_err(query_err)
 }
 
-/// Loads a single transaction by its ID, or `None` if not found.
-pub fn load_transaction_by_id(conn: &Connection, id: &str) -> Result<Option<Transaction>, DbError> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {TX_COLUMNS} FROM transactions WHERE id = ?1"
-        ))
-        .map_err(query_err)?;
-
-    stmt.query_row([id], row_to_transaction)
-        .optional()
-        .map_err(query_err)
-}
-
-/// Loads all distinct categories from transactions and category_order.
-pub fn load_categories(conn: &Connection) -> Result<Vec<String>, DbError> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT DISTINCT category FROM (
-                SELECT category_name AS category FROM transactions WHERE category_name != ''
-                UNION
-                SELECT user_category AS category FROM transactions WHERE user_category IS NOT NULL AND user_category != ''
-                UNION
-                SELECT category_name AS category FROM category_order WHERE category_name NOT LIKE '=%'
-            ) ORDER BY category",
-        )
-        .map_err(query_err)?;
-    let categories = stmt
-        .query_map([], |row| row.get(0))
-        .map_err(query_err)?
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(query_err)?;
-    Ok(categories)
-}
-
-/// Loads all distinct payee descriptions.
-pub fn load_payees(conn: &Connection) -> Result<Vec<String>, DbError> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT DISTINCT description FROM transactions WHERE description != '' ORDER BY description",
-        )
-        .map_err(query_err)?;
-    let payees = stmt
-        .query_map([], |row| row.get(0))
-        .map_err(query_err)?
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(query_err)?;
-    Ok(payees)
-}
-
 /// Loads budget allowances for all months.
 pub fn load_all_budgets(
     conn: &Connection,

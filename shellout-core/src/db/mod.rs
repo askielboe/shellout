@@ -9,14 +9,12 @@ use crate::models::{Account, CategoryTarget, Recurrence, ScheduledTransaction, T
 /// Errors that can occur during database operations.
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum DbError {
-    OpenFailed { message: String },
     QueryFailed { message: String },
 }
 
 impl std::fmt::Display for DbError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DbError::OpenFailed { message } => write!(f, "Failed to open database: {}", message),
             DbError::QueryFailed { message } => write!(f, "Query failed: {}", message),
         }
     }
@@ -27,24 +25,6 @@ impl std::error::Error for DbError {}
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// Opens a SQLite database in read-only mode.
-pub fn open_readonly(db_path: &str) -> Result<Connection, DbError> {
-    Connection::open_with_flags(
-        db_path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|e| DbError::OpenFailed {
-        message: e.to_string(),
-    })
-}
-
-/// Opens a SQLite database in read-write mode.
-pub fn open_readwrite(db_path: &str) -> Result<Connection, DbError> {
-    Connection::open(db_path).map_err(|e| DbError::OpenFailed {
-        message: e.to_string(),
-    })
-}
 
 mod reads;
 mod schema;

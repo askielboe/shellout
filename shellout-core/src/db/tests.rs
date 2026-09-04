@@ -114,67 +114,6 @@ fn test_load_all_transactions_includes_archived() {
     assert_eq!(txs.len(), 2);
 }
 
-// -- load_categories tests --
-
-#[test]
-fn test_load_categories_from_transactions_and_order() {
-    let conn = setup_test_db();
-    conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-01', 'Test', 'Food', 'Groceries', -50, 'DKK', 0, 0)",
-            [],
-        ).unwrap();
-    conn.execute(
-        "INSERT INTO category_order (category_name, position) VALUES ('Transport', 0)",
-        [],
-    )
-    .unwrap();
-
-    let categories = load_categories(&conn).unwrap();
-    assert!(categories.contains(&"Food".to_string()));
-    assert!(categories.contains(&"Groceries".to_string()));
-    assert!(categories.contains(&"Transport".to_string()));
-}
-
-#[test]
-fn test_load_categories_excludes_headers() {
-    let conn = setup_test_db();
-    conn.execute(
-        "INSERT INTO category_order (category_name, position) VALUES ('=Bills', 0)",
-        [],
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO category_order (category_name, position) VALUES ('Rent', 1)",
-        [],
-    )
-    .unwrap();
-
-    let categories = load_categories(&conn).unwrap();
-    assert!(!categories.contains(&"=Bills".to_string()));
-    assert!(categories.contains(&"Rent".to_string()));
-}
-
-// -- load_payees tests --
-
-#[test]
-fn test_load_payees() {
-    let conn = setup_test_db();
-    conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
-             VALUES ('t1', 'Checking', '2025-06-01', 'Netto', 'Food', -50, 'DKK', 0, 0)",
-            [],
-        ).unwrap();
-    conn.execute(
-            "INSERT INTO transactions (id, account_name, date, description, category_name, amount, currency, cleared, next_month) \
-             VALUES ('t2', 'Checking', '2025-06-02', 'Aldi', 'Food', -30, 'DKK', 0, 0)",
-            [],
-        ).unwrap();
-
-    let payees = load_payees(&conn).unwrap();
-    assert_eq!(payees, vec!["Aldi", "Netto"]);
-}
-
 // -- load_all_budgets tests --
 
 #[test]
@@ -849,15 +788,11 @@ mod import_tests {
     fn import_invalid_json_returns_query_failed_with_parse_message() {
         let conn = setup_test_db();
         let err = import_transactions(&conn, "not valid json").unwrap_err();
-        match err {
-            DbError::QueryFailed { message } => {
-                assert!(
-                    message.contains("Failed to parse JSON"),
-                    "expected 'Failed to parse JSON' in error message, got: {message}"
-                );
-            }
-            other => panic!("expected QueryFailed, got {other:?}"),
-        }
+        let DbError::QueryFailed { message } = err;
+        assert!(
+            message.contains("Failed to parse JSON"),
+            "expected 'Failed to parse JSON' in error message, got: {message}"
+        );
         assert_eq!(
             count_rows(&conn),
             0,
