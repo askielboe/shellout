@@ -799,6 +799,37 @@ fn test_handle_action_apply_category_updates_memory() {
 }
 
 #[test]
+fn test_apply_category_resolves_main_and_explicit_targets() {
+    let transactions = vec![
+        create_test_transaction("1", "Bank", "2025-01-01", "", dec!(-10)),
+        create_test_transaction("2", "Bank", "2025-01-02", "", dec!(-20)),
+        create_test_transaction("3", "Bank", "2025-01-03", "", dec!(-30)),
+    ];
+    let (mut app, _, _temp) = create_test_app_with_db(transactions);
+    app.filtered_indices = vec![0, 2];
+    app.transactions_view.update_count(2);
+    app.refresh_transaction_sort();
+    app.transactions_view.select(0);
+
+    app.handle_action(Action::ApplyCategory("Main".into()))
+        .unwrap();
+    assert_eq!(
+        app.all_transactions[2].user_category.as_deref(),
+        Some("Main")
+    );
+    assert_eq!(app.all_transactions[0].user_category, None);
+
+    app.handle_action(Action::OpenCategoryPickerForTransaction(1))
+        .unwrap();
+    app.handle_action(Action::ApplyCategory("Explicit".into()))
+        .unwrap();
+    assert_eq!(
+        app.all_transactions[1].user_category.as_deref(),
+        Some("Explicit")
+    );
+}
+
+#[test]
 fn test_handle_action_apply_category_persists_to_db() {
     let transactions = vec![create_test_transaction(
         "1",

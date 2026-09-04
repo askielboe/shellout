@@ -243,13 +243,15 @@ impl App {
     }
 
     fn apply_category(&mut self, category: &str) {
-        if let Some(idx) = self.category_picker_target_index.take() {
-            self.apply_category_to_index(idx, category);
+        let target_idx = self.category_picker_target_index.take();
+        let explicit_target = target_idx.is_some();
+        let category_panel_target = self.focus == Focus::CategoryPanel;
+        let all_idx = target_idx.or_else(|| self.focused_transaction_all_idx());
+
+        self.apply_category_at_all_idx(all_idx, category);
+        if explicit_target {
             self.refresh_similar_transactions_modal();
-        } else if self.focus == Focus::CategoryPanel {
-            self.apply_category_to_category_panel(category);
-        } else {
-            self.apply_category_to_selected(category);
+        } else if !category_panel_target {
             self.select_next_uncategorized();
         }
         self.last_repeatable_action = Some(Action::ApplyCategory(category.to_string()));
@@ -257,10 +259,9 @@ impl App {
         self.set_status(StatusMessage::success("Category updated"));
     }
 
-    fn apply_category_to_index(&mut self, idx: usize, category: &str) {
-        let undo_data = self
-            .all_transactions
-            .get(idx)
+    fn apply_category_at_all_idx(&mut self, all_idx: Option<usize>, category: &str) {
+        let undo_data = all_idx
+            .and_then(|idx| self.all_transactions.get(idx))
             .map(|t| (t.id.clone(), t.user_category.clone()));
         if let Some((id, old_category)) = undo_data {
             self.push_undo(UndoAction::SetCategory {
@@ -273,7 +274,7 @@ impl App {
             });
             self.enqueue_write(WriteOp::SetCleared { id, cleared: true });
         }
-        if let Some(transaction) = self.all_transactions.get_mut(idx) {
+        if let Some(transaction) = all_idx.and_then(|idx| self.all_transactions.get_mut(idx)) {
             transaction.user_category = Some(category.to_string());
             transaction.cleared = true;
         }
@@ -284,50 +285,6 @@ impl App {
         self.budget_view
             .refresh(&self.all_transactions, &self.archived_account_names);
         self.reset_category_panel();
-    }
-
-    fn apply_category_to_category_panel(&mut self, category: &str) {
-        let undo_data = self
-            .category_panel_selected_transaction()
-            .map(|t| (t.id.clone(), t.user_category.clone()));
-        if let Some((id, old_category)) = undo_data {
-            self.push_undo(UndoAction::SetCategory {
-                transaction_id: id.clone(),
-                old_category,
-            });
-            self.enqueue_write(WriteOp::UpdateUserCategory {
-                id: id.clone(),
-                category: category.to_string(),
-            });
-            self.enqueue_write(WriteOp::SetCleared { id, cleared: true });
-        }
-        if let Some(transaction) = self.category_panel_selected_transaction_mut() {
-            transaction.user_category = Some(category.to_string());
-            transaction.cleared = true;
-        }
-        self.refresh_budget_view();
-    }
-
-    fn apply_category_to_selected(&mut self, category: &str) {
-        let undo_data = self
-            .selected_transaction()
-            .map(|t| (t.id.clone(), t.user_category.clone()));
-        if let Some((id, old_category)) = undo_data {
-            self.push_undo(UndoAction::SetCategory {
-                transaction_id: id.clone(),
-                old_category,
-            });
-            self.enqueue_write(WriteOp::UpdateUserCategory {
-                id: id.clone(),
-                category: category.to_string(),
-            });
-            self.enqueue_write(WriteOp::SetCleared { id, cleared: true });
-        }
-        if let Some(transaction) = self.selected_transaction_mut() {
-            transaction.user_category = Some(category.to_string());
-            transaction.cleared = true;
-        }
-        self.refresh_budget_view();
     }
 
     /// Applies the inline category suggestion at `rank` (0/1/2) to the selected
@@ -351,7 +308,7 @@ impl App {
             .cached_suggestion(&id)
             .and_then(|cats| cats.get(rank).cloned());
         if let Some(category) = category {
-            self.apply_category_to_selected(&category);
+            self.apply_category_at_all_idx(self.selected_transaction_all_idx(), &category);
             self.last_repeatable_action = Some(Action::ApplyCategory(category.clone()));
             self.set_status(StatusMessage::success(format!("Applied: {category}")));
             self.select_next_uncategorized();
