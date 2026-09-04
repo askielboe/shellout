@@ -65,7 +65,7 @@ just coverage-check    # Verify 70% threshold
 
 - **Rust 2024 edition**
 - **Always run `cargo fmt` before committing**
-- **`cargo clippy --all-features -- -D warnings`** must pass with no warnings
+- **`cargo clippy --all-targets --all-features -- -D warnings`** must pass with no warnings
 
 ### Conventions
 
@@ -77,7 +77,7 @@ just coverage-check    # Verify 70% threshold
 
 ### Architecture Patterns
 
-- **Actions**: State changes go through the `Action` enum -- no direct state mutation from event handlers
+- **Actions**: Domain key commands use `Action`; routine SQLite edits dispatch through `WriteOp`
 - **Components**: Each screen is a component in `shellout-tui/src/components/`
 - **One component per file**
 - **Table alignment**: Right-align numeric columns (Amount, Budget), left-align text columns (Payee, Category, Date)

@@ -41,7 +41,7 @@ jobs:
       - uses: mozilla-actions/sccache-action@v0.0.7
 
       - name: Run clippy
-        run: cargo clippy --all-features -- -D warnings
+        run: cargo clippy --all-targets --all-features -- -D warnings
         env:
           RUSTC_WRAPPER: sccache
 
