@@ -2,11 +2,6 @@ mod sqlite;
 
 pub use sqlite::SqliteRepository;
 
-#[cfg(test)]
-mod mock;
-#[cfg(test)]
-pub use mock::MockRepository;
-
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Local};

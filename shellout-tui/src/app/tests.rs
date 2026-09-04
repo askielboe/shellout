@@ -33,21 +33,41 @@ fn create_test_transaction(
     }
 }
 
-fn build_test_app(transactions: Vec<Transaction>, view_mode: ViewMode, focus: Focus) -> App {
-    build_test_app_with_repo(
-        transactions,
-        view_mode,
-        focus,
-        Box::new(crate::repository::MockRepository::new()),
-    )
-}
-
-fn build_test_app_with_repo(
+fn build_test_app(
     transactions: Vec<Transaction>,
     view_mode: ViewMode,
     focus: Focus,
-    repo: Box<dyn crate::repository::Repository>,
-) -> App {
+) -> (App, PathBuf, TempDir) {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+    let conn = Connection::open(&db_path).unwrap();
+    init_db(&conn).unwrap();
+
+    for transaction in &transactions {
+        let amount: f64 = transaction.amount.try_into().unwrap();
+        conn.execute(
+            "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, reconciled, next_month)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10)",
+            params![
+                transaction.id,
+                transaction.account_name,
+                transaction.date,
+                transaction.description,
+                transaction.category_name,
+                transaction.user_category,
+                amount,
+                transaction.currency,
+                transaction.cleared as i32,
+                transaction.next_month as i32
+            ],
+        )
+        .unwrap();
+    }
+
+    let repo = Box::new(crate::repository::SqliteRepository::new(
+        db_path.clone(),
+        crate::config::LocalConfig::default(),
+    ));
     let len = transactions.len();
     let filtered: Vec<usize> = (0..len).collect();
     let budget_view = BudgetView::new(
@@ -66,7 +86,7 @@ fn build_test_app_with_repo(
     );
     let category_panel_open = matches!(view_mode, ViewMode::Budget);
 
-    App {
+    let app = App {
         repo,
         all_transactions: transactions,
         filtered_indices: filtered,
@@ -108,38 +128,16 @@ fn build_test_app_with_repo(
         status_message: StatusMessage::default(),
         matched_ids_cache: HashSet::new(),
         ignored_suggestions_cache: HashSet::new(),
-    }
+    };
+    (app, db_path, temp_dir)
 }
 
-fn create_test_app_with_transactions(transactions: Vec<Transaction>) -> App {
+fn create_test_app_with_transactions(transactions: Vec<Transaction>) -> (App, PathBuf, TempDir) {
     build_test_app(transactions, ViewMode::Budget, Focus::CategoryPanel)
 }
 
 fn create_test_app_with_db(transactions: Vec<Transaction>) -> (App, PathBuf, TempDir) {
-    let temp_dir = TempDir::new().unwrap();
-    let db_path = temp_dir.path().join("test.db");
-    let conn = Connection::open(&db_path).unwrap();
-    init_db(&conn).unwrap();
-
-    for t in &transactions {
-        let amount_f64: f64 = t.amount.try_into().unwrap();
-        conn.execute(
-                "INSERT INTO transactions (id, account_name, date, description, category_name, user_category, amount, currency, cleared, reconciled, next_month)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10)",
-                params![
-                    t.id, t.account_name, t.date, t.description, t.category_name,
-                    t.user_category, amount_f64, t.currency,
-                    t.cleared as i32, t.next_month as i32
-                ],
-            ).unwrap();
-    }
-
-    let repo = Box::new(crate::repository::SqliteRepository::new(
-        db_path.clone(),
-        crate::config::LocalConfig::default(),
-    ));
-    let app = build_test_app_with_repo(transactions, ViewMode::Transactions, Focus::Main, repo);
-    (app, db_path, temp_dir)
+    build_test_app(transactions, ViewMode::Transactions, Focus::Main)
 }
 
 #[test]
@@ -149,7 +147,7 @@ fn test_category_panel_navigate_down() {
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
         create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-20)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -179,7 +177,7 @@ fn test_category_panel_navigate_down_at_boundary() {
         create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -206,7 +204,7 @@ fn test_category_panel_navigate_up() {
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
         create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-20)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -231,7 +229,7 @@ fn test_category_panel_navigate_up_at_boundary() {
         create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -249,7 +247,7 @@ fn test_category_panel_navigate_up_at_boundary() {
 
 #[test]
 fn test_category_panel_navigate_empty() {
-    let mut app = create_test_app_with_transactions(vec![]);
+    let (mut app, _, _temp) = create_test_app_with_transactions(vec![]);
     app.reset_category_panel();
 
     app.category_panel_view.navigate_down();
@@ -265,7 +263,7 @@ fn test_category_panel_transactions_filters_by_category() {
         create_test_transaction("2", "Bank", "2025-01-02", "Transport", dec!(-30)),
         create_test_transaction("3", "Bank", "2025-01-03", "Food", dec!(-20)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -285,7 +283,7 @@ fn test_category_panel_selected_transaction() {
         create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -325,7 +323,7 @@ fn test_category_panel_shows_next_month_transactions() {
     let tx_normal = create_test_transaction("2", "Bank", "2025-01-10", "Food", dec!(-30));
 
     let transactions = vec![tx_next_month, tx_normal];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     // Select Food category and view January
     if let Some(ref mut budget) = app.budget_view {
@@ -413,7 +411,7 @@ fn test_budget_refresh_after_category_change() {
         create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     if let Some(ref mut budget) = app.budget_view {
         budget.go_to_month(
@@ -449,7 +447,7 @@ fn test_undo_empty_stack_is_noop() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     assert!(app.undo_stack.is_empty());
     app.undo_stack.pop();
@@ -465,7 +463,7 @@ fn test_undo_category_change() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     app.all_transactions[0].user_category = Some("Transport".to_string());
     app.undo_stack.push(UndoAction::SetCategory {
@@ -503,7 +501,7 @@ fn test_undo_cleared_toggle() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     app.all_transactions[0].cleared = true;
     app.undo_stack.push(UndoAction::SetCleared {
@@ -538,7 +536,7 @@ fn test_undo_next_month_toggle() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     app.all_transactions[0].next_month = true;
     app.undo_stack.push(UndoAction::SetNextMonth {
@@ -570,7 +568,7 @@ fn test_undo_batch_reverses_all() {
         create_test_transaction("1", "Bank", "2025-01-01", "Food", dec!(-50)),
         create_test_transaction("2", "Bank", "2025-01-02", "Food", dec!(-30)),
     ];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     app.all_transactions[0].cleared = true;
     app.all_transactions[1].cleared = true;
@@ -618,7 +616,7 @@ fn test_redo_empty_stack_is_noop() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     assert!(app.redo_stack.is_empty());
     app.redo_stack.pop();
@@ -634,7 +632,7 @@ fn test_redo_restores_change() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     app.all_transactions[0].cleared = false;
     app.redo_stack.push(UndoAction::SetCleared {
@@ -669,7 +667,7 @@ fn test_new_change_clears_redo_stack() {
         "Food",
         dec!(-50),
     )];
-    let mut app = create_test_app_with_transactions(transactions);
+    let (mut app, _, _temp) = create_test_app_with_transactions(transactions);
 
     app.redo_stack.push(UndoAction::SetCleared {
         transaction_id: "1".to_string(),
@@ -2098,21 +2096,21 @@ fn test_approve_category_transactions_toggles_to_uncleared() {
 // Handler action tests
 #[test]
 fn test_handle_action_quit_returns_true() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     let result = app.handle_action(Action::Quit).unwrap();
     assert!(result);
 }
 
 #[test]
 fn test_handle_action_noop_returns_false() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     let result = app.handle_action(Action::Noop).unwrap();
     assert!(!result);
 }
 
 #[test]
 fn test_toggle_hide_cleared() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     assert!(!app.hide_cleared);
     app.handle_action(Action::ToggleHideCleared).unwrap();
     assert!(app.hide_cleared);
@@ -2170,7 +2168,7 @@ fn test_redo_after_undo() {
 
 #[test]
 fn test_push_undo_clears_redo_stack() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     app.redo_stack.push(UndoAction::SetCleared {
         transaction_id: "old".to_string(),
         old_cleared: true,
@@ -2186,7 +2184,7 @@ fn test_push_undo_clears_redo_stack() {
 
 #[test]
 fn test_undo_empty_stack_does_nothing() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     assert!(app.undo_stack.is_empty());
     app.handle_action(Action::Undo).unwrap();
     assert!(app.undo_stack.is_empty());
@@ -2195,7 +2193,7 @@ fn test_undo_empty_stack_does_nothing() {
 
 #[test]
 fn test_redo_empty_stack_does_nothing() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     assert!(app.redo_stack.is_empty());
     app.handle_action(Action::Redo).unwrap();
     assert!(app.redo_stack.is_empty());
@@ -2204,7 +2202,7 @@ fn test_redo_empty_stack_does_nothing() {
 
 #[test]
 fn test_open_help_modal() {
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     assert!(matches!(app.active_modal, ActiveModal::None));
     app.handle_action(Action::OpenHelp).unwrap();
     assert!(matches!(app.active_modal, ActiveModal::ScrollableText(_)));
@@ -2212,7 +2210,7 @@ fn test_open_help_modal() {
 
 #[test]
 fn test_open_budget_help_modal() {
-    let mut app = build_test_app(vec![], ViewMode::Budget, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Budget, Focus::Main);
     assert!(matches!(app.active_modal, ActiveModal::None));
     app.handle_action(Action::OpenBudgetHelp).unwrap();
     assert!(matches!(app.active_modal, ActiveModal::ScrollableText(_)));
@@ -2257,7 +2255,7 @@ fn test_toggle_next_month_updates_transaction() {
 #[test]
 fn test_cycle_transaction_sort() {
     use crate::components::transactions::TransactionSortColumn;
-    let mut app = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Transactions, Focus::Main);
     app.handle_action(Action::CycleTransactionSort(TransactionSortColumn::Payee))
         .unwrap();
     // Column should change to the specified column
@@ -2269,7 +2267,7 @@ fn test_cycle_transaction_sort() {
 
 #[test]
 fn test_open_bulk_budget_picker() {
-    let mut app = build_test_app(vec![], ViewMode::Budget, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(vec![], ViewMode::Budget, Focus::Main);
     assert!(matches!(app.active_modal, ActiveModal::None));
     app.handle_action(Action::OpenBulkBudgetPicker).unwrap();
     assert!(matches!(app.active_modal, ActiveModal::BulkBudgetPicker(_)));
@@ -2401,7 +2399,7 @@ fn test_go_to_current_month_in_budget_view() {
         create_test_transaction("1", "Bank", "2024-06-01", "Food", dec!(-50)),
         create_test_transaction("2", "Bank", "2025-01-01", "Food", dec!(-30)),
     ];
-    let mut app = build_test_app(transactions, ViewMode::Budget, Focus::Main);
+    let (mut app, _, _temp) = build_test_app(transactions, ViewMode::Budget, Focus::Main);
 
     // Navigate to old month first
     if let Some(ref mut budget) = app.budget_view {
