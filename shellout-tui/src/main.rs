@@ -2,7 +2,6 @@ mod action;
 mod app;
 mod components;
 mod config;
-mod db;
 mod filter;
 mod history;
 mod import_status;

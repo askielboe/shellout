@@ -6,9 +6,9 @@ use chrono::{DateTime, Local};
 use color_eyre::Result;
 use rusqlite::Connection;
 use rust_decimal::Decimal;
+use shellout_core::db;
 
 use crate::config::LocalConfig;
-use crate::db;
 use crate::models::{Account, CategoryTarget, ScheduledTransaction, Transaction};
 
 use super::{
@@ -40,10 +40,10 @@ impl SqliteRepository {
 
     fn with_connection<F, T>(&self, f: F) -> Result<T>
     where
-        F: FnOnce(&Connection) -> Result<T>,
+        F: FnOnce(&Connection) -> std::result::Result<T, db::DbError>,
     {
         let conn = Connection::open(&self.db_path)?;
-        f(&conn)
+        Ok(f(&conn)?)
     }
 
     fn save_config(&self) -> Result<()> {
@@ -53,7 +53,7 @@ impl SqliteRepository {
 
 impl TransactionRepository for SqliteRepository {
     fn load_transactions(&self) -> Result<Vec<Transaction>> {
-        self.with_connection(db::load_transactions)
+        self.with_connection(db::load_all_transactions)
     }
 
     fn update_user_category(&self, id: &str, category: &str) -> Result<()> {
