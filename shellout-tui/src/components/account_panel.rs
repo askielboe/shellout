@@ -9,6 +9,7 @@ use ratatui::{
 };
 
 use crate::models::Account;
+use crate::navigation::scroll_bounds;
 use crate::state::AppState;
 use crate::utils::{pad_to_width, truncate};
 
@@ -305,31 +306,20 @@ impl AccountPanel {
             return;
         }
 
-        let offset = self.list_state.offset();
-        let max_offset = self.rows.len().saturating_sub(1);
-        let new_offset = if delta > 0 {
-            (offset + delta as usize).min(max_offset)
-        } else {
-            offset.saturating_sub((-delta) as usize)
-        };
+        let (new_offset, visible_end) =
+            scroll_bounds(self.list_state.offset(), delta, self.rows.len(), 20);
         *self.list_state.offset_mut() = new_offset;
 
         if let Some(selected) = self.list_state.selected() {
-            let viewport_height = 20;
-            let visible_start = new_offset;
-            let visible_end = (new_offset + viewport_height)
-                .saturating_sub(1)
-                .min(self.rows.len() - 1);
-
-            if selected < visible_start {
-                for i in visible_start..=visible_end {
+            if selected < new_offset {
+                for i in new_offset..=visible_end {
                     if self.is_selectable(i) {
                         self.list_state.select(Some(i));
                         break;
                     }
                 }
             } else if selected > visible_end {
-                for i in (visible_start..=visible_end).rev() {
+                for i in (new_offset..=visible_end).rev() {
                     if self.is_selectable(i) {
                         self.list_state.select(Some(i));
                         break;

@@ -73,6 +73,19 @@ fn test_navigation_skips_separators() {
 }
 
 #[test]
+fn test_mouse_scroll_skips_separator_at_viewport_start() {
+    let accounts = (0..20)
+        .map(|i| make_account(&format!("Account {i}")))
+        .collect();
+    let mut panel = AccountPanel::new(accounts, vec![], vec![]);
+
+    panel.handle_mouse_scroll(4);
+
+    assert_eq!(panel.list_state.offset(), 4);
+    assert_eq!(panel.list_state.selected(), Some(5));
+}
+
+#[test]
 fn test_selected_account() {
     let accounts = vec![make_account("Checking"), make_account("Savings")];
     let mut panel = AccountPanel::new(accounts, vec![], vec![]);

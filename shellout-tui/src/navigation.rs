@@ -36,6 +36,24 @@ pub fn scroll_direction(delta: i16) -> (usize, bool) {
     (delta.unsigned_abs() as usize, delta > 0)
 }
 
+pub(crate) fn scroll_bounds(
+    offset: usize,
+    delta: i16,
+    len: usize,
+    viewport_height: usize,
+) -> (usize, usize) {
+    let max_offset = len.saturating_sub(1);
+    let new_offset = if delta > 0 {
+        (offset + delta as usize).min(max_offset)
+    } else {
+        offset.saturating_sub((-delta) as usize)
+    };
+    let visible_end = (new_offset + viewport_height)
+        .saturating_sub(1)
+        .min(max_offset);
+    (new_offset, visible_end)
+}
+
 pub fn scroll_list_viewport(
     list_state: &mut ListState,
     delta: i16,
@@ -46,23 +64,12 @@ pub fn scroll_list_viewport(
         return;
     }
 
-    let offset = list_state.offset();
-    let max_offset = len.saturating_sub(1);
-    let new_offset = if delta > 0 {
-        (offset + delta as usize).min(max_offset)
-    } else {
-        offset.saturating_sub((-delta) as usize)
-    };
+    let (new_offset, visible_end) = scroll_bounds(list_state.offset(), delta, len, viewport_height);
     *list_state.offset_mut() = new_offset;
 
     if let Some(selected) = list_state.selected() {
-        let visible_start = new_offset;
-        let visible_end = (new_offset + viewport_height)
-            .saturating_sub(1)
-            .min(len - 1);
-
-        if selected < visible_start {
-            list_state.select(Some(visible_start));
+        if selected < new_offset {
+            list_state.select(Some(new_offset));
         } else if selected > visible_end {
             list_state.select(Some(visible_end));
         }
@@ -79,23 +86,13 @@ pub fn scroll_table_viewport(
         return;
     }
 
-    let offset = table_state.offset();
-    let max_offset = len.saturating_sub(1);
-    let new_offset = if delta > 0 {
-        (offset + delta as usize).min(max_offset)
-    } else {
-        offset.saturating_sub((-delta) as usize)
-    };
+    let (new_offset, visible_end) =
+        scroll_bounds(table_state.offset(), delta, len, viewport_height);
     *table_state.offset_mut() = new_offset;
 
     if let Some(selected) = table_state.selected() {
-        let visible_start = new_offset;
-        let visible_end = (new_offset + viewport_height)
-            .saturating_sub(1)
-            .min(len - 1);
-
-        if selected < visible_start {
-            table_state.select(Some(visible_start));
+        if selected < new_offset {
+            table_state.select(Some(new_offset));
         } else if selected > visible_end {
             table_state.select(Some(visible_end));
         }
@@ -371,32 +368,8 @@ impl TableNavigator {
     }
 
     pub fn scroll_viewport(&mut self, delta: i16) {
-        if self.len == 0 {
-            return;
-        }
-
-        let offset = self.table_state.offset();
-        let max_offset = self.len.saturating_sub(1);
-        let new_offset = if delta > 0 {
-            (offset + delta as usize).min(max_offset)
-        } else {
-            offset.saturating_sub((-delta) as usize)
-        };
-        *self.table_state.offset_mut() = new_offset;
-        self.scroll_state = self.scroll_state.position(new_offset);
-
-        if let Some(selected) = self.table_state.selected() {
-            let visible_start = new_offset;
-            let visible_end = (new_offset + self.viewport_height)
-                .saturating_sub(1)
-                .min(self.len - 1);
-
-            if selected < visible_start {
-                self.table_state.select(Some(visible_start));
-            } else if selected > visible_end {
-                self.table_state.select(Some(visible_end));
-            }
-        }
+        scroll_table_viewport(&mut self.table_state, delta, self.len, self.viewport_height);
+        self.scroll_state = self.scroll_state.position(self.table_state.offset());
     }
 }
 
