@@ -4,46 +4,25 @@ use crate::test_utils::{key, test_state};
 use crossterm::event::KeyCode;
 
 #[test]
-fn test_new_starts_at_first_option() {
-    let modal = new();
+fn test_navigation_and_escape() {
+    let mut modal = new();
+
     assert_eq!(modal.selected(), 0);
-}
-
-#[test]
-fn test_escape_closes() {
-    let mut modal = new();
-    let result = modal.handle_key(key(KeyCode::Esc), &test_state());
-    assert!(matches!(result, ModalResult::Close));
-}
-
-#[test]
-fn test_j_moves_down() {
-    let mut modal = new();
+    modal.handle_key(key(KeyCode::Char('k')), &test_state());
+    assert_eq!(modal.selected(), 0);
     modal.handle_key(key(KeyCode::Char('j')), &test_state());
     assert_eq!(modal.selected(), 1);
-}
-
-#[test]
-fn test_k_moves_up() {
-    let mut modal = new();
-    modal.set_selected(1);
-    modal.handle_key(key(KeyCode::Char('k')), &test_state());
+    modal.handle_key(key(KeyCode::Up), &test_state());
     assert_eq!(modal.selected(), 0);
-}
-
-#[test]
-fn test_k_at_top_stays_at_zero() {
-    let mut modal = new();
-    modal.handle_key(key(KeyCode::Char('k')), &test_state());
-    assert_eq!(modal.selected(), 0);
-}
-
-#[test]
-fn test_j_at_bottom_stays_at_last() {
-    let mut modal = new();
+    modal.handle_key(key(KeyCode::Down), &test_state());
+    assert_eq!(modal.selected(), 1);
     modal.set_selected(3);
     modal.handle_key(key(KeyCode::Char('j')), &test_state());
     assert_eq!(modal.selected(), 3);
+    assert!(matches!(
+        modal.handle_key(key(KeyCode::Esc), &test_state()),
+        ModalResult::Close
+    ));
 }
 
 #[test]
@@ -84,17 +63,6 @@ fn test_number_keys_quick_select() {
         result,
         ModalResult::Action(Action::ApplyBulkBudget(BulkBudgetOption::Net))
     ));
-}
-
-#[test]
-fn test_up_down_navigation() {
-    let mut modal = new();
-
-    modal.handle_key(key(KeyCode::Down), &test_state());
-    assert_eq!(modal.selected(), 1);
-
-    modal.handle_key(key(KeyCode::Up), &test_state());
-    assert_eq!(modal.selected(), 0);
 }
 
 #[test]
