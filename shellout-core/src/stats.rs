@@ -72,23 +72,15 @@ where
         }
     }
 
-    let mut months: Vec<_> = monthly_data.keys().cloned().collect();
-    months.sort();
-
-    let monthly_spending: Vec<MonthlyDataPoint> = months
-        .iter()
-        .map(|m| {
-            let (income, spending) = monthly_data
-                .get(m)
-                .copied()
-                .unwrap_or((Decimal::ZERO, Decimal::ZERO));
-            MonthlyDataPoint {
-                month: m.clone(),
-                income,
-                spending,
-            }
+    let mut monthly_spending: Vec<MonthlyDataPoint> = monthly_data
+        .into_iter()
+        .map(|(month, (income, spending))| MonthlyDataPoint {
+            month,
+            income,
+            spending,
         })
         .collect();
+    monthly_spending.sort_by(|left, right| left.month.cmp(&right.month));
 
     // Use net activity (inflow - outflow) per month for averages
     let all_net: Vec<Decimal> = monthly_spending

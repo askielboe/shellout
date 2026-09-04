@@ -330,7 +330,7 @@ pub fn build_budget_items(
         }
     }
     let budgets = all_budgets.get(month).cloned().unwrap_or_default();
-    let rollover_result = super::rollover::calculate_rollover_for_month(
+    let rollover_result = shellout_core::rollover::calculate_rollover_for_month(
         transactions,
         archived,
         all_budgets,
