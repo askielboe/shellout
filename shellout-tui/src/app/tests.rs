@@ -1,7 +1,6 @@
 use super::*;
 use crate::action::{Action, BulkBudgetOption, UndoAction};
 use crate::components::budget::BudgetView;
-use crate::db::init_db;
 use crate::models::Transaction;
 use crate::navigation::ListNavigable;
 use rusqlite::{Connection, params};
@@ -9,6 +8,8 @@ use rust_decimal_macros::dec;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use tempfile::TempDir;
+
+use shellout_core::db::init_db;
 
 fn create_test_transaction(
     id: &str,

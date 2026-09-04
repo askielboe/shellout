@@ -74,6 +74,3 @@ pub fn save_category_target(conn: &Connection, target: &CategoryTarget) -> Resul
 pub fn delete_category_target(conn: &Connection, id: &str) -> Result<()> {
     shellout_core::db::delete_category_target(conn, id).map_err(|e| eyre::eyre!("{e}"))
 }
-
-#[cfg(test)]
-mod tests;

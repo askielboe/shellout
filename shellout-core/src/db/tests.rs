@@ -21,6 +21,31 @@ fn insert_tx(conn: &Connection, id: &str, account: &str, date: &str, amount: f64
         .unwrap();
 }
 
+fn schedule(id: &str, next_date: &str, recurrence: Recurrence) -> ScheduledTransaction {
+    ScheduledTransaction {
+        id: id.to_string(),
+        description: "Netflix".to_string(),
+        category: "Entertainment".to_string(),
+        amount: dec!(-15.99),
+        currency: "DKK".to_string(),
+        recurrence,
+        next_date: next_date.to_string(),
+        created_at: "2025-01-01".to_string(),
+    }
+}
+
+fn target(id: &str, date: &str, amount: Decimal) -> CategoryTarget {
+    CategoryTarget {
+        id: id.to_string(),
+        category_name: id.to_string(),
+        target_amount: amount,
+        target_date: date.to_string(),
+        saved_amount: Decimal::ZERO,
+        created_at: "2025-01-01".to_string(),
+        recurrence: None,
+    }
+}
+
 // -- load_transactions tests --
 
 #[test]
@@ -413,16 +438,7 @@ fn test_load_accounts_defaults_balance_to_zero_without_balance_row() {
 #[test]
 fn test_get_candidate_transactions_empty() {
     let conn = setup_test_db();
-    let schedule = ScheduledTransaction {
-        id: "sched-1".to_string(),
-        description: "Netflix".to_string(),
-        category: "Entertainment".to_string(),
-        amount: dec!(-15.99),
-        currency: "DKK".to_string(),
-        recurrence: Recurrence::Monthly(15),
-        next_date: "2025-02-15".to_string(),
-        created_at: "2025-01-01".to_string(),
-    };
+    let schedule = schedule("sched-1", "2025-02-15", Recurrence::Monthly(15));
     let candidates = get_candidate_transactions(&conn, &schedule).unwrap();
     assert!(candidates.is_empty());
 }
@@ -433,16 +449,7 @@ fn test_get_candidate_transactions_by_amount() {
     insert_tx(&conn, "t1", "Checking", "2025-02-15", -15.99);
     insert_tx(&conn, "t2", "Checking", "2025-02-15", -100.0);
 
-    let schedule = ScheduledTransaction {
-        id: "sched-1".to_string(),
-        description: "Netflix".to_string(),
-        category: "Entertainment".to_string(),
-        amount: dec!(-15.99),
-        currency: "DKK".to_string(),
-        recurrence: Recurrence::Monthly(15),
-        next_date: "2025-02-15".to_string(),
-        created_at: "2025-01-01".to_string(),
-    };
+    let schedule = schedule("sched-1", "2025-02-15", Recurrence::Monthly(15));
     let candidates = get_candidate_transactions(&conn, &schedule).unwrap();
     assert_eq!(candidates.len(), 1);
     assert_eq!(candidates[0].id, "t1");
@@ -458,16 +465,7 @@ fn test_get_candidate_transactions_excludes_matched() {
             [],
         ).unwrap();
 
-    let schedule = ScheduledTransaction {
-        id: "sched-1".to_string(),
-        description: "Netflix".to_string(),
-        category: "Entertainment".to_string(),
-        amount: dec!(-15.99),
-        currency: "DKK".to_string(),
-        recurrence: Recurrence::Monthly(15),
-        next_date: "2025-02-15".to_string(),
-        created_at: "2025-01-01".to_string(),
-    };
+    let schedule = schedule("sched-1", "2025-02-15", Recurrence::Monthly(15));
     let candidates = get_candidate_transactions(&conn, &schedule).unwrap();
     assert_eq!(candidates.len(), 1);
     assert_eq!(candidates[0].id, "t2");
@@ -487,16 +485,7 @@ fn test_get_candidate_transactions_excludes_archived() {
     )
     .unwrap();
 
-    let schedule = ScheduledTransaction {
-        id: "sched-1".to_string(),
-        description: "Netflix".to_string(),
-        category: "Entertainment".to_string(),
-        amount: dec!(-15.99),
-        currency: "DKK".to_string(),
-        recurrence: Recurrence::Monthly(15),
-        next_date: "2025-02-15".to_string(),
-        created_at: "2025-01-01".to_string(),
-    };
+    let schedule = schedule("sched-1", "2025-02-15", Recurrence::Monthly(15));
     let candidates = get_candidate_transactions(&conn, &schedule).unwrap();
     assert!(candidates.is_empty());
 }
@@ -1503,4 +1492,187 @@ fn save_budget_start_date_empty_string_clears() {
     save_budget_start_date(&conn, Some("2025-01-01")).unwrap();
     save_budget_start_date(&conn, Some("")).unwrap();
     assert!(load_budget_start_date(&conn).unwrap().is_none());
+}
+
+#[test]
+fn bulk_flags_accept_empty_ids_and_can_be_unset() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+
+    set_transactions_cleared_bulk(&conn, &[], true).unwrap();
+    set_transactions_next_month_bulk(&conn, &[], true).unwrap();
+    set_transactions_next_month_bulk(&conn, &["a"], true).unwrap();
+    set_transactions_next_month_bulk(&conn, &["a"], false).unwrap();
+
+    let flags: (i32, i32) = conn
+        .query_row(
+            "SELECT cleared, next_month FROM transactions WHERE id = 'a'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(flags, (0, 0));
+}
+
+#[test]
+fn category_changes_return_empty_for_missing_categories() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Bank", "2025-01-01", -1.0);
+
+    assert!(unassign_category(&conn, "Missing").unwrap().is_empty());
+    assert!(
+        reassign_category(&conn, "Missing", "Other")
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn load_accounts_groups_same_day_transactions_by_account() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "a", "Checking", "2025-01-15", -10.0);
+    insert_tx(&conn, "b", "Checking", "2025-01-15", -20.0);
+    insert_tx(&conn, "c", "Savings", "2025-01-10", 30.0);
+    conn.execute(
+        "INSERT INTO account_balances (account_name, balance, currency) VALUES
+         ('Checking', 500, 'DKK'), ('Savings', 2000, 'EUR')",
+        [],
+    )
+    .unwrap();
+
+    let accounts = load_accounts(&conn).unwrap();
+    assert_eq!(accounts.len(), 2);
+    assert_eq!(accounts[0].name, "Checking");
+    assert_eq!(accounts[0].balance, dec!(500));
+    assert_eq!(accounts[1].name, "Savings");
+    assert_eq!(accounts[1].currency, "EUR");
+}
+
+#[test]
+fn budget_sets_and_multiple_months_round_trip() {
+    let conn = setup_test_db();
+    save_budget(&conn, "Food", "2025-01", dec!(500)).unwrap();
+    save_budget(&conn, "Transport", "2025-01", dec!(200)).unwrap();
+    save_budget(&conn, "Food", "2025-02", dec!(550)).unwrap();
+    delete_budget(&conn, "Missing", "2025-01").unwrap();
+
+    let budgets = load_all_budgets(&conn).unwrap();
+    assert_eq!(budgets.len(), 2);
+    assert_eq!(budgets["2025-01"]["Transport"], dec!(200));
+    assert_eq!(budgets["2025-02"]["Food"], dec!(550));
+
+    hide_category(&conn, "Food").unwrap();
+    hide_category(&conn, "Food").unwrap();
+    unhide_category(&conn, "Food").unwrap();
+    ignore_category(&conn, "Food").unwrap();
+    unignore_category(&conn, "Food").unwrap();
+    add_inflow_category(&conn, "Income").unwrap();
+    remove_inflow_category(&conn, "Income").unwrap();
+
+    assert!(load_hidden_categories(&conn).unwrap().is_empty());
+    assert!(load_ignored_categories(&conn).unwrap().is_empty());
+    assert!(load_inflow_categories(&conn).unwrap().is_empty());
+}
+
+#[test]
+fn category_targets_replace_delete_and_sort() {
+    let conn = setup_test_db();
+    let mut later = target("Later", "2025-12", dec!(1000));
+    let sooner = target("Sooner", "2025-06", dec!(500));
+    save_category_target(&conn, &later).unwrap();
+    save_category_target(&conn, &sooner).unwrap();
+
+    later.target_amount = dec!(1200);
+    later.saved_amount = dec!(200);
+    later.recurrence = Some(Recurrence::Yearly);
+    save_category_target(&conn, &later).unwrap();
+
+    let targets = load_category_targets(&conn).unwrap();
+    assert_eq!(targets.len(), 2);
+    assert_eq!(targets[0].id, "Sooner");
+    assert_eq!(targets[1].target_amount, dec!(1200));
+    assert_eq!(targets[1].saved_amount, dec!(200));
+    assert_eq!(targets[1].recurrence, Some(Recurrence::Yearly));
+
+    delete_category_target(&conn, "Missing").unwrap();
+    delete_category_target(&conn, "Sooner").unwrap();
+    assert_eq!(load_category_targets(&conn).unwrap().len(), 1);
+}
+
+#[test]
+fn schedules_round_trip_every_recurrence() {
+    let conn = setup_test_db();
+    let recurrences = [
+        Recurrence::Once,
+        Recurrence::Weekly,
+        Recurrence::Biweekly,
+        Recurrence::MonthlyLast,
+        Recurrence::Bimonthly,
+        Recurrence::Quarterly,
+        Recurrence::Semiannual,
+        Recurrence::Yearly,
+    ];
+
+    for (index, recurrence) in recurrences.iter().copied().enumerate() {
+        save_scheduled_transaction(
+            &conn,
+            &schedule(
+                &format!("schedule-{index}"),
+                &format!("2025-{:02}-01", index + 1),
+                recurrence,
+            ),
+        )
+        .unwrap();
+    }
+
+    let schedules = load_scheduled_transactions(&conn).unwrap();
+    assert_eq!(schedules.len(), recurrences.len());
+    for (schedule, recurrence) in schedules.iter().zip(recurrences) {
+        assert_eq!(schedule.recurrence, recurrence);
+    }
+}
+
+#[test]
+fn schedule_updates_and_idempotent_sets_round_trip() {
+    let conn = setup_test_db();
+    let first = schedule("first", "2025-06-01", Recurrence::Monthly(1));
+    let second = schedule("second", "2025-03-01", Recurrence::Monthly(1));
+    save_scheduled_transaction(&conn, &first).unwrap();
+    save_scheduled_transaction(&conn, &second).unwrap();
+
+    let mut replacement = first.clone();
+    replacement.description = "Premium".to_string();
+    replacement.amount = dec!(-22.99);
+    save_scheduled_transaction(&conn, &replacement).unwrap();
+    rename_schedule_payee(&conn, "Premium", "Premium Plus").unwrap();
+    update_schedule_next_date(&conn, "first", "2025-02-01").unwrap();
+
+    let schedules = load_scheduled_transactions(&conn).unwrap();
+    assert_eq!(schedules[0].id, "first");
+    assert_eq!(schedules[0].description, "Premium Plus");
+    assert_eq!(schedules[0].amount, dec!(-22.99));
+
+    save_schedule_match(&conn, "first", "transaction-1").unwrap();
+    save_schedule_match(&conn, "first", "transaction-1").unwrap();
+    ignore_recurring_suggestion(&conn, "suggestion-1").unwrap();
+    ignore_recurring_suggestion(&conn, "suggestion-1").unwrap();
+    assert_eq!(load_matched_transaction_ids(&conn).unwrap().len(), 1);
+    assert_eq!(load_ignored_recurring_suggestions(&conn).unwrap().len(), 1);
+
+    delete_scheduled_transaction(&conn, "Missing").unwrap();
+    delete_scheduled_transaction(&conn, "second").unwrap();
+    assert_eq!(load_scheduled_transactions(&conn).unwrap().len(), 1);
+}
+
+#[test]
+fn candidate_transactions_sort_by_date_proximity() {
+    let conn = setup_test_db();
+    insert_tx(&conn, "five-after", "Bank", "2025-02-20", -15.99);
+    insert_tx(&conn, "one-before", "Bank", "2025-02-14", -15.99);
+    insert_tx(&conn, "five-before", "Bank", "2025-02-10", -15.99);
+
+    let schedule = schedule("schedule", "2025-02-15", Recurrence::Monthly(15));
+    let candidates = get_candidate_transactions(&conn, &schedule).unwrap();
+    assert_eq!(candidates.len(), 3);
+    assert_eq!(candidates[0].id, "one-before");
 }
