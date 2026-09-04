@@ -73,7 +73,7 @@ impl App {
     pub(crate) fn map_key_to_action(&mut self, key: event::KeyEvent) -> Action {
         if self.view_mode == ViewMode::Settings
             && let Some(ref settings) = self.settings_view
-            && settings.editing
+            && settings.editing_key.is_some()
         {
             return self.handle_settings_key(key);
         }
@@ -582,7 +582,7 @@ impl App {
 
     fn handle_settings_key(&mut self, key: event::KeyEvent) -> Action {
         if let Some(ref mut settings) = self.settings_view {
-            if settings.editing {
+            if settings.editing_key.is_some() {
                 match key.code {
                     KeyCode::Enter => {
                         if let Some((setting_key, value)) = settings.confirm_editing() {

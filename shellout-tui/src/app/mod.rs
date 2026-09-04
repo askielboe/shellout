@@ -869,7 +869,10 @@ impl App {
                         }
 
                         let in_input_field = self.view_mode == ViewMode::Settings
-                            && self.settings_view.as_ref().is_some_and(|s| s.editing);
+                            && self
+                                .settings_view
+                                .as_ref()
+                                .is_some_and(|s| s.editing_key.is_some());
                         if !in_input_field && key.modifiers.contains(KeyModifiers::CONTROL) {
                             // Ctrl+1/2/3/4 switch views, leaving bare digits free
                             // to approve inline category suggestions (handled

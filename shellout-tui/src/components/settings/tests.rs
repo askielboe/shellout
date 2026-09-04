@@ -32,7 +32,7 @@ fn test_is_valid_date_invalid_values() {
 fn test_new_without_date() {
     let view = SettingsView::new(None, None);
     assert!(view.budget_start_date.is_none());
-    assert!(!view.editing);
+    assert!(view.editing_key.is_none());
     assert!(view.input.is_empty());
     assert!(view.error_message.is_none());
 }
@@ -47,7 +47,7 @@ fn test_new_with_date() {
 fn test_start_editing_populates_input() {
     let mut view = SettingsView::new(Some("2025-01-01".to_string()), None);
     view.start_editing();
-    assert!(view.editing);
+    assert!(view.editing_key.is_some());
     assert_eq!(view.input, "2025-01-01");
 }
 
@@ -65,7 +65,7 @@ fn test_cancel_editing() {
     view.start_editing();
     view.input = "2025-06-15".to_string();
     view.cancel_editing();
-    assert!(!view.editing);
+    assert!(view.editing_key.is_none());
     assert!(view.input.is_empty());
     assert_eq!(view.budget_start_date, Some("2025-01-01".to_string()));
 }
@@ -81,7 +81,7 @@ fn test_confirm_editing_valid_date() {
         Some((SettingKey::BudgetStartDate, "2025-06-15".to_string()))
     );
     assert_eq!(view.budget_start_date, Some("2025-06-15".to_string()));
-    assert!(!view.editing);
+    assert!(view.editing_key.is_none());
     assert!(view.error_message.is_none());
 }
 
@@ -102,7 +102,7 @@ fn test_confirm_editing_invalid_date_shows_error() {
     view.input = "invalid".to_string();
     let result = view.confirm_editing();
     assert!(result.is_none());
-    assert!(view.editing);
+    assert!(view.editing_key.is_some());
     assert!(view.error_message.is_some());
     assert!(view.budget_start_date.is_none());
 }

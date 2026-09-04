@@ -49,7 +49,6 @@ pub struct SettingsView {
     pub budget_start_date: Option<String>,
     pub buffer_target: Option<String>,
     pub synci_token: Option<String>,
-    pub editing: bool,
     pub editing_key: Option<SettingKey>,
     pub input: String,
     pub error_message: Option<String>,
@@ -64,7 +63,6 @@ impl SettingsView {
             budget_start_date,
             buffer_target,
             synci_token: None,
-            editing: false,
             editing_key: None,
             input: String::new(),
             error_message: None,
@@ -102,7 +100,6 @@ impl SettingsView {
 
     pub fn start_editing(&mut self) {
         if let Some(key) = self.selected_key() {
-            self.editing = true;
             self.editing_key = Some(key);
             self.input = self.get_value(key).cloned().unwrap_or_default();
             self.error_message = None;
@@ -110,7 +107,6 @@ impl SettingsView {
     }
 
     pub fn cancel_editing(&mut self) {
-        self.editing = false;
         self.editing_key = None;
         self.input.clear();
         self.error_message = None;
@@ -121,7 +117,6 @@ impl SettingsView {
 
         let trimmed = self.input.trim();
         if trimmed.is_empty() {
-            self.editing = false;
             self.editing_key = None;
             self.set_value(key, None);
             self.input.clear();
@@ -139,7 +134,6 @@ impl SettingsView {
             return None;
         }
 
-        self.editing = false;
         self.editing_key = None;
         let value = trimmed.to_string();
         self.set_value(key, Some(value.clone()));
@@ -258,8 +252,7 @@ impl super::Component for SettingsView {
         ])
         .split(inner);
 
-        if self.editing {
-            let key = self.editing_key.unwrap_or(SettingKey::BudgetStartDate);
+        if let Some(key) = self.editing_key {
             let border_color = if self.error_message.is_some() {
                 Color::Red
             } else {
@@ -329,7 +322,7 @@ impl super::Component for SettingsView {
             frame.render_widget(error_text, layout[1]);
         }
 
-        let help_text = if self.editing {
+        let help_text = if self.editing_key.is_some() {
             "Enter: confirm | Esc: cancel | Backspace: delete"
         } else {
             match self.selected_key() {
