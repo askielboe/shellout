@@ -1,8 +1,9 @@
 use super::*;
 use crate::action::{Action, BulkBudgetOption, UndoAction};
 use crate::components::budget::BudgetView;
-use crate::models::Transaction;
+use crate::models::{Account, Recurrence, ScheduledTransaction, Transaction};
 use crate::navigation::ListNavigable;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend, layout::Rect, text::Line};
 use rusqlite::{Connection, params};
 use rust_decimal_macros::dec;
@@ -25,6 +26,14 @@ fn draw_app(app: &mut App) -> String {
         .iter()
         .map(|cell| cell.symbol())
         .collect()
+}
+
+fn plain_key(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
+}
+
+fn control_key(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::CONTROL)
 }
 
 fn create_test_transaction(
@@ -451,6 +460,273 @@ fn test_app_draws_every_modal() {
         assert!(screen.contains(popup_marker), "missing {popup_marker}");
         assert!(screen.contains(footer_marker), "missing {footer_marker}");
     }
+}
+
+#[test]
+fn test_global_key_routing_table() {
+    let (mut app, _, _temp) = create_test_app_with_db(vec![]);
+    let cases = [
+        (control_key(KeyCode::Char('q')), false, Action::Quit),
+        (plain_key(KeyCode::Esc), false, Action::ClosePanel),
+        (plain_key(KeyCode::Tab), true, Action::SwitchFocus),
+        (plain_key(KeyCode::BackTab), true, Action::SwitchFocus),
+        (plain_key(KeyCode::Left), false, Action::NavigateLeft),
+        (plain_key(KeyCode::Right), false, Action::NavigateRight),
+        (control_key(KeyCode::Char('h')), false, Action::FocusLeft),
+        (control_key(KeyCode::Char('l')), false, Action::FocusRight),
+        (plain_key(KeyCode::Char('?')), false, Action::OpenHelp),
+        (plain_key(KeyCode::Char('u')), false, Action::Undo),
+        (control_key(KeyCode::Char('r')), false, Action::Redo),
+        (control_key(KeyCode::Char('o')), false, Action::JumpBack),
+        (control_key(KeyCode::Char('i')), false, Action::JumpForward),
+        (plain_key(KeyCode::Tab), false, Action::Noop),
+    ];
+
+    for (key, panel_open, expected) in cases {
+        app.panel_open = panel_open;
+        assert_eq!(app.map_key_to_action(key), expected);
+    }
+}
+
+#[test]
+fn test_context_key_routing_tables() {
+    let transaction = create_test_transaction("1", "Checking", "2025-01-15", "Food", dec!(-42));
+    let (mut app, _, _temp) =
+        build_test_app(vec![transaction], ViewMode::Transactions, Focus::Main);
+    app.transactions_view.select(0);
+
+    let transaction_cases = [
+        ('h', Action::FocusLeft),
+        ('l', Action::FocusRight),
+        ('c', Action::OpenCategoryPicker),
+        (' ', Action::ToggleCleared),
+        ('m', Action::ToggleNextMonth),
+        ('H', Action::ToggleHideCleared),
+        ('s', Action::OpenSimilarTransactions),
+        ('S', Action::OpenScheduleEditorFromTransaction),
+        ('r', Action::OpenRenamePayee("Test 1".into())),
+        ('e', Action::OpenEditNote("1".into())),
+        (
+            'o',
+            Action::CycleTransactionSort(
+                crate::components::transactions::TransactionSortColumn::Payee,
+            ),
+        ),
+        (
+            'O',
+            Action::CycleTransactionSort(
+                crate::components::transactions::TransactionSortColumn::Date,
+            ),
+        ),
+        ('.', Action::Repeat),
+    ];
+    for (key, expected) in transaction_cases {
+        assert_eq!(
+            app.map_key_to_action(plain_key(KeyCode::Char(key))),
+            expected
+        );
+    }
+
+    app.focus = Focus::Accounts;
+    app.account_panel = crate::components::account_panel::AccountPanel::new(
+        vec![Account {
+            name: "Checking".into(),
+            balance: dec!(100),
+            currency: "DKK".into(),
+        }],
+        vec![],
+        vec![],
+    );
+    for (key, expected) in [
+        ('J', Action::MoveDown),
+        ('K', Action::MoveUp),
+        ('h', Action::FocusLeft),
+        ('l', Action::FocusRight),
+        ('A', Action::ToggleArchive),
+    ] {
+        assert_eq!(
+            app.map_key_to_action(plain_key(KeyCode::Char(key))),
+            expected
+        );
+    }
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Enter)),
+        Action::SelectItem
+    );
+
+    app.view_mode = ViewMode::Budget;
+    app.focus = Focus::Main;
+    app.budget_view.go_to_month(
+        "2025-01",
+        &app.all_transactions,
+        &app.archived_account_names,
+    );
+    assert_eq!(app.budget_view.selected_category(), Some("Food"));
+    let budget_cases = [
+        (KeyCode::Char('J'), Action::MoveDown),
+        (KeyCode::Char('K'), Action::MoveUp),
+        (KeyCode::Char('n'), Action::OpenCategoryEditor),
+        (KeyCode::Char('N'), Action::OpenHeaderEditor),
+        (KeyCode::Char('x'), Action::ConfirmDeleteCategory),
+        (KeyCode::Char('b'), Action::OpenBudgetEditor),
+        (KeyCode::Char('B'), Action::OpenBulkBudgetPicker),
+        (KeyCode::Char('t'), Action::OpenTargetEditor),
+        (KeyCode::Char('H'), Action::ToggleHidden),
+        (KeyCode::Char('I'), Action::ToggleIgnored),
+        (KeyCode::Char('O'), Action::ToggleInflowCategory),
+        (KeyCode::F(1), Action::OpenBudgetHelp),
+        (KeyCode::Char('.'), Action::GoToCurrentMonth),
+        (KeyCode::Char(' '), Action::ApproveCategoryTransactions),
+        (
+            KeyCode::Char('r'),
+            Action::OpenRenameCategory("Food".into()),
+        ),
+        (KeyCode::Enter, Action::ToggleCategoryPanel),
+    ];
+    for (key, expected) in budget_cases {
+        assert_eq!(app.map_key_to_action(plain_key(key)), expected);
+    }
+
+    app.focus = Focus::CategoryPanel;
+    app.reset_category_panel();
+    for (key, expected) in [
+        ('h', Action::FocusLeft),
+        ('l', Action::FocusRight),
+        ('c', Action::OpenCategoryPicker),
+        (' ', Action::ToggleCleared),
+        ('m', Action::ToggleNextMonth),
+        ('S', Action::OpenScheduleEditorFromTransaction),
+        ('e', Action::OpenEditNote("1".into())),
+        ('.', Action::Repeat),
+    ] {
+        assert_eq!(
+            app.map_key_to_action(plain_key(KeyCode::Char(key))),
+            expected
+        );
+    }
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Enter)),
+        Action::NavigateToTransaction("1".into())
+    );
+
+    app.view_mode = ViewMode::Schedule;
+    app.focus = Focus::Main;
+    app.schedule_view =
+        crate::components::schedule::ScheduleView::new(vec![ScheduledTransaction {
+            id: "schedule-1".into(),
+            description: "Rent".into(),
+            category: "Housing".into(),
+            amount: dec!(-1000),
+            currency: "DKK".into(),
+            recurrence: Recurrence::Monthly(1),
+            next_date: "2025-02-01".into(),
+            created_at: "2025-01-01".into(),
+        }]);
+    let schedule_cases = [
+        ('h', Action::FocusLeft),
+        ('l', Action::FocusRight),
+        ('n', Action::OpenScheduleEditor),
+        ('e', Action::EditSchedule),
+        ('x', Action::ConfirmDeleteSchedule),
+        ('m', Action::OpenTransactionMatcher),
+        ('r', Action::OpenRenameSchedulePayee("Rent".into())),
+        (
+            'o',
+            Action::CycleScheduleSort(crate::components::schedule::ScheduleSortColumn::Payee),
+        ),
+        (
+            'O',
+            Action::CycleScheduleSort(crate::components::schedule::ScheduleSortColumn::NextDate),
+        ),
+    ];
+    for (key, expected) in schedule_cases {
+        assert_eq!(
+            app.map_key_to_action(plain_key(KeyCode::Char(key))),
+            expected
+        );
+    }
+}
+
+#[test]
+fn test_stateful_key_precedence() {
+    let transaction = create_test_transaction("1", "Checking", "2025-01-15", "Food", dec!(-42));
+    let (mut app, _, _temp) =
+        build_test_app(vec![transaction], ViewMode::Transactions, Focus::Main);
+    app.transactions_view.select(0);
+    app.account_panel
+        .select_view(crate::components::account_panel::ViewSelection::Transactions);
+
+    app.transaction_filter.activate();
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Char('c'))),
+        Action::Noop
+    );
+    assert_eq!(app.transaction_filter.query(), "c");
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Enter)),
+        Action::Noop
+    );
+    assert!(!app.transaction_filter.is_editing());
+    assert_eq!(app.map_key_to_action(plain_key(KeyCode::Esc)), Action::Noop);
+    assert!(!app.transaction_filter.has_filter());
+
+    app.transactions_view.enter_visual_mode();
+    assert_eq!(app.map_key_to_action(plain_key(KeyCode::Esc)), Action::Noop);
+    assert!(!app.transactions_view.is_visual_mode());
+    app.transactions_view.enter_visual_mode();
+    for (key, expected) in [
+        ('c', Action::OpenCategoryPickerBulk),
+        (' ', Action::ToggleClearedBulk),
+        ('m', Action::ToggleNextMonthBulk),
+    ] {
+        assert_eq!(
+            app.map_key_to_action(plain_key(KeyCode::Char(key))),
+            expected
+        );
+    }
+
+    app.view_mode = ViewMode::Budget;
+    app.focus = Focus::Main;
+    app.budget_view.filter.activate();
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Char('z'))),
+        Action::Noop
+    );
+    assert_eq!(app.budget_view.filter.query(), "z");
+    assert_eq!(app.map_key_to_action(plain_key(KeyCode::Esc)), Action::Noop);
+
+    app.view_mode = ViewMode::Schedule;
+    app.schedule_view.filter.activate();
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Char('z'))),
+        Action::Noop
+    );
+    assert_eq!(app.schedule_view.filter.query(), "z");
+    assert_eq!(
+        app.map_key_to_action(control_key(KeyCode::Char('q'))),
+        Action::Quit
+    );
+
+    app.view_mode = ViewMode::Settings;
+    app.settings_view = crate::components::settings::SettingsView::new(None, None);
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Enter)),
+        Action::Noop
+    );
+    for c in "2025-01-01".chars() {
+        assert_eq!(
+            app.map_key_to_action(plain_key(KeyCode::Char(c))),
+            Action::Noop
+        );
+    }
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Enter)),
+        Action::SaveBudgetStartDate(Some("2025-01-01".into()))
+    );
+    assert_eq!(
+        app.map_key_to_action(plain_key(KeyCode::Char('x'))),
+        Action::SaveBudgetStartDate(None)
+    );
 }
 
 #[test]
