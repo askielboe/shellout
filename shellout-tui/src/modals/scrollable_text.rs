@@ -9,7 +9,7 @@ use ratatui::{
 
 use crate::state::AppState;
 
-use super::{Modal, ModalResult, render_popup_frame};
+use super::{ModalResult, render_popup_frame};
 
 pub struct ScrollableTextModal {
     lines: Vec<Line<'static>>,
@@ -53,8 +53,8 @@ impl ScrollableTextModal {
     }
 }
 
-impl Modal for ScrollableTextModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl ScrollableTextModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         let content_height = self.content_height();
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') => ModalResult::Close,
@@ -80,7 +80,7 @@ impl Modal for ScrollableTextModal {
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(
             frame,
             area,
@@ -112,7 +112,7 @@ impl Modal for ScrollableTextModal {
         }
     }
 
-    fn handle_mouse_scroll(&mut self, delta: i16) {
+    pub(crate) fn handle_mouse_scroll(&mut self, delta: i16) {
         let content_height = self.content_height();
         let (count, down) = crate::navigation::scroll_direction(delta);
         for _ in 0..count {
@@ -126,7 +126,7 @@ impl Modal for ScrollableTextModal {
         }
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         self.help
     }
 }

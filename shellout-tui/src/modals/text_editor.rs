@@ -10,7 +10,7 @@ use crate::action::Action;
 use crate::input::TextInput;
 use crate::state::AppState;
 
-use super::{Modal, ModalResult, render_popup_frame};
+use super::{ModalResult, render_popup_frame};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TextEditorKind {
@@ -72,8 +72,8 @@ impl TextEditorModal {
     }
 }
 
-impl Modal for TextEditorModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl TextEditorModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
@@ -136,7 +136,7 @@ impl Modal for TextEditorModal {
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(frame, area, 50, 5, self.title(), Color::Cyan);
 
         let (text, style) = match &self.kind {
@@ -168,7 +168,7 @@ impl Modal for TextEditorModal {
         frame.set_cursor_position((cursor_x, cursor_y));
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         match self.kind {
             TextEditorKind::Header => " Type header name | Enter: add | Esc: cancel",
             TextEditorKind::Category => " Type category name | Enter: add | Esc: cancel",

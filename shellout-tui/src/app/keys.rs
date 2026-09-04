@@ -2,7 +2,7 @@ use color_eyre::Result;
 use crossterm::event::{self, KeyCode, KeyModifiers};
 
 use crate::action::Action;
-use crate::modals::{Modal, ModalResult, TextEditorKind};
+use crate::modals::{ModalResult, TextEditorKind};
 use crate::navigation::{ListNavigable, handle_list_navigation_key};
 
 use super::{ActiveModal, App, Focus, ViewMode, dummy_state};

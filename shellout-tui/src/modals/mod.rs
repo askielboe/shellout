@@ -15,13 +15,6 @@ pub enum ModalResult {
     Action(Action),
 }
 
-pub trait Modal {
-    fn handle_key(&mut self, key: KeyEvent, state: &AppState) -> ModalResult;
-    fn handle_mouse_scroll(&mut self, _delta: i16) {}
-    fn render(&mut self, frame: &mut Frame, area: Rect, state: &AppState);
-    fn help_text(&self) -> &'static str;
-}
-
 pub fn render_popup_frame(
     frame: &mut Frame,
     area: Rect,
@@ -147,11 +140,11 @@ where
     }
 }
 
-impl<F> Modal for OptionPickerModal<F>
+impl<F> OptionPickerModal<F>
 where
     F: Fn(usize) -> Action,
 {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Up | KeyCode::Char('k') => {
@@ -177,7 +170,7 @@ where
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(
             frame,
             area,
@@ -210,7 +203,7 @@ where
         }
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         self.help
     }
 }

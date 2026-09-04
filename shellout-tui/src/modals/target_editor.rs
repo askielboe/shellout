@@ -12,7 +12,7 @@ use crate::models::Recurrence;
 use crate::state::AppState;
 use crate::utils::{display_width, is_valid_month, truncate};
 
-use super::{Modal, ModalResult, render_popup_frame};
+use super::{ModalResult, render_popup_frame};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Field {
@@ -128,8 +128,8 @@ impl TargetEditorModal {
     }
 }
 
-impl Modal for TargetEditorModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl TargetEditorModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Tab => {
@@ -189,7 +189,7 @@ impl Modal for TargetEditorModal {
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let display_name = if self.category.is_empty() {
             "Uncategorized"
         } else {
@@ -283,7 +283,7 @@ impl Modal for TargetEditorModal {
         }
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         " Tab: switch field | ↑/↓: change recurrence | Enter: save | Clear amount to delete | Esc: cancel"
     }
 }

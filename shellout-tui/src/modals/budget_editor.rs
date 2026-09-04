@@ -11,7 +11,7 @@ use crate::action::Action;
 use crate::state::AppState;
 use crate::utils::{display_width, truncate};
 
-use super::{Modal, ModalResult, render_popup_frame};
+use super::{ModalResult, render_popup_frame};
 
 pub enum BudgetOption {
     Clear,
@@ -114,8 +114,8 @@ impl BudgetEditorModal {
     }
 }
 
-impl Modal for BudgetEditorModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl BudgetEditorModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Down | KeyCode::Char('j') => {
@@ -148,7 +148,7 @@ impl Modal for BudgetEditorModal {
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let popup_height = (self.options.len() as u16 + 3).min(area.height.saturating_sub(4));
         let display_name = if self.category.is_empty() {
             "Uncategorized"
@@ -210,7 +210,7 @@ impl Modal for BudgetEditorModal {
         }
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         " Enter: apply | Type: manual | Esc: cancel"
     }
 }

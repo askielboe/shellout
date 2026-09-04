@@ -14,7 +14,7 @@ use crate::picker::fuzzy_score;
 use crate::state::AppState;
 use crate::suggestion::CategorySuggester;
 
-use super::{Modal, ModalResult, render_popup_frame_top};
+use super::{ModalResult, render_popup_frame_top};
 
 pub struct CategoryPickerModal {
     input: TextInput,
@@ -221,8 +221,8 @@ impl CategoryPickerModal {
     }
 }
 
-impl Modal for CategoryPickerModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl CategoryPickerModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         match key.code {
             KeyCode::Esc => ModalResult::Close,
             KeyCode::Enter => {
@@ -255,7 +255,7 @@ impl Modal for CategoryPickerModal {
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let title = if self.reassign_from.is_some() {
             " Reassign to Category "
         } else if self.bulk {
@@ -344,7 +344,7 @@ impl Modal for CategoryPickerModal {
         frame.render_stateful_widget(list, layout[1], &mut render_state);
     }
 
-    fn handle_mouse_scroll(&mut self, delta: i16) {
+    pub(crate) fn handle_mouse_scroll(&mut self, delta: i16) {
         crate::navigation::scroll_list_viewport(
             &mut self.list_state,
             delta,
@@ -353,7 +353,7 @@ impl Modal for CategoryPickerModal {
         );
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         " Type to search | ↓ to create new | Enter: apply | Esc: cancel"
     }
 }

@@ -13,7 +13,7 @@ use crate::models::Transaction;
 use crate::navigation::handle_list_navigation_key;
 use crate::state::AppState;
 
-use super::{Modal, ModalResult, render_popup_frame};
+use super::{ModalResult, render_popup_frame};
 
 pub struct TransactionMatcherModal {
     pub schedule_id: String,
@@ -47,8 +47,8 @@ impl TransactionMatcherModal {
     }
 }
 
-impl Modal for TransactionMatcherModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl TransactionMatcherModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         let nav_result = handle_list_navigation_key(&mut self.view, key, self.pending_nav_key);
         self.pending_nav_key = nav_result.pending;
         if nav_result.action.is_some() {
@@ -72,7 +72,7 @@ impl Modal for TransactionMatcherModal {
         }
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let inner = render_popup_frame(frame, area, 80, 20, " Match Transaction ", Color::Cyan);
 
         if self.candidates.is_empty() {
@@ -88,11 +88,11 @@ impl Modal for TransactionMatcherModal {
         self.view.render(frame, inner, &state, true);
     }
 
-    fn handle_mouse_scroll(&mut self, delta: i16) {
+    pub(crate) fn handle_mouse_scroll(&mut self, delta: i16) {
         self.view.handle_mouse_scroll(delta);
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         " Enter: match | Esc: cancel"
     }
 }

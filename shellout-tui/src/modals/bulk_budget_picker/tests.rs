@@ -1,5 +1,5 @@
 use super::*;
-use crate::modals::{Modal, ModalResult};
+use crate::modals::ModalResult;
 use crate::test_utils::{key, test_state};
 use crossterm::event::KeyCode;
 

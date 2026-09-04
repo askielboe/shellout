@@ -1,7 +1,6 @@
 use crossterm::event::{MouseButton, MouseEventKind};
 
 use crate::components::budget::BudgetClickAction;
-use crate::modals::Modal;
 use crate::navigation::{MOUSE_SCROLL_LINES, mouse_to_list_index, point_in_rect};
 
 use super::{ActiveModal, App, DragState, Focus, MAX_PANEL_WIDTH, MIN_PANEL_WIDTH, ViewMode};

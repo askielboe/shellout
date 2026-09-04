@@ -16,7 +16,7 @@ use crate::picker::{CategoryPicker, PayeePicker, StringPicker};
 use crate::recurring::RecurringSuggestion;
 use crate::state::AppState;
 
-use super::{Modal, ModalResult};
+use super::ModalResult;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ScheduleField {
@@ -577,12 +577,12 @@ impl ScheduleEditorModal {
     }
 }
 
-impl Modal for ScheduleEditorModal {
-    fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
+impl ScheduleEditorModal {
+    pub(crate) fn handle_key(&mut self, key: KeyEvent, _state: &AppState) -> ModalResult {
         self.handle_field_key(key)
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, _state: &AppState) {
         let popup_width = 60.min(area.width.saturating_sub(4));
         let popup_height = 24.min(area.height.saturating_sub(4));
 
@@ -653,7 +653,7 @@ impl Modal for ScheduleEditorModal {
         }
     }
 
-    fn help_text(&self) -> &'static str {
+    pub(crate) fn help_text(&self) -> &'static str {
         " Tab: next field | Enter: save | Esc: cancel"
     }
 }

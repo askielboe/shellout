@@ -10,7 +10,6 @@ use rust_decimal::prelude::ToPrimitive;
 
 use crate::components::{CategorySum, Footer, calculate_cleared_accounts};
 use crate::filter::FilterState;
-use crate::modals::Modal;
 use crate::models::{Recurrence, ScheduledTransaction, Transaction};
 use crate::utils::{calculate_category_stats, calculate_header_stats, truncate};
 
