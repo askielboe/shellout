@@ -5,10 +5,10 @@
 If you discover a security vulnerability, please report it responsibly:
 
 1. **Do not** open a public GitHub issue
-2. Email the maintainer directly (see the repository's GitHub profile for contact info)
+2. [Report it privately](https://github.com/askielboe/shellout/security/advisories/new) via GitHub's private vulnerability reporting
 3. Include a description of the vulnerability and steps to reproduce
 
-You should receive a response within 72 hours. Please allow time for a fix before public disclosure.
+This is a personal project maintained on a best-effort basis. Please allow time for a fix before public disclosure.
 
 ## Known Security Considerations
 
